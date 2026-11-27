@@ -117,6 +117,14 @@ describe('rotas chamam o layout', () => {
     expect(src).toContain('subject, html, text }');
     expect(src).not.toMatch(TRAVESSAO);
   });
+  it('links dos e-mails presos ao domínio da Moont, nunca APP_URL', () => {
+    const src = ler('api/lib/password-reset.js');
+    expect(src).toContain("export const EMAIL_LINK_ORIGIN = 'https://moont.ai';");
+    expect(src).not.toContain('process.env.APP_URL');
+    for (const { html } of todos()) {
+      for (const [, href] of html.matchAll(/href="([^"]+)"/g)) expect(new URL(href.replace(/&amp;/g, '&')).origin).toBe('https://moont.ai');
+    }
+  });
   it('código do console admin', () => {
     const src = ler('api/admin.js');
     expect(src).toContain('emailCodigoAdmin({ codigo: code, intent');

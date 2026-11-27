@@ -56,11 +56,19 @@ export function passwordResetConfigured() {
     && process.env.RESEND_API_KEY?.trim() && process.env.AUTH_EMAIL_FROM?.trim());
 }
 
-// Nunca construir o link a partir de Host/X-Forwarded-Host fornecidos pelo cliente.
+/**
+ * Todo link de e-mail sai no domínio oficial da Moont (pedido do dono, 27/11/2026).
+ * Não depende de APP_URL nem do Host do pedido: uma variável antiga ou um domínio
+ * de preview nunca chega à caixa de entrada.
+ */
+export const EMAIL_LINK_ORIGIN = 'https://moont.ai';
+
+export function emailLink(path) {
+  return new URL(path, EMAIL_LINK_ORIGIN).href;
+}
+
 export function passwordResetUrl(token) {
-  const origin = new URL(process.env.APP_URL || 'https://moont.ai');
-  if (origin.protocol !== 'https:' || origin.username || origin.password) throw new Error('reset_origin_invalid');
-  const url = new URL('/redefinir-senha', origin.origin);
+  const url = new URL('/redefinir-senha', EMAIL_LINK_ORIGIN);
   // Fragmento não vai para access logs nem para o cabeçalho Referer.
   url.hash = new URLSearchParams({ token }).toString();
   return url.href;
@@ -97,7 +105,7 @@ export async function sendPasswordReset(email) {
  */
 export async function sendExistingAccountNotice(email) {
   const to = normalizeEmail(email);
-  const app = new URL('/?app=1', process.env.APP_URL || 'https://moont.ai').href;
+  const app = emailLink('/?app=1');
   return sendMail({
     to,
     ...emailContaExistente({ linkEntrar: app }),
@@ -163,7 +171,7 @@ export async function resetPassword(token, password) {
 export function sendPasswordChanged({ email, notificationKey }) {
   return sendMail({
     to: email,
-    ...emailSenhaAlterada({ linkRecuperacao: new URL('/redefinir-senha', process.env.APP_URL || 'https://moont.ai').href }),
+    ...emailSenhaAlterada({ linkRecuperacao: emailLink('/redefinir-senha') }),
     idempotencyKey: notificationKey,
   });
 }

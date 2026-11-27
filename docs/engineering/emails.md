@@ -15,6 +15,7 @@ manda HTML e texto puro ao Resend. Testes: `tests/unit/emails-identidade-2711.te
 | Código do console admin (interno) | Resend, nosso código | `api/admin.js` `defaultSendCode` | `emailCodigoAdmin` |
 | Recibo, fatura, cobrança falha, renovação | Stripe | painel da conta MOONT | idioma por `preferred_locales` do cliente |
 
+Links: sempre `https://moont.ai` (`EMAIL_LINK_ORIGIN` em `api/lib/password-reset.js`), nunca `APP_URL`.
 Remetente: `AUTH_EMAIL_FROM` = `Moont <nao-responda@moont.ai>` (Vercel). Não existe Supabase Auth
 nem confirmação de cadastro por e-mail: o cadastro cria a conta direto. Não há boas-vindas,
 suporte por chamado, comunicado em massa nem exportação por e-mail.
