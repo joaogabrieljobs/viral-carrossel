@@ -121,18 +121,52 @@ export async function getCurrentAgentSecurityContext(ownerId) {
   return { agentEpoch, accountId: null, sessionRevokedBefore };
 }
 
+/**
+ * Mesma regra da renovação (`rotateRefreshToken`): família com epoch diferente,
+ * de outra conta, ou legada (sem epoch) emitida antes da última revogação de
+ * sessão não renova mais. Ela não conta como conexão ativa.
+ */
+function oauthFamilyInvalidated(row, identity) {
+  if (!identity) return false;
+  const epoch = row.family_epoch;
+  if (epoch != null && String(epoch) !== String(identity.agentEpoch || '')) return true;
+  if (row.family_account && String(row.family_account) !== String(identity.accountId || '')) return true;
+  const revokedBefore = Number(identity.sessionRevokedBefore || 0);
+  if (epoch == null && revokedBefore > 0) {
+    const lastCreated = Date.parse(row.last_created_at);
+    if (!Number.isFinite(lastCreated) || lastCreated <= revokedBefore) return true;
+  }
+  return false;
+}
+
 function publicRow(row, identity = null) {
+  const oauthClientId = row.oauth_client_id ? String(row.oauth_client_id) : null;
+  const hasFamily = Boolean(oauthClientId && row.connection_expires_at);
+  const invalidated = hasFamily
+    ? oauthFamilyInvalidated(row, identity)
+    : identity
+      ? String(row.agent_epoch || '') !== identity.agentEpoch
+        || Boolean(row.account_id && String(row.account_id) !== identity.accountId)
+      : false;
+  // Conexão OAuth vale enquanto houver refresh vivo: o token de acesso dura
+  // 1 h e é renovado sozinho, então o vencimento dele não diz se o assistente
+  // ainda consegue ler e editar a conta (LAC-01, auditoria de 29/11).
+  const connectionExpiresAt = oauthClientId ? (row.connection_expires_at ?? null) : null;
+  const active = !invalidated && (oauthClientId
+    ? Boolean(connectionExpiresAt) && Date.parse(connectionExpiresAt) > Date.now()
+    : !row.revoked_at && Date.parse(row.expires_at) > Date.now());
   return {
-    id: row.id,
+    id: row.id ?? null,
+    kind: oauthClientId ? 'oauth' : 'manual',
+    oauthClientId,
     label: row.label,
     scopes: row.scopes,
     createdAt: row.created_at,
     expiresAt: row.expires_at,
+    connectionExpiresAt,
     revokedAt: row.revoked_at,
-    invalidated: identity
-      ? String(row.agent_epoch || '') !== identity.agentEpoch
-        || Boolean(row.account_id && String(row.account_id) !== identity.accountId)
-      : false,
+    invalidated,
+    active,
   };
 }
 
@@ -168,8 +202,27 @@ export async function createAgentToken(ownerId, {
 export async function listAgentTokens(ownerId) {
   const owner = validateOwner(ownerId);
   const identity = await getCurrentAgentSecurityContext(owner);
+  // Uma linha por chave manual e uma por conexão OAuth. A conexão OAuth é a
+  // família de refresh viva daquele client_id, mesmo quando o último token de
+  // acesso já venceu ou foi apagado pela limpeza diária: é ela que mantém o
+  // assistente com acesso e é ela que precisa aparecer para ser revogada.
   const rows = await getPostgresConnection().unsafe(
-    `WITH ranked AS (
+    `WITH families AS (
+       -- Um registro por client_id: o refresh mais recente dá permissões e
+       -- epoch; a janela dá o vencimento mais distante da família.
+       SELECT DISTINCT ON (client_id) client_id,
+         max(expires_at) OVER family AS connection_expires_at,
+         min(created_at) OVER family AS first_created_at,
+         max(created_at) OVER family AS last_created_at,
+         scopes AS family_scopes,
+         agent_epoch AS family_epoch,
+         account_id AS family_account
+       FROM moont.oauth_refresh_tokens
+       WHERE owner_id = $1 AND revoked_at IS NULL AND expires_at > now()
+       WINDOW family AS (PARTITION BY client_id)
+       ORDER BY client_id, created_at DESC
+     ),
+     ranked AS (
        SELECT id, label, scopes, agent_epoch, account_id, oauth_client_id,
          created_at, expires_at, revoked_at,
          CASE WHEN oauth_client_id IS NOT NULL
@@ -183,12 +236,27 @@ export async function listAgentTokens(ownerId) {
        WHERE owner_id = $1
          AND expires_at > now() - interval '7 days'
          AND (revoked_at IS NULL OR revoked_at > now() - interval '7 days')
+     ),
+     listed AS (
+       SELECT r.id, r.label, r.scopes, r.agent_epoch, r.account_id, r.oauth_client_id,
+         r.created_at, r.expires_at, r.revoked_at, f.connection_expires_at,
+         f.family_epoch, f.family_account, f.last_created_at
+       FROM ranked r
+       LEFT JOIN families f ON f.client_id = r.oauth_client_id
+       WHERE r.oauth_rank = 1
+       UNION ALL
+       SELECT NULL::uuid, c.client_name, f.family_scopes, f.family_epoch, f.family_account,
+         f.client_id, f.first_created_at, f.connection_expires_at, NULL::timestamptz,
+         f.connection_expires_at, f.family_epoch, f.family_account, f.last_created_at
+       FROM families f
+       JOIN moont.oauth_clients c ON c.client_id = f.client_id
+       WHERE NOT EXISTS (
+         SELECT 1 FROM ranked r WHERE r.oauth_rank = 1 AND r.oauth_client_id = f.client_id
+       )
      )
-     SELECT id, label, scopes, agent_epoch, account_id, oauth_client_id,
-       created_at, expires_at, revoked_at
-     FROM ranked
-     WHERE oauth_rank = 1
-     ORDER BY (revoked_at IS NULL AND expires_at > now()) DESC, created_at DESC
+     SELECT * FROM listed
+     ORDER BY (COALESCE(connection_expires_at, CASE WHEN revoked_at IS NULL THEN expires_at END) > now()) DESC NULLS LAST,
+       created_at DESC
      LIMIT 100`,
     [owner],
   );
@@ -249,6 +317,42 @@ export async function revokeAgentToken(ownerId, tokenId) {
       );
     }
     return publicRow(rows[0]);
+  });
+}
+
+/**
+ * Revoga uma conexão OAuth inteira pelo client_id: todos os refresh e todos
+ * os tokens de acesso daquela conexão nesta conta. Funciona mesmo quando a
+ * linha de acesso já venceu ou foi apagada pela limpeza diária.
+ */
+export async function revokeOAuthConnection(ownerId, oauthClientId) {
+  const owner = validateOwner(ownerId);
+  if (typeof oauthClientId !== 'string' || !UUID_PATTERN.test(oauthClientId)) {
+    fail(400, 'agent_oauth_client_invalid', 'Cliente OAuth inválido.');
+  }
+  return getPostgresConnection().begin(async tx => {
+    const refresh = await tx.unsafe(
+      `UPDATE moont.oauth_refresh_tokens SET revoked_at = now()
+       WHERE owner_id = $1 AND client_id = $2::uuid AND revoked_at IS NULL
+       RETURNING token_hash`,
+      [owner, oauthClientId],
+    );
+    const access = await tx.unsafe(
+      `UPDATE moont.agent_tokens SET revoked_at = now()
+       WHERE owner_id = $1 AND oauth_client_id = $2::uuid AND revoked_at IS NULL
+       RETURNING id`,
+      [owner, oauthClientId],
+    );
+    if (!refresh.length && !access.length) {
+      fail(404, 'agent_token_not_found', 'Integração não encontrada nesta conta.');
+    }
+    return {
+      id: access[0]?.id ?? null,
+      kind: 'oauth',
+      oauthClientId,
+      revokedAt: new Date(),
+      active: false,
+    };
   });
 }
 

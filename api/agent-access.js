@@ -8,6 +8,7 @@ import {
   createAgentToken,
   listAgentTokens,
   revokeAgentToken,
+  revokeOAuthConnection,
 } from './lib/agent-token-store.js';
 
 export const config = { maxDuration: 30 };
@@ -84,7 +85,9 @@ export default async function handler(req, res) {
       });
       return res.status(201).json({ ok: true, ...result });
     }
-    const credential = await revokeAgentToken(ownerId, body.id);
+    const credential = body.oauthClientId != null
+      ? await revokeOAuthConnection(ownerId, body.oauthClientId)
+      : await revokeAgentToken(ownerId, body.id);
     return res.status(200).json({ ok: true, credential });
   } catch (cause) {
     return sendError(res, cause);

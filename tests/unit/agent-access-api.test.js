@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const deps = vi.hoisted(() => ({
-  access: vi.fn(), rate: vi.fn(), create: vi.fn(), list: vi.fn(), revoke: vi.fn(),
+  access: vi.fn(), rate: vi.fn(), create: vi.fn(), list: vi.fn(), revoke: vi.fn(), revokeOAuth: vi.fn(),
 }));
 vi.mock('../../api/lib/require-access.js', () => ({ requireActiveSubscription: deps.access }));
 vi.mock('../../api/lib/rate-limit.js', () => ({
@@ -13,6 +13,7 @@ vi.mock('../../api/lib/agent-token-store.js', () => ({
   createAgentToken: deps.create,
   listAgentTokens: deps.list,
   revokeAgentToken: deps.revoke,
+  revokeOAuthConnection: deps.revokeOAuth,
 }));
 
 import handler from '../../api/agent-access.js';
@@ -88,5 +89,13 @@ describe('/api/agent-access', () => {
     deps.access.mockResolvedValue({ customerId: 'cus_bob', email: 'bob@example.test' });
     expect(await request('DELETE', { body: { id: 'one' } })).toMatchObject({ status: 200 });
     expect(deps.revoke).toHaveBeenLastCalledWith('cus_bob', 'one');
+  });
+
+  it('revoga a conexão OAuth pelo client_id quando o painel manda oauthClientId', async () => {
+    const clientId = '11111111-1111-4111-8111-111111111111';
+    deps.revokeOAuth.mockResolvedValue({ kind: 'oauth', oauthClientId: clientId, active: false });
+    expect(await request('DELETE', { body: { oauthClientId: clientId } })).toMatchObject({ status: 200 });
+    expect(deps.revokeOAuth).toHaveBeenCalledWith('cus_alice', clientId);
+    expect(deps.revoke).not.toHaveBeenCalled();
   });
 });

@@ -26,6 +26,7 @@ import {
   listAgentTokens,
   revokeSupersededOAuthTokens,
   revokeAgentToken,
+  revokeOAuthConnection,
 } from '../../api/lib/agent-token-store.js';
 
 const tokenId = '0b532933-1e84-4110-9521-ece64204d0f5';
@@ -206,5 +207,84 @@ describe('credenciais pessoais do agente', () => {
     deps.query.mockResolvedValueOnce([{ ...row, account_id: accountId, agent_epoch: 'db-security-1' }]);
     await expect(authenticateAgentRequest(req, { scope: 'projects:read' }))
       .rejects.toMatchObject({ status: 401, code: 'agent_token_revoked_by_recovery' });
+  });
+});
+
+// LAC-01 (auditoria de 29/11): a conexão OAuth vive enquanto houver refresh,
+// não enquanto o token de acesso de 1 h estiver válido.
+describe('conexões OAuth no painel de integrações', () => {
+  const clientId = '11111111-1111-4111-8111-111111111111';
+  const hourAgo = new Date(Date.now() - 2 * 3600_000);
+  const inThirtyDays = new Date(Date.now() + 29 * 86400_000);
+
+  it('lista pela família de refresh viva, mesmo com o token de acesso vencido', async () => {
+    deps.query.mockResolvedValueOnce([{
+      ...row, oauth_client_id: clientId, label: 'Claude', expires_at: hourAgo,
+      connection_expires_at: inThirtyDays, family_epoch: 'security-1', family_account: null,
+      last_created_at: new Date(),
+    }]);
+    const [item] = await listAgentTokens('cus_alice');
+    expect(item).toMatchObject({
+      kind: 'oauth', oauthClientId: clientId, active: true, invalidated: false,
+      connectionExpiresAt: inThirtyDays,
+    });
+    const statement = deps.query.mock.calls[0][0];
+    expect(statement).toContain('FROM moont.oauth_refresh_tokens');
+    expect(statement).toContain('revoked_at IS NULL AND expires_at > now()');
+    expect(statement).toContain('UNION ALL');
+  });
+
+  it('mostra a conexão cuja linha de acesso já foi apagada pela limpeza diária', async () => {
+    deps.query.mockResolvedValueOnce([{
+      id: null, label: 'Claude Code (moont)', scopes: ['projects:read', 'projects:write'],
+      agent_epoch: 'security-1', account_id: null, oauth_client_id: clientId,
+      created_at: new Date('2026-11-03T14:06:02Z'), expires_at: inThirtyDays, revoked_at: null,
+      connection_expires_at: inThirtyDays, family_epoch: 'security-1', family_account: null,
+      last_created_at: new Date(),
+    }]);
+    const [item] = await listAgentTokens('cus_alice');
+    expect(item).toMatchObject({ id: null, kind: 'oauth', oauthClientId: clientId, active: true });
+  });
+
+  it('não conta como ativa a família que a renovação já recusaria', async () => {
+    deps.customer.mockResolvedValue({ id: 'cus_alice', metadata: {
+      vc_agent_epoch: 'security-1', vc_session_revoked_before: String(Date.now() - 1000),
+    } });
+    const legacy = {
+      ...row, id: null, oauth_client_id: clientId, connection_expires_at: inThirtyDays,
+      family_epoch: null, family_account: null, last_created_at: new Date(Date.now() - 86400_000),
+    };
+    deps.query.mockResolvedValueOnce([legacy]);
+    expect((await listAgentTokens('cus_alice'))[0]).toMatchObject({ invalidated: true, active: false });
+    deps.query.mockResolvedValueOnce([{ ...legacy, last_created_at: new Date() }]);
+    expect((await listAgentTokens('cus_alice'))[0]).toMatchObject({ invalidated: false, active: true });
+    deps.query.mockResolvedValueOnce([{ ...legacy, family_epoch: 'security-0', last_created_at: new Date() }]);
+    expect((await listAgentTokens('cus_alice'))[0]).toMatchObject({ invalidated: true, active: false });
+  });
+
+  it('chave manual continua valendo pelo próprio vencimento', async () => {
+    deps.query.mockResolvedValueOnce([row, { ...row, id: 'x', expires_at: hourAgo }]);
+    const [valid, expired] = await listAgentTokens('cus_alice');
+    expect(valid).toMatchObject({ kind: 'manual', oauthClientId: null, active: true });
+    expect(expired).toMatchObject({ kind: 'manual', active: false });
+  });
+
+  it('revoga a conexão inteira pelo client_id, na mesma transação', async () => {
+    deps.query
+      .mockResolvedValueOnce([{ token_hash: 'r1' }, { token_hash: 'r2' }])
+      .mockResolvedValueOnce([]);
+    await expect(revokeOAuthConnection('cus_alice', clientId))
+      .resolves.toMatchObject({ kind: 'oauth', oauthClientId: clientId, active: false });
+    expect(deps.begin).toHaveBeenCalledTimes(1);
+    expect(deps.query.mock.calls[0][0]).toContain('UPDATE moont.oauth_refresh_tokens SET revoked_at = now()');
+    expect(deps.query.mock.calls[0][1]).toEqual(['cus_alice', clientId]);
+    expect(deps.query.mock.calls[1][0]).toContain('UPDATE moont.agent_tokens SET revoked_at = now()');
+    expect(deps.query.mock.calls[1][1]).toEqual(['cus_alice', clientId]);
+  });
+
+  it('não revoga conexão de outra conta nem aceita client_id inválido', async () => {
+    deps.query.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    await expect(revokeOAuthConnection('cus_bob', clientId)).rejects.toMatchObject({ status: 404 });
+    await expect(revokeOAuthConnection('cus_alice', 'nao-e-uuid')).rejects.toMatchObject({ status: 400 });
   });
 });

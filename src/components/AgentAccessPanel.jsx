@@ -80,17 +80,28 @@ export default function AgentAccessPanel() {
     }
   }
 
-  async function revoke(id) {
-    if (confirmId !== id) {
-      setConfirmId(id);
+  function connectionKey(item) {
+    return item.kind === 'oauth' && item.oauthClientId ? `oauth:${item.oauthClientId}` : item.id;
+  }
+
+  async function revoke(item) {
+    const key = connectionKey(item);
+    if (confirmId !== key) {
+      setConfirmId(key);
       return;
     }
-    setBusy(id);
+    setBusy(key);
     setError('');
     try {
-      await agentRequest('DELETE', { id });
-      setCredentials((current) => current.map((item) => (
-        item.id === id ? { ...item, revokedAt: new Date().toISOString() } : item
+      // Conexão OAuth é revogada pelo cliente inteiro (refresh + acesso): o
+      // token de acesso dela dura 1 h e pode nem existir mais na listagem.
+      await agentRequest('DELETE', item.kind === 'oauth' && item.oauthClientId
+        ? { oauthClientId: item.oauthClientId }
+        : { id: item.id });
+      setCredentials((current) => current.map((entry) => (
+        connectionKey(entry) === key
+          ? { ...entry, revokedAt: new Date().toISOString(), active: false }
+          : entry
       )));
       setOneTimeToken('');
       setConfirmId('');
@@ -98,11 +109,23 @@ export default function AgentAccessPanel() {
     finally { setBusy(''); }
   }
 
+  // O servidor diz se a conexão ainda dá acesso (`active`). Para OAuth isso
+  // depende da renovação viva, não do token de acesso de 1 h.
   const visibleTokens = credentials.filter((item) => (
-    !item.revokedAt && !item.invalidated && Date.parse(item.expiresAt) > Date.now()
+    typeof item.active === 'boolean'
+      ? item.active
+      : !item.revokedAt && !item.invalidated && Date.parse(item.expiresAt) > Date.now()
   ));
 
-  function expiryNote(iso) {
+  function expiryNote(item) {
+    if (item.kind === 'oauth') {
+      const until = Date.parse(item.connectionExpiresAt);
+      const date = Number.isFinite(until) ? new Date(until).toLocaleDateString('pt-BR') : '';
+      return date
+        ? `Conexão OAuth · renova sozinha a cada uso. Sem uso, encerra em ${date}.`
+        : 'Conexão OAuth · renova sozinha a cada uso.';
+    }
+    const iso = item.expiresAt;
     const ms = Date.parse(iso) - Date.now();
     if (!Number.isFinite(ms) || ms <= 0) {
       return 'Vencida. Crie outra chave aqui e cole no plugin.';
@@ -207,18 +230,22 @@ export default function AgentAccessPanel() {
 
       {loaded && visibleTokens.length > 0 && (
         <div style={{ display: 'grid', gap: 8 }}>
-          <div className="vc-eyebrow">Chaves</div>
-          {visibleTokens.map((item) => (
-            <div key={item.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '9px 11px', border: '1px solid var(--border)', borderRadius: 10, background: 'var(--bg-pearl)' }}>
-              <div style={{ minWidth: 0 }}>
-                <strong style={{ fontSize: 13 }}>{item.label || 'Assistente de IA'}</strong>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{expiryNote(item.expiresAt)}</div>
+          <div className="vc-eyebrow">Conexões e chaves ativas</div>
+          {visibleTokens.map((item) => {
+            const key = connectionKey(item);
+            const name = item.label || 'Assistente de IA';
+            return (
+              <div key={key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '9px 11px', border: '1px solid var(--border)', borderRadius: 10, background: 'var(--bg-pearl)' }}>
+                <div style={{ minWidth: 0 }}>
+                  <strong style={{ fontSize: 13 }}>{name}</strong>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{expiryNote(item)}</div>
+                </div>
+                <button type="button" onClick={() => revoke(item)} disabled={!!busy} aria-label={confirmId === key ? `Confirmar revogação de ${name}` : `Revogar ${name}`} style={{ ...buttonStyle, minHeight: 34, padding: '0 10px', color: 'var(--danger, #e34a42)' }}>
+                  <Trash2 size={13} aria-hidden /> {busy === key ? 'Revogando…' : confirmId === key ? 'Confirmar' : 'Revogar'}
+                </button>
               </div>
-              <button type="button" onClick={() => revoke(item.id)} disabled={!!busy} aria-label={confirmId === item.id ? `Confirmar revogação da chave ${item.label}` : `Revogar chave ${item.label}`} style={{ ...buttonStyle, minHeight: 34, padding: '0 10px', color: 'var(--danger, #e34a42)' }}>
-                <Trash2 size={13} aria-hidden /> {busy === item.id ? 'Revogando…' : confirmId === item.id ? 'Confirmar' : 'Revogar'}
-              </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </section>
