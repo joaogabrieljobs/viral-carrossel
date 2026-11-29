@@ -1414,3 +1414,92 @@ describe('DB-12: apagar os dados deste aparelho apaga a fila da conta que pediu'
     expect(idb.records.size).toBe(0);
   });
 });
+
+// Auditoria de 29/11, DB-14 (P1) e DB-16 (P2): erros 409 que a recuperação
+// não tratava travavam a fila inteira ou deixavam a edição presa.
+describe('recuperação da fila com 409 inesperado', () => {
+  it('DB-14: cópia de conflito já excluída vai para outro id e o boot segue enviando os outros projetos', async () => {
+    await queueProjectPut(ALICE, { id: 'p1', name: 'Clínica', doc: { title: 'edição offline' } }, { baseVersion: 2 });
+    await queueProjectPut(ALICE, { id: 'p2', name: 'Outro', doc: { title: 'saudável' } }, { baseVersion: 0 });
+    const sent = [];
+    fetch.mockImplementation(async (url, request) => {
+      if (url === '/api/auth/session') return session();
+      const method = request?.method || 'GET';
+      if (method === 'GET') return json({ ok: true, project: { id: 'p1', version: 3, entry: { id: 'p1', doc: { title: 'outro aparelho' } } } });
+      const body = JSON.parse(request.body);
+      sent.push(body.entry.id);
+      if (body.entry.id === 'p1') return json({ error: 'Mudou', code: 'project_conflict', cloudVersion: 3 }, 409);
+      if (body.entry.id === 'conflict-p1') return json({ error: 'Excluído', code: 'project_deleted', cloudVersion: 2 }, 409);
+      return json({ ok: true, project: { id: body.entry.id, version: 1, entry: body.entry } });
+    });
+
+    const { receipt } = await flushProjectOutboxForBoot(ALICE, flushProjectOutbox);
+    const copyId = sent.find((id) => id.startsWith('conflict-p1-'));
+    expect(copyId).toBeTruthy();
+    expect(sent).toEqual(['p1', 'conflict-p1', copyId, 'p2']);
+    expect(receipt.recoveries).toEqual([expect.objectContaining({ sourceProjectId: 'p1', copyProjectId: copyId })]);
+    expect(await getPendingProjectOp(ALICE, 'p1')).toBeNull();
+    expect(await getPendingProjectOp(ALICE, 'p2')).toBeNull();
+  });
+
+  it('DB-14: 409 que a recuperação não sabe tratar vira escolha da pessoa e não para a fila', async () => {
+    await queueProjectPut(ALICE, { id: 'p1', name: 'Clínica', doc: { title: 'edição offline' } }, { baseVersion: 2 });
+    await queueProjectPut(ALICE, { id: 'p2', name: 'Outro', doc: { title: 'saudável' } }, { baseVersion: 0 });
+    fetch.mockImplementation(async (url, request) => {
+      if (url === '/api/auth/session') return session();
+      const method = request?.method || 'GET';
+      if (method === 'GET') return json({ ok: true, project: { id: 'p1', version: 3, entry: { id: 'p1', doc: { title: 'outro aparelho' } } } });
+      const body = JSON.parse(request.body);
+      if (body.entry.id === 'p1') return json({ error: 'Mudou', code: 'project_conflict', cloudVersion: 3 }, 409);
+      if (body.entry.id.startsWith('conflict-p1')) return json({ error: 'Limite', code: 'project_limit_conflict' }, 409);
+      return json({ ok: true, project: { id: body.entry.id, version: 1, entry: body.entry } });
+    });
+
+    await expect(flushProjectOutboxForBoot(ALICE, flushProjectOutbox)).resolves.toBeTruthy();
+    expect(await getPendingProjectOp(ALICE, 'p1')).toMatchObject({ kind: 'review_put_conflict', reviewVersion: 3 });
+    expect(await getPendingProjectOp(ALICE, 'p2')).toBeNull();
+  });
+
+  // Foto diferente por caso: o recibo de upload de um caso não pode valer no outro.
+  async function retidaPorFalhaDeUpload(photo) {
+    const assetId = await originalImageAssetId(photo);
+    const entry = { id: 'janine', name: 'Janine', doc: { slides: [{ id: 's1', bgImageAssetId: assetId }] } };
+    await queueProjectPut(ALICE, entry, { baseVersion: 2, assets: new Map([[assetId, photo]]) });
+    fetch.mockImplementation(async (url) => url === '/api/auth/session'
+      ? session() : json({ error: 'Upload indisponível.' }, 503));
+    await flushProjectOutbox(ALICE);
+    expect(await getPendingProjectOp(ALICE, 'janine')).toMatchObject({ kind: 'review_put_failed' });
+    fetch.mockReset();
+  }
+
+  it('DB-16: edição retida por falha passageira vira escolha quando o projeto foi excluído em outro aparelho', async () => {
+    await retidaPorFalhaDeUpload('data:image/png;base64,cmV0aWRhLWV4Y2x1aWRv');
+    const puts = [];
+    fetch.mockImplementation(async (url, request) => {
+      if (url === '/api/auth/session') return session();
+      if (url === '/api/library-sync') return json({ ok: true, assetId: JSON.parse(request.body).assetId });
+      puts.push(url);
+      return json({ error: 'Excluído', code: 'project_deleted', cloudVersion: 3 }, 409);
+    });
+    const first = await flushProjectOutbox(ALICE, { reviewConflicts: true });
+    expect(first.needsReview).toEqual([expect.objectContaining({ projectId: 'janine', kind: 'put_deleted' })]);
+    const op = await getPendingProjectOp(ALICE, 'janine');
+    expect(op).toMatchObject({ kind: 'review_put_deleted' });
+    expect(op).not.toHaveProperty('reviewCode');
+    expect(op).not.toHaveProperty('serverFailures');
+    await flushProjectOutbox(ALICE, { reviewConflicts: true });
+    expect(puts).toHaveLength(1); // a escolha fica com a pessoa, sem reenviar
+  });
+
+  it('DB-16: edição retida por falha passageira vira escolha quando o projeto mudou em outro aparelho', async () => {
+    await retidaPorFalhaDeUpload('data:image/png;base64,cmV0aWRhLWFsdGVyYWRv');
+    fetch.mockImplementation(async (url, request) => {
+      if (url === '/api/auth/session') return session();
+      if (url === '/api/library-sync') return json({ ok: true, assetId: JSON.parse(request.body).assetId });
+      if (request?.method === 'PUT') return json({ error: 'Mudou', code: 'project_conflict', cloudVersion: 5 }, 409);
+      return json({ ok: true, project: { id: 'janine', version: 5, entry: { id: 'janine', name: 'Outra', doc: { slides: [] } } } });
+    });
+    await flushProjectOutbox(ALICE, { reviewConflicts: true });
+    expect(await getPendingProjectOp(ALICE, 'janine')).toMatchObject({ kind: 'review_put_conflict', reviewVersion: 5 });
+  });
+});

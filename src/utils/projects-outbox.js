@@ -364,6 +364,15 @@ function markDeleteForReview(ownerId, sentOp, remote) {
   });
 }
 
+/** A escolha nova não herda o código e a contagem da falha anterior. */
+function withoutFailureDiagnostics(op) {
+  const {
+    reviewCode: _code, reviewStatus: _status, reviewMessage: _message, serverFailures: _failures,
+    ...rest
+  } = op;
+  return rest;
+}
+
 /** Um tombstone não autoriza recriar o projeto como cópia automaticamente. */
 function markPutForReview(ownerId, sentOp, cloudVersion) {
   assertActiveOwner(ownerId);
@@ -373,12 +382,16 @@ function markPutForReview(ownerId, sentOp, cloudVersion) {
       try {
         assertActiveOwner(ownerId);
         const current = read.result;
-        if (!current || (current.kind !== 'put' && current.kind !== 'review_put_deleted' && current.kind !== 'review_put_billing')) {
+        // DB-16 (auditoria 29/11): uma edição retida por falha passageira
+        // (`review_put_failed`) também vira escolha quando o projeto foi
+        // excluído em outro lugar; antes a marca era recusada e a operação
+        // ficava reenviando para sempre.
+        if (!current || !['put', 'review_put_deleted', 'review_put_billing', 'review_put_failed'].includes(current.kind)) {
           setResult(false);
           return;
         }
         store.put({
-          ...current, kind: 'review_put_deleted',
+          ...withoutFailureDiagnostics(current), kind: 'review_put_deleted',
           reviewVersion: Number.isSafeInteger(cloudVersion) ? cloudVersion : null,
           projectName: String(current.entry?.name || current.projectName || '').slice(0, 160),
           updatedAt: Date.now(),
@@ -402,12 +415,12 @@ function markPutForConflict(ownerId, sentOp, cloudVersion) {
       try {
         assertActiveOwner(ownerId);
         const current = read.result;
-        if (!current || (current.kind !== 'put' && current.kind !== 'review_put_conflict')) {
+        if (!current || !['put', 'review_put_conflict', 'review_put_failed'].includes(current.kind)) {
           setResult(false);
           return;
         }
         store.put({
-          ...current, kind: 'review_put_conflict',
+          ...withoutFailureDiagnostics(current), kind: 'review_put_conflict',
           reviewVersion: Number.isSafeInteger(cloudVersion) ? cloudVersion : null,
           projectName: String(current.entry?.name || current.projectName || '').slice(0, 160),
           updatedAt: Date.now(),
@@ -608,8 +621,28 @@ async function saveConflictCopy(entry, baseVersion, op, { signal, expectedOwnerI
   return putProject(entry, { baseVersion, signal, expectedOwnerId, opId: op.opId });
 }
 
-async function recoverPutAsCopy(op, { signal, expectedOwnerId }) {
+/**
+ * DB-14 (auditoria 29/11): a cópia de conflito tem id fixo por projeto. Se a
+ * pessoa já excluiu uma cópia anterior, esse id virou lápide e o servidor
+ * responde 409 `project_deleted` para sempre. A cópia nova vai para um id
+ * derivado da operação, estável entre tentativas da mesma edição.
+ */
+function alternateConflictCopyEntry(op) {
   const entry = conflictCopyEntry(op);
+  const suffix = String(op.opId || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 12) || String(Date.now());
+  return { ...entry, id: `${entry.id.slice(0, 106)}-${suffix}` };
+}
+
+async function recoverPutAsCopy(op, options) {
+  try {
+    return await recoverPutAsCopyAt(op, conflictCopyEntry(op), options);
+  } catch (error) {
+    if (!isProjectDeletedConflict(error)) throw error;
+    return recoverPutAsCopyAt(op, alternateConflictCopyEntry(op), options);
+  }
+}
+
+async function recoverPutAsCopyAt(op, entry, { signal, expectedOwnerId }) {
   let copy;
   try {
     copy = await saveConflictCopy(entry, 0, op, { signal, expectedOwnerId });
@@ -729,7 +762,18 @@ async function sendOperation(ownerId, op, { signal, expectedOwnerId, reviewConfl
       return { id: op.projectId, needsReviewConflict: true, cloudVersion: remote.version };
     }
     if (isPut) {
-      const recoveredCopy = await recoverPutAsCopy(op, { signal, expectedOwnerId });
+      let recoveredCopy;
+      try {
+        recoveredCopy = await recoverPutAsCopy(op, { signal, expectedOwnerId });
+      } catch (copyError) {
+        // Um 409 que a recuperação não sabe tratar não pode escapar da fila:
+        // isso parava todos os projetos e fechava a biblioteca no boot
+        // (DB-14). A edição fica retida como escolha da pessoa.
+        if (copyError?.status === 409 && Number.isSafeInteger(remote?.version)) {
+          return { id: op.projectId, needsReviewConflict: true, cloudVersion: remote.version };
+        }
+        throw copyError;
+      }
       assertActiveOwner(ownerId);
       return { id: op.projectId, recoveredCopy };
     }
