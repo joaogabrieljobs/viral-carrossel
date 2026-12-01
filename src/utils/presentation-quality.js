@@ -260,6 +260,36 @@ export const PRESENTATION_TEXT_FLOOR_RATIO = 0.0125;
 /** Measurements run on the actual offscreen export tree after fonts/assets.
  * Photo semantics cannot be inferred here; contrast is checked only where a
  * native evidence panel declares an opaque surface. */
+/** Linhas de texto desenhadas na zona; sem Range (ou quadro com fundo e células), a caixa da zona. */
+function textInkBoxes(node, zoneBox) {
+  // Tabela, métricas, passos e ícones contam pela caixa (fundo, fios, células);
+  // citação e número grande são só tipografia e contam pelas letras.
+  if (node?.getAttribute?.('data-vc-quality-zone') === 'evidence'
+    && !['quote', 'bignumber'].includes(node.getAttribute?.('data-vc-presentation-block'))) return [zoneBox];
+  const doc = node?.ownerDocument;
+  if (typeof doc?.createRange !== 'function') return [zoneBox];
+  try {
+    // Só nós de texto: um Range sobre o elemento inteiro devolveria também as
+    // caixas dos wrappers, do tamanho da zona.
+    const rects = [];
+    const walk = current => {
+      for (const child of Array.from(current?.childNodes || [])) {
+        if (child.nodeType === 3) {
+          if (!child.textContent?.trim()) continue;
+          const range = doc.createRange();
+          range.selectNodeContents(child);
+          rects.push(...Array.from(range.getClientRects?.() || []).filter(rect => rect.width > 0.5 && rect.height > 0.5));
+          range.detach?.();
+        } else if (child.nodeType === 1) walk(child);
+      }
+    };
+    walk(node);
+    return rects.length ? rects : [zoneBox];
+  } catch {
+    return [zoneBox];
+  }
+}
+
 export function auditRenderedPresentationLayout(roots, { getStyle = globalThis.getComputedStyle } = {}) {
   const issues = [];
   for (const [index, root] of (Array.isArray(roots) ? roots : []).entries()) {
@@ -308,8 +338,12 @@ export function auditRenderedPresentationLayout(roots, { getStyle = globalThis.g
       const sy = bounds.height / (logo.clientHeight || bounds.height);
       const box = { left: bounds.left + ink[0] * sx, top: bounds.top + ink[1] * sy,
         right: bounds.left + (ink[0] + ink[2]) * sx, bottom: bounds.top + (ink[1] + ink[3]) * sy };
-      if (measured.some(({ box: textBox }) => Math.min(box.right, textBox.right) - Math.max(box.left, textBox.left) > 2
-        && Math.min(box.bottom, textBox.bottom) - Math.max(box.top, textBox.top) > 2)) add('logo-overlap', 'A logo cobre uma área de texto ou dados. Mova a logo ou reorganize a composição.');
+      // ZEUS 5 (01/12): a caixa da zona de texto é a área reservada, bem maior
+      // que as linhas escritas; a logo ao lado de um apoio curto era marcada
+      // sem tocar nenhuma letra. Título e apoio contam pelas linhas desenhadas;
+      // o quadro de dados conta pela caixa inteira (fundo e células).
+      if (measured.some(({ node, box: zoneBox }) => textInkBoxes(node, zoneBox).some(textBox => Math.min(box.right, textBox.right) - Math.max(box.left, textBox.left) > 2
+        && Math.min(box.bottom, textBox.bottom) - Math.max(box.top, textBox.top) > 2))) add('logo-overlap', 'A logo cobre uma área de texto ou dados. Mova a logo ou reorganize a composição.');
     }
     for (const panel of Array.from(surface.querySelectorAll?.('[data-vc-evidence-surface]') || [])) {
       if (typeof getStyle !== 'function') continue;

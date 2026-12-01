@@ -25,6 +25,7 @@ import {
 } from './src/utils/editorial-review.js';
 import { buildFactualGroundingPrompt, auditDraftFactuality, materialGapNotice } from './src/utils/factual-grounding.js';
 import { normalizePresentationBlocks, repairPresentationLayouts, auditRenderedPresentationLayout } from './src/utils/presentation-quality.js';
+import { logoCornerRetryPatches } from './src/utils/free-logo-corner.js';
 import { repairRenderedPresentation, overflowFallbackPatches, movedToNotesNotice, waitForRenderedSlides } from './src/utils/presentation-render-review.js';
 import { presentationPhotoAspectRatio } from './src/utils/presentation-composition.js';
 import { buildPerformanceGuidance, savePublicationResult, removePublicationResult } from './src/utils/publication-results.js';
@@ -7213,6 +7214,24 @@ ${jsonShapeLine}`;
             checkActive();
             rendered = auditRenderedPresentationLayout(fallbackRoots);
             if (!rendered.issues.some(issue => issue.code === 'render-overflow')) renderRepairStatus = 'moved_to_notes';
+          }
+          // ZEUS 5 (01/12): a logo é da marca e não pode cobrir texto. Com as
+          // letras medidas no navegador, cada slide ainda marcado testa o
+          // próximo canto; os quatro falhando, a logo volta ao canto inicial.
+          const logoTried = new Map();
+          for (let step = 0; step < 4 && rendered.issues.some(issue => issue.code === 'logo-overlap'); step += 1) {
+            const logoPatches = logoCornerRetryPatches(slidesLiveRef.current, rendered.issues, logoTried);
+            if (!logoPatches.length) break;
+            history.set(d => ({ ...d, slides: d.slides.map(current => {
+              const candidate = logoPatches.find(item => item.slideId === current.id);
+              if (!candidate || (current.logoPosition || undefined) !== (candidate.before.logoPosition || undefined)) return current;
+              return { ...current, ...candidate.patch };
+            }) }));
+            const logoRoots = await renderedRoots() || roots;
+            checkActive();
+            await runAIJob(() => waitForExportReadiness({ slides: newSlides, roots: logoRoots }), job.signal);
+            checkActive();
+            rendered = auditRenderedPresentationLayout(logoRoots);
           }
           history.set(d => ({ ...d, presentationQuality: {
             ...d.presentationQuality,

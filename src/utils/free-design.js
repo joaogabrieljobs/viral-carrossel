@@ -35,6 +35,7 @@ import { reservedAreaColour, resolveSlideVisualDirection } from './visual-direct
 import { nearestPaletteHex, preferredReferenceBaseHex } from './reference-palette.js';
 import { comparisonVariant } from './presentation-quality.js';
 import { comparisonPairsHeight } from './comparison-pairs-layout.js';
+import { freeLogoCorner } from './free-logo-corner.js';
 
 export { FREE_PRESENTATION_PRESET_ID };
 export { freeNeutralChrome };
@@ -1700,8 +1701,13 @@ export function freePresentationCompositionOverrides(base, {
       title: reading?.titleZone || zones.title, anchor: layout.anchors?.title, surface: surfaceTitle,
       inks: [palette.accent, palette.accent2, titleInk], measure: { slide, titleSize, display, titleLeading: familySpec(family).type.titleLeading || 1.05 }, devices,
     })].filter(Boolean);
+  const returnedZones = reading ? { ...zones, title: reading.titleZone, subtitle: reading.zone, ...(reading.evidence ? { evidence: reading.evidence } : {}) } : (composed.canvas?.zones || zones);
+  // A logo é invariante da marca: fica no canto que não toca texto (ZEUS 5).
+  const logoPosition = freeLogoCorner({ zones: returnedZones, devices: chrome,
+    photoZone: photo !== 'none' ? photoZone : null, logoSize: composed.logoSize });
   return {
     ...composed,
+    logoPosition,
     presentationPresetId: FREE_PRESENTATION_PRESET_ID,
     presentationPatternId: FREE_PRESENTATION_PRESET_ID,
     presentationFreeDesign: design,
