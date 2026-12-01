@@ -16,6 +16,7 @@ import { normalizePresentationPath } from './presentation.js';
 import { resolvePresentationVisualPresetDefinition } from '../styles/presentation-presets.jsx';
 import { repairMissingPresentationEvidence } from './presentation-composition.js';
 import { expandDocFromLocalCopy } from './local-library-compact.js';
+import { normalizePlanReviewRecord } from './plan-review-state.js';
 
 /**
  * Logos ≤140px na escala 1080 ficavam ilegíveis / “fora” do preview (padrão
@@ -296,6 +297,8 @@ const DEFAULT_DOC = {
   autoAdjustOnGenerate: true,
   /** Código de partilha com a equipe (sync servidor). */
   shareCode: '',
+  /** Roteiro à espera de revisão (plan-review-state.js); null quando não há. */
+  presentationPlanReview: null,
   /** Identidade canônica do projeto remoto; não atravessa cópias/importações. */
   shareProjectId: '',
   shareRevision: 0,
@@ -403,6 +406,7 @@ function ensureDocShape(d) {
   if (out.creativePreset === 'estudio_editorial') out.creativePreset = 'tendencia_cultura';
   if (!CREATIVE_PRESETS.some(p => p.id === out.creativePreset)) out.creativePreset = 'livre';
   out.presentationPath = normalizePresentationPath(out.presentationPath);
+  out.presentationPlanReview = normalizePlanReviewRecord(out.presentationPlanReview);
   out.productKind = out.fmt === 'apresentacao' || out.creativePreset === 'apresentacao'
     ? 'apresentacao'
     : 'carrossel';
