@@ -209,7 +209,13 @@ export default function CreateProjectFlow({
     if (!explicitCardCount || isPresentation) return;
     setCount(current => String(current) === String(explicitCardCount) ? current : String(explicitCardCount));
   }, [explicitCardCount, isPresentation]);
-  const go = next => { if (busy || pending) return; setError(''); setNotice(''); setReturnStep(null); setStep(next); setFurthest(v => Math.max(v, next)); };
+  const go = next => {
+    if (busy || pending) return;
+    // Sair do passo 7 com o roteiro esperando fecha o editor: a volta passa por
+    // "Revisar o roteiro", que confere se alguma escolha mudou.
+    if (planAwaiting && next !== 6) setPlanEditorClosed(true);
+    setError(''); setNotice(''); setReturnStep(null); setStep(next); setFurthest(v => Math.max(v, next));
+  };
   const chooseProduct = next => {
     if (next === productKind) return;
     setProductKind(next); setFormatId(next === 'apresentacao' ? 'apresentacao' : 'carrossel'); setVisualTouched(false);
@@ -321,6 +327,34 @@ export default function CreateProjectFlow({
       }
     });
   };
+  // O que o projeto recebe ao criar: identidade, material e escolhas da geração.
+  const creationDraft = () => {
+    const quickModes = { erro_comum:'editorial', tendencia:'editorial', decodificacao:'deep', comportamento:'storytelling' };
+    const resolvedTopic = topic.trim() || CREATION_FALLBACK_TOPIC;
+    // O rascunho nasce com a mesma identidade que será usada no resultado.
+    const creationBrand = visualSelection.automatic && !visualSelection.preserveBrandIdentity
+      ? applyVisualPreset(brand, visualSelection.presetId, presets) : brand;
+    return {
+        name:name.trim(), productKind, formatId, brandId, brand:JSON.parse(JSON.stringify(creationBrand)), styleKit:JSON.parse(JSON.stringify(styleKit)), material:creationMaterialForSubmission(material, productKind),
+        generation:{ topic:resolvedTopic, count:Number(count), niche:brand.niche || '', tone:generationToneOrDefault(brand.defaultTone), audience:brand.defaultAudience || '', imgMode:'dalle', imgParams:{ ...params }, mode:isPresentation ? 'editorial' : isSpecial ? (quickModes[quickTemplateIdFromPreset(narrative)] || 'editorial') : narrative, creativePreset:isPresentation ? 'apresentacao' : isSpecial ? narrative : 'livre', contentObjective:isPresentation ? 'auto' : objective, presentationPath:isPresentation ? path : undefined, slideTextDensity:density, cardVisualStyle:isPresentation ? 'full' : cardStyle, planFirst, visualPreset:visualSelection.presetId, preserveBrandIdentity:visualSelection.preserveBrandIdentity || identityVisualEdited, brandVisualOverrides:{ ...brandVisualOverrides }, fetchImagesNow:hasOpenAI && wantImages },
+    };
+  };
+  // Escolhas com que o roteiro em revisão foi feito (ou atualizado). "Revisar o
+  // roteiro" sem nenhuma escolha nova reabre o editor na hora, sem passar pela criação.
+  const reviewedDraftRef = useRef(null);
+  const resumeDraftPending = useRef(!!resume);
+  useEffect(() => {
+    if (!resumeDraftPending.current) return;
+    resumeDraftPending.current = false;
+    try { reviewedDraftRef.current = JSON.stringify(creationDraft()); } catch { /* material acima do limite: a criação avisa */ }
+  });
+  const reviewPlan = () => {
+    if (busyRef.current || pendingRef.current) return;
+    let current = null;
+    try { current = JSON.stringify(creationDraft()); } catch { /* material acima do limite: a criação avisa */ }
+    if (current && current === reviewedDraftRef.current) { setError(''); setNotice(''); setPlanEditorClosed(false); return; }
+    void create();
+  };
   const create = async () => {
     if (busyRef.current || pendingRef.current) return;
     if (hasMaterialOverage) {
@@ -332,19 +366,16 @@ export default function CreateProjectFlow({
     if (!hasTextAI) { setError('Configure o acesso à IA para gerar este projeto. Suas escolhas continuam aqui.'); return; }
     if (!name.trim() || !sourceReady || !countValid || (brandId === '__new__' && !brand.name?.trim())) { setError('Revise o nome, o conteúdo e a quantidade antes de gerar.'); return; }
     busyRef.current = true; setBusy(true); setGenerationStartedAt(Date.now()); setError(''); setNotice(''); lastGenerationStageRef.current = '';
-    const quickModes = { erro_comum:'editorial', tendencia:'editorial', decodificacao:'deep', comportamento:'storytelling' };
-    const resolvedTopic = topic.trim() || CREATION_FALLBACK_TOPIC;
-    // O rascunho nasce com a mesma identidade que será usada no resultado.
-    const creationBrand = visualSelection.automatic && !visualSelection.preserveBrandIdentity
-      ? applyVisualPreset(brand, visualSelection.presetId, presets) : brand;
     try {
-      const result = await onCreate({
-        name:name.trim(), productKind, formatId, brandId, brand:JSON.parse(JSON.stringify(creationBrand)), styleKit:JSON.parse(JSON.stringify(styleKit)), material:creationMaterialForSubmission(material, productKind),
-        generation:{ topic:resolvedTopic, count:Number(count), niche:brand.niche || '', tone:generationToneOrDefault(brand.defaultTone), audience:brand.defaultAudience || '', imgMode:'dalle', imgParams:{ ...params }, mode:isPresentation ? 'editorial' : isSpecial ? (quickModes[quickTemplateIdFromPreset(narrative)] || 'editorial') : narrative, creativePreset:isPresentation ? 'apresentacao' : isSpecial ? narrative : 'livre', contentObjective:isPresentation ? 'auto' : objective, presentationPath:isPresentation ? path : undefined, slideTextDensity:density, cardVisualStyle:isPresentation ? 'full' : cardStyle, planFirst, visualPreset:visualSelection.presetId, preserveBrandIdentity:visualSelection.preserveBrandIdentity || identityVisualEdited, brandVisualOverrides:{ ...brandVisualOverrides }, fetchImagesNow:hasOpenAI && wantImages },
-      });
+      const draft = creationDraft();
+      const result = await onCreate(draft);
       if (result?.cancelled && alive.current) setNotice('Geração interrompida. Suas escolhas foram mantidas. Você pode tentar novamente ou abrir o rascunho disponível.');
       // Roteiro pronto (novo ou mantido): volta ao editor, mesmo depois de "Voltar às escolhas".
-      if (result?.planReady && alive.current) setPlanEditorClosed(false);
+      if (result?.planReady && alive.current) {
+        setPlanEditorClosed(false);
+        // As escolhas enviadas passam a ser as do roteiro, salvo quando a pessoa preferiu manter o anterior.
+        if (!result.choicesIgnored) reviewedDraftRef.current = JSON.stringify(draft);
+      }
     } catch (e) { if (alive.current) setError(e.message || 'Não foi possível gerar. Suas escolhas continuam aqui para tentar novamente.'); }
     finally { busyRef.current = false; if (alive.current) setBusy(false); }
   };
@@ -484,6 +515,6 @@ export default function CreateProjectFlow({
       {pending && <p role="status" className="vc-create-note" style={{ marginTop:18 }}>Importando arquivo…</p>}
       {notice && <p role="status" className="vc-create-note" style={{ marginTop:24 }}>{notice}</p>}
     </main>
-    <footer className="vc-create-footer"><button type="button" className="vc-btn vc-btn-ghost" disabled={pending || (busy && !onCancelGeneration)} onClick={busy ? onCancelGeneration : step > 0 ? () => go(step - 1) : onCancel}><ArrowLeft size={15} aria-hidden/>{busy ? 'Cancelar geração' : step > 0 ? 'Voltar' : 'Cancelar'}</button><span className="vc-create-note">{freePlan ? 'Plano grátis · criação manual' : `${step + 1} de ${CREATION_STEPS.length}${showPlanEditor ? ` · ${planReview.draft.slides.length} slides` : step >= 4 && countValid ? ` · ${count} ${quantityUnit}` : ''}`}</span>{freePlan ? <button type="button" className="vc-create-primary" disabled={pending || busy || !onCreateBlank} onClick={createBlank}>Criar e abrir o editor <ArrowRight size={14} aria-hidden/></button> : step < 6 ? <button type="button" className="vc-create-primary" disabled={!canContinue || pending || busy} onClick={() => go(returnStep != null && returnStep > step ? returnStep : step + 1)}>Continuar <ArrowRight size={14} aria-hidden/></button> : showPlanEditor ? null : planAwaiting && !busy ? <button type="button" className="vc-create-primary" disabled={pending} onClick={create}><Sparkles size={15} aria-hidden/> Revisar o roteiro</button> : <button type="button" className="vc-create-primary" disabled={busy || pending || !countValid || !sourceReady || !hasTextAI || hasMaterialOverage} title={hasMaterialOverage ? 'Reduza o material na etapa Conteúdo antes de criar.' : undefined} onClick={create}>{busy ? <Loader2 size={15} aria-hidden/> : <Sparkles size={15} aria-hidden/>} {busy ? 'Gerando…' : planFirst ? `Criar roteiro de ${count} slides` : `Criar e gerar ${count} ${quantityUnit}`}</button>}</footer>
+    <footer className="vc-create-footer"><button type="button" className="vc-btn vc-btn-ghost" disabled={pending || (busy && !onCancelGeneration)} onClick={busy ? onCancelGeneration : showPlanEditor ? () => setPlanEditorClosed(true) : step > 0 ? () => go(step - 1) : onCancel}><ArrowLeft size={15} aria-hidden/>{busy ? 'Cancelar geração' : step > 0 ? 'Voltar' : 'Cancelar'}</button><span className="vc-create-note">{freePlan ? 'Plano grátis · criação manual' : `${step + 1} de ${CREATION_STEPS.length}${showPlanEditor ? ` · ${planReview.draft.slides.length} slides` : step >= 4 && countValid ? ` · ${count} ${quantityUnit}` : ''}`}</span>{freePlan ? <button type="button" className="vc-create-primary" disabled={pending || busy || !onCreateBlank} onClick={createBlank}>Criar e abrir o editor <ArrowRight size={14} aria-hidden/></button> : step < 6 ? <button type="button" className="vc-create-primary" disabled={!canContinue || pending || busy} onClick={() => go(returnStep != null && returnStep > step ? returnStep : step + 1)}>Continuar <ArrowRight size={14} aria-hidden/></button> : showPlanEditor ? <button type="button" className="vc-create-primary" disabled={busy || pending} onClick={writePlan}><Sparkles size={15} aria-hidden/> Escrever a apresentação <span style={{ whiteSpace:'nowrap' }}>{`(${planReview.draft.slides.length} slides)`}</span></button> : planAwaiting && !busy ? <button type="button" className="vc-create-primary" disabled={pending} onClick={reviewPlan}><Sparkles size={15} aria-hidden/> Revisar o roteiro</button> : <button type="button" className="vc-create-primary" disabled={busy || pending || !countValid || !sourceReady || !hasTextAI || hasMaterialOverage} title={hasMaterialOverage ? 'Reduza o material na etapa Conteúdo antes de criar.' : undefined} onClick={create}>{busy ? <Loader2 size={15} aria-hidden/> : <Sparkles size={15} aria-hidden/>} {busy ? 'Gerando…' : planFirst ? `Criar roteiro de ${count} slides` : `Criar e gerar ${count} ${quantityUnit}`}</button>}</footer>
   </section>;
 }

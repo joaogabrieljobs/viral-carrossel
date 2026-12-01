@@ -253,7 +253,7 @@ import { createLatestRequestGate, isSameOpenProject, resolveOpenDocTarget, summa
 import { applyImportedTextToSlides } from './src/utils/import-text.js';
 import { creationMaterialOverages, creationStateFromPlanReview } from './src/utils/create-project-flow.js';
 import { applyPlanReview } from './src/utils/plan-review.js';
-import { planReviewRecord, normalizePlanReviewRecord, planReviewInvalidatedBy, withPlanReviewDraft, withPlanReviewStatus } from './src/utils/plan-review-state.js';
+import { planReviewRecord, normalizePlanReviewRecord, planReviewInvalidatedBy, planReviewToResume, withPlanReviewDraft, withPlanReviewStatus } from './src/utils/plan-review-state.js';
 import {
   DEFAULT_CAROUSEL_VISUAL_PRESET_ID,
   applyCarouselVisualPresetToDoc,
@@ -6067,13 +6067,18 @@ export default function App() {
     setCreationPreviewPhase('draft');
     setGenerationPreviewContext({ projectId: generationProjectId, startedAt: Date.now(), isPresentation: isApresentacaoPreset(requestedPresetId) });
     setGenProgress({ phase: 'text', current: 0, total: 1, label: 'Preparando contexto do projeto…' });
-    trackEvent('carousel_generate_start', {
+    // A etapa do roteiro tem eventos próprios (carousel_plan_*): no funil de
+    // geração, um roteiro esperando revisão não é uma geração abandonada.
+    let planStepOpen = planFirst === true && isApresentacaoPreset(requestedPresetId) && !remix && !Array.isArray(approvedPlanReview?.plan?.slides);
+    const generationStartProps = {
       product: isApresentacaoPreset(requestedPresetId) ? 'apresentacao' : 'carrossel',
       preset: requestedPresetId,
       mode: chosenNarrativeMode || mode || 'editorial',
       count: String(count || 0),
       with_images: fetchImagesNow ? 'true' : 'false',
-    });
+    };
+    if (planStepOpen) trackEvent('carousel_plan_start', generationStartProps);
+    else trackEvent('carousel_generate_start', generationStartProps);
     try {
     const effectiveAxes = axes || imgParams;
     const cp = requestedPresetId;
@@ -6499,6 +6504,8 @@ ${jsonShapeLine}`;
     if (planOnlyStep) {
       const planned = await generateReviewedCarousel(generationRequest, callAI);
       checkActive();
+      trackEvent('carousel_plan_success', { product: 'apresentacao', slide_count: String(planned.plan?.slides?.length || 0) });
+      planStepOpen = false;
       const planning = generationRequest.config.planningContext;
       const planReview = planReviewRecord({
         plan: planned.plan,
@@ -6525,7 +6532,9 @@ ${jsonShapeLine}`;
             loadSources: () => resolveImageReferences(reviewCommitKit, null, null, null), signal: job.signal,
           }) : null;
         checkActive();
-        history.set(d => {
+        // Fora do histórico (setSilent), como toda gravação do roteiro em revisão:
+        // Desfazer nunca volta para um estado com roteiro pendente.
+        history.setSilent(d => {
           const boundVisual = reviewVisual ? referenceVisualRecordForKit(reviewVisual, reviewCommitKit, d.styleKit) : null;
           return {
             ...d, presentationPlanReview: planReview,
@@ -6543,6 +6552,7 @@ ${jsonShapeLine}`;
       // Roteiro sem o mínimo de slides da revisão: a geração segue completa com
       // esse mesmo roteiro, sem planejar de novo.
       unreviewedPlan = planned.plan;
+      trackEvent('carousel_generate_start', generationStartProps);
     }
     const { result: generatedResult, reviewStatus, plan: generationPlan, socialPlan: generationSocialPlan, incomplete: generationIncomplete = false, interruptionReason: generationInterruptionReason, writingDiagnostics: generationWritingDiagnostics = [], reviewDiagnostics: generationReviewDiagnostics = [], completedCount: generatedCount, totalCount: requestedCount, violations: editorialViolations = [], issues: editorialIssues = [], materialGaps = [], repetitionNotice = '', repetitionRemaining = [], closingCtaNotice = '' } = await generateReviewedCarousel(unreviewedPlan
       ? { ...generationRequest, config: { ...generationRequest.config, planOnly: false, approvedPlan: unreviewedPlan } }
@@ -6890,6 +6900,9 @@ ${jsonShapeLine}`;
       }) : null;
     checkActive();
     if (creationValidatedDraftRef.current?.job === job) creationValidatedDraftRef.current = null;
+    // Toda geração que troca os slides tira antes o roteiro em revisão, fora do
+    // histórico: o passo que Desfazer recupera é o projeto de antes, sem roteiro pendente.
+    history.setSilent(d => (d.presentationPlanReview ? { ...d, presentationPlanReview: null } : d));
     history.set(d => {
       // A nuvem pode ter canonizado os IDs enquanto a IA respondia. Só
       // transporta a leitura quando o kit atual comprova os mesmos originais.
@@ -6897,9 +6910,8 @@ ${jsonShapeLine}`;
         ? referenceVisualRecordForKit(verifiedReferenceVisual, referenceVisualCommitKit, d.styleKit) : null;
       return ({
       ...d, brand: generationBrand, slides: newSlides, mode: effectiveMode, creativePreset: cp,
-      // Roteiro revisado virou apresentação: a revisão sai do projeto e a
-      // quantidade do projeto passa a ser a do roteiro aprovado.
-      ...(reviewedPlan ? { presentationPlanReview: null, quickCardCount: newSlides.length } : {}),
+      // Roteiro revisado virou apresentação: a quantidade do projeto passa a ser a do roteiro aprovado.
+      ...(reviewedPlan ? { quickCardCount: newSlides.length } : {}),
       ...(isPresentationGeneration ? {} : { visualBible: generationVisualBible }),
       ...(isPresentationGeneration
         ? { fmt: 'apresentacao', productKind: 'apresentacao', presentationPath: presentationPathId }
@@ -7373,6 +7385,8 @@ ${jsonShapeLine}`;
     } catch (err) {
       if (isGenerationCancelled(err) || job.signal.aborted) return { cancelled: true };
       // Sem a mensagem bruta: pode trazer texto do briefing (MOO-37).
+      if (planStepOpen) trackEvent('carousel_plan_error', { code: String(err?.code || '').slice(0, 80), stage: String(err?.stage || '').slice(0, 40) });
+      else
       trackEvent('carousel_generate_error', {
         code: String(err?.code || '').slice(0, 80),
         stage: String(err?.stage || '').slice(0, 40),
@@ -7420,6 +7434,9 @@ ${jsonShapeLine}`;
       || !accountLibraryReadyRef.current || areAccountDataWritesLocked()
       || getAIGenerationCount() > 0 || creationRequestRef.current) return;
     flushSync(() => {
+      // Abrir o rascunho é ficar com os slides: o roteiro em revisão não fica
+      // esperando por baixo deles (com ou sem recuperação de lote parcial).
+      history.setSilent(current => (current.presentationPlanReview ? { ...current, presentationPlanReview: null } : current));
       if (recover) history.set(current => {
         const route = getPresentationPath(snapshot.presentationPath);
         const totalCount = Math.max(snapshot.draft.slides.length, snapshot.totalCount || snapshot.plan.slides.length);
@@ -7472,8 +7489,6 @@ ${jsonShapeLine}`;
           ...current, brand: identity, fmt: 'apresentacao', productKind: 'apresentacao', creativePreset: 'apresentacao',
           slides: applyFinalizeCanvasMarginsToSlides(recovered, 'apresentacao'), caption: snapshot.draft.caption || '',
           quickCardCount: totalCount, presentationPath: snapshot.presentationPath, visualPreset: snapshot.visualPreset,
-          // O rascunho parcial veio do roteiro revisado: a revisão não fica esperando por baixo dele.
-          presentationPlanReview: null,
           ...(recoveredDeckDesign ? { presentationDeckDesign: recoveredDeckDesign } : {}),
           ...(recoveredVisual ? { styleKit: { ...normalizeStyleKit(current.styleKit), referenceVisual: recoveredVisual } } : {}),
           presentationPlan: snapshot.plan, editorialReviewStatus: reviewStatus,
@@ -7570,7 +7585,8 @@ ${jsonShapeLine}`;
       const { planFirst: _planFirst, ...nextChoices } = draft.generation || {};
       if (!isPresentation || planReviewInvalidatedBy(awaitingReview, nextChoices, draft.material, history.getState().material)) {
         const discard = await new Promise(resolve => setPlanDiscardPrompt({ resolve }));
-        if (!discard) return { planReady: true };
+        // O roteiro fica; as escolhas novas não foram aplicadas (o assistente pergunta de novo na próxima vez).
+        if (!discard) return { planReady: true, choicesIgnored: true };
         // A confirmação é assíncrona: outra criação, troca de conta ou de projeto prevalecem.
         if (!creationSession || creationRequestRef.current || getAIGenerationCount() > 0) return { cancelled: true };
         if (creationTargetRef.current !== target || activeProjectRef.current !== target.id
@@ -7632,7 +7648,7 @@ ${jsonShapeLine}`;
         targetId = target.id;
         readySlideId = slides[0]?.id;
         renameDoc(target.id, String(draft.name || '').trim() || activeEntry.name);
-        history.set(current => ({
+        (awaitingReview ? history.setSilent : history.set)(current => ({
           ...current, ...seed,
           ...(awaitingReview ? {
             // Roteiro mantido continua esperando; roteiro descartado sai antes do novo.
@@ -7666,12 +7682,12 @@ ${jsonShapeLine}`;
     });
   };
 
-  // Edição do roteiro em revisão: grava no projeto pelo salvamento automático.
+  // Edição do roteiro em revisão: grava no projeto pelo salvamento automático, fora do histórico de desfazer.
   const changePlanReviewDraft = useCallback((draft) => {
-    history.set(current => (current.presentationPlanReview?.status === 'awaiting'
+    history.setSilent(current => (current.presentationPlanReview?.status === 'awaiting'
       ? { ...current, presentationPlanReview: withPlanReviewDraft(current.presentationPlanReview, draft) }
       : current));
-  }, [history.set]);
+  }, [history.setSilent]);
 
   // A geração termina com `history.set` chamado depois de um `await`: o React
   // agenda essa atualização na fila normal, e `flushSync` só aplica a fila
@@ -7773,7 +7789,7 @@ ${jsonShapeLine}`;
     const owner = creationSession.owner;
     const sessionId = creationSession.id;
     const stillTarget = () => readDataOwner() === owner && activeProjectRef.current === target.id;
-    const setReviewStatus = status => history.set(current => (current.presentationPlanReview
+    const setReviewStatus = status => history.setSilent(current => (current.presentationPlanReview
       ? { ...current, presentationPlanReview: withPlanReviewStatus(current.presentationPlanReview, status) }
       : current));
     // O roteiro volta ao editor da revisão; a prévia de leitura não o repete no resumo.
@@ -7817,24 +7833,32 @@ ${jsonShapeLine}`;
     }
   };
 
-  // Projeto com roteiro esperando revisão: abrir leva de volta ao assistente, no
-  // passo 7, com as edições gravadas. `writing` sem geração em curso é uma
-  // escrita interrompida (aba fechada, recarga) e volta a esperar.
-  const pendingPlanReviewStatus = doc.presentationPlanReview?.status || null;
+  // Projeto ainda sem slides e com roteiro esperando revisão: ABRIR o projeto
+  // leva de volta ao assistente, no passo 7, com as edições gravadas. A
+  // retomada pertence à abertura: cada abertura é avaliada uma vez
+  // (`planReviewOpenRef`), então Desfazer, uma gravação da nuvem ou fechar o
+  // assistente não reabrem nada. Projeto com conteúdo nunca volta ao assistente.
+  // `writing` sem geração em curso é uma escrita interrompida (aba fechada,
+  // recarga) e volta a esperar.
+  const planReviewOpenRef = useRef(null);
+  // Com geração em curso a abertura fica por avaliar; o fim da geração refaz o efeito.
+  const generationIdle = !genProgress;
   useLayoutEffect(() => {
-    if (!pendingPlanReviewStatus || creationSession || shellView !== 'project' || accessFree) return;
-    if (!accountLibraryReady || !activeEntry?.id) return;
+    if (shellView !== 'project' || !accountLibraryReady || !activeEntry?.id) { planReviewOpenRef.current = null; return; }
+    if (creationSession || accessFree || planReviewOpenRef.current === activeEntry.id) return;
     if (generationRef.current || getAIGenerationCount() > 0) return;
+    planReviewOpenRef.current = activeEntry.id;
     // Lê o documento vivo: na troca de projeto, `doc` deste render ainda pode ser o anterior.
-    const record = normalizePlanReviewRecord(history.getState().presentationPlanReview);
+    const opened = history.getState();
+    const record = planReviewToResume(opened, { hasContent: projectHasCarouselContent(opened.slides) });
     if (!record) return;
-    if (record.status === 'writing') {
+    if (opened.presentationPlanReview?.status === 'writing') {
       history.setSilent(current => (current.presentationPlanReview
         ? { ...current, presentationPlanReview: withPlanReviewStatus(current.presentationPlanReview, 'awaiting') }
         : current));
     }
     const resume = creationStateFromPlanReview({
-      name: activeEntry.name, doc: history.getState(), generation: record.context.generation, brandRoster,
+      name: activeEntry.name, doc: opened, generation: record.context.generation, brandRoster,
     });
     creationTargetRef.current = { id: activeEntry.id, brandId: resume.brand.id || brand.id, sourceBrandId: resume.brandId };
     creationValidatedDraftRef.current = null;
@@ -7850,7 +7874,7 @@ ${jsonShapeLine}`;
     setTourOpen(false);
     setCreationSession({ id: uid(), owner: readDataOwner(), productKind: 'apresentacao', name: activeEntry.name || '', resume });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingPlanReviewStatus, creationSession, shellView, accessFree, accountLibraryReady, activeEntry?.id]);
+  }, [shellView, accountLibraryReady, activeEntry?.id, creationSession, accessFree, generationIdle]);
 
   const refineSlide = async (instruction) => {
     const projectId = activeProjectRef.current;

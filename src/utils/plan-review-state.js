@@ -107,6 +107,16 @@ export function withPlanReviewStatus(record, status) {
   return { ...record, status };
 }
 
+// Roteiro a retomar quando a pessoa abre o projeto. Só existe retomada em projeto
+// ainda sem slides com conteúdo: com slides, o projeto abre no editor e o registro
+// que tenha sobrado por baixo não devolve ninguém ao assistente. `writing` gravado
+// sem geração em curso é escrita interrompida (aba fechada) e volta a esperar.
+export function planReviewToResume(doc, { hasContent = false } = {}) {
+  if (hasContent) return null;
+  const record = normalizePlanReviewRecord(doc?.presentationPlanReview);
+  return record ? withPlanReviewStatus(record, 'awaiting') : null;
+}
+
 const same = value => String(value ?? '').trim();
 
 // Só o que muda o roteiro invalida: quantidade, caminho, Livre x fixo e o material.

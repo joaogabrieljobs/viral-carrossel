@@ -63,8 +63,13 @@
 .vc-create-structure li span { margin-top:3px; color:var(--text-secondary); }
 .vc-plan-choice { display:flex; align-items:flex-start; gap:12px; min-width:0; padding:18px; border:1px solid var(--border); border-radius:16px; background:var(--bg-card); color:var(--text-primary); cursor:pointer; }
 .vc-plan-choice:has(input:checked) { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); background:var(--accent-surface); }
-/* Um único anel, só no foco por teclado: o cartão mostra o foco e o rádio de dentro não repete. */
-.vc-plan-choice:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:3px; }
+/* Um único anel, no cartão; o rádio de dentro não repete. Sem :has(), o anel aparece em
+   qualquer foco (:focus-within); com :has(), só no foco por teclado. */
+.vc-plan-choice:focus-within { outline:2px solid var(--accent); outline-offset:3px; }
+@supports selector(:has(*)) {
+  .vc-plan-choice:focus-within { outline:none; }
+  .vc-plan-choice:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:3px; }
+}
 .vc-create-flow .vc-plan-choice input:focus-visible { outline:none; }
 .vc-plan-choice input { flex-shrink:0; width:18px; height:18px; margin:2px 0 0; accent-color:var(--accent); }
 .vc-plan-choice > span { display:grid; gap:6px; min-width:0; }

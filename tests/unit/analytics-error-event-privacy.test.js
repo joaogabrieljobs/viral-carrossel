@@ -10,4 +10,11 @@ describe('MOO-37 — evento de erro só leva código e etapa', () => {
     expect(call).toContain("trackEvent('carousel_generate_error'");
     expect(call.split('});')[0]).not.toMatch(/\bmsg\s*:|err\?\.message/);
   });
+
+  it('a etapa do roteiro tem início, sucesso e erro próprios, e o erro segue a mesma regra', () => {
+    const source = readFileSync(new URL('../../ViralCarrossel.jsx', import.meta.url), 'utf8');
+    for (const name of ['carousel_plan_start', 'carousel_plan_success', 'carousel_plan_error']) expect(source).toContain(`trackEvent('${name}'`);
+    const at = source.indexOf("trackEvent('carousel_plan_error'");
+    expect(source.slice(at, at + 200).split('});')[0]).not.toMatch(/\bmsg\s*:|err\?\.message/);
+  });
 });

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  planReviewRecord, normalizePlanReviewRecord, planReviewInvalidatedBy,
+  planReviewRecord, normalizePlanReviewRecord, planReviewInvalidatedBy, planReviewToResume,
   withPlanReviewDraft, withPlanReviewStatus
 } from '../../src/utils/plan-review-state.js';
 import { planReviewDraft } from '../../src/utils/plan-review.js';
@@ -150,5 +150,24 @@ describe('doc.presentationPlanReview', () => {
   it('zera um registro inválido', () => {
     expect(ensureDocShape({ presentationPlanReview: { status: 'awaiting' } }).presentationPlanReview).toBeNull();
     expect(ensureDocShape({ presentationPlanReview: 'x' }).presentationPlanReview).toBeNull();
+  });
+});
+
+describe('planReviewToResume (abrir o projeto)', () => {
+  const doc = status => ({ presentationPlanReview: { ...planReviewRecord(input()), status } });
+  it('projeto sem conteúdo e com roteiro esperando: devolve o registro', () => {
+    expect(planReviewToResume(doc('awaiting'))).toMatchObject({ status: 'awaiting', draft: { slides: expect.any(Array) } });
+  });
+  it('escrita interrompida (writing) volta a esperar', () => {
+    expect(planReviewToResume(doc('writing')).status).toBe('awaiting');
+  });
+  it('projeto que já tem slides nunca retoma, mesmo com registro por baixo', () => {
+    expect(planReviewToResume(doc('awaiting'), { hasContent: true })).toBeNull();
+    expect(planReviewToResume(doc('writing'), { hasContent: true })).toBeNull();
+  });
+  it('sem registro ou com registro inválido: nada a retomar', () => {
+    expect(planReviewToResume({})).toBeNull();
+    expect(planReviewToResume(null)).toBeNull();
+    expect(planReviewToResume({ presentationPlanReview: { status: 'awaiting' } })).toBeNull();
   });
 });
