@@ -55,6 +55,13 @@ export function removePlanSlide(draft, key) {
   return { ...draft, slides: draft.slides.filter(slide => slide.key !== key) };
 }
 
+// Posição (a partir de zero) do primeiro slide sem pergunta ou sem mensagem; -1 quando
+// todos estão preenchidos. A tela usa para avisar antes de escrever; applyPlanReview recusa o mesmo caso.
+export function planReviewIncompleteSlide(draft) {
+  return (Array.isArray(draft?.slides) ? draft.slides : [])
+    .findIndex(slide => !String(slide?.question ?? '').trim() || !String(slide?.keyMessage ?? '').trim());
+}
+
 export function applyPlanReview(originalPlan, draft) {
   const original = slidesOf(originalPlan);
   const byKey = new Map(original.map(slide => [String(slide.index), slide]));

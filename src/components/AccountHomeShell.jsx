@@ -9,6 +9,7 @@ import CardThumbnail, { projectThumbnailView } from './card/CardThumbnail.jsx';
 import { STATUS_DEFS, fmtDate } from '../utils/library-helpers.js';
 import { DEFAULT_AI_SETTINGS } from '../config/ai-providers.js';
 import { moontNarrative, moontProjectFormat } from '../config/moont-brand.js';
+import { projectAwaitsPlanReview } from '../utils/plan-review-state.js';
 import '../styles/project-entry.css';
 
 const projectKindOf = (entry) => (
@@ -278,6 +279,8 @@ function AccountHomeShell({
             const thumbnail = projectThumbnailView(entry.doc);
             const product = projectKindCopy(entry);
             const isPresentation = product.kind === 'apresentacao';
+            // Projeto ainda sem slides, com o roteiro esperando a revisão: não é um projeto vazio.
+            const planToReview = projectAwaitsPlanReview(entry.doc);
             return (
               <div
                 key={entry.id}
@@ -297,7 +300,7 @@ function AccountHomeShell({
                   type="button"
                   onClick={() => openDoc(entry.id)}
                   aria-busy={openingDocId === entry.id}
-                  aria-label={`Abrir ${entry.name}`}
+                  aria-label={`Abrir ${entry.name}${planToReview ? ', roteiro para revisar' : ''}`}
                   style={{
                     width: isPresentation ? 88 : 56,
                     height: isPresentation ? 50 : 70,
@@ -394,6 +397,9 @@ function AccountHomeShell({
                     {product.name} · {product.format} · {product.singular} · {slides.length} {slides.length === 1 ? product.unit : product.plural}
                     {entry.updatedAt ? ` · ${fmtDate(entry.updatedAt)}` : ''}
                   </div>
+                  {planToReview && (
+                    <span data-testid="projeto-roteiro-para-revisar" style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>Roteiro para revisar</span>
+                  )}
                   {openingDocId === entry.id && (
                     <span role="status" style={{ fontSize: 11, color: 'var(--accent-secondary)' }}>Abrindo projeto…</span>
                   )}

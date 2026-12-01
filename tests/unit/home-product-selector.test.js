@@ -57,6 +57,23 @@ describe('seletor de produto na Home e na Biblioteca', () => {
     expect(html).toContain('Criar um projeto');
   });
 
+  it('projeto vazio com roteiro esperando revisão leva o selo na lista e no nome acessível do cartão', () => {
+    const originalPlan = { thesis: 'Tese', slides: Array.from({ length: 5 }, (_, i) => ({ index: i + 1, question: `P${i + 1}`, keyMessage: `M${i + 1}` })) };
+    const review = { status: 'awaiting', version: 1, createdAt: '2026-12-01T00:00:00.000Z', originalPlan, draft: null, context: {} };
+    const html = renderToStaticMarkup(React.createElement(AccountHomeShell, {
+      library: [
+        { id: 'roteiro', name: 'Pitch com roteiro', status: 'draft', doc: { productKind: 'apresentacao', slides: [{ title: '' }], presentationPlanReview: review } },
+        { id: 'pronto', name: 'Pitch pronto', status: 'draft', doc: { productKind: 'apresentacao', slides: [{ title: 'Mercado de cafés' }], presentationPlanReview: review } },
+        { id: 'vazio', name: 'Projeto vazio', status: 'draft', doc: { productKind: 'apresentacao', slides: [{ title: '' }] } },
+      ],
+      initialProjectView: 'library', onStartCreation() {},
+    }));
+    expect(html.match(/>Roteiro para revisar</g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Abrir Pitch com roteiro, roteiro para revisar"');
+    expect(html).toContain('aria-label="Abrir Pitch pronto"');
+    expect(html).toContain('aria-label="Abrir Projeto vazio"');
+  });
+
   it('mostra na biblioteca o formato salvo, inclusive Quadrado e Stories', () => {
     const html = renderToStaticMarkup(React.createElement(AccountHomeShell, {
       library: [

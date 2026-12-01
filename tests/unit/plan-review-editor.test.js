@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import PlanReviewEditor from '../../src/components/PlanReviewEditor.jsx';
 import CreateProjectFlow from '../../src/components/CreateProjectFlow.jsx';
-import { planReviewDraft } from '../../src/utils/plan-review.js';
+import { planReviewDraft, planReviewIncompleteSlide } from '../../src/utils/plan-review.js';
 
 const plan = count => ({
   thesis: 'Tese central do deck',
@@ -90,5 +90,27 @@ describe('PlanReviewEditor', () => {
         expect(html).toContain('Criar novo projeto');
       }
     }
+  });
+
+  it('campo vazio: escrever fica desabilitado e o aviso nomeia o slide, ligado ao campo', () => {
+    const draft = planReviewDraft(plan(6));
+    draft.slides[2].keyMessage = '   ';
+    draft.slides[4].question = '';
+    expect(planReviewIncompleteSlide(draft)).toBe(2);
+    expect(planReviewIncompleteSlide(planReviewDraft(plan(6)))).toBe(-1);
+    const html = render({ draft });
+    const hint = html.match(/<p[^>]*id="([^"]+)"[^>]*>Preencha a pergunta e a mensagem do slide 3 para escrever\.<\/p>/);
+    expect(hint, 'aviso com o número do primeiro slide incompleto').toBeTruthy();
+    expect(count(html, /Preencha a pergunta e a mensagem do slide/g)).toBe(1);
+    const field = fieldFor(html, 'Mensagem do slide 3');
+    expect(field).toContain(`aria-describedby="${hint[1]}"`);
+    expect(field).toMatch(/aria-invalid="true"/);
+    expect(fieldFor(html, 'Pergunta do slide 3')).not.toContain('aria-describedby');
+    const write = html.match(/<button[^>]*>(?:(?!<\/button>).)*Escrever a apresentação \(6 slides\)<\/button>/)[0];
+    expect(write).toMatch(/disabled=""/);
+    // Com tudo preenchido não há aviso e o botão volta.
+    const ok = render();
+    expect(ok).not.toContain('Preencha a pergunta e a mensagem');
+    expect(ok.match(/<button[^>]*>(?:(?!<\/button>).)*Escrever a apresentação \(6 slides\)<\/button>/)[0]).not.toMatch(/disabled=""/);
   });
 });

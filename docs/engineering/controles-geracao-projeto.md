@@ -62,21 +62,29 @@ Limites das fontes: 60.000 caracteres por fonte e 250.000 no total (`PLAN_REVIEW
 
 No monólito, `handleGenerate` aceita `planFirst` (vem de `draft.generation.planFirst`, só apresentação, nunca remix) e `approvedPlanReview: { plan, editedText, context }`. Com `planFirst`, devolve `{ cancelled: false, planReady: true }` depois de gravar o registro. Se o roteiro vier com menos de 5 slides, não há registro: a geração segue completa com esse mesmo roteiro (`approvedPlan`), sem planejar de novo.
 
-`applyPlanReview(originalPlan, draft)` não passa o roteiro editado pelo `validatePresentationPlan` (o plano gravado já tem campos do próprio Moont que o validador recusaria). Ela confere o draft contra o original: slides conhecidos e sem repetição, capa e fecho nos extremos, mínimo de 5, pergunta e mensagem não vazias. Cada slide volta com a cena, o design e as evidências do original, `index` renumerado em ordem. Falha com `code: 'plan_review_invalid'`.
+`applyPlanReview(originalPlan, draft)` não passa o roteiro editado pelo `validatePresentationPlan` (o plano gravado já tem campos do próprio Moont que o validador recusaria). Ela confere o draft contra o original: slides conhecidos e sem repetição, capa e fecho nos extremos, mínimo de 5, pergunta e mensagem não vazias. Cada slide volta com a cena, o design e as evidências do original, `index` renumerado em ordem. Falha com `code: 'plan_review_invalid'`. Antes disso a tela já barra o caso mais comum: `planReviewIncompleteSlide(draft)` devolve a posição do primeiro slide sem pergunta ou sem mensagem; enquanto houver um, os dois botões "Escrever a apresentação" (fim da lista e rodapé fixo) ficam `disabled` e o editor mostra "Preencha a pergunta e a mensagem do slide N para escrever." junto do primeiro campo vazio, ligado a ele por `aria-describedby`. O erro lançado continua como última barreira.
 
 ### Ciclo de vida do registro
 
 1. **Criado** (`awaiting`): ao fim do roteiro, `planReviewRecord` grava o registro, junto da paleta e da leitura da referência no kit. Nenhum slide muda.
 2. **Editado**: `changePlanReviewDraft` troca só `draft`, e só em `awaiting`.
-3. **Escrevendo** (`writing`): `writeReviewedPlan` marca o registro, chama `handleGenerate` com `approvedPlanReview` e `count` igual ao do roteiro aprovado.
+3. **Escrevendo** (`writing`): `writeReviewedPlan` marca o registro, chama `handleGenerate` com `approvedPlanReview` e `count` igual ao do roteiro aprovado. Ao gravar os slides, `quickCardCount` recebe a quantidade do roteiro aprovado, mesmo quando a escrita para no meio e há menos slides prontos.
 4. **Removido**: ao gravar os slides gerados (inclusive rascunho parcial), o registro sai (`presentationPlanReview: null`) antes de `history.set` dos slides. Também sai ao abrir o rascunho no editor (`openCreationDraft`) e em toda geração que troca os slides.
-5. **De volta a `awaiting`**: falha ou cancelamento antes de os slides serem gravados (`backToReview`), com as edições. Tentar de novo não refaz o roteiro.
+5. **De volta a `awaiting`**: falha ou cancelamento antes de os slides serem gravados (`backToReview`), com as edições. Tentar de novo não refaz o roteiro. Se o cancelamento veio depois de um lote validado, o assistente mostra "Abrir rascunho no editor" acima do editor do roteiro (não só no resumo); abrir recupera o lote, remove o registro e grava a quantidade aprovada.
 
-Todas as gravações do registro usam `history.setSilent`: ficam fora da pilha de desfazer. O passo que Desfazer recupera é o projeto de antes da escrita, sem roteiro pendente, e nunca reabre o assistente. A confirmação "Fazer outro roteiro?" (`planReviewInvalidatedBy`) compara quantidade, `presentationPath`, Livre contra estilo fixo (`isFreePresentationPreset`) e os campos `content`, `sources` e `context` do material (com `trim`); tom, marca e cores não invalidam. Mantido o roteiro, só `context.generation` recebe as escolhas novas, sem chamada de IA.
+Todas as gravações do registro usam `history.setSilent`: ficam fora da pilha de desfazer. O passo que Desfazer recupera é o projeto de antes da escrita, sem roteiro pendente, e nunca reabre o assistente. A confirmação "Fazer outro roteiro?" (`planReviewInvalidatedBy`) compara o tema (`generation.topic`, com `trim`), quantidade, `presentationPath`, Livre contra estilo fixo (`isFreePresentationPreset`) e os campos `content`, `sources` e `context` do material (com `trim`); tom, marca e cores não invalidam. Texto do diálogo: "Mudar o tema, a quantidade, o material ou o estilo descarta este roteiro. O Moont fará outro." Mantido o roteiro, só `context.generation` recebe as escolhas novas, sem chamada de IA. Quando a escolha nova é carrossel (o projeto deixa de ser apresentação), o diálogo é "Descartar o roteiro?", com "Trocar para carrossel descarta este roteiro." e os botões "Descartar e continuar" / "Manter este roteiro".
+
+### Passo 7 e andamento da etapa do roteiro
+
+Com "Revisar o roteiro antes" marcado e nenhum roteiro esperando, a linha de custo do passo 7 é "Agora o Moont faz só o roteiro. O texto e as imagens vêm depois que você aprovar."; com "Gerar a apresentação completa" a linha "Antes de gerar" fica como era. Na etapa que só faz o roteiro (`planOnlyStep`), o andamento usa um passo ("Etapa 1 de 1 · …", `planningStepTotal`); a geração completa e a escrita mantêm "de 5".
 
 ### Retomada ao abrir o projeto
 
 `planReviewToResume(doc, { hasContent })`: devolve o registro só quando o projeto não tem conteúdo (`projectHasCarouselContent(slides)` falso); com slides devolve `null`, mesmo com registro por baixo. `writing` lido ao abrir, sem geração em curso, é escrita interrompida (aba fechada, recarga) e volta a `awaiting`. A avaliação é por abertura (`planReviewOpenRef` guarda o id do projeto já avaliado): Desfazer, gravação da nuvem ou fechar o assistente não reabrem nada. O assistente abre no passo 7 com as escolhas de `creationStateFromPlanReview` (`src/utils/create-project-flow.js`).
+
+### Selo na biblioteca
+
+`projectAwaitsPlanReview(doc)` aplica a mesma regra da retomada (`planReviewToResume` com `projectHasCarouselContent(doc.slides)`), com o resultado guardado por documento (`WeakMap`). A lista de projetos (`AccountHomeShell.jsx`) e o modal da biblioteca (`LibraryModal.jsx`) mostram "Roteiro para revisar" quando ela é verdadeira, e o nome acessível do cartão vira "Abrir {nome}, roteiro para revisar". O selo lê `entry.doc` da biblioteca em memória; não muda a sincronização nem o formato gravado. O selo depende de o documento do projeto já estar na biblioteca deste aparelho.
 
 ### Eventos de analytics
 
@@ -87,8 +95,9 @@ Todas as gravações do registro usam `history.setSilent`: ficam fora da pilha d
 | Parte | Arquivo |
 | --- | --- |
 | Reordenar, excluir, regras de capa, fecho e mínimo, `applyPlanReview`, fonte `roteiro_revisado`, limites de texto | `tests/unit/plan-review.test.js` |
-| Forma do registro, limites de fonte, `normalizePlanReviewRecord`, `withPlanReviewDraft`/`Status`, `planReviewInvalidatedBy`, `doc.presentationPlanReview` em `ensureDocShape`, `planReviewToResume` | `tests/unit/plan-review-state.test.js` |
+| Forma do registro, limites de fonte, `normalizePlanReviewRecord`, `withPlanReviewDraft`/`Status`, `planReviewInvalidatedBy` (inclusive tema), `doc.presentationPlanReview` em `ensureDocShape`, `planReviewToResume`, `projectAwaitsPlanReview` | `tests/unit/plan-review-state.test.js` |
+| Selo "Roteiro para revisar" na lista de projetos | `tests/unit/home-product-selector.test.js` |
 | `planOnly`, `approvedPlan`, `planReviewText` na geração (uma chamada de roteiro, ordem aprovada, cancelamento após `onPlan`, fato digitado pela pessoa, Livre) | `tests/unit/plan-review-generation.test.js` |
-| Tela do editor: rótulos, controles de capa, fecho e meio, mínimo, rodapé, lacunas, `busy`, assistente com e sem roteiro | `tests/unit/plan-review-editor.test.js` |
+| Tela do editor: rótulos, controles de capa, fecho e meio, mínimo, rodapé, lacunas, `busy`, campo vazio (aviso e botão desligado), assistente com e sem roteiro | `tests/unit/plan-review-editor.test.js` |
 | Eventos `carousel_plan_*` e privacidade do erro | `tests/unit/analytics-error-event-privacy.test.js` |
-| Fluxo completo no navegador (editar, reordenar, excluir, recarregar, escrever sem segundo roteiro; geração completa inalterada; falha antes do primeiro slide; Voltar às escolhas com e sem confirmação; recarga com escrita em curso; Livre com referência; abrir rascunho; Desfazer e Refazer) | `tests/e2e/roteiro-editavel.spec.js` |
+| Fluxo completo no navegador (editar, reordenar, excluir, recarregar, escrever sem segundo roteiro; geração completa inalterada; falha antes do primeiro slide; Voltar às escolhas com e sem confirmação; recarga com escrita em curso; Livre com referência; abrir rascunho; Desfazer e Refazer; cancelar a escrita com rascunho parcial; escrita que para no meio; cancelar na etapa do roteiro com a escolha de fábrica; troca para carrossel) | `tests/e2e/roteiro-editavel.spec.js` |

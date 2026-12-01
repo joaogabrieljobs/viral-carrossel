@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  planReviewRecord, normalizePlanReviewRecord, planReviewInvalidatedBy, planReviewToResume,
+  planReviewRecord, normalizePlanReviewRecord, planReviewInvalidatedBy, planReviewToResume, projectAwaitsPlanReview,
   withPlanReviewDraft, withPlanReviewStatus
 } from '../../src/utils/plan-review-state.js';
 import { planReviewDraft } from '../../src/utils/plan-review.js';
@@ -131,6 +131,13 @@ describe('planReviewInvalidatedBy', () => {
     expect(planReviewInvalidatedBy(semQuantidade, semCount, material, material)).toBe(false);
     expect(planReviewInvalidatedBy(semQuantidade, { ...semCount, count: 12 }, material, material)).toBe(true);
   });
+  it('true para outro tema; espaços nas pontas e tema ausente dos dois lados não invalidam', () => {
+    const withTopic = planReviewRecord(input({ generation: { ...generation(), topic: 'Pitch da Aurora' } }));
+    expect(planReviewInvalidatedBy(withTopic, { ...generation(), topic: 'Pitch da Aurora para sócios' }, material, material)).toBe(true);
+    expect(planReviewInvalidatedBy(withTopic, { ...generation(), topic: '  Pitch da Aurora ' }, material, material)).toBe(false);
+    expect(planReviewInvalidatedBy(withTopic, generation(), material, material)).toBe(true);
+    expect(planReviewInvalidatedBy(rec(), generation(), material, material)).toBe(false);
+  });
   it('false para tom, marca e cores', () => {
     const next = { ...generation(), tone: 'ousado', brand: { cor: 1 }, brandVisualOverrides: { accent: '#f00' } };
     expect(planReviewInvalidatedBy(rec(), next, material, material)).toBe(false);
@@ -169,5 +176,23 @@ describe('planReviewToResume (abrir o projeto)', () => {
     expect(planReviewToResume({})).toBeNull();
     expect(planReviewToResume(null)).toBeNull();
     expect(planReviewToResume({ presentationPlanReview: { status: 'awaiting' } })).toBeNull();
+  });
+});
+
+describe('projectAwaitsPlanReview (selo da biblioteca)', () => {
+  const review = status => ({ ...planReviewRecord(input()), status });
+  it('projeto vazio com roteiro esperando ou em escrita: verdadeiro', () => {
+    expect(projectAwaitsPlanReview({ slides: [{ title: '' }], presentationPlanReview: review('awaiting') })).toBe(true);
+    expect(projectAwaitsPlanReview({ slides: [{ title: '' }], presentationPlanReview: review('writing') })).toBe(true);
+  });
+  it('projeto com slides escritos, sem registro ou sem doc: falso', () => {
+    expect(projectAwaitsPlanReview({ slides: [{ title: 'Mercado de cafés em 2026' }], presentationPlanReview: review('awaiting') })).toBe(false);
+    expect(projectAwaitsPlanReview({ slides: [{ title: '' }], presentationPlanReview: null })).toBe(false);
+    expect(projectAwaitsPlanReview({ slides: [{ title: '' }], presentationPlanReview: { status: 'awaiting' } })).toBe(false);
+    expect(projectAwaitsPlanReview(undefined)).toBe(false);
+  });
+  it('é a mesma regra da retomada ao abrir o projeto', () => {
+    const doc = { slides: [{ title: '' }], presentationPlanReview: review('awaiting') };
+    expect(projectAwaitsPlanReview(doc)).toBe(!!planReviewToResume(doc, { hasContent: false }));
   });
 });

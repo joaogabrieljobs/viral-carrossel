@@ -43,12 +43,14 @@ Vale só para **apresentação**, no assistente de criar projeto (não vale para
 
 **A escolha.** No passo 7 (Revisão) aparece **Como você quer criar?** com duas opções:
 
-- **Revisar o roteiro antes**: o Moont organiza a sequência e para. O botão principal vira **Criar roteiro de N slides**.
-- **Gerar a apresentação completa**: roteiro, texto e imagens de uma vez, como sempre foi. O botão principal é **Criar e gerar N slides**.
+- **Revisar o roteiro antes**: o Moont organiza a sequência e para. O botão principal vira **Criar roteiro de N slides**, e a linha de custo do passo 7 diz **Agora o Moont faz só o roteiro. O texto e as imagens vêm depois que você aprovar.** Enquanto o roteiro é feito, o andamento mostra uma etapa só (**Etapa 1 de 1**).
+- **Gerar a apresentação completa**: roteiro, texto e imagens de uma vez, como sempre foi. O botão principal é **Criar e gerar N slides**, e a linha **Antes de gerar** mostra o tempo estimado e os créditos de imagem, como antes.
 
 Na primeira vez vem marcado **Revisar o roteiro antes**. Depois, o assistente lembra a última escolha neste aparelho. A escolha não vai para a conta: em outro aparelho vale a escolha daquele aparelho.
 
-**O que você vê.** A tela **Roteiro para revisar** mostra a **Ideia central** do deck e, para cada slide, a **Pergunta** e a **Mensagem**. Abaixo, em **O material não traz**, ficam as lacunas que o Moont encontrou no material. Os botões do fim são **Voltar às escolhas** e **Escrever a apresentação (N slides)**.
+**O que você vê.** A tela **Roteiro para revisar** mostra a **Ideia central** do deck e, para cada slide, a **Pergunta** e a **Mensagem**. Abaixo, em **O material não traz**, ficam as lacunas que o Moont encontrou no material. Os botões do fim são **Voltar às escolhas** e **Escrever a apresentação (N slides)**; o mesmo **Escrever a apresentação (N slides)** fica também no rodapé fixo, sem precisar rolar.
+
+**Pergunta e mensagem não podem ficar vazias.** Enquanto houver um campo vazio, os dois botões **Escrever a apresentação** ficam desligados e, junto do primeiro campo vazio, aparece **Preencha a pergunta e a mensagem do slide N para escrever.**
 
 **O que dá para editar.**
 
@@ -72,11 +74,13 @@ Na primeira vez vem marcado **Revisar o roteiro antes**. Depois, o assistente le
 - **Escrever a apresentação**: a redação em lotes, a revisão e as imagens, como na geração completa. A escrita nunca monta o roteiro de novo. Os créditos de imagem e o tempo estimado usam o número de slides do roteiro que você aprovou.
 - Escolher **Gerar a apresentação completa** não muda nada: o mesmo caminho e o mesmo custo de antes.
 
-**O roteiro fica no projeto.** Ele e as suas edições são gravados no projeto e sobrevivem a recarregar a página, fechar a aba e trocar de aparelho (na conta com sincronização, a última gravação vence, como no resto do projeto). Abrir pela biblioteca um projeto que tem roteiro esperando e ainda não tem slides leva direto ao editor do roteiro, no passo 7, com as edições feitas. Projeto que já tem slides abre no editor de sempre.
+**O roteiro fica no projeto.** Ele e as suas edições são gravados no projeto e sobrevivem a recarregar a página, fechar a aba e trocar de aparelho (na conta com sincronização, a última gravação vence, como no resto do projeto). Na biblioteca, o projeto que tem roteiro esperando e ainda não tem slides aparece com o selo **Roteiro para revisar** (não é um projeto vazio: apagá-lo apaga o roteiro). Abrir esse projeto leva direto ao editor do roteiro, no passo 7, com as edições feitas. Projeto que já tem slides abre no editor de sempre e não leva o selo.
 
-**Voltar às escolhas.** Mudar só o **tom de voz** ou a **identidade visual** mantém o roteiro e não gasta chamada de IA: o editor do roteiro reabre. Mudar a **quantidade**, o **material** (conteúdo, fontes ou instruções) ou o **estilo** (Livre para um estilo fixo, ou o contrário) pede confirmação em **Fazer outro roteiro?**. **Fazer outro roteiro** descarta o roteiro atual e o Moont faz outro, com nova chamada de roteiro. **Manter este roteiro** deixa o roteiro como está e não aplica as escolhas novas.
+**Voltar às escolhas.** Mudar só o **tom de voz** ou a **identidade visual** mantém o roteiro e não gasta chamada de IA: o editor do roteiro reabre. Mudar o **tema** (o campo **Sobre o que vamos criar**), a **quantidade**, o **material** (conteúdo, fontes ou instruções) ou o **estilo** (Livre para um estilo fixo, ou o contrário) pede confirmação em **Fazer outro roteiro?**, com o texto **Mudar o tema, a quantidade, o material ou o estilo descarta este roteiro. O Moont fará outro.** **Fazer outro roteiro** descarta o roteiro atual e o Moont faz outro, com nova chamada de roteiro. **Manter este roteiro** deixa o roteiro como está e não aplica as escolhas novas.
 
-**Se a escrita falhar.** Falha ou cancelamento antes de a apresentação ser gravada devolve o roteiro à espera, com as suas edições. Tentar de novo não refaz o roteiro. Se a escrita parar no meio, vale o comportamento de sempre: o rascunho parcial fica no projeto.
+Trocar o projeto para **carrossel** com o roteiro esperando pede outra confirmação, **Descartar o roteiro?**: **Trocar para carrossel descarta este roteiro.** Os botões são **Descartar e continuar** e **Manter este roteiro**.
+
+**Se a escrita falhar.** Falha ou cancelamento antes de a apresentação ser gravada devolve o roteiro à espera, com as suas edições. Tentar de novo não refaz o roteiro. Se a escrita parar no meio, vale o comportamento de sempre: o rascunho parcial fica no projeto, e a quantidade do projeto continua sendo a do roteiro aprovado. Se você cancelar a escrita depois de alguns slides prontos, o roteiro volta a esperar e, acima dele, aparece **Abrir rascunho no editor** para ficar com o que já foi escrito.
 
 **Coisas que valem saber.**
 

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
 import { presentationBatch } from './helpers/presentation-batches.js';
-import { enterEditorFromHome } from './helpers/project-entry.js';
+import { enterEditorFromHome, openProjectLibrary } from './helpers/project-entry.js';
 import { PRESENTATION_PLAN_PROMPT_VERSION } from '../../src/utils/presentation-plan.js';
 import { getPresentationPath } from '../../src/utils/presentation.js';
 import { APOTEOSE_REFERENCE_VISUAL_ANALYSIS, referenceVisualAnalysisReply } from './helpers/reference-visual-analysis.js';
@@ -133,7 +133,8 @@ function cloudRoutes(cloud) {
 }
 
 // Conta, IA e imagens simuladas. `calls` guarda cada pedido de texto, na ordem.
-async function setup(page, { failWriting = () => false, planCount = () => 10, holdWriting = null, holdImages = null, brand = null } = {}) {
+async function setup(page, { failWriting = () => false, planCount = () => 10, holdWriting = null, holdWritingFrom = 0, holdPlanOnce = null, holdImages = null, brand = null } = {}) {
+  let writeCalls = 0, planCalls = 0;
   const cloud = cloudFixture(brand), calls = [], images = [], visuals = [], runtimeErrors = [];
   page.on('pageerror', error => runtimeErrors.push(error.message));
   await page.context().route('**/*', route => {
@@ -151,9 +152,14 @@ async function setup(page, { failWriting = () => false, planCount = () => 10, ho
       const prompt = body.payload.messages.find(message => message.role === 'user').content;
       const kind = system.includes('planejador editorial') ? 'plan' : prompt.includes('POSIÇÕES DESTA CHAMADA: ') ? 'write' : 'review';
       calls.push({ kind, system, prompt, raw: JSON.stringify(body) });
-      if (kind === 'write' && failWriting()) return route.fulfill({ status: 500, json: { error: { message: 'Falha controlada da redação.' } } });
-      // Redação presa: a página é recarregada com a escrita em curso.
-      if (kind === 'write' && holdWriting) { await holdWriting; return route.abort().catch(() => {}); }
+      // `failWriting` e `holdWritingFrom` recebem quantos lotes de redação já foram respondidos.
+      const writeIndex = kind === 'write' ? writeCalls : -1;
+      if (kind === 'write' && failWriting(writeIndex)) return route.fulfill({ status: 500, json: { error: { message: 'Falha controlada da redação.' } } });
+      // Redação presa: a página é recarregada (ou a geração cancelada) com a escrita em curso.
+      if (kind === 'write' && holdWriting && writeIndex >= holdWritingFrom) { await holdWriting; return route.abort().catch(() => {}); }
+      if (kind === 'write') writeCalls += 1;
+      // Primeiro roteiro preso: a geração é cancelada ainda na etapa do roteiro.
+      if (kind === 'plan' && holdPlanOnce && planCalls++ === 0) { await holdPlanOnce; return route.abort().catch(() => {}); }
       const plan = () => (prompt.includes('presentation-plan-v3') ? planV3() : planV2(planCount()));
       return route.fulfill({ json: completion(kind === 'plan' ? plan() : kind === 'write' ? writeBatch(prompt) : { edits: [] }) });
     },
@@ -209,6 +215,14 @@ async function toReviewStep(page, { images = false, brand = null } = {}) {
 }
 
 const messages = wizard => wizard.getByLabel(/^Mensagem do slide \d+$/);
+// Biblioteca: o projeto com roteiro pendente leva o selo, também no nome acessível do cartão.
+async function enterPlanReviewFromHome(page) {
+  const list = await openProjectLibrary(page);
+  await expect(list.getByTestId('projeto-roteiro-para-revisar')).toHaveText('Roteiro para revisar');
+  await sizedShots(page, 'biblioteca-selo');
+  await list.getByRole('button', { name: `Abrir ${NAME}, roteiro para revisar`, exact: true }).click();
+  await expect(page.locator('[data-vc-tour="account-home"]')).toHaveCount(0);
+}
 const footer = wizard => wizard.locator('footer.vc-create-footer');
 const footerBack = wizard => footer(wizard).getByRole('button', { name: 'Voltar', exact: true });
 // A ação principal do editor existe duas vezes, com o mesmo rótulo: no rodapé fixo e no fim da lista.
@@ -225,6 +239,19 @@ const sawGeneratingScreen = page => page.evaluate(() => window.__sawGenerating);
 const draftKeys = doc => doc?.presentationPlanReview?.draft?.slides?.map(slide => slide.key);
 // Capturas da conferência visual (QA_SHOTS=1): passo 7 e editor, desktop e celular.
 const SHOTS = process.env.QA_SHOTS ? path.resolve('.superpowers/sdd/2026-12-01-roteiro-editavel/shots') : null;
+// Uma captura por tamanho, sem rolar (telas fora do assistente ou um estado pontual).
+async function sizedShots(page, name, prepare) {
+  if (!SHOTS) return;
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const original = page.viewportSize();
+  for (const [label, size] of [['1440x900', { width: 1440, height: 900 }], ['390x844', { width: 390, height: 844 }]]) {
+    await page.setViewportSize(size);
+    if (prepare) await prepare();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(SHOTS, `${name}-${label}.png`), animations: 'disabled' });
+  }
+  await page.setViewportSize(original);
+}
 async function shots(page, wizard, name, { focus } = {}) {
   if (!SHOTS) return;
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -259,6 +286,13 @@ test(`roteiro revisado: editar, reordenar, excluir, recarregar e escrever sem re
   // 1. A escolha de fábrica é revisar o roteiro; o botão principal diz o que vai acontecer.
   await expect(wizard.getByRole('radio', { name: /^Revisar o roteiro antes/ })).toBeChecked();
   await expect(wizard.getByRole('radio', { name: /^Gerar a apresentação completa/ })).not.toBeChecked();
+  // Com "Revisar o roteiro antes", o clique só faz o roteiro: a linha de custo diz isso.
+  const cost = wizard.locator('.vc-create-generation-cost');
+  await expect(cost).toHaveText('Agora o Moont faz só o roteiro. O texto e as imagens vêm depois que você aprovar.');
+  await wizard.getByRole('radio', { name: /^Gerar a apresentação completa/ }).check();
+  await expect(cost).toContainText('Antes de gerar: tempo estimado de');
+  await expect(cost).toContainText('até 10 créditos de imagem');
+  await wizard.getByRole('radio', { name: /^Revisar o roteiro antes/ }).check();
   await shots(page, wizard, 'passo7-escolha', { focus: async () => {
     await wizard.getByRole('radio', { name: /^Revisar o roteiro antes/ }).focus();
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowUp');
@@ -310,6 +344,14 @@ test(`roteiro revisado: editar, reordenar, excluir, recarregar e escrever sem re
     await wizard.getByLabel('Pergunta do slide 2', { exact: true }).focus();
     await page.keyboard.press('Shift+Tab');
   } });
+  if (SHOTS) {
+    // Campo vazio: aviso junto do campo e os dois "Escrever" desligados.
+    const question = wizard.getByLabel('Pergunta do slide 3', { exact: true });
+    const text = await question.inputValue();
+    await question.fill('');
+    await sizedShots(page, 'editor-roteiro-campo-vazio', () => question.scrollIntoViewIfNeeded());
+    await question.fill(text);
+  }
   // Botão desabilitado (capa não se move) não mostra a mãozinha.
   const disabledIcon = wizard.getByRole('button', { name: 'Subir slide 2', exact: true });
   await expect(disabledIcon).toBeDisabled();
@@ -319,7 +361,7 @@ test(`roteiro revisado: editar, reordenar, excluir, recarregar e escrever sem re
   // registro está no documento gravado (neste navegador e na conta simulada).
   await expect.poll(() => draftKeys([...cloud.rows.values()].find(row => row.entry.name === NAME)?.entry.doc), { timeout: 30_000 }).toEqual(ORDER);
   await page.reload();
-  await enterEditorFromHome(page, NAME);
+  await enterPlanReviewFromHome(page);
   wizard = page.getByRole('region', { name: 'Criar novo projeto', exact: true });
   await expect(wizard.getByRole('heading', { name: 'Roteiro para revisar' })).toBeVisible();
   await expect(messages(wizard)).toHaveCount(9);
@@ -383,6 +425,11 @@ test(`roteiro revisado: editar, reordenar, excluir, recarregar e escrever sem re
   expect(images.length).toBeLessThanOrEqual(9);
   for (const image of images) expect(image.usageContext?.cardNumber).toBeLessThanOrEqual(9);
   await expect(page.locator('main [data-vc-card-surface]')).toHaveCount(9);
+  // Com a apresentação escrita, o selo sai da biblioteca.
+  await page.reload();
+  const list = await openProjectLibrary(page);
+  await expect(list.getByRole('button', { name: `Abrir ${NAME}`, exact: true }).first()).toBeVisible();
+  await expect(list.getByTestId('projeto-roteiro-para-revisar')).toHaveCount(0);
   expect(runtimeErrors).toEqual([]);
 });
 
@@ -391,6 +438,7 @@ test('gerar a apresentação completa segue o caminho de hoje: um roteiro, lotes
   const { calls, runtimeErrors, kinds, events } = await setup(page);
   const wizard = await toReviewStep(page);
   await wizard.getByRole('radio', { name: /^Gerar a apresentação completa/ }).check();
+  await expect(wizard.locator('.vc-create-generation-cost')).toContainText('Antes de gerar: tempo estimado de 2–5 min · nenhum crédito de imagem.');
   await wizard.getByRole('button', { name: 'Criar e gerar 10 slides', exact: true }).click();
   await expect(wizard).toHaveCount(0, { timeout: 70_000 });
   await expect.poll(async () => (await entry(page))?.doc?.slides?.length).toBe(10);
@@ -423,6 +471,18 @@ test('redação que falha antes do primeiro slide devolve o roteiro com as ediç
   await expect(wizard.getByRole('heading', { name: 'Roteiro para revisar' })).toBeVisible({ timeout: 30_000 });
   await wizard.getByLabel('Mensagem do slide 3', { exact: true }).fill(EDITED);
   await wizard.getByRole('button', { name: 'Excluir slide 5', exact: true }).click();
+  // Campo vazio: os dois "Escrever" esperam e o aviso, junto do campo, diz qual slide falta.
+  const fourth = wizard.getByLabel('Mensagem do slide 4', { exact: true });
+  const fourthText = await fourth.inputValue();
+  await fourth.fill('');
+  const hint = wizard.getByText('Preencha a pergunta e a mensagem do slide 4 para escrever.', { exact: true });
+  await expect(hint).toBeVisible();
+  expect(await fourth.getAttribute('aria-describedby')).toBe(await hint.getAttribute('id'));
+  await expect(writeInList(wizard, 9)).toBeDisabled();
+  await expect(writeInFooter(wizard, 9)).toBeDisabled();
+  await fourth.fill(fourthText);
+  await expect(hint).toHaveCount(0);
+  await expect(writeInFooter(wizard, 9)).toBeEnabled();
   await writeInList(wizard, 9).click();
 
   // A redação devolve 500 até desistir do primeiro slide: erro visível e o editor de volta.
@@ -452,7 +512,7 @@ test('redação que falha antes do primeiro slide devolve o roteiro com as ediç
   expect(done.slides[2].subtitle).toBe(EDITED);
 });
 
-test('voltar às escolhas: mudar a quantidade pede confirmação; tom e identidade mantêm o roteiro', async ({ page }) => {
+test('voltar às escolhas: mudar o tema ou a quantidade pede confirmação; tom e identidade mantêm o roteiro', async ({ page }) => {
   test.setTimeout(120_000);
   let planCount = 10;
   const { kinds } = await setup(page, { planCount: () => planCount });
@@ -462,6 +522,27 @@ test('voltar às escolhas: mudar a quantidade pede confirmação; tom e identida
   await expect(wizard.getByRole('heading', { name: 'Roteiro para revisar' })).toBeVisible({ timeout: 30_000 });
   await wizard.getByLabel('Mensagem do slide 3', { exact: true }).fill(EDITED);
 
+  // Tema novo: o roteiro foi feito para outro pedido, e a pessoa decide.
+  const dialogCopy = 'Mudar o tema, a quantidade, o material ou o estilo descarta este roteiro. O Moont fará outro.';
+  await wizard.getByRole('button', { name: 'Voltar às escolhas', exact: true }).click();
+  await wizard.getByRole('button', { name: 'Alterar tema', exact: true }).click();
+  await wizard.getByLabel(/^Sobre o que vamos criar/).fill(`${fixture.editorialTopic} para patrocinadores`);
+  await forwardToReview(wizard);
+  await wizard.getByRole('button', { name: 'Revisar o roteiro', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Fazer outro roteiro?' })).toContainText(dialogCopy);
+  await page.getByRole('dialog', { name: 'Fazer outro roteiro?' }).getByRole('button', { name: 'Manter este roteiro', exact: true }).click();
+  await expect(messages(wizard)).toHaveCount(10);
+  expect(kinds(), 'manter o roteiro depois de trocar o tema não chama a IA').toEqual(['plan']);
+  expect((await entry(page)).doc.presentationPlanReview.context.generation.topic, 'o tema do roteiro mantido não muda').toBe(fixture.editorialTopic);
+  // Tema de volta ao original: nada mudou, o editor reabre sem pergunta.
+  await wizard.getByRole('button', { name: 'Voltar às escolhas', exact: true }).click();
+  await wizard.getByRole('button', { name: 'Alterar tema', exact: true }).click();
+  await wizard.getByLabel(/^Sobre o que vamos criar/).fill(fixture.editorialTopic);
+  await forwardToReview(wizard);
+  await wizard.getByRole('button', { name: 'Revisar o roteiro', exact: true }).click();
+  await expect(messages(wizard)).toHaveCount(10);
+  await expect(page.getByRole('dialog', { name: 'Fazer outro roteiro?' })).toHaveCount(0);
+
   // Quantidade nova: o roteiro não serve mais, e a pessoa decide.
   await wizard.getByRole('button', { name: 'Voltar às escolhas', exact: true }).click();
   await wizard.getByRole('button', { name: 'Alterar quantidade', exact: true }).click();
@@ -469,7 +550,7 @@ test('voltar às escolhas: mudar a quantidade pede confirmação; tom e identida
   await next(); await next();
   await wizard.getByRole('button', { name: 'Revisar o roteiro', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Fazer outro roteiro?' });
-  await expect(dialog).toContainText('Mudar a quantidade, o material ou o estilo descarta este roteiro. O Moont fará outro.');
+  await expect(dialog).toContainText('Mudar o tema, a quantidade, o material ou o estilo descarta este roteiro. O Moont fará outro.');
   await dialog.getByRole('button', { name: 'Manter este roteiro', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(messages(wizard)).toHaveCount(10);
@@ -520,7 +601,7 @@ test('recarregar com a escrita em curso devolve o projeto ao editor do roteiro',
   await expect.poll(() => kinds().includes('write')).toBe(true);
   await page.reload();
   release();
-  await enterEditorFromHome(page, NAME);
+  await enterPlanReviewFromHome(page);
   wizard = page.getByRole('region', { name: 'Criar novo projeto', exact: true });
   await expect(wizard.getByRole('heading', { name: 'Roteiro para revisar' })).toBeVisible();
   await expect(messages(wizard)).toHaveCount(10);
@@ -554,7 +635,7 @@ test(`Livre com referência: a leitura da referência acontece uma vez, no rotei
   await expect.poll(async () => draftKeys((await entry(page))?.doc)).toEqual(['1', '2', '3', '4', '6', '7', '8', '9', '10']);
   // Recarrega: a conta pode ter trocado os IDs das referências nesse meio tempo.
   await page.reload();
-  await enterEditorFromHome(page, NAME);
+  await enterPlanReviewFromHome(page);
   wizard = page.getByRole('region', { name: 'Criar novo projeto', exact: true });
   await expect(messages(wizard)).toHaveCount(9);
   await writeInList(wizard, 9).click();
@@ -607,7 +688,7 @@ test('escolha trocada pelo Voltar do rodapé ou pela barra de etapas não é ign
   await forwardToReview(wizard);
   await expect(editor, 'a volta passa pelo resumo, não reabre o editor por baixo').toHaveCount(0);
   await wizard.getByRole('button', { name: 'Revisar o roteiro', exact: true }).click();
-  await expect(dialog).toContainText('Mudar a quantidade, o material ou o estilo descarta este roteiro. O Moont fará outro.');
+  await expect(dialog).toContainText('Mudar o tema, a quantidade, o material ou o estilo descarta este roteiro. O Moont fará outro.');
   await dialog.getByRole('button', { name: 'Manter este roteiro', exact: true }).click();
   await expect(messages(wizard)).toHaveCount(10);
 
@@ -697,4 +778,108 @@ test('desfazer depois de escrever volta ao projeto vazio, nunca ao assistente, e
   for (let step = 0; step < steps; step += 1) await redo.click();
   await expect(cards).toHaveCount(10);
   await expect(wizard).toHaveCount(0);
+});
+
+// Onda final de correções.
+test('cancelar a escrita depois do primeiro lote: o rascunho parcial fica ao alcance e o projeto guarda a quantidade aprovada', async ({ page }) => {
+  test.setTimeout(150_000);
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  const { kinds } = await setup(page, { holdWriting: hold, holdWritingFrom: 1 });
+  const wizard = await toReviewStep(page);
+  const cards = page.locator('main [data-vc-card-surface]');
+  await wizard.getByRole('button', { name: 'Criar roteiro de 10 slides', exact: true }).click();
+  await expect(wizard.getByRole('heading', { name: 'Roteiro para revisar' })).toBeVisible({ timeout: 30_000 });
+  await wizard.getByRole('button', { name: 'Excluir slide 5', exact: true }).click();
+  await writeInFooter(wizard, 9).click();
+  // O primeiro lote (3 slides) chegou; o segundo está em curso quando a pessoa cancela.
+  await expect.poll(() => kinds().filter(kind => kind === 'write').length, { timeout: 60_000 }).toBe(2);
+  await footer(wizard).getByRole('button', { name: 'Cancelar geração', exact: true }).click();
+  // O roteiro volta a esperar e o que já foi escrito fica ao alcance, sem passar por "Voltar às escolhas".
+  await expect(wizard.getByRole('heading', { name: 'Roteiro para revisar' })).toBeVisible({ timeout: 30_000 });
+  const openDraft = wizard.getByRole('button', { name: 'Abrir rascunho no editor', exact: true });
+  await expect(openDraft).toBeVisible();
+  await expect(openDraft).toBeInViewport();
+  await expect.poll(async () => (await entry(page))?.doc?.presentationPlanReview?.status).toBe('awaiting');
+  await openDraft.click();
+  await expect(wizard).toHaveCount(0);
+  await expect(cards).toHaveCount(3);
+  await expect.poll(async () => {
+    const doc = (await entry(page))?.doc;
+    return { slides: doc?.slides?.length, review: doc?.presentationPlanReview ?? null, count: doc?.quickCardCount,
+      incomplete: doc?.presentationQuality?.incomplete, total: doc?.presentationQuality?.totalCount };
+  }).toEqual({ slides: 3, review: null, count: 9, incomplete: true, total: 9 });
+  release();
+});
+
+test('escrita que para no meio grava os slides prontos e a quantidade do roteiro aprovado', async ({ page }) => {
+  test.setTimeout(150_000);
+  // O primeiro lote responde; daí em diante a redação falha até a geração parar com 3 de 9.
+  await setup(page, { failWriting: index => index >= 1 });
+  const wizard = await toReviewStep(page);
+  await wizard.getByRole('button', { name: 'Criar roteiro de 10 slides', exact: true }).click();
+  await expect(wizard.getByRole('heading', { name: 'Roteiro para revisar' })).toBeVisible({ timeout: 30_000 });
+  await wizard.getByRole('button', { name: 'Excluir slide 5', exact: true }).click();
+  await writeInFooter(wizard, 9).click();
+  await expect(wizard).toHaveCount(0, { timeout: 90_000 });
+  await expect(page.locator('main [data-vc-card-surface]')).toHaveCount(3);
+  await expect.poll(async () => {
+    const doc = (await entry(page))?.doc;
+    return { slides: doc?.slides?.length, review: doc?.presentationPlanReview ?? null, count: doc?.quickCardCount,
+      incomplete: doc?.presentationQuality?.incomplete, total: doc?.presentationQuality?.totalCount };
+  }).toEqual({ slides: 3, review: null, count: 9, incomplete: true, total: 9 });
+});
+
+test('escolha de fábrica: cancelar na etapa do roteiro volta ao passo 7 sem gravar roteiro; depois, geração completa', async ({ page }) => {
+  test.setTimeout(150_000);
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  const { kinds, events } = await setup(page, { holdPlanOnce: hold });
+  const wizard = await toReviewStep(page);
+  await expect(wizard.getByRole('radio', { name: /^Revisar o roteiro antes/ })).toBeChecked();
+  await wizard.getByRole('button', { name: 'Criar roteiro de 10 slides', exact: true }).click();
+  await expect.poll(() => kinds()).toEqual(['plan']);
+  // A etapa que só faz o roteiro tem um passo.
+  await expect(wizard.getByText('Etapa 1 de 1 · Organizando o roteiro e as evidências', { exact: true })).toBeVisible();
+  await footer(wizard).getByRole('button', { name: 'Cancelar geração', exact: true }).click();
+  // De volta ao passo 7, com as escolhas e sem roteiro gravado.
+  await expect(wizard.getByRole('heading', { name: 'Tudo pronto para criar.' })).toBeVisible({ timeout: 30_000 });
+  await expect(wizard.getByRole('heading', { name: 'Roteiro para revisar' })).toHaveCount(0);
+  await expect(wizard.getByRole('radio', { name: /^Revisar o roteiro antes/ })).toBeChecked();
+  const review = wizard.locator('dl.vc-create-review');
+  await expect(review).toContainText(NAME);
+  await expect(review).toContainText(fixture.editorialTopic);
+  await expect(review).toContainText('10 slides');
+  await expect(wizard.getByRole('button', { name: 'Criar roteiro de 10 slides', exact: true })).toBeEnabled();
+  const cancelled = (await entry(page))?.doc;
+  expect(cancelled?.presentationPlanReview ?? null, 'cancelar o roteiro não deixa registro').toBeNull();
+  release();
+  // A pessoa prefere gerar tudo de uma vez.
+  await wizard.getByRole('radio', { name: /^Gerar a apresentação completa/ }).check();
+  await wizard.getByRole('button', { name: 'Criar e gerar 10 slides', exact: true }).click();
+  await expect(wizard).toHaveCount(0, { timeout: 70_000 });
+  await expect.poll(async () => (await entry(page))?.doc?.slides?.length).toBe(10);
+  expect(kinds()).toEqual(['plan', 'plan', 'write', 'write', 'write', 'write', 'review']);
+  expect((await entry(page)).doc.presentationPlanReview ?? null).toBeNull();
+  expect(await events()).toEqual(['carousel_plan_start', 'carousel_generate_start', 'carousel_generate_success']);
+});
+
+test('trocar para carrossel com o roteiro esperando avisa que o roteiro será descartado', async ({ page }) => {
+  test.setTimeout(120_000);
+  const { kinds } = await setup(page);
+  const wizard = await toReviewStep(page);
+  await wizard.getByRole('button', { name: 'Criar roteiro de 10 slides', exact: true }).click();
+  await expect(wizard.getByRole('heading', { name: 'Roteiro para revisar' })).toBeVisible({ timeout: 30_000 });
+  await wizard.getByRole('navigation', { name: 'Etapas da criação' }).getByRole('button', { name: '1. Projeto', exact: true }).click();
+  await wizard.getByRole('radio', { name: /^Carrossel para redes/ }).click();
+  await forwardToReview(wizard);
+  await wizard.getByRole('button', { name: /^Criar e gerar \d+ cards$/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Descartar o roteiro?' });
+  await expect(dialog).toContainText('Trocar para carrossel descarta este roteiro.');
+  await expect(dialog).not.toContainText('O Moont fará outro');
+  await expect(dialog.getByRole('button', { name: 'Descartar e continuar', exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Manter este roteiro', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(kinds(), 'manter o roteiro não chama a IA').toEqual(['plan']);
+  expect((await entry(page)).doc.presentationPlanReview?.status).toBe('awaiting');
 });

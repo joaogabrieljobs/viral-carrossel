@@ -6088,6 +6088,8 @@ export default function App() {
     // pedido e a leitura da referência de quando o roteiro foi feito.
     const reviewContext = reviewedPlan ? (reviewedPlan.context || {}) : null;
     const planOnlyStep = isPresentationGeneration && !remix && planFirst === true && !reviewedPlan;
+    // A etapa que só faz o roteiro tem um passo; a geração completa mantém os rótulos de sempre.
+    const planningStepTotal = planOnlyStep ? 1 : 5;
     const presentationPathId = requestedPresentationPath;
     const objective = normalizeContentObjective(objectiveArg ?? contentObjective);
     const effectiveMode = isApresentacaoPreset(cp)
@@ -6287,7 +6289,7 @@ ${modeSequenceBlock}
 JSON exato a retornar (sem mais nada):
 ${jsonShapeLine}`;
 
-    setGenProgress({ phase: 'text', current: 1, total: isPresentationGeneration ? 5 : 3, label: isPresentationGeneration ? 'Etapa 1 de 5 · Organizando o roteiro e as evidências' : 'Etapa 1 de 3 · Escrevendo o texto' });
+    setGenProgress({ phase: 'text', current: 1, total: isPresentationGeneration ? planningStepTotal : 3, label: isPresentationGeneration ? `Etapa 1 de ${planningStepTotal} · Organizando o roteiro e as evidências` : 'Etapa 1 de 3 · Escrevendo o texto' });
     // Orçamento de saída cresce com o número de cards (T/C 1/1 traz subtitle + bodyAfterImage por slide) — auditoria M2.
     const genMaxTokens = Math.min(8192, 3072 + Math.max(1, Number(count) || 1) * 512);
     // Teste 6, item 1: a IA do roteiro não vê a referência do kit; as cores
@@ -6352,14 +6354,14 @@ ${jsonShapeLine}`;
       if (visualRecord) referenceVisual = { analysis: visualRecord.analysis, record: visualRecord, cached: true };
     } else if (readsReferenceVisuals({ presentation: isPresentationGeneration, presentationFree: !!effectiveVisualPresetDef?.isFree,
       socialFree: isSocialFreeGeneration, remix: !!remix, referenceCount: styleKit?.refImages?.length || 0 })) {
-      const stepTotal = isPresentationGeneration ? 5 : 3;
+      const stepTotal = isPresentationGeneration ? planningStepTotal : 3;
       setGenProgress({ phase: 'text', current: 1, total: stepTotal, label: `Etapa 1 de ${stepTotal} · Lendo a linguagem das referências visuais` });
       referenceVisual = await analyzeReferenceVisuals({ kit: styleKit,
         brief: [topic, material?.context, materialFactualSource, styleKit.contextMd, planningBrief].filter(Boolean).join('\n\n'),
         application: referenceVisualApplication({ presentation: isPresentationGeneration, formato: generationFormat }),
         referenceColors, loadSources: resolvePlanningReferences, signal: job.signal });
       checkActive();
-      setGenProgress({ phase: 'text', current: 1, total: stepTotal, label: isPresentationGeneration ? 'Etapa 1 de 5 · Organizando o roteiro e as evidências' : 'Etapa 1 de 3 · Escrevendo o texto' });
+      setGenProgress({ phase: 'text', current: 1, total: stepTotal, label: isPresentationGeneration ? `Etapa 1 de ${planningStepTotal} · Organizando o roteiro e as evidências` : 'Etapa 1 de 3 · Escrevendo o texto' });
     }
     const generationRequest = {
       prompt,
@@ -6430,7 +6432,7 @@ ${jsonShapeLine}`;
           setGenProgress((previous) => ({
             phase:'text',
             current:Number(previous?.current) || 1,
-            total:Number(previous?.total) || (isPresentationGeneration ? 5 : 3),
+            total:Number(previous?.total) || (isPresentationGeneration ? planningStepTotal : 3),
             label:`Nova tentativa ${attempt} de ${total} · ${reason || 'resposta temporariamente indisponível'}`,
           }));
         },
@@ -6493,7 +6495,7 @@ ${jsonShapeLine}`;
           repairing: [2, 'Corrigindo os textos que precisam de ajuste'],
         };
         const [current, label] = stages[stage] || stages.writing;
-        const total = plannedPresentation ? 5 : 3;
+        const total = plannedPresentation ? planningStepTotal : 3;
         setGenProgress({ phase: 'text', current, total, label: `Etapa ${current} de ${total} · ${label}` });
       },
       onReview: () => { checkActive(); if (!isPresentationGeneration || remix) setGenProgress({ phase: 'text', current: 2, total: 3, label: 'Etapa 2 de 3 · Conferindo fatos, clareza e tamanho do texto' }); },
@@ -6910,8 +6912,9 @@ ${jsonShapeLine}`;
         ? referenceVisualRecordForKit(verifiedReferenceVisual, referenceVisualCommitKit, d.styleKit) : null;
       return ({
       ...d, brand: generationBrand, slides: newSlides, mode: effectiveMode, creativePreset: cp,
-      // Roteiro revisado virou apresentação: a quantidade do projeto passa a ser a do roteiro aprovado.
-      ...(reviewedPlan ? { quickCardCount: newSlides.length } : {}),
+      // Roteiro revisado virou apresentação: a quantidade do projeto passa a ser a do roteiro
+      // aprovado, mesmo quando a escrita para no meio e há menos slides prontos.
+      ...(reviewedPlan ? { quickCardCount: reviewedPlan.plan.slides.length } : {}),
       ...(isPresentationGeneration ? {} : { visualBible: generationVisualBible }),
       ...(isPresentationGeneration
         ? { fmt: 'apresentacao', productKind: 'apresentacao', presentationPath: presentationPathId }
@@ -7584,7 +7587,7 @@ ${jsonShapeLine}`;
     if (awaitingReview) {
       const { planFirst: _planFirst, ...nextChoices } = draft.generation || {};
       if (!isPresentation || planReviewInvalidatedBy(awaitingReview, nextChoices, draft.material, history.getState().material)) {
-        const discard = await new Promise(resolve => setPlanDiscardPrompt({ resolve }));
+        const discard = await new Promise(resolve => setPlanDiscardPrompt({ resolve, toCarousel: !isPresentation }));
         // O roteiro fica; as escolhas novas não foram aplicadas (o assistente pergunta de novo na próxima vez).
         if (!discard) return { planReady: true, choicesIgnored: true };
         // A confirmação é assíncrona: outra criação, troca de conta ou de projeto prevalecem.
@@ -10515,9 +10518,11 @@ Retorne APENAS JSON: ${refineAllWantsBody
       />}
       <ConfirmDialog
         open={!!planDiscardPrompt}
-        title="Fazer outro roteiro?"
-        body="Mudar a quantidade, o material ou o estilo descarta este roteiro. O Moont fará outro."
-        confirmLabel="Fazer outro roteiro"
+        title={planDiscardPrompt?.toCarousel ? 'Descartar o roteiro?' : 'Fazer outro roteiro?'}
+        body={planDiscardPrompt?.toCarousel
+          ? 'Trocar para carrossel descarta este roteiro.'
+          : 'Mudar o tema, a quantidade, o material ou o estilo descarta este roteiro. O Moont fará outro.'}
+        confirmLabel={planDiscardPrompt?.toCarousel ? 'Descartar e continuar' : 'Fazer outro roteiro'}
         cancelLabel="Manter este roteiro"
         onCancel={() => {
           planDiscardPrompt?.resolve(false);

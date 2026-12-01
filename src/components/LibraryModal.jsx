@@ -20,6 +20,7 @@ import {
 import { useScrollLock } from '../hooks/useScrollLock.js';
 import CardThumbnail, { projectThumbnailView } from './card/CardThumbnail.jsx';
 import { STATUS_DEFS, STATUS_BY_ID, fmtDate, isDefault } from '../utils/library-helpers.js';
+import { projectAwaitsPlanReview } from '../utils/plan-review-state.js';
 import {
   UNFILED_FOLDER_ID,
   calendarDays,
@@ -1093,6 +1094,8 @@ export default function LibraryModal({
               const editing = editingId === entry.id;
               const organizeOpen = !compactCards || organizeIds.has(entry.id);
               const folderName = folders.find((f) => f.id === entry.folderId)?.name;
+              // Projeto ainda sem slides, com o roteiro esperando a revisão: não é um projeto vazio.
+              const planToReview = projectAwaitsPlanReview(entry.doc);
               return (
                 <article
                   key={entry.id}
@@ -1113,7 +1116,7 @@ export default function LibraryModal({
                         background:'none', border:'1px solid rgba(255,255,255,0.06)',
                         position:'relative', overflow:'hidden',
                       }}
-                      aria-label={`Abrir ${entry.name}`}
+                      aria-label={`Abrir ${entry.name}${planToReview ? ', roteiro para revisar' : ''}`}
                     >
                       <CardThumbnail
                         slide={thumbnail.slide}
@@ -1160,6 +1163,11 @@ export default function LibraryModal({
                         <span style={{ padding: '2px 7px', borderRadius: 99, background: status.bg, color: status.color, border: `1px solid ${status.border}`, fontWeight: 700 }}>
                           {status.label}
                         </span>
+                        {planToReview && (
+                          <span style={{ padding: '2px 7px', borderRadius: 99, background: status.bg, color: status.color, border: `1px solid ${status.border}`, fontWeight: 700 }}>
+                            Roteiro para revisar
+                          </span>
+                        )}
                         <span>{product.name} · {product.format} · {product.singular} · {slides.length} {slides.length === 1 ? product.unit : product.plural}</span>
                         {entry.updatedAt ? <span style={{ opacity: 0.7 }}>{fmtDate(entry.updatedAt)}</span> : null}
                         {compactCards && !organizeOpen ? (

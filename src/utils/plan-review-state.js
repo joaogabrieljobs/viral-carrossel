@@ -3,6 +3,7 @@
 // ou em outro aparelho. Lógica pura, sem React e sem I/O.
 import { PLAN_REVIEW_LIMITS, planReviewDraft } from './plan-review.js';
 import { isFreePresentationPreset } from './free-design.js';
+import { projectHasCarouselContent } from './context-status.js';
 
 export const PLAN_REVIEW_STATUSES = ['awaiting', 'writing'];
 export const PLAN_REVIEW_SOURCE_LIMITS = { perSource: 60000, total: 250000 };
@@ -117,9 +118,21 @@ export function planReviewToResume(doc, { hasContent = false } = {}) {
   return record ? withPlanReviewStatus(record, 'awaiting') : null;
 }
 
+// Selo "Roteiro para revisar" da biblioteca: a mesma regra da retomada ao abrir o
+// projeto (roteiro esperando ou em escrita, e nenhum slide com conteúdo). O
+// resultado fica guardado por documento, porque a lista é redesenhada muitas vezes.
+const awaitingByDoc = new WeakMap();
+export function projectAwaitsPlanReview(doc) {
+  if (!isObject(doc) || !doc.presentationPlanReview) return false;
+  if (!awaitingByDoc.has(doc)) {
+    awaitingByDoc.set(doc, !!planReviewToResume(doc, { hasContent: projectHasCarouselContent(doc.slides) }));
+  }
+  return awaitingByDoc.get(doc);
+}
+
 const same = value => String(value ?? '').trim();
 
-// Só o que muda o roteiro invalida: quantidade, caminho, Livre x fixo e o material.
+// Só o que muda o roteiro invalida: tema, quantidade, caminho, Livre x fixo e o material.
 // Tom, marca e cores não mexem na pergunta de cada página.
 export function planReviewInvalidatedBy(record, nextGeneration, nextMaterial, prevMaterial) {
   const prev = record?.context?.generation || {};
@@ -127,6 +140,7 @@ export function planReviewInvalidatedBy(record, nextGeneration, nextMaterial, pr
   // Quantidade ausente dos dois lados é a mesma escolha (NaN nunca é igual a NaN).
   const countOf = value => (Number.isFinite(Number(value)) ? Number(value) : null);
   if (countOf(next.count) !== countOf(prev.count)) return true;
+  if (same(next.topic) !== same(prev.topic)) return true;
   if (same(next.presentationPath) !== same(prev.presentationPath)) return true;
   if (isFreePresentationPreset(next.visualPreset) !== isFreePresentationPreset(prev.visualPreset)) return true;
   return ['content', 'sources', 'context'].some(field => same(nextMaterial?.[field]) !== same(prevMaterial?.[field]));

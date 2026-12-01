@@ -90,6 +90,7 @@
 /* O campo cresce com o texto onde o navegador permite (nada cortado no celular); nos outros, rola por dentro. */
 .vc-create-flow .vc-plan-review textarea.vc-input { field-sizing:content; min-height:98px; }
 .vc-create-flow .vc-plan-review textarea.vc-input[rows="2"] { min-height:74px; }
+.vc-plan-review-hint { margin:6px 0 0; font-size:13px; line-height:1.45; color:var(--danger-text); }
 .vc-plan-review-gaps { padding:14px 16px; border:1px solid var(--border); border-radius:12px; background:var(--bg-card); font-size:13px; line-height:1.5; }
 .vc-plan-review-gaps h3 { margin:0 0 8px; font-size:14px; }
 .vc-plan-review-gaps ul { margin:0; padding-left:18px; color:var(--text-secondary); overflow-wrap:anywhere; }
