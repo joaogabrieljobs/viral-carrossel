@@ -61,6 +61,34 @@
 .vc-create-structure li { padding-left:3px; font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
 .vc-create-structure li strong,.vc-create-structure li span { display:block; }
 .vc-create-structure li span { margin-top:3px; color:var(--text-secondary); }
+.vc-plan-choice { display:flex; align-items:flex-start; gap:12px; min-width:0; padding:18px; border:1px solid var(--border); border-radius:16px; background:var(--bg-card); color:var(--text-primary); cursor:pointer; }
+.vc-plan-choice:has(input:checked) { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); background:var(--accent-surface); }
+.vc-plan-choice:focus-within { outline:2px solid var(--accent); outline-offset:3px; }
+.vc-plan-choice input { flex-shrink:0; width:18px; height:18px; margin:2px 0 0; accent-color:var(--accent); }
+.vc-plan-choice > span { display:grid; gap:6px; min-width:0; }
+.vc-plan-choice strong { font-size:15px; line-height:1.35; }
+.vc-plan-choice > span > span { font-size:13px; line-height:1.5; color:var(--text-secondary); }
+.vc-plan-review { display:grid; gap:20px; min-width:0; }
+.vc-plan-review-head h2 { margin:0 0 6px; font-size:20px; line-height:1.3; }
+.vc-plan-review-head p { margin:0; max-width:720px; }
+.vc-plan-review-list { display:grid; gap:14px; margin:0; padding:0; list-style:none; }
+.vc-plan-review-slide { display:grid; gap:14px; min-width:0; padding:16px 18px; border:1px solid var(--border); border-radius:14px; background:var(--bg-card); }
+.vc-plan-review-slide-head { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:40px; }
+.vc-plan-review-number { font-size:13px; font-weight:600; color:var(--text-secondary); }
+.vc-plan-review-actions { display:flex; gap:6px; }
+.vc-plan-review-icon { display:grid; place-items:center; width:40px; height:40px; border:1px solid var(--border); border-radius:50%; background:var(--bg-base); color:var(--text-primary); cursor:pointer; }
+.vc-plan-review-icon:disabled { opacity:.4; }
+.vc-plan-review-gaps { padding:14px 16px; border:1px solid var(--border); border-radius:12px; background:var(--bg-card); font-size:13px; line-height:1.5; }
+.vc-plan-review-gaps h3 { margin:0 0 8px; font-size:14px; }
+.vc-plan-review-gaps ul { margin:0; padding-left:18px; color:var(--text-secondary); overflow-wrap:anywhere; }
+.vc-plan-review-footer { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:12px; }
+.vc-plan-review-footer button { min-height:46px; }
+@media(max-width:640px) {
+  .vc-plan-review-slide { padding:14px; }
+  .vc-create-flow .vc-plan-review textarea.vc-input[rows="2"] { min-height:84px; }
+  .vc-plan-review-footer { flex-direction:column-reverse; }
+  .vc-plan-review-footer button { width:100%; justify-content:center; }
+}
 .vc-create-preview-count { margin:0 0 8px !important; font-size:13px; color:var(--text-primary); }
 .vc-create-preview-evidence { min-width:0; border-top:1px solid var(--border); padding-top:12px; font-size:13px; line-height:1.5; }
 .vc-create-preview-evidence dl { display:grid; gap:14px; margin:0; }

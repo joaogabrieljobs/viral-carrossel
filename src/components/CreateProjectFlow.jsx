@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, ImagePlus, Loader2, Sparkles, Upload, X }
 import BrandLogo from './BrandLogo.jsx';
 import GenerationPreview, { PresentationStructureSummary } from './GenerationPreview.jsx';
 import VisualStylePicker from './VisualStylePicker.jsx';
+import PlanReviewEditor from './PlanReviewEditor.jsx';
 import { ImgParamsPanel } from './panels/generate-modal-parts.jsx';
 import { CREATIVE_PRESETS, GENERATION_TOPIC_MAX_CHARS, quickTemplateIdFromPreset } from '../utils/generation-prompts.js';
 import { TITLE_FONTS } from '../utils/design-data.js';
@@ -25,6 +26,14 @@ const PATH_LABELS = { auto:'Deixar o Moont organizar', pitch:'Apresentar um neg�
 const PATH_EXAMPLES = { auto:'Transforme meu material em uma apresentação clara.', pitch:'Oportunidade, produto, modelo de negócio e próximo passo.', aula_workshop:'Conceitos, exemplos resolvidos e atividade prática.', proposta_comercial:'Desafio do cliente, escopo, investimento e decisão.', relatorio_executivo:'Indicadores, conclusões e recomendações para a equipe.', estudo_de_caso:'Situação inicial, trabalho realizado e resultados.', keynote_manifesto:'Uma tese, histórias que a sustentam e um chamado à ação.' };
 const PACK_LABELS = { tendencia_cultura:'Interpretar uma tendência cultural', quick_erro_comum:'Mostrar um erro comum', quick_tendencia:'Explicar uma tendência de mercado', quick_decodificacao:'Decodificar um assunto', quick_comportamento:'Interpretar um comportamento' };
 const PACK_DESCS = { tendencia_cultura:'Parte de um comportamento observado, explica a tensão e o que ele revela.', quick_erro_comum:'Mostra um erro recorrente, por que acontece e uma alternativa.', quick_tendencia:'Apresenta um sinal de mudança e suas consequências no mercado.', quick_decodificacao:'Desmonta um tema complexo em partes compreensíveis.', quick_comportamento:'Conecta uma situação reconhecível à sua causa e consequência.' };
+// Preferência do aparelho para apresentações: revisar o roteiro antes ('1', padrão) ou gerar tudo ('0').
+const PLAN_FIRST_KEY = 'vc_plan_first';
+function readPlanFirst() {
+  try { return window.localStorage.getItem(PLAN_FIRST_KEY) !== '0'; } catch { return true; }
+}
+function writePlanFirst(value) {
+  try { window.localStorage.setItem(PLAN_FIRST_KEY, value ? '1' : '0'); } catch { /* armazenamento indisponível: vale só nesta sessão */ }
+}
 const FORMAT_LABELS = { carrossel:'Feed 4:5', quadrado:'Quadrado', stories:'Stories', apresentacao:'Apresentação 16:9' };
 const TITLE = ['O que você quer criar?', 'Quer usar uma identidade para este projeto?', 'Qual é a ideia?', 'Como você quer contar essa ideia?', 'Quantas páginas vamos criar?', 'Que aparência combina com a ideia?', 'Tudo pronto para criar.'];
 const INTRO = ['Escolha a entrega e dê um nome ao projeto.', 'Logo, referências, cores e tom de voz são opcionais. Reutilize o que já criou ou siga com o padrão do Moont.', 'Conte o que precisa comunicar. Você também pode trazer textos, links e instruções.', 'Escolha uma forma de conduzir o conteúdo. Cada opção mostra o que muda no resultado.', 'Defina a quantidade, o formato e quanto texto quer em cada página.', 'Escolha o estilo e decida se quer gerar imagens agora.', 'Confira suas escolhas. Depois da geração, as ferramentas de edição ficam disponíveis.'];
@@ -58,6 +67,7 @@ export default function CreateProjectFlow({
   brandRoster = [], activeBrandId, defaultBrand = {}, initialName = '', initialProductKind = 'carrossel',
   hasOpenAI = false, hasAnthropic = false, onOpenKeys, visualPresets = [], progress, previewSlides = [], previewPhase = 'draft', imageQuota = null, useOwnImageKey = false,
   generationPlan = null, previewCompletedCount, previewTotalCount,
+  planReview = null, onPlanReviewChange = null, onWritePlan = null,
 }) {
   const initial = useRef(neutralCreationIdentity(defaultBrand));
   const identityVisualBase = useRef(captureCreationVisualIdentity(initial.current.brand));
@@ -93,6 +103,9 @@ export default function CreateProjectFlow({
   // Só valem enquanto a pessoa não escolheu outra coisa.
   const [imagesTouched, setImagesTouched] = useState(false);
   const [visualTouched, setVisualTouched] = useState(false);
+  const [planFirstChoice, setPlanFirstChoice] = useState(readPlanFirst);
+  // "Voltar às escolhas" fecha o editor do roteiro só nesta tela; o roteiro continua esperando.
+  const [planEditorClosed, setPlanEditorClosed] = useState(false);
   const [params, setParams] = useState({ fidelity:50, creativity:50, irreverence:50, objectivity:50 });
   const [busy, setBusy] = useState(false);
   const [generationStartedAt, setGenerationStartedAt] = useState(null);
@@ -109,6 +122,10 @@ export default function CreateProjectFlow({
   const errorRef = useRef(null);
   const lastGenerationStageRef = useRef('');
   const isPresentation = productKind === 'apresentacao';
+  const offersPlanFirst = isPresentation && !freePlan;
+  const planFirst = offersPlanFirst && planFirstChoice;
+  const planAwaiting = planReview?.status === 'awaiting';
+  const showPlanEditor = step === 6 && planAwaiting && !generating && !planEditorClosed;
   const explicitCardScript = useMemo(() => {
     if (isPresentation) return null;
     const candidate = parseExplicitCardScript(topic) || parseExplicitCardScript(material.content);
@@ -170,6 +187,9 @@ export default function CreateProjectFlow({
     });
     return () => window.cancelAnimationFrame(frame);
   }, [error, busy]);
+  useEffect(() => {
+    if (planAwaiting) setPlanEditorClosed(false);
+  }, [planAwaiting]);
   useEffect(() => {
     if (!imagesTouched && hasOpenAI && !freePlan) setWantImages(true);
   }, [imagesTouched, hasOpenAI, freePlan]);
@@ -315,8 +335,19 @@ export default function CreateProjectFlow({
     try {
       const result = await onCreate({
         name:name.trim(), productKind, formatId, brandId, brand:JSON.parse(JSON.stringify(creationBrand)), styleKit:JSON.parse(JSON.stringify(styleKit)), material:creationMaterialForSubmission(material, productKind),
-        generation:{ topic:resolvedTopic, count:Number(count), niche:brand.niche || '', tone:generationToneOrDefault(brand.defaultTone), audience:brand.defaultAudience || '', imgMode:'dalle', imgParams:{ ...params }, mode:isPresentation ? 'editorial' : isSpecial ? (quickModes[quickTemplateIdFromPreset(narrative)] || 'editorial') : narrative, creativePreset:isPresentation ? 'apresentacao' : isSpecial ? narrative : 'livre', contentObjective:isPresentation ? 'auto' : objective, presentationPath:isPresentation ? path : undefined, slideTextDensity:density, cardVisualStyle:isPresentation ? 'full' : cardStyle, visualPreset:visualSelection.presetId, preserveBrandIdentity:visualSelection.preserveBrandIdentity || identityVisualEdited, brandVisualOverrides:{ ...brandVisualOverrides }, fetchImagesNow:hasOpenAI && wantImages },
+        generation:{ topic:resolvedTopic, count:Number(count), niche:brand.niche || '', tone:generationToneOrDefault(brand.defaultTone), audience:brand.defaultAudience || '', imgMode:'dalle', imgParams:{ ...params }, mode:isPresentation ? 'editorial' : isSpecial ? (quickModes[quickTemplateIdFromPreset(narrative)] || 'editorial') : narrative, creativePreset:isPresentation ? 'apresentacao' : isSpecial ? narrative : 'livre', contentObjective:isPresentation ? 'auto' : objective, presentationPath:isPresentation ? path : undefined, slideTextDensity:density, cardVisualStyle:isPresentation ? 'full' : cardStyle, planFirst, visualPreset:visualSelection.presetId, preserveBrandIdentity:visualSelection.preserveBrandIdentity || identityVisualEdited, brandVisualOverrides:{ ...brandVisualOverrides }, fetchImagesNow:hasOpenAI && wantImages },
       });
+      if (result?.cancelled && alive.current) setNotice('Geração interrompida. Suas escolhas foram mantidas. Você pode tentar novamente ou abrir o rascunho disponível.');
+    } catch (e) { if (alive.current) setError(e.message || 'Não foi possível gerar. Suas escolhas continuam aqui para tentar novamente.'); }
+    finally { busyRef.current = false; if (alive.current) setBusy(false); }
+  };
+  const choosePlanFirst = value => { setPlanFirstChoice(value); writePlanFirst(value); };
+  // Escrever a partir do roteiro revisado mostra o mesmo acompanhamento da geração.
+  const writePlan = async () => {
+    if (busyRef.current || pendingRef.current || typeof onWritePlan !== 'function') return;
+    busyRef.current = true; setBusy(true); setGenerationStartedAt(Date.now()); setError(''); setNotice(''); lastGenerationStageRef.current = '';
+    try {
+      const result = await onWritePlan();
       if (result?.cancelled && alive.current) setNotice('Geração interrompida. Suas escolhas foram mantidas. Você pode tentar novamente ou abrir o rascunho disponível.');
     } catch (e) { if (alive.current) setError(e.message || 'Não foi possível gerar. Suas escolhas continuam aqui para tentar novamente.'); }
     finally { busyRef.current = false; if (alive.current) setBusy(false); }
@@ -371,8 +402,9 @@ export default function CreateProjectFlow({
         <p>{error}</p>
         {step === 6 && <p>Suas escolhas continuam aqui. Você pode ajustar o material ou tentar novamente.</p>}
       </div>}
-      {(generating || (step === 6 && (previewSlides.length > 0 || generationPlan))) && <GenerationPreview active={generating} startedAt={generationStartedAt} progress={progress} slides={previewSlides} phase={previewPhase} isPresentation={isPresentation} plan={generationPlan} completedCount={previewCompletedCount} totalCount={previewTotalCount}/>}
-      <fieldset disabled={busy} className="vc-create-group vc-create-stack" style={generating ? { display:'none' } : undefined}>
+      {showPlanEditor && <PlanReviewEditor draft={planReview.draft} gaps={planReview.originalPlan?.gaps} busy={busy || pending} onChange={draft => onPlanReviewChange?.(draft)} onWrite={writePlan} onBack={() => setPlanEditorClosed(true)}/>}
+      {!showPlanEditor && (generating || (step === 6 && (previewSlides.length > 0 || generationPlan))) && <GenerationPreview active={generating} startedAt={generationStartedAt} progress={progress} slides={previewSlides} phase={previewPhase} isPresentation={isPresentation} plan={generationPlan} completedCount={previewCompletedCount} totalCount={previewTotalCount}/>}
+      <fieldset disabled={busy} className="vc-create-group vc-create-stack" style={generating || showPlanEditor ? { display:'none' } : undefined}>
       {step === 0 && <><div className="vc-create-grid" role="radiogroup" aria-label="Tipo de projeto"><Option label="Carrossel para redes" desc="Conteúdo em sequência para feed, quadrado ou Stories." selected={!isPresentation} onClick={() => chooseProduct('carrossel')}/><Option label="Apresentação" desc="Slides para uma reunião, proposta, aula, relatório ou pitch." selected={isPresentation} onClick={() => chooseProduct('apresentacao')}/></div><Field label="Nome do projeto" hint="Opcional no editor vazio. Se deixar em branco, o Moont cria um nome provisório."><input className="vc-input" value={name} maxLength={120} onChange={e => setName(e.target.value)} placeholder="Ex.: Campanha de lançamento — outubro" autoComplete="off"/></Field>{freePlan
         ? <div className="vc-create-editor-shortcut" data-vc-free-create><div><strong>No plano grátis você cria à mão.</strong><span>O projeto abre com um {isPresentation ? 'slide' : 'card'} vazio para você escrever, escolher o estilo e enviar suas fotos. Criar com IA faz parte dos planos pagos.</span></div>{onUpgrade && <button type="button" className="vc-btn vc-btn-ghost" disabled={pending || busy} onClick={() => onUpgrade('text')}>Ver planos com IA</button>}</div>
         : <div className="vc-create-editor-shortcut"><div><strong>Quer começar do zero?</strong><span>Abra agora um projeto com um único {isPresentation ? 'slide' : 'card'}, sem texto e sem imagem.</span></div><button type="button" className="vc-btn vc-btn-ghost" disabled={pending || busy || !onCreateBlank} onClick={createBlank}>Ir para o editor <ArrowRight size={14} aria-hidden/></button></div>}</>}
@@ -430,6 +462,10 @@ export default function CreateProjectFlow({
       {step === 6 && <>
         {hasMaterialOverage && <div role="alert" className="vc-create-error">{materialOverageMessage}</div>}
         {explicitCardCount > 0 && <p role="status" className="vc-create-note"><strong>Roteiro reconhecido: {explicitCardCount} cards.</strong> Cada bloco será usado no card correspondente, na ordem informada.</p>}
+        {offersPlanFirst && <fieldset className="vc-create-group"><legend>Como você quer criar?</legend><div className="vc-create-grid">
+          <label className="vc-plan-choice"><input type="radio" name="vc-plan-first" checked={planFirstChoice} onChange={() => choosePlanFirst(true)}/><span><strong>Revisar o roteiro antes</strong><span>O Moont organiza a sequência e para. Você confere, ajusta e manda escrever.</span></span></label>
+          <label className="vc-plan-choice"><input type="radio" name="vc-plan-first" checked={!planFirstChoice} onChange={() => choosePlanFirst(false)}/><span><strong>Gerar a apresentação completa</strong><span>Roteiro, texto e imagens de uma vez. Você edita depois, no projeto.</span></span></label>
+        </div></fieldset>}
         <dl className="vc-create-review">{reviewRow('Projeto', name, 0)}{reviewRow('Identidade', identityLabel, 1)}{reviewRow('Logo e referências', `${identitySummary.logo} · ${identitySummary.references} referências`, 1)}{reviewRow('Tom de voz', identitySummary.tone || 'Sem orientação adicional', 1)}{reviewRow('Tema', topic || 'Usar o material e o briefing fornecidos', 2)}{reviewRow('Material', `${material.content.length.toLocaleString('pt-BR')} caracteres de apoio${material.sources.trim() ? ' · fontes incluídas' : ''}${material.context.trim() ? ' · instruções incluídas' : ''}`, 2)}{reviewRow('Narrativa', selectedNarrative, 3)}{reviewRow('Quantidade', `${count} ${quantityUnit} · ${FORMAT_LABELS[formatId]}`, 4)}{reviewRow('Texto', CREATION_DENSITIES.find(d => d.id === density)?.label, 4)}{reviewRow('Visual', `${visualSummary}${identityVisualEdited ? ' · ajustado neste projeto' : ''}`, 5)}{reviewRow('Imagens', wantImages && hasOpenAI ? 'Gerar texto e imagens' : 'Criar o texto primeiro', 5)}</dl>
         {isPresentation && <PresentationStructureSummary presentationPath={path} count={count}/>}
         {!hasTextAI && <div className="vc-create-details"><p>Configure o acesso à IA para gerar. Suas escolhas ficam mantidas nesta tela.</p>{onOpenKeys && <button type="button" className="vc-btn vc-btn-ghost" onClick={onOpenKeys}>Configurar acesso à IA</button>}</div>}
@@ -441,6 +477,6 @@ export default function CreateProjectFlow({
       {pending && <p role="status" className="vc-create-note" style={{ marginTop:18 }}>Importando arquivo…</p>}
       {notice && <p role="status" className="vc-create-note" style={{ marginTop:24 }}>{notice}</p>}
     </main>
-    <footer className="vc-create-footer"><button type="button" className="vc-btn vc-btn-ghost" disabled={pending || (busy && !onCancelGeneration)} onClick={busy ? onCancelGeneration : step > 0 ? () => go(step - 1) : onCancel}><ArrowLeft size={15} aria-hidden/>{busy ? 'Cancelar geração' : step > 0 ? 'Voltar' : 'Cancelar'}</button><span className="vc-create-note">{freePlan ? 'Plano grátis · criação manual' : `${step + 1} de ${CREATION_STEPS.length}${step >= 4 && countValid ? ` · ${count} ${quantityUnit}` : ''}`}</span>{freePlan ? <button type="button" className="vc-create-primary" disabled={pending || busy || !onCreateBlank} onClick={createBlank}>Criar e abrir o editor <ArrowRight size={14} aria-hidden/></button> : step < 6 ? <button type="button" className="vc-create-primary" disabled={!canContinue || pending || busy} onClick={() => go(returnStep != null && returnStep > step ? returnStep : step + 1)}>Continuar <ArrowRight size={14} aria-hidden/></button> : <button type="button" className="vc-create-primary" disabled={busy || pending || !countValid || !sourceReady || !hasTextAI || hasMaterialOverage} title={hasMaterialOverage ? 'Reduza o material na etapa Conteúdo antes de criar.' : undefined} onClick={create}>{busy ? <Loader2 size={15} aria-hidden/> : <Sparkles size={15} aria-hidden/>} {busy ? 'Gerando…' : `Criar e gerar ${count} ${quantityUnit}`}</button>}</footer>
+    <footer className="vc-create-footer"><button type="button" className="vc-btn vc-btn-ghost" disabled={pending || (busy && !onCancelGeneration)} onClick={busy ? onCancelGeneration : step > 0 ? () => go(step - 1) : onCancel}><ArrowLeft size={15} aria-hidden/>{busy ? 'Cancelar geração' : step > 0 ? 'Voltar' : 'Cancelar'}</button><span className="vc-create-note">{freePlan ? 'Plano grátis · criação manual' : `${step + 1} de ${CREATION_STEPS.length}${step >= 4 && countValid ? ` · ${count} ${quantityUnit}` : ''}`}</span>{freePlan ? <button type="button" className="vc-create-primary" disabled={pending || busy || !onCreateBlank} onClick={createBlank}>Criar e abrir o editor <ArrowRight size={14} aria-hidden/></button> : step < 6 ? <button type="button" className="vc-create-primary" disabled={!canContinue || pending || busy} onClick={() => go(returnStep != null && returnStep > step ? returnStep : step + 1)}>Continuar <ArrowRight size={14} aria-hidden/></button> : showPlanEditor ? null : planAwaiting && !busy ? <button type="button" className="vc-create-primary" disabled={pending} onClick={() => setPlanEditorClosed(false)}><Sparkles size={15} aria-hidden/> Revisar o roteiro</button> : <button type="button" className="vc-create-primary" disabled={busy || pending || !countValid || !sourceReady || !hasTextAI || hasMaterialOverage} title={hasMaterialOverage ? 'Reduza o material na etapa Conteúdo antes de criar.' : undefined} onClick={create}>{busy ? <Loader2 size={15} aria-hidden/> : <Sparkles size={15} aria-hidden/>} {busy ? 'Gerando…' : planFirst ? `Criar roteiro de ${count} slides` : `Criar e gerar ${count} ${quantityUnit}`}</button>}</footer>
   </section>;
 }
