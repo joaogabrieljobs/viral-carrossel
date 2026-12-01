@@ -12,6 +12,51 @@ const stringValue = (value, max, optional = false) => {
 /** Linhas da personalidade em pares no modo livre (o alvo do ChatGPT tem 7). */
 export const COMPARISON_PAIRS_MAX_ROWS = 7;
 
+/**
+ * Quadro pela quantidade de itens (01/12): a única tabela de quantos itens
+ * (ou linhas, na tabela comum) cada quadro comporta. O normalizador, o
+ * diagnóstico, os pedidos de redação e de revisão e o roteiro do Livre leem
+ * daqui. O teto dos pares fica em COMPARISON_PAIRS_MAX_ROWS.
+ */
+export const PRESENTATION_BLOCK_CAPACITY = Object.freeze({
+  metrics: Object.freeze({ min: 1, max: 4 }),
+  steps: Object.freeze({ min: 2, max: 5 }),
+  icons: Object.freeze({ min: 2, max: 4 }),
+  comparison: Object.freeze({ min: 1, max: 5 }),
+});
+const CAPACITY = PRESENTATION_BLOCK_CAPACITY;
+/** Maior contagem que o roteiro pode declarar (a dos pares). */
+export const PLAN_ITEMS_MAX = COMPARISON_PAIRS_MAX_ROWS;
+const range = type => `${CAPACITY[type].min}–${CAPACITY[type].max}`;
+const outside = (type, count) => count < CAPACITY[type].min || count > CAPACITY[type].max;
+
+/** Contagem de itens declarada no roteiro: inteiro de 1 a 7, senão 0 (sem lista ou desconhecida). */
+export function normalizePlanItems(value) {
+  return Number.isInteger(value) && value >= 1 && value <= PLAN_ITEMS_MAX ? value : 0;
+}
+
+/** O quadro comporta a contagem? Contagem 0 e quadros sem lista sempre comportam. */
+export function blockFitsItems(block, items) {
+  if (!items) return true;
+  if (block === 'comparison') return items >= CAPACITY.comparison.min && items <= COMPARISON_PAIRS_MAX_ROWS;
+  return CAPACITY[block] ? !outside(block, items) : true;
+}
+
+const FIT_QUEUE = Object.freeze({ icons: ['steps', 'comparison'], steps: ['comparison'], metrics: ['comparison'] });
+
+/**
+ * Troca o quadro que não comporta a contagem. Abaixo do mínimo (um item só não
+ * é lista): sem quadro. Acima do máximo: o primeiro da fila que comporta com a
+ * capacidade comum (tabela até 5 linhas); só quem já era tabela aceita 6 ou 7,
+ * porque pode ser a variante de pares, conhecida só depois da redação.
+ */
+export function fitBlockToItems(block, items) {
+  if (blockFitsItems(block, items)) return { block, changed: false };
+  if (items < (CAPACITY[block]?.min ?? 0)) return { block: 'none', changed: true };
+  const next = (FIT_QUEUE[block] || []).find(candidate => !outside(candidate, items));
+  return { block: next || 'none', changed: true };
+}
+
 export function normalizePresentationBlocks(raw) {
   if (!Array.isArray(raw) || raw.length !== 1) return [];
   const block = raw[0];
@@ -21,9 +66,9 @@ export function normalizePresentationBlocks(raw) {
     // ser…", variant 'pairs', montada pelo código em free-draft.js) aceita
     // até 7 linhas. Qualquer outro quadro continua com o teto de 5.
     const pairs = block.variant === 'pairs';
-    const maxRows = pairs ? COMPARISON_PAIRS_MAX_ROWS : 5;
+    const maxRows = pairs ? COMPARISON_PAIRS_MAX_ROWS : CAPACITY.comparison.max;
     if (!Array.isArray(block.headers) || block.headers.length < 2 || block.headers.length > 4
-      || !Array.isArray(block.rows) || !block.rows.length || block.rows.length > maxRows) return [];
+      || !Array.isArray(block.rows) || block.rows.length < CAPACITY.comparison.min || block.rows.length > maxRows) return [];
     const headers = block.headers.map((value) => stringValue(value, 80));
     const rows = block.rows.map((row) => Array.isArray(row) && row.length === headers.length
       ? row.map((value) => stringValue(value, 240)) : null);
@@ -32,7 +77,7 @@ export function normalizePresentationBlocks(raw) {
     return [{ type: 'comparison', headers, rows, ...(pairs ? { variant: 'pairs' } : {}) }];
   }
   if (block.type === 'metrics') {
-    if (!Array.isArray(block.items) || !block.items.length || block.items.length > 4) return [];
+    if (!Array.isArray(block.items) || outside('metrics', block.items.length)) return [];
     const items = block.items.map((item) => ({
       label: stringValue(item?.label, 100), value: stringValue(item?.value, 48),
       detail: stringValue(item?.detail, 180, true),
@@ -40,7 +85,7 @@ export function normalizePresentationBlocks(raw) {
     return items.some((item) => Object.values(item).includes(null)) ? [] : [{ type: 'metrics', items }];
   }
   if (block.type === 'steps') {
-    if (!Array.isArray(block.items) || block.items.length < 2 || block.items.length > 5) return [];
+    if (!Array.isArray(block.items) || outside('steps', block.items.length)) return [];
     const items = block.items.map((item) => ({ title: stringValue(item?.title, 100), body: stringValue(item?.body, 260, true) }));
     return items.some((item) => Object.values(item).includes(null)) ? [] : [{ type: 'steps', items }];
   }
@@ -57,7 +102,7 @@ export function normalizePresentationBlocks(raw) {
     return Object.values(item).includes(null) ? [] : [item];
   }
   if (block.type === 'icons') {
-    if (!Array.isArray(block.items) || block.items.length < 2 || block.items.length > 4) return [];
+    if (!Array.isArray(block.items) || outside('icons', block.items.length)) return [];
     const items = block.items.map((item) => ({
       icon: isPresentationIcon(item?.icon) ? item.icon : null, title: stringValue(item?.title, 60), body: stringValue(item?.body, 140, true),
     }));
@@ -69,9 +114,9 @@ export function normalizePresentationBlocks(raw) {
 const QUOTE_MAX = 240;
 
 const BLOCK_ITEM_LIMITS = Object.freeze({
-  metrics: { min: 1, max: 4, text: { label: 100, value: 48, detail: 180 }, optional: ['detail'] },
-  steps: { min: 2, max: 5, text: { title: 100, body: 260 }, optional: ['body'] },
-  icons: { min: 2, max: 4, text: { title: 60, body: 140 }, optional: ['body'] },
+  metrics: { ...CAPACITY.metrics, text: { label: 100, value: 48, detail: 180 }, optional: ['detail'] },
+  steps: { ...CAPACITY.steps, text: { title: 100, body: 260 }, optional: ['body'] },
+  icons: { ...CAPACITY.icons, text: { title: 60, body: 140 }, optional: ['body'] },
 });
 
 /**
@@ -108,7 +153,7 @@ export function describePresentationBlockProblem(raw) {
     }
     return `${type}: campos fora do contrato`;
   }
-  if (type === 'comparison') return 'comparison: 2 a 4 colunas, 1 a 5 linhas, cada linha com o mesmo número de células do cabeçalho (cabeçalho até 80, célula até 240 caracteres)';
+  if (type === 'comparison') return `comparison: 2 a 4 colunas, ${CAPACITY.comparison.min} a ${CAPACITY.comparison.max} linhas, cada linha com o mesmo número de células do cabeçalho (cabeçalho até 80, célula até 240 caracteres)`;
   if (type === 'quote') return `quote: text até ${QUOTE_MAX} caracteres e author até 80`;
   if (type === 'bignumber') return 'bignumber: value até 16 caracteres com algarismo, label até 90, detail até 160';
   return 'tipo de bloco desconhecido';
@@ -171,9 +216,9 @@ export function mapPresentationBlockStrings(block, fn) {
 
 export function buildPresentationBlocksPrompt({ free = false } = {}) {
   const base = `BLOCOS NATIVOS EDITÁVEIS — em cada slide inclua presentationBlocks: []. Use no máximo um bloco apenas quando os dados fornecidos sustentarem sua função no roteiro. Formatos permitidos:
-- comparação: [{"type":"comparison","headers":["Critério","Opção A","Opção B"],"rows":[["Critério real","Condição real A","Condição real B"]]}]. 2–4 colunas, 1–5 linhas; cada célula até 240 caracteres e cabeçalho até 80.
-- métricas: [{"type":"metrics","items":[{"label":"Indicador real","value":"Valor com unidade","detail":"Período, condição ou ressalva"}]}]. 1–4 itens; label até 100, value até 48, detail até 180 caracteres.
-- sequência: [{"type":"steps","items":[{"title":"Etapa real","body":"Explicação concreta"},{"title":"Próxima etapa","body":"Responsável ou critério informado"}]}]. 2–5 itens; título até 100, corpo até 260 caracteres.
+- comparação: [{"type":"comparison","headers":["Critério","Opção A","Opção B"],"rows":[["Critério real","Condição real A","Condição real B"]]}]. 2–4 colunas, ${range('comparison')} linhas; cada célula até 240 caracteres e cabeçalho até 80.
+- métricas: [{"type":"metrics","items":[{"label":"Indicador real","value":"Valor com unidade","detail":"Período, condição ou ressalva"}]}]. ${range('metrics')} itens; label até 100, value até 48, detail até 180 caracteres.
+- sequência: [{"type":"steps","items":[{"title":"Etapa real","body":"Explicação concreta"},{"title":"Próxima etapa","body":"Responsável ou critério informado"}]}]. ${range('steps')} itens; título até 100, corpo até 260 caracteres.
 Os limites são máximos de segurança, não uma meta de preenchimento: prefira 2–3 colunas, até 4 linhas, células de até 80 caracteres, detalhes de métricas até 90 e corpos de etapas até 110. Divida argumentos extensos entre slides ou notas; nunca corte palavras para caber.
 Não transforme informação ausente em zero ou comparação inventada. Números devem manter unidade, período e condição. Texto simples; sem HTML nem CSS. O bloco contém a evidência e o subtitle explica sua implicação, sem repetir cada célula. Use [] quando não houver dados suficientes. Não peça à imagem que desenhe tabela, gráfico, números, rótulos ou qualquer prova. Essas informações serão renderizadas de forma nativa.`;
   if (!free) return base;
@@ -184,7 +229,7 @@ BLOCOS DO MODO LIVRE — além dos três acima, quando design.block da posição
 - personalidade em pares: comparison com variant: "pairs", headers com 2 colunas (traço e ressalva) e rows com 3 a 7 pares presentes no material. Essa variante admite os sete pares completos, sem aplicar o limite comum de 5 linhas.
 - citação: [{"type":"quote","text":"frase copiada literalmente do material","author":"autoria exatamente como está no material"}]. text até ${QUOTE_MAX} caracteres (prefira até 140), sem aspas; author opcional até 80, "" quando o material não diz quem falou. Nunca parafraseie nem atribua a frase a alguém que o material não nomeia: citação ou autoria sem fonte literal faz o bloco cair.
 - número grande: [{"type":"bignumber","value":"40 mil","label":"pessoas por edição","detail":"período ou condição"}]. value até 16 caracteres, com o número como está no material; label até 90; detail opcional até 160. Número que não está no material faz o bloco cair.
-- ícones: [{"type":"icons","items":[{"icon":"users","title":"Título curto","body":"Uma linha concreta"}]}]. 2–4 itens; icon só desta lista: ${PRESENTATION_ICON_NAMES.join(', ')}; title até 60 (prefira até 28); body opcional até 140 (prefira uma linha, até 60).
+- ícones: [{"type":"icons","items":[{"icon":"users","title":"Título curto","body":"Uma linha concreta"}]}]. ${range('icons')} itens; icon só desta lista: ${PRESENTATION_ICON_NAMES.join(', ')}; title até 60 (prefira até 28); body opcional até 140 (prefira uma linha, até 60).
 Sem material para o bloco pedido, use [] e escreva a ideia no texto.`;
 }
 
@@ -356,4 +401,20 @@ export function auditRenderedPresentationLayout(roots, { getStyle = globalThis.g
     }
   }
   return { ok: !issues.some((issue) => issue.severity === 'error'), issues };
+}
+
+/**
+ * Redação do Livre (01/12): ícones com mais itens do que o quadro comporta,
+ * mas dentro da sequência (hoje, 5), viram passos sem perder texto. Só
+ * converte quando cada ícone é da lista e cada texto respeita os limites dos
+ * ícones; em qualquer outro caso devolve null e o caminho de sempre decide.
+ */
+export function iconsToSteps(raw) {
+  if (!Array.isArray(raw) || raw.length !== 1 || raw[0]?.type !== 'icons' || !Array.isArray(raw[0].items)) return null;
+  const items = raw[0].items;
+  if (items.length <= CAPACITY.icons.max || outside('steps', items.length)) return null;
+  const { text } = BLOCK_ITEM_LIMITS.icons;
+  const fits = items.every(item => item && typeof item === 'object' && isPresentationIcon(item.icon)
+    && stringValue(item.title, text.title) !== null && stringValue(item.body, text.body, true) !== null);
+  return fits ? [{ type: 'steps', items: items.map(item => ({ title: item.title, body: item.body ?? '' })) }] : null;
 }

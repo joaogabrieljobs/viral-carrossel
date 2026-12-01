@@ -7,7 +7,7 @@ import { presentationAIOptions, buildPresentationReviewRules, getPresentationPat
 import { buildPresentationPlanBlock, attachPresentationPlan } from './presentation-plan.js';
 import { planReviewSource } from './plan-review.js';
 import { generatePresentationPlan, parsePresentationPlanResponse, presentationResponseMetadata } from './presentation-planning.js';
-import { buildPresentationBlocksPrompt, describePresentationBlockProblem, mapPresentationBlockStrings, normalizePresentationBlocks, presentationBlockTextForNotes } from './presentation-quality.js';
+import { PRESENTATION_BLOCK_CAPACITY, buildPresentationBlocksPrompt, describePresentationBlockProblem, mapPresentationBlockStrings, normalizePresentationBlocks, presentationBlockTextForNotes } from './presentation-quality.js';
 import { finishFreeDraft } from './free-draft.js';
 import { requiresSocialTitles, recoverSocialTitle, recoverSocialTitleForEditing, missingSocialTitleIndexes, auditSocialTextDensity, buildSocialTextLimitsPrompt } from './social-generation.js';
 import { auditDraftFactuality, auditUnsupportedCommercialClaims, buildFactualGroundingPrompt, buildReviewFactCheckPrompt, goalTitleAsFactSlides, groundPresentationBlocks, replaceEmDashes, splitBriefingNotes } from './factual-grounding.js';
@@ -27,17 +27,18 @@ function plannedReviewStructure(plan) {
 ${JSON.stringify({ slides: (plan.slides || []).map(({ index, purpose, visualRole, question }) => ({ index, purpose, visualRole, question })) })}`;
 }
 
-function presentationReviewBlockContract(nativeBlocks, free = false) {
+export function presentationReviewBlockContract(nativeBlocks, free = false) {
   if (nativeBlocks === false) return 'Neste padrão personalizado presentationBlocks permanece [].';
+  const range = type => `${PRESENTATION_BLOCK_CAPACITY[type].min}–${PRESENTATION_BLOCK_CAPACITY[type].max}`;
   const freeTypes = free ? `
 - comparison com variant: "pairs": headers com 2 colunas e rows com até 7 pares de personalidade sustentados pelo material. Preserve todos os pares existentes; o limite comum de 5 linhas não se aplica a essa variante.
 - quote: type, text (até 240, frase literal do material, sem aspas) e author ("" ou autoria como está no material).
 - bignumber: type, value (até 16, com o número do material), label até 90 e detail opcional até 160.
-- icons: type, items (2–4 objetos com icon da lista fechada, title até 60 e body opcional até 140).` : '';
+- icons: type, items (${range('icons')} objetos com icon da lista fechada, title até 60 e body opcional até 140).` : '';
   return `CONTRATO DE PATCH PARA BLOCOS: só inclua presentationBlocks na edição se esse campo precisar mudar. O valor substitui o array existente: [] ou exatamente um bloco de um destes tipos:
-- comparison: type, headers (2–4 strings até 80 caracteres), rows (1–5 linhas com o mesmo número de células dos cabeçalhos; cada célula até 240).
-- metrics: type, items (1–4 objetos com label até 100, value até 48 e detail opcional até 180 caracteres).
-- steps: type, items (2–5 objetos com title até 100 e body opcional até 260 caracteres).${freeTypes}
+- comparison: type, headers (2–4 strings até 80 caracteres), rows (${range('comparison')} linhas com o mesmo número de células dos cabeçalhos; cada célula até 240).
+- metrics: type, items (${range('metrics')} objetos com label até 100, value até 48 e detail opcional até 180 caracteres).
+- steps: type, items (${range('steps')} objetos com title até 100 e body opcional até 260 caracteres).${freeTypes}
 Preserve o tipo e a ordem do bloco. Os valores devem vir das fontes originais; não preencha ausências com zero, nomes, datas, exemplos ou comparações inventadas. Não gere um objeto de slide ou configurações visuais dentro do patch.`;
 }
 
