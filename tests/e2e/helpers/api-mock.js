@@ -56,16 +56,6 @@ export async function mockApi(page, opts = {}) {
       } catch { /* storage bloqueado */ }
     });
   }
-  // Apresentações do assistente nascem com "Revisar o roteiro antes" marcado
-  // (preferência do aparelho, `vc_plan_first`). Os cenários antigos exercitam
-  // a geração completa; só quem testa o roteiro editável mantém o padrão.
-  if (opts.planFirstDefault !== true) {
-    await page.addInitScript(() => {
-      try {
-        if (localStorage.getItem('vc_plan_first') === null) localStorage.setItem('vc_plan_first', '0');
-      } catch { /* storage bloqueado */ }
-    });
-  }
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;

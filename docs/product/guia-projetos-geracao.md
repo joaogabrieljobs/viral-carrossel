@@ -43,10 +43,10 @@ Vale só para **apresentação**, no assistente de criar projeto (não vale para
 
 **A escolha.** No passo 7 (Revisão) aparece **Como você quer criar?** com duas opções:
 
+- **Gerar a apresentação completa** (a primeira opção, já marcada): roteiro, texto e imagens de uma vez, como sempre foi. O botão principal é **Criar e gerar N slides**, e a linha **Antes de gerar** mostra o tempo estimado e os créditos de imagem, como antes.
 - **Revisar o roteiro antes**: o Moont organiza a sequência e para. O botão principal vira **Criar roteiro de N slides**, e a linha de custo do passo 7 diz **Agora o Moont faz só o roteiro. O texto e as imagens vêm depois que você aprovar.** Enquanto o roteiro é feito, o andamento mostra uma etapa só (**Etapa 1 de 1**).
-- **Gerar a apresentação completa**: roteiro, texto e imagens de uma vez, como sempre foi. O botão principal é **Criar e gerar N slides**, e a linha **Antes de gerar** mostra o tempo estimado e os créditos de imagem, como antes.
 
-Na primeira vez vem marcado **Revisar o roteiro antes**. Depois, o assistente lembra a última escolha neste aparelho. A escolha não vai para a conta: em outro aparelho vale a escolha daquele aparelho.
+O padrão é **Gerar a apresentação completa**: quem não mexe na escolha cria como sempre criou. **Revisar o roteiro antes** vale quando você marca. Depois, o assistente lembra a última escolha neste aparelho. A escolha não vai para a conta: em outro aparelho vale a escolha daquele aparelho (e, sem escolha gravada, o padrão).
 
 **O que você vê.** A tela **Roteiro para revisar** mostra a **Ideia central** do deck e, para cada slide, a **Pergunta** e a **Mensagem**. Abaixo, em **O material não traz**, ficam as lacunas que o Moont encontrou no material. Os botões do fim são **Voltar às escolhas** e **Escrever a apresentação (N slides)**; o mesmo **Escrever a apresentação (N slides)** fica também no rodapé fixo, sem precisar rolar.
 

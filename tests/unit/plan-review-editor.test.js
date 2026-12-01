@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import PlanReviewEditor from '../../src/components/PlanReviewEditor.jsx';
 import CreateProjectFlow from '../../src/components/CreateProjectFlow.jsx';
 import { planReviewDraft, planReviewIncompleteSlide } from '../../src/utils/plan-review.js';
+import { creationStateFromPlanReview } from '../../src/utils/create-project-flow.js';
 
 const plan = count => ({
   thesis: 'Tese central do deck',
@@ -112,5 +113,19 @@ describe('PlanReviewEditor', () => {
     const ok = render();
     expect(ok).not.toContain('Preencha a pergunta e a mensagem');
     expect(ok.match(/<button[^>]*>(?:(?!<\/button>).)*Escrever a apresentação \(6 slides\)<\/button>/)[0]).not.toMatch(/disabled=""/);
+  });
+
+  it('passo 7 sem preferência gravada: "Gerar a apresentação completa" vem marcada e é a primeira opção', () => {
+    // `resume` abre o assistente no passo 7; sem roteiro esperando, o resumo mostra a escolha.
+    const resume = creationStateFromPlanReview({ name: 'Pitch', doc: { material: { content: 'Vendas de 2025.' } }, generation: { topic: 'Pitch', count: 10 } });
+    const html = renderToStaticMarkup(React.createElement(CreateProjectFlow, { onCreate() {}, onCancel() {}, initialProductKind: 'apresentacao', initialName: 'Pitch', hasAnthropic: true, resume }));
+    const radios = [...html.matchAll(/<label class="vc-plan-choice"><input type="radio" name="vc-plan-first"([^>]*)\/?><span><strong>([^<]+)<\/strong><span>([^<]+)<\/span>/g)].map(match => ({ checked: /checked=""/.test(match[1]), label: match[2], help: match[3] }));
+    expect(radios).toEqual([
+      { checked: true, label: 'Gerar a apresentação completa', help: 'Roteiro, texto e imagens de uma vez. Você edita depois, no projeto.' },
+      { checked: false, label: 'Revisar o roteiro antes', help: 'O Moont organiza a sequência e para. Você confere, ajusta e manda escrever.' },
+    ]);
+    // O botão principal segue a escolha marcada.
+    expect(html).toContain('Criar e gerar 10 slides');
+    expect(html).not.toContain('Criar roteiro de 10 slides');
   });
 });

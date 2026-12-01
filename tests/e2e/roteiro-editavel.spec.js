@@ -141,8 +141,8 @@ async function setup(page, { failWriting = () => false, planCount = () => 10, ho
     const url = new URL(route.request().url());
     return ['localhost', '127.0.0.1'].includes(url.hostname) || !/^https?:$/.test(url.protocol) ? route.continue() : route.abort('blockedbyclient');
   });
-  // planFirstDefault: este arquivo testa a preferência de fábrica ("Revisar o roteiro antes").
-  await mockApi(page, { session, planFirstDefault: true, extra: {
+  // Nenhuma preferência semeada: o passo 7 começa em "Gerar a apresentação completa".
+  await mockApi(page, { session, extra: {
     ...cloudRoutes(cloud),
     '/api/ai/compatible': async route => {
       const body = route.request().postDataJSON();
@@ -191,7 +191,9 @@ async function setup(page, { failWriting = () => false, planCount = () => 10, ho
 }
 
 // Assistente até o passo 7 (Revisão). Estilo fixo recomendado, ou o Livre com a marca da referência.
-async function toReviewStep(page, { images = false, brand = null } = {}) {
+// `planFirst`: true marca "Revisar o roteiro antes" (a opção que a pessoa escolhe);
+// false deixa o passo 7 como abriu, para os cenários que conferem o padrão ou a escolha lembrada.
+async function toReviewStep(page, { images = false, brand = null, planFirst = true } = {}) {
   await page.getByRole('button', { name: 'Criar um projeto', exact: true }).click();
   const wizard = page.getByRole('region', { name: 'Criar novo projeto', exact: true });
   const next = () => wizard.getByRole('button', { name: 'Continuar', exact: true }).click();
@@ -211,6 +213,7 @@ async function toReviewStep(page, { images = false, brand = null } = {}) {
   else await wizard.getByRole('button', { name: /^Design recomendado pelo Moont/ }).click();
   await wizard.getByRole('radio', { name: images ? /^Gerar texto e imagens/ : /^Criar o texto primeiro/ }).click(); await next();
   await expect(wizard.getByRole('heading', { name: 'Tudo pronto para criar.' })).toBeVisible();
+  if (planFirst) await wizard.getByRole('radio', { name: /^Revisar o roteiro antes/ }).check();
   return wizard;
 }
 
@@ -283,7 +286,7 @@ test(`roteiro revisado: editar, reordenar, excluir, recarregar e escrever sem re
   const { cloud, calls, images, runtimeErrors, kinds, events } = await setup(page);
   let wizard = await toReviewStep(page, { images: true });
 
-  // 1. A escolha de fábrica é revisar o roteiro; o botão principal diz o que vai acontecer.
+  // 1. A pessoa escolheu revisar o roteiro; o botão principal diz o que vai acontecer.
   await expect(wizard.getByRole('radio', { name: /^Revisar o roteiro antes/ })).toBeChecked();
   await expect(wizard.getByRole('radio', { name: /^Gerar a apresentação completa/ })).not.toBeChecked();
   // Com "Revisar o roteiro antes", o clique só faz o roteiro: a linha de custo diz isso.
@@ -436,8 +439,9 @@ test(`roteiro revisado: editar, reordenar, excluir, recarregar e escrever sem re
 test('gerar a apresentação completa segue o caminho de hoje: um roteiro, lotes e revisão', async ({ page }) => {
   test.setTimeout(120_000);
   const { calls, runtimeErrors, kinds, events } = await setup(page);
-  const wizard = await toReviewStep(page);
-  await wizard.getByRole('radio', { name: /^Gerar a apresentação completa/ }).check();
+  // Sem tocar na escolha: "Gerar a apresentação completa" é o padrão do passo 7.
+  const wizard = await toReviewStep(page, { planFirst: false });
+  await expect(wizard.getByRole('radio', { name: /^Gerar a apresentação completa/ })).toBeChecked();
   await expect(wizard.locator('.vc-create-generation-cost')).toContainText('Antes de gerar: tempo estimado de 2–5 min · nenhum crédito de imagem.');
   await wizard.getByRole('button', { name: 'Criar e gerar 10 slides', exact: true }).click();
   await expect(wizard).toHaveCount(0, { timeout: 70_000 });
@@ -720,7 +724,7 @@ test('abrir o rascunho de um projeto que já tem slides não devolve a pessoa ao
   let release;
   const hold = new Promise(resolve => { release = resolve; });
   const { images, kinds } = await setup(page, { holdImages: hold });
-  const wizard = await toReviewStep(page, { images: true });
+  const wizard = await toReviewStep(page, { images: true, planFirst: false });
   const cards = page.locator('main [data-vc-card-surface]');
   // Geração completa cancelada na fase das imagens: o texto já está no projeto e o assistente continua aberto.
   await wizard.getByRole('radio', { name: /^Gerar a apresentação completa/ }).check();
@@ -830,13 +834,34 @@ test('escrita que para no meio grava os slides prontos e a quantidade do roteiro
   }).toEqual({ slides: 3, review: null, count: 9, incomplete: true, total: 9 });
 });
 
-test('escolha de fábrica: cancelar na etapa do roteiro volta ao passo 7 sem gravar roteiro; depois, geração completa', async ({ page }) => {
-  test.setTimeout(150_000);
+test('padrão do passo 7 é gerar a apresentação completa; revisar o roteiro é opção, lembrada depois de recarregar', async ({ page }) => {
+  test.setTimeout(180_000);
   let release;
   const hold = new Promise(resolve => { release = resolve; });
   const { kinds, events } = await setup(page, { holdPlanOnce: hold });
-  const wizard = await toReviewStep(page);
-  await expect(wizard.getByRole('radio', { name: /^Revisar o roteiro antes/ })).toBeChecked();
+  const stored = () => page.evaluate(() => localStorage.getItem('vc_plan_first'));
+  let wizard = await toReviewStep(page, { planFirst: false });
+  const complete = () => wizard.getByRole('radio', { name: /^Gerar a apresentação completa/ });
+  const reviewFirst = () => wizard.getByRole('radio', { name: /^Revisar o roteiro antes/ });
+  // Sem nenhuma preferência gravada: gerar tudo vem marcado e é a primeira opção.
+  expect(await stored()).toBeNull();
+  await expect(complete()).toBeChecked();
+  await expect(reviewFirst()).not.toBeChecked();
+  const choices = wizard.getByRole('group', { name: 'Como você quer criar?' }).getByRole('radio');
+  await expect(choices).toHaveCount(2);
+  await expect(choices.first()).toHaveAccessibleName(/^Gerar a apresentação completa/);
+  await expect(choices.last()).toHaveAccessibleName(/^Revisar o roteiro antes/);
+  await expect(wizard.getByRole('button', { name: 'Criar e gerar 10 slides', exact: true })).toBeVisible();
+  await shots(page, wizard, 'passo7-padrao');
+  // Revisar o roteiro é uma escolha da pessoa: muda o botão e fica gravada no aparelho.
+  await reviewFirst().check();
+  await expect(wizard.getByRole('button', { name: 'Criar roteiro de 10 slides', exact: true })).toBeVisible();
+  expect(await stored()).toBe('1');
+  // Depois de recarregar, o assistente lembra a escolha.
+  await page.reload();
+  wizard = await toReviewStep(page, { planFirst: false });
+  await expect(reviewFirst()).toBeChecked();
+  await expect(complete()).not.toBeChecked();
   await wizard.getByRole('button', { name: 'Criar roteiro de 10 slides', exact: true }).click();
   await expect.poll(() => kinds()).toEqual(['plan']);
   // A etapa que só faz o roteiro tem um passo.
@@ -845,7 +870,7 @@ test('escolha de fábrica: cancelar na etapa do roteiro volta ao passo 7 sem gra
   // De volta ao passo 7, com as escolhas e sem roteiro gravado.
   await expect(wizard.getByRole('heading', { name: 'Tudo pronto para criar.' })).toBeVisible({ timeout: 30_000 });
   await expect(wizard.getByRole('heading', { name: 'Roteiro para revisar' })).toHaveCount(0);
-  await expect(wizard.getByRole('radio', { name: /^Revisar o roteiro antes/ })).toBeChecked();
+  await expect(reviewFirst()).toBeChecked();
   const review = wizard.locator('dl.vc-create-review');
   await expect(review).toContainText(NAME);
   await expect(review).toContainText(fixture.editorialTopic);
@@ -854,8 +879,9 @@ test('escolha de fábrica: cancelar na etapa do roteiro volta ao passo 7 sem gra
   const cancelled = (await entry(page))?.doc;
   expect(cancelled?.presentationPlanReview ?? null, 'cancelar o roteiro não deixa registro').toBeNull();
   release();
-  // A pessoa prefere gerar tudo de uma vez.
-  await wizard.getByRole('radio', { name: /^Gerar a apresentação completa/ }).check();
+  // A pessoa volta a gerar tudo de uma vez; a escolha nova também fica gravada.
+  await complete().check();
+  expect(await stored()).toBe('0');
   await wizard.getByRole('button', { name: 'Criar e gerar 10 slides', exact: true }).click();
   await expect(wizard).toHaveCount(0, { timeout: 70_000 });
   await expect.poll(async () => (await entry(page))?.doc?.slides?.length).toBe(10);

@@ -76,6 +76,8 @@ Todas as gravações do registro usam `history.setSilent`: ficam fora da pilha d
 
 ### Passo 7 e andamento da etapa do roteiro
 
+A escolha do passo 7 é uma preferência do aparelho, em `localStorage['vc_plan_first']` (`CreateProjectFlow.jsx`): `'1'` marca "Revisar o roteiro antes"; `'0'` ou chave ausente marca "Gerar a apresentação completa", que é o padrão (decisão do João em 01/12/2026) e a primeira opção na tela. A chave é gravada quando a pessoa troca a escolha. Só com `'1'` `draft.generation.planFirst` vai `true`.
+
 Com "Revisar o roteiro antes" marcado e nenhum roteiro esperando, a linha de custo do passo 7 é "Agora o Moont faz só o roteiro. O texto e as imagens vêm depois que você aprovar."; com "Gerar a apresentação completa" a linha "Antes de gerar" fica como era. Na etapa que só faz o roteiro (`planOnlyStep`), o andamento usa um passo ("Etapa 1 de 1 · …", `planningStepTotal`); a geração completa e a escrita mantêm "de 5".
 
 ### Retomada ao abrir o projeto
@@ -98,6 +100,6 @@ Com "Revisar o roteiro antes" marcado e nenhum roteiro esperando, a linha de cus
 | Forma do registro, limites de fonte, `normalizePlanReviewRecord`, `withPlanReviewDraft`/`Status`, `planReviewInvalidatedBy` (inclusive tema), `doc.presentationPlanReview` em `ensureDocShape`, `planReviewToResume`, `projectAwaitsPlanReview` | `tests/unit/plan-review-state.test.js` |
 | Selo "Roteiro para revisar" na lista de projetos | `tests/unit/home-product-selector.test.js` |
 | `planOnly`, `approvedPlan`, `planReviewText` na geração (uma chamada de roteiro, ordem aprovada, cancelamento após `onPlan`, fato digitado pela pessoa, Livre) | `tests/unit/plan-review-generation.test.js` |
-| Tela do editor: rótulos, controles de capa, fecho e meio, mínimo, rodapé, lacunas, `busy`, campo vazio (aviso e botão desligado), assistente com e sem roteiro | `tests/unit/plan-review-editor.test.js` |
+| Tela do editor: rótulos, controles de capa, fecho e meio, mínimo, rodapé, lacunas, `busy`, campo vazio (aviso e botão desligado), assistente com e sem roteiro, padrão e ordem das opções do passo 7 | `tests/unit/plan-review-editor.test.js` |
 | Eventos `carousel_plan_*` e privacidade do erro | `tests/unit/analytics-error-event-privacy.test.js` |
-| Fluxo completo no navegador (editar, reordenar, excluir, recarregar, escrever sem segundo roteiro; geração completa inalterada; falha antes do primeiro slide; Voltar às escolhas com e sem confirmação; recarga com escrita em curso; Livre com referência; abrir rascunho; Desfazer e Refazer; cancelar a escrita com rascunho parcial; escrita que para no meio; cancelar na etapa do roteiro com a escolha de fábrica; troca para carrossel) | `tests/e2e/roteiro-editavel.spec.js` |
+| Fluxo completo no navegador (editar, reordenar, excluir, recarregar, escrever sem segundo roteiro; geração completa inalterada; falha antes do primeiro slide; Voltar às escolhas com e sem confirmação; recarga com escrita em curso; Livre com referência; abrir rascunho; Desfazer e Refazer; cancelar a escrita com rascunho parcial; escrita que para no meio; padrão do passo 7 (gerar completa), escolha lembrada após recarregar e cancelamento na etapa do roteiro; troca para carrossel) | `tests/e2e/roteiro-editavel.spec.js` |

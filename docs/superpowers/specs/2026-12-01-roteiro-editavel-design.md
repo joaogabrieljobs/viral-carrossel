@@ -43,8 +43,12 @@ imagens.
 - No passo 7, um controle com duas opções: **Revisar o roteiro antes** e
   **Gerar a apresentação completa**. O botão principal muda de texto conforme
   a escolha ("Criar roteiro de 15 slides" ou "Criar e gerar 15 slides").
-  Primeira vez: revisar. Depois, lembra a última escolha da pessoa (no
-  aparelho).
+  Primeira vez: gerar a apresentação completa. Depois, lembra a última
+  escolha da pessoa (no aparelho).
+  *Nota de 01/12/2026: decisão do João. O padrão é gerar a apresentação
+  completa; revisar o roteiro é a opção que a pessoa escolhe. A primeira
+  versão deste desenho dizia "Primeira vez: revisar". Na tela, "Gerar a
+  apresentação completa" é a primeira opção.*
 - Revisar o roteiro: a geração roda só a leitura da referência (quando houver)
   e o roteiro, grava o projeto com `presentationPlan` e o estado
   `presentationPlanReview: 'awaiting'`, e para. Custo: o que essas duas

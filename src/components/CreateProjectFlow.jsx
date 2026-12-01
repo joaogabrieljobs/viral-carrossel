@@ -27,10 +27,11 @@ const PATH_LABELS = { auto:'Deixar o Moont organizar', pitch:'Apresentar um neg�
 const PATH_EXAMPLES = { auto:'Transforme meu material em uma apresentação clara.', pitch:'Oportunidade, produto, modelo de negócio e próximo passo.', aula_workshop:'Conceitos, exemplos resolvidos e atividade prática.', proposta_comercial:'Desafio do cliente, escopo, investimento e decisão.', relatorio_executivo:'Indicadores, conclusões e recomendações para a equipe.', estudo_de_caso:'Situação inicial, trabalho realizado e resultados.', keynote_manifesto:'Uma tese, histórias que a sustentam e um chamado à ação.' };
 const PACK_LABELS = { tendencia_cultura:'Interpretar uma tendência cultural', quick_erro_comum:'Mostrar um erro comum', quick_tendencia:'Explicar uma tendência de mercado', quick_decodificacao:'Decodificar um assunto', quick_comportamento:'Interpretar um comportamento' };
 const PACK_DESCS = { tendencia_cultura:'Parte de um comportamento observado, explica a tensão e o que ele revela.', quick_erro_comum:'Mostra um erro recorrente, por que acontece e uma alternativa.', quick_tendencia:'Apresenta um sinal de mudança e suas consequências no mercado.', quick_decodificacao:'Desmonta um tema complexo em partes compreensíveis.', quick_comportamento:'Conecta uma situação reconhecível à sua causa e consequência.' };
-// Preferência do aparelho para apresentações: revisar o roteiro antes ('1', padrão) ou gerar tudo ('0').
+// Preferência do aparelho para apresentações: gerar a apresentação completa ('0' ou nada
+// gravado, o padrão) ou revisar o roteiro antes ('1', só quando a pessoa escolheu).
 const PLAN_FIRST_KEY = 'vc_plan_first';
 function readPlanFirst() {
-  try { return window.localStorage.getItem(PLAN_FIRST_KEY) !== '0'; } catch { return true; }
+  try { return window.localStorage.getItem(PLAN_FIRST_KEY) === '1'; } catch { return false; }
 }
 function writePlanFirst(value) {
   try { window.localStorage.setItem(PLAN_FIRST_KEY, value ? '1' : '0'); } catch { /* armazenamento indisponível: vale só nesta sessão */ }
@@ -506,8 +507,8 @@ export default function CreateProjectFlow({
         {hasMaterialOverage && <div role="alert" className="vc-create-error">{materialOverageMessage}</div>}
         {explicitCardCount > 0 && <p role="status" className="vc-create-note"><strong>Roteiro reconhecido: {explicitCardCount} cards.</strong> Cada bloco será usado no card correspondente, na ordem informada.</p>}
         {offersPlanFirst && !planAwaiting && <fieldset className="vc-create-group"><legend>Como você quer criar?</legend><div className="vc-create-grid">
-          <label className="vc-plan-choice"><input type="radio" name="vc-plan-first" checked={planFirstChoice} onChange={() => choosePlanFirst(true)}/><span><strong>Revisar o roteiro antes</strong><span>O Moont organiza a sequência e para. Você confere, ajusta e manda escrever.</span></span></label>
           <label className="vc-plan-choice"><input type="radio" name="vc-plan-first" checked={!planFirstChoice} onChange={() => choosePlanFirst(false)}/><span><strong>Gerar a apresentação completa</strong><span>Roteiro, texto e imagens de uma vez. Você edita depois, no projeto.</span></span></label>
+          <label className="vc-plan-choice"><input type="radio" name="vc-plan-first" checked={planFirstChoice} onChange={() => choosePlanFirst(true)}/><span><strong>Revisar o roteiro antes</strong><span>O Moont organiza a sequência e para. Você confere, ajusta e manda escrever.</span></span></label>
         </div></fieldset>}
         <dl className="vc-create-review">{reviewRow('Projeto', name, 0)}{reviewRow('Identidade', identityLabel, 1)}{reviewRow('Logo e referências', `${identitySummary.logo} · ${identitySummary.references} referências`, 1)}{reviewRow('Tom de voz', identitySummary.tone || 'Sem orientação adicional', 1)}{reviewRow('Tema', topic || 'Usar o material e o briefing fornecidos', 2)}{reviewRow('Material', `${material.content.length.toLocaleString('pt-BR')} caracteres de apoio${material.sources.trim() ? ' · fontes incluídas' : ''}${material.context.trim() ? ' · instruções incluídas' : ''}`, 2)}{reviewRow('Narrativa', selectedNarrative, 3)}{reviewRow('Quantidade', `${count} ${quantityUnit} · ${FORMAT_LABELS[formatId]}`, 4)}{reviewRow('Texto', CREATION_DENSITIES.find(d => d.id === density)?.label, 4)}{reviewRow('Visual', `${visualSummary}${identityVisualEdited ? ' · ajustado neste projeto' : ''}`, 5)}{reviewRow('Imagens', wantImages && hasOpenAI ? 'Gerar texto e imagens' : 'Criar o texto primeiro', 5)}</dl>
         {isPresentation && <PresentationStructureSummary presentationPath={path} count={count}/>}
