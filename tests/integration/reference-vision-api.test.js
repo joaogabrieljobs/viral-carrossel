@@ -239,9 +239,9 @@ describe('análise visual — sessão, rate limit, quota e tentativa única', ()
 
 describe('compatibilidade — texto genérico não recebe exceção multimodal', () => {
   const textRequest = content => ({ provider: 'zai', operation: 'chat', payload: { model: 'glm-4.7', max_tokens: 100000, messages: [{ role: 'user', content }] } });
-  it('mantém o teto de 120 mil caracteres e 8192 tokens', async () => {
+  it('mantém o teto de 120 mil caracteres e 16384 tokens', async () => {
     expect((await call(textRequest('x'.repeat(120000)))).statusCode).toBe(200);
-    expect(sentPayload().max_tokens).toBe(8192); expect(PLATFORM_MAX_TOKENS).toBe(8192);
+    expect(sentPayload().max_tokens).toBe(16384); expect(PLATFORM_MAX_TOKENS).toBe(16384);
     textQuota.consume.mockClear(); fetch.mockClear();
     expect((await call(textRequest('x'.repeat(120001)))).statusCode).toBe(413);
     expect(textQuota.consume).not.toHaveBeenCalled(); expect(fetch).not.toHaveBeenCalled();

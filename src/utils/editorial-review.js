@@ -6,7 +6,7 @@ import { isPitchPath, cleanPitchSlide, cleanPitchText } from './pitch-content.js
 import { presentationAIOptions, buildPresentationReviewRules, getPresentationPath } from './presentation.js';
 import { buildPresentationPlanBlock, attachPresentationPlan } from './presentation-plan.js';
 import { generatePresentationPlan, parsePresentationPlanResponse, presentationResponseMetadata } from './presentation-planning.js';
-import { buildPresentationBlocksPrompt, mapPresentationBlockStrings, normalizePresentationBlocks } from './presentation-quality.js';
+import { buildPresentationBlocksPrompt, describePresentationBlockProblem, mapPresentationBlockStrings, normalizePresentationBlocks, presentationBlockTextForNotes } from './presentation-quality.js';
 import { finishFreeDraft } from './free-draft.js';
 import { requiresSocialTitles, recoverSocialTitle, recoverSocialTitleForEditing, missingSocialTitleIndexes, auditSocialTextDensity, buildSocialTextLimitsPrompt } from './social-generation.js';
 import { auditDraftFactuality, auditUnsupportedCommercialClaims, buildFactualGroundingPrompt, buildReviewFactCheckPrompt, goalTitleAsFactSlides, groundPresentationBlocks, replaceEmDashes, splitBriefingNotes } from './factual-grounding.js';
@@ -1650,25 +1650,50 @@ POSIÇÕES DESTA CHAMADA: ${JSON.stringify(entries)}
 TÍTULOS JÁ ESCRITOS (continuidade, nunca novas evidências): ${JSON.stringify(slides.map(slide => slide.title))}
 ${lessonContinuity.length ? `ATIVIDADES JÁ REDIGIDAS — CONTINUIDADE, NÃO FONTE FACTUAL:\n${JSON.stringify(lessonContinuity)}\nSe esta chamada inclui a correção, responda à mesma tarefa e ao critério anunciados acima. Confira o conteúdo nas fontes originais; não legitime um cenário que o lote anterior inventou. Não troque a entrega do caso por uma pergunta pessoal ou por outro conceito.\n` : ''}Todo slide exige título específico, curto e não vazio. Respeite os limites de cada posição. speakerNotes é opcional, até 600 caracteres; não copie o briefing nem repita o slide nas notas. Limites são tetos, não metas de preenchimento. Não gere configuração visual, plano ou evidências no JSON de redação. Escreva apenas title, eyebrow (rótulo acima do título, 1 a 3 palavras em caixa alta, ou ""), subtitle, bodyAfterImage, imageQuery, presentationBlocks e speakerNotes em cada slide, mais caption (resumo breve ou vazio).
 ${attempt > 1 ? `A resposta anterior deste lote não pôde ser utilizada. Refaça somente estas posições com JSON completo e conciso; preserve fatos e condições essenciais, sem adicionar detalhes para preencher espaço. Diagnóstico estrutural (sem conteúdo): ${JSON.stringify(previousIssue)}. O caminho refere-se ao array deste lote; slideIndex identifica a posição no deck completo, começando em zero. Corrija o campo indicado conforme o contrato; todos os valores textuais de blocos devem ser strings e o array aceita no máximo um bloco.` : ''}`;
+      let raw;
+      const acceptRaw = value => {
+        if (!Array.isArray(value?.slides) || value.slides.length !== entries.length) {
+          throw Object.assign(new Error('A redação não completou as posições deste lote.'), { code: 'presentation_batch_invalid' });
+        }
+        const missingTitle = value.slides.findIndex(slide => !isObject(slide) || typeof slide.title !== 'string' || !slide.title.trim());
+        if (missingTitle >= 0) throw Object.assign(new Error('A redação não completou o título de uma posição deste lote.'), { code: 'presentation_title_missing', field: 'title', slideIndex: missingTitle });
+        const attached = attachPresentationPlan({ ...value, presentationPlan: batchPlan }, batchPlan);
+        return validateCarouselDraft(attached, { ...config, count: entries.length });
+      };
       try {
-        const raw = await callAI(prompt + task, { ...textOptions, maxTokens: 8192, jsonParser: parsePresentationPlanResponse,
+        raw = await callAI(prompt + task, { ...textOptions, maxTokens: 8192, jsonParser: parsePresentationPlanResponse,
           onResponseMetadata: metadata => {
             response = presentationResponseMetadata(metadata);
             textOptions.onResponseMetadata?.(metadata);
           },
         });
         throwIfGenerationCancelled(textOptions.signal);
-        if (!Array.isArray(raw?.slides) || raw.slides.length !== entries.length) {
-          throw Object.assign(new Error('A redação não completou as posições deste lote.'), { code: 'presentation_batch_invalid' });
-        }
-        const missingTitle = raw.slides.findIndex(slide => !isObject(slide) || typeof slide.title !== 'string' || !slide.title.trim());
-        if (missingTitle >= 0) throw Object.assign(new Error('A redação não completou o título de uma posição deste lote.'), { code: 'presentation_title_missing', field: 'title', slideIndex: missingTitle });
-        const attached = attachPresentationPlan({ ...raw, presentationPlan: batchPlan }, batchPlan);
-        batch = validateCarouselDraft(attached, { ...config, count: entries.length });
+        batch = acceptRaw(raw);
         diagnostics.push({ stage: 'writing', from: offset + 1, to: offset + entries.length, attempt, outcome: 'validated', ...(response ? { response } : {}) });
         break;
       } catch (error) {
         if (isGenerationCancelled(error) || textOptions.signal?.aborted) throw error;
+        // ZEUS 1.0 (01/12): o quadro opcional de UM slide (ícones com mais
+        // itens que o contrato) reprovou quatro vezes e encerrou o deck com 3
+        // de 15. Na última tentativa de uma posição isolada, o slide segue sem
+        // o quadro: o texto do bloco vai para as notas e o diagnóstico registra.
+        if (error?.code === 'presentation_blocks_invalid' && attempt === 2 && entries.length === 1 && Array.isArray(raw?.slides)) {
+          const rule = describePresentationBlockProblem(raw.slides[0]?.presentationBlocks);
+          const blockNotes = presentationBlockTextForNotes(raw.slides[0]?.presentationBlocks);
+          const withoutBlock = { ...raw, slides: raw.slides.map(slide => ({
+            ...slide, presentationBlocks: [],
+            speakerNotes: [typeof slide.speakerNotes === 'string' ? slide.speakerNotes.trim() : '', blockNotes].filter(Boolean).join('\n\n'),
+          })) };
+          try {
+            batch = acceptRaw(withoutBlock);
+            diagnostics.push({ stage: 'writing', from: offset + 1, to: offset + entries.length, attempt, outcome: 'block_dropped',
+              issue: { code: 'presentation_blocks_invalid', path: 'slides[0].presentationBlocks', slideIndex: offset, ...(rule ? { rule } : {}) },
+              ...(response ? { response } : {}) });
+            break;
+          } catch (fallbackError) {
+            if (isGenerationCancelled(fallbackError) || textOptions.signal?.aborted) throw fallbackError;
+          }
+        }
         // Session/subscription errors must not trigger another paid request.
         const accessError = error?.isSessionGate || ['session_required', 'subscription_required', 'subscription_inactive', 'session_expired', 'unauthorized', 'payment_required', 'access_denied', 'rate_limited', 'text_quota_exhausted', 'provider_key_rejected'].includes(error?.code) || [401, 402, 403, 429].includes(error?.status);
         const interruptionReason = error?.code === 'provider_key_rejected' ? 'provider_key_rejected'
@@ -1683,6 +1708,12 @@ ${attempt > 1 ? `A resposta anterior deste lote não pôde ser utilizada. Refaç
         previousIssue = { code: safeCodes.includes(error?.code) ? error.code : error?.name === 'SyntaxError' ? 'ai_invalid_json' : interruptionReason,
           path: localIndex != null && safeField ? `slides[${localIndex}].${safeField}` : '$',
           ...(localIndex != null ? { slideIndex: offset + localIndex } : {}) };
+        // A nova tentativa precisa saber qual regra do quadro caiu; só o
+        // código fazia a IA repetir o mesmo bloco.
+        if (error?.code === 'presentation_blocks_invalid' && localIndex != null) {
+          const rule = describePresentationBlockProblem(raw?.slides?.[localIndex]?.presentationBlocks);
+          if (rule) previousIssue.rule = rule;
+        }
         response = response || presentationResponseMetadata(error?.aiDiagnostics);
         const httpStatus = Number.isInteger(error?.status) && error.status >= 400 && error.status <= 599 ? error.status : undefined;
         diagnostics.push({ stage: 'writing', from: offset + 1, to: offset + entries.length, attempt,

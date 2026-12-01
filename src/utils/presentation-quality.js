@@ -68,6 +68,74 @@ export function normalizePresentationBlocks(raw) {
 
 const QUOTE_MAX = 240;
 
+const BLOCK_ITEM_LIMITS = Object.freeze({
+  metrics: { min: 1, max: 4, text: { label: 100, value: 48, detail: 180 }, optional: ['detail'] },
+  steps: { min: 2, max: 5, text: { title: 100, body: 260 }, optional: ['body'] },
+  icons: { min: 2, max: 4, text: { title: 60, body: 140 }, optional: ['body'] },
+});
+
+/**
+ * ZEUS 1.0 (01/12): o bloco de ícones do slide 4 voltou inválido quatro vezes
+ * e a nova tentativa só ouvia "presentation_blocks_invalid". Este diagnóstico
+ * diz QUAL regra do contrato caiu (quantidade, ícone fora da lista, texto
+ * longo), sem repetir nada do texto gerado. Devolve '' quando o bloco é válido.
+ */
+export function describePresentationBlockProblem(raw) {
+  if (raw == null) return '';
+  if (!Array.isArray(raw)) return 'presentationBlocks deve ser um array';
+  if (!raw.length || normalizePresentationBlocks(raw).length) return '';
+  if (raw.length > 1) return `no máximo 1 bloco por slide (vieram ${raw.length})`;
+  const block = raw[0];
+  if (!block || typeof block !== 'object') return 'o bloco deve ser um objeto';
+  const type = block.type;
+  const limits = BLOCK_ITEM_LIMITS[type];
+  if (limits) {
+    const items = Array.isArray(block.items) ? block.items : null;
+    if (!items) return `${type}: items deve ser um array`;
+    if (items.length < limits.min || items.length > limits.max) {
+      return `${type}: ${limits.min} a ${limits.max} itens (vieram ${items.length}); junte ou corte itens, ou mova o excedente para speakerNotes`;
+    }
+    for (const [position, item] of items.entries()) {
+      if (!item || typeof item !== 'object') return `${type}: items[${position}] deve ser um objeto`;
+      if (type === 'icons' && !isPresentationIcon(item.icon)) return `icons: items[${position}].icon fora da lista permitida`;
+      for (const [key, max] of Object.entries(limits.text)) {
+        const value = item[key];
+        const optional = limits.optional.includes(key);
+        if (optional && (value == null || value === '')) continue;
+        if (typeof value !== 'string' || !value.trim()) return `${type}: items[${position}].${key} deve ser texto não vazio`;
+        if (value.trim().length > max) return `${type}: items[${position}].${key} passou de ${max} caracteres (veio com ${value.trim().length})`;
+      }
+    }
+    return `${type}: campos fora do contrato`;
+  }
+  if (type === 'comparison') return 'comparison: 2 a 4 colunas, 1 a 5 linhas, cada linha com o mesmo número de células do cabeçalho (cabeçalho até 80, célula até 240 caracteres)';
+  if (type === 'quote') return `quote: text até ${QUOTE_MAX} caracteres e author até 80`;
+  if (type === 'bignumber') return 'bignumber: value até 16 caracteres com algarismo, label até 90, detail até 160';
+  return 'tipo de bloco desconhecido';
+}
+
+/**
+ * Texto visível de um bloco que não passou no contrato, para não perder o que
+ * a redação escreveu quando o slide segue sem o quadro. Só textos; nomes de
+ * ícone, tipo e variante ficam de fora.
+ */
+export function presentationBlockTextForNotes(raw, max = 1200) {
+  const lines = [];
+  const walk = (value, key = '') => {
+    if (lines.join('\n').length >= max) return;
+    if (typeof value === 'string') {
+      const clean = value.trim();
+      if (clean && !['type', 'icon', 'variant'].includes(key)) lines.push(clean);
+      return;
+    }
+    if (Array.isArray(value)) { value.forEach(item => walk(item, key)); return; }
+    if (value && typeof value === 'object') Object.entries(value).forEach(([k, v]) => walk(v, k));
+  };
+  walk(raw);
+  const text = lines.map(line => `• ${line}`).join('\n');
+  return text.length > max ? text.slice(0, max).replace(/\s+\S*$/, '').trim() : text;
+}
+
 /**
  * Direção de arte, parte 5: a personalidade em duas colunas ("traço / sem
  * ser…", página 10 do deck da Apoteose) é um comparison de 2 colunas em que a

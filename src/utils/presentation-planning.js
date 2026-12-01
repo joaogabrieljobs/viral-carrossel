@@ -1,6 +1,6 @@
 import { coercePresentationPlanShape, auditPresentationPlanScenes, snapPlanColorsToReference,
   buildPresentationPlanPrompt, validatePresentationPlan,
-  PRESENTATION_PLAN_MAX_TOKENS, PRESENTATION_PLAN_SYSTEM_PROMPT,
+  presentationPlanMaxTokens, PRESENTATION_PLAN_SYSTEM_PROMPT,
 } from './presentation-plan.js';
 import { isGenerationCancelled, throwIfGenerationCancelled } from './generation-control.js';
 import { quoteCandidatesBlock, summarizePlanIssues } from './presentation-plan-repair.js';
@@ -95,7 +95,7 @@ export async function generatePresentationPlan({ brief = '', userInstructions = 
         contentMode: 'presentation', presentationPath,
         systemPrompt: PRESENTATION_PLAN_SYSTEM_PROMPT,
         json: true, jsonParser: parsePresentationPlanResponse,
-        temperature: 0.2, maxTokens: PRESENTATION_PLAN_MAX_TOKENS, thinking: 'disabled',
+        temperature: 0.2, maxTokens: presentationPlanMaxTokens(count), thinking: 'disabled',
         onResponseMetadata: metadata => {
           response = presentationResponseMetadata(metadata);
           aiOptions.onResponseMetadata?.(metadata);
