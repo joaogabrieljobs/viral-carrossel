@@ -7,7 +7,7 @@ import { presentationAIOptions, buildPresentationReviewRules, getPresentationPat
 import { buildPresentationPlanBlock, attachPresentationPlan } from './presentation-plan.js';
 import { planReviewSource } from './plan-review.js';
 import { generatePresentationPlan, parsePresentationPlanResponse, presentationResponseMetadata } from './presentation-planning.js';
-import { PRESENTATION_BLOCK_CAPACITY, buildPresentationBlocksPrompt, describePresentationBlockProblem, mapPresentationBlockStrings, normalizePresentationBlocks, presentationBlockTextForNotes } from './presentation-quality.js';
+import { PRESENTATION_BLOCK_CAPACITY, buildPresentationBlocksPrompt, describePresentationBlockProblem, iconsToSteps, mapPresentationBlockStrings, normalizePresentationBlocks, presentationBlockTextForNotes } from './presentation-quality.js';
 import { finishFreeDraft } from './free-draft.js';
 import { requiresSocialTitles, recoverSocialTitle, recoverSocialTitleForEditing, missingSocialTitleIndexes, auditSocialTextDensity, buildSocialTextLimitsPrompt } from './social-generation.js';
 import { auditDraftFactuality, auditUnsupportedCommercialClaims, buildFactualGroundingPrompt, buildReviewFactCheckPrompt, goalTitleAsFactSlides, groundPresentationBlocks, replaceEmDashes, splitBriefingNotes } from './factual-grounding.js';
@@ -1670,8 +1670,20 @@ ${attempt > 1 ? `A resposta anterior deste lote não pôde ser utilizada. Refaç
           },
         });
         throwIfGenerationCancelled(textOptions.signal);
+        // Quadro pela quantidade de itens (01/12): no Livre, ícones com 5 itens
+        // viram passos antes da validação, sem nova chamada e sem perder texto.
+        const blockConversions = [];
+        if (config.freeDesign === true && Array.isArray(raw?.slides)) {
+          const converted = raw.slides.map((slide, position) => {
+            const steps = isObject(slide) ? iconsToSteps(slide.presentationBlocks) : null;
+            if (!steps) return slide;
+            blockConversions.push({ slideIndex: offset + position, from: 'icons', to: 'steps', items: steps[0].items.length });
+            return { ...slide, presentationBlocks: steps };
+          });
+          if (blockConversions.length) raw = { ...raw, slides: converted };
+        }
         batch = acceptRaw(raw);
-        diagnostics.push({ stage: 'writing', from: offset + 1, to: offset + entries.length, attempt, outcome: 'validated', ...(response ? { response } : {}) });
+        diagnostics.push({ stage: 'writing', from: offset + 1, to: offset + entries.length, attempt, outcome: 'validated', ...(blockConversions.length ? { blockConversions } : {}), ...(response ? { response } : {}) });
         break;
       } catch (error) {
         if (isGenerationCancelled(error) || textOptions.signal?.aborted) throw error;

@@ -28,7 +28,8 @@ describe('capacidade dos quadros', () => {
     expect(digest(presentationReviewBlockContract(true, true))).toBe('4031ce9860c950a3');
     expect(digest(presentationReviewBlockContract(false))).toBe('24bf79832d54839b');
     expect(digest(buildPresentationBlocksPrompt())).toBe('dcbe58805e94baab');
-    expect(digest(buildPresentationBlocksPrompt({ free: true }))).toBe('53960d7af08adea3');
+    // Pedido do Livre: 53960d7af08adea3 antes da frase da contagem (Task 3 do plano).
+    expect(digest(buildPresentationBlocksPrompt({ free: true }))).toBe('e4063e698adcaa31');
   });
 
   it('contagem declarada: só inteiro de 1 a 7 vale', () => {
