@@ -2,6 +2,7 @@ import { sanitizeCustomVisualPresetBrand } from './custom-visual-presets.js';
 import { normalizeBrandTone } from './brand-tone.js';
 import { normalizeStyleKit } from './style-kit.js';
 import { PRESENTATION_INSTRUCTIONS_MAX_CHARS } from './presentation-material.js';
+import { normalizePresentationPath } from './presentation.js';
 
 export const CREATION_STEPS = ['Projeto', 'Marca', 'Conteúdo', 'Narrativa', 'Quantidade', 'Visual', 'Revisão'];
 export const NARRATIVE_CHOICES = [
@@ -172,4 +173,47 @@ export function applyCreationVisualChoice(currentBrand, identityVisuals, preset 
     if (tokens.bodyFont) next.customBodyFont = null;
   }
   return next;
+}
+
+/** Tema usado quando a pessoa deixa o campo vazio e cria só com o material. */
+export const CREATION_FALLBACK_TOPIC = 'Organize o material fornecido conforme o objetivo deste projeto.';
+
+/**
+ * Projeto reaberto com o roteiro esperando revisão: devolve as escolhas do
+ * assistente a partir do que ficou gravado (o projeto e as escolhas da geração
+ * guardadas com o roteiro). O assistente abre no passo 7 e "Voltar às escolhas"
+ * mostra o que a pessoa decidiu, não os valores iniciais.
+ */
+export function creationStateFromPlanReview({ name = '', doc = {}, generation = {}, brandRoster = [] } = {}) {
+  const project = doc && typeof doc === 'object' ? doc : {};
+  const choices = generation && typeof generation === 'object' ? generation : {};
+  const { brand } = cloneCreationBrand(project.brand);
+  const styleKit = normalizeStyleKit(JSON.parse(JSON.stringify(project.styleKit || {})));
+  const saved = !!brand.id && (Array.isArray(brandRoster) ? brandRoster : []).some(item => item?.id === brand.id);
+  const material = project.material || {};
+  const count = Number(choices.count ?? project.quickCardCount);
+  const topic = String(choices.topic ?? project.quickPromptDraft ?? '');
+  return {
+    name: String(name || ''),
+    productKind: 'apresentacao',
+    formatId: 'apresentacao',
+    identityPath: saved ? 'saved' : 'custom',
+    brandId: saved ? brand.id : '__local__',
+    brand,
+    styleKit,
+    topic: topic === CREATION_FALLBACK_TOPIC ? '' : topic,
+    material: {
+      content: String(material.content || ''), sources: String(material.sources || ''),
+      context: String(material.context || ''), refProfileId: material.refProfileId ?? null,
+    },
+    path: normalizePresentationPath(choices.presentationPath ?? project.presentationPath),
+    count: String(validCreationCount(count, 'apresentacao') ? count : 10),
+    density: String(choices.slideTextDensity || project.slideTextDensity || '1_2'),
+    // A escolha gravada já é o estilo resolvido: volta como escolha explícita.
+    visualPreset: choices.visualPreset ?? null,
+    wantImages: choices.fetchImagesNow === true,
+    params: { fidelity: 50, creativity: 50, irreverence: 50, objectivity: 50, ...(choices.imgParams || {}) },
+    identityVisualEdited: choices.preserveBrandIdentity === true,
+    brandVisualOverrides: { ...(choices.brandVisualOverrides || {}) },
+  };
 }

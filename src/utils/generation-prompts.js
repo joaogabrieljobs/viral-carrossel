@@ -17,7 +17,7 @@ import { REFERENCE_PROFILE_BY_ID } from './brand-visuals.js';
 import { normalizeBrandTone } from './brand-tone.js';
 import { genModeUiLabel } from './ui-depth-labels.js';
 import { isPitchPath, buildPitchFieldRules } from './pitch-content.js';
-import { buildPresentationMaterial } from './presentation-material.js';
+import { buildPresentationMaterial, buildPresentationMaterialFromSources } from './presentation-material.js';
 import { buildSocialTextLimitsPrompt, socialTextLimits } from './social-generation.js';
 import { buildVisualBiblePromptRules, VISUAL_BIBLE_SCHEMA } from './visual-bible.js';
 import {
@@ -546,6 +546,25 @@ function presentationMaterialParts(material, urlSnippets, options) {
     content: c, references: s, instructions: x, referenceVoice: ref?.promptBlock || '',
     urlSnippets, additionalSources: options.additionalSources || [], topic: options.topic || '',
   });
+}
+
+/**
+ * Roteiro editável, etapa de escrita: as mesmas partes do material, a partir das
+ * fontes gravadas com o roteiro. Não relê o material do projeto nem busca os
+ * links de novo; a fonte `request` (pedido e marca) não entra no bloco, como na
+ * geração completa.
+ */
+function presentationMaterialPartsFromSources(sources, instructions = '') {
+  const list = (Array.isArray(sources) ? sources : []).filter(source => source && source.id !== 'request');
+  const textOf = id => String(list.find(source => source.id === id)?.text || '');
+  const fetched = list.filter(source => String(source.id || '').startsWith('source-web-')).map(source => ({ url: source.title, text: source.text }));
+  const { materialBlock, presentationSources } = buildPresentationMaterialFromSources({ sources: list, instructions });
+  return {
+    materialBlock,
+    materialPriorityBlock: buildMaterialPriorityBlock({ content: textOf('source-base'), sources: textOf('source-references'), context: instructions }, fetched),
+    presentationSources,
+    factualSource: '',
+  };
 }
 
 function materialHasUserInput(material) {
@@ -1506,6 +1525,7 @@ export {
   buildCarouselTextContext,
   buildGenerationJsonContract,
   resolveMaterialPromptParts,
+  presentationMaterialPartsFromSources,
   clearMaterialUrlCache,
   quickTemplateIdFromPreset,
   isQuickTemplatePreset,

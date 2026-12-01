@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildPresentationMaterial, chunkPresentationSource, PRESENTATION_MATERIAL_MAX_CHARS, selectPresentationSources } from '../../src/utils/presentation-material.js';
-import { resolveMaterialPromptParts } from '../../src/utils/generation-prompts.js';
+import { buildPresentationMaterial, buildPresentationMaterialFromSources, chunkPresentationSource, PRESENTATION_MATERIAL_MAX_CHARS, selectPresentationSources } from '../../src/utils/presentation-material.js';
+import { presentationMaterialPartsFromSources, resolveMaterialPromptParts } from '../../src/utils/generation-prompts.js';
 
 describe('seleção determinística do material de apresentações', () => {
   it('preserva o conteúdo inteiro quando cabe, inclusive no final', () => {
@@ -75,5 +75,40 @@ describe('seleção determinística do material de apresentações', () => {
     const toast = vi.fn();
     await resolveMaterialPromptParts({ content: 'a'.repeat(80_000) }, toast, { presentationPath: 'aula' });
     expect(toast).toHaveBeenCalledWith(expect.stringContaining('todo o conteúdo'), 'info', 6000);
+  });
+});
+
+describe('material remontado das fontes gravadas com o roteiro', () => {
+  const material = { content: 'O software está construído. O piloto pago começa em março.', sources: 'Estudo interno: 40 entrevistas em 2025.', context: 'Fale com parceiros.' };
+  // O registro do roteiro guarda só id, título e texto de cada fonte.
+  const recorded = sources => JSON.parse(JSON.stringify(sources.map(({ id, title, text }) => ({ id, title, text }))));
+
+  it('devolve o mesmo bloco da geração completa quando as fontes couberam inteiras', async () => {
+    const full = await resolveMaterialPromptParts(material, null, { presentationPath: 'auto', topic: 'piloto' });
+    const request = { id: 'request', title: 'Pedido atual e marca', text: 'Tom: direto' };
+    const rebuilt = presentationMaterialPartsFromSources([request, ...recorded(full.presentationSources)], material.context);
+    expect(rebuilt.materialBlock).toBe(full.materialBlock);
+    expect(rebuilt.materialPriorityBlock).toBe(full.materialPriorityBlock);
+    expect(rebuilt.presentationSources.map(source => source.id)).toEqual(['source-base', 'source-references']);
+    expect(rebuilt.materialBlock).not.toContain('Pedido atual e marca');
+    expect(rebuilt.factualSource).toBe('');
+  });
+
+  it('usa o texto gravado e não busca links, mesmo com URL no material original', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    try {
+      const sources = [{ id: 'source-web-abc', title: 'https://exemplo.test/relatorio', text: `Relatório lido na criação do roteiro. ${'Receita cresceu no período. '.repeat(4)}` }];
+      const rebuilt = presentationMaterialPartsFromSources(sources, '');
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(rebuilt.materialBlock).toContain('FONTE source-web-abc — https://exemplo.test/relatorio:');
+      expect(rebuilt.materialBlock).toContain('Relatório lido na criação do roteiro.');
+      expect(rebuilt.materialPriorityBlock).toContain('TEXTO EXTRAÍDO disponível');
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('sem fontes e sem instruções não inventa bloco', () => {
+    expect(presentationMaterialPartsFromSources([{ id: 'request', title: 'Pedido', text: 'x' }], '')).toMatchObject({ materialBlock: '', materialPriorityBlock: '', presentationSources: [] });
+    expect(buildPresentationMaterialFromSources({ sources: [{ id: 's1', title: '', text: '' }] }).materialBlock).toBe('');
   });
 });

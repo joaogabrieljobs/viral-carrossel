@@ -21,7 +21,8 @@ export default function PlanReviewEditor({ draft, gaps = [], busy = false, onCha
     </header>
     <div className="vc-create-field">
       <label htmlFor={`${baseId}-thesis`}>Ideia central</label>
-      <input id={`${baseId}-thesis`} className="vc-input" value={draft?.thesis || ''} maxLength={PLAN_REVIEW_LIMITS.thesis} disabled={busy} onChange={e => onChange?.({ ...draft, thesis: e.target.value })}/>
+      {/* Campo de várias linhas: a ideia central chega a 180 caracteres e não pode ficar cortada. */}
+      <textarea id={`${baseId}-thesis`} className="vc-input" rows={2} value={draft?.thesis || ''} maxLength={PLAN_REVIEW_LIMITS.thesis} disabled={busy} onChange={e => onChange?.({ ...draft, thesis: e.target.value })}/>
     </div>
     <ol className="vc-plan-review-list">
       {slides.map((slide, i) => {

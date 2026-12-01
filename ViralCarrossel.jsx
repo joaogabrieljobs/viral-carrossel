@@ -110,7 +110,7 @@ import { composeImageDirection } from './src/utils/image-direction.js';
 import { kitVisualColors } from './src/utils/visual-direction.js';
 import { extractReferencePaletteFromSources, kitReferencePalette, referencePaletteKitField } from './src/utils/reference-palette.js';
 import { analyzeReferenceVisuals, resolveReferenceVisualRecordForKit } from './src/utils/reference-visual-client.js';
-import { referenceVisualRecordForKit, referenceVisualAnalysisForSavedPlan } from './src/utils/reference-visual-cache.js';
+import { referenceVisualRecordForKit, referenceVisualAnalysisForSavedPlan, normalizeReferenceVisualRecord, recordMatchesKit } from './src/utils/reference-visual-cache.js';
 import { readsReferenceVisuals, referenceVisualApplication, savedReferenceVisualPlan } from './src/utils/reference-visual-scope.js';
 import { presentationPlanEntryImageQuery } from './src/utils/presentation-plan.js';
 import {
@@ -227,6 +227,7 @@ import {
   isQuickTemplatePreset,
   QUICK_TEMPLATE_CREATIVE_PRESET_ENTRIES,
   resolveMaterialPromptParts,
+  presentationMaterialPartsFromSources,
 } from './src/utils/generation-prompts.js';
 import {
   isApresentacaoPreset,
@@ -250,7 +251,9 @@ import {
 import { mergeGeneratedSlidesWithConcurrentMedia } from './src/utils/generation-media-merge.js';
 import { createLatestRequestGate, isSameOpenProject, resolveOpenDocTarget, summaryNotesPatchForSlide, teamPullDestination } from './src/utils/operation-target.js';
 import { applyImportedTextToSlides } from './src/utils/import-text.js';
-import { creationMaterialOverages } from './src/utils/create-project-flow.js';
+import { creationMaterialOverages, creationStateFromPlanReview } from './src/utils/create-project-flow.js';
+import { applyPlanReview } from './src/utils/plan-review.js';
+import { planReviewRecord, normalizePlanReviewRecord, planReviewInvalidatedBy, withPlanReviewDraft, withPlanReviewStatus } from './src/utils/plan-review-state.js';
 import {
   DEFAULT_CAROUSEL_VISUAL_PRESET_ID,
   applyCarouselVisualPresetToDoc,
@@ -3350,6 +3353,8 @@ export default function App() {
   const [brandsOpen, setBrandsOpen] = useState(false);
   const [imgPrompt, setImgPrompt] = useState({ open:false, mode:null, defaultValue:'' });
   const [replaceCardsPrompt, setReplaceCardsPrompt] = useState(null);
+  // Roteiro em revisão: confirmação antes de descartá-lo por uma escolha nova.
+  const [planDiscardPrompt, setPlanDiscardPrompt] = useState(null);
   const [imageCropOpen, setImageCropOpen] = useState(false);
   const [photoPositionOpen, setPhotoPositionOpen] = useState(false);
   const { aiSettings, setAISettings, openaiKey, anthropicKey } = useAiSettings();
@@ -5963,6 +5968,11 @@ export default function App() {
     brandVisualOverrides = null,
     announcement = false,
     remix = false,
+    // Roteiro editável (apresentação nova pelo assistente): `planFirst` para a
+    // geração no roteiro; `approvedPlanReview` escreve a partir do roteiro que
+    // a pessoa aprovou ({ plan, editedText, context }), sem planejar de novo.
+    planFirst = false,
+    approvedPlanReview = null,
   }) => {
     if (accessSessionRef.current?.free) { openUpgradeRef.current?.('text'); return undefined; }
     const rawTopic = String(topic || '');
@@ -6068,6 +6078,11 @@ export default function App() {
     const effectiveAxes = axes || imgParams;
     const cp = requestedPresetId;
     const isPresentationGeneration = isApresentacaoPreset(cp);
+    const reviewedPlan = isPresentationGeneration && !remix && Array.isArray(approvedPlanReview?.plan?.slides) ? approvedPlanReview : null;
+    // Retrato do contexto gravado com o roteiro: a escrita usa as fontes, o
+    // pedido e a leitura da referência de quando o roteiro foi feito.
+    const reviewContext = reviewedPlan ? (reviewedPlan.context || {}) : null;
+    const planOnlyStep = isPresentationGeneration && !remix && planFirst === true && !reviewedPlan;
     const presentationPathId = requestedPresentationPath;
     const objective = normalizeContentObjective(objectiveArg ?? contentObjective);
     const effectiveMode = isApresentacaoPreset(cp)
@@ -6118,7 +6133,10 @@ export default function App() {
     // selection as uploaded material; do not append the entire brief again.
     const projectContextBlock = isPresentationGeneration ? '' : buildProjectContextBlock(styleKit);
     const styleKitTextHint = buildStyleKitTextHint(styleKit);
-    const { materialBlock, materialPriorityBlock, presentationSources = [], factualSource: materialFactualSource = '' } = await runAIJob(() => resolveMaterialPromptParts(material, toast, {
+    const { materialBlock, materialPriorityBlock, presentationSources = [], factualSource: materialFactualSource = '' } = reviewContext
+      // Escrita do roteiro revisado: as fontes gravadas, sem reler o material nem os links.
+      ? presentationMaterialPartsFromSources(reviewContext.sources, reviewContext.userInstructions)
+      : await runAIJob(() => resolveMaterialPromptParts(material, toast, {
       presentationPath: isPresentationGeneration ? presentationPathId : null,
       topic,
       additionalSources: isPresentationGeneration && styleKit.contextMd.trim()
@@ -6301,7 +6319,9 @@ ${jsonShapeLine}`;
         } catch { carouselReferenceColors = []; }
       }
     }
-    const planningBrief = [
+    // Escrita do roteiro revisado: o pedido é o que o planejamento leu (as
+    // evidências do roteiro citam essa fonte).
+    const planningBrief = reviewContext ? String(reviewContext.planningBrief || '') : [
       buildGenerationTaskBlock(topic, announcement),
       n ? `Área ou contexto: ${n}` : '',
       audience ? `Público: ${audience}` : '',
@@ -6316,7 +6336,16 @@ ${jsonShapeLine}`;
     // recebem esta chamada (uma por geração, cache por bytes). Remix, estilos
     // fixos e Criar rápido não. Não há fallback silencioso para inventar acabamento.
     let referenceVisual = null;
-    if (readsReferenceVisuals({ presentation: isPresentationGeneration, presentationFree: !!effectiveVisualPresetDef?.isFree,
+    if (reviewContext) {
+      // Escrita do roteiro revisado: a leitura é a gravada com o roteiro, sem
+      // nova chamada de visão. A cópia do kit, quando traz a mesma análise, é
+      // a que a sincronização mantém presa às referências.
+      const savedVisual = normalizeReferenceVisualRecord(reviewContext.referenceVisualRecord);
+      const kitVisual = normalizeReferenceVisualRecord(styleKit?.referenceVisual);
+      const visualRecord = savedVisual && kitVisual && recordMatchesKit(kitVisual, styleKit)
+        && JSON.stringify(kitVisual.analysis) === JSON.stringify(savedVisual.analysis) ? kitVisual : savedVisual;
+      if (visualRecord) referenceVisual = { analysis: visualRecord.analysis, record: visualRecord, cached: true };
+    } else if (readsReferenceVisuals({ presentation: isPresentationGeneration, presentationFree: !!effectiveVisualPresetDef?.isFree,
       socialFree: isSocialFreeGeneration, remix: !!remix, referenceCount: styleKit?.refImages?.length || 0 })) {
       const stepTotal = isPresentationGeneration ? 5 : 3;
       setGenProgress({ phase: 'text', current: 1, total: stepTotal, label: `Etapa 1 de ${stepTotal} · Lendo a linguagem das referências visuais` });
@@ -6327,7 +6356,7 @@ ${jsonShapeLine}`;
       checkActive();
       setGenProgress({ phase: 'text', current: 1, total: stepTotal, label: isPresentationGeneration ? 'Etapa 1 de 5 · Organizando o roteiro e as evidências' : 'Etapa 1 de 3 · Escrevendo o texto' });
     }
-    const { result: generatedResult, reviewStatus, plan: generationPlan, socialPlan: generationSocialPlan, incomplete: generationIncomplete = false, interruptionReason: generationInterruptionReason, writingDiagnostics: generationWritingDiagnostics = [], reviewDiagnostics: generationReviewDiagnostics = [], completedCount: generatedCount, totalCount: requestedCount, violations: editorialViolations = [], issues: editorialIssues = [], materialGaps = [], repetitionNotice = '', repetitionRemaining = [], closingCtaNotice = '' } = await generateReviewedCarousel({
+    const generationRequest = {
       prompt,
       ...(isSocialFreeGeneration ? { socialFree: { formato: generationFormat, brand: freeKitBrand, styleKit, referenceColors,
         ...(referenceVisual ? { referenceVisualAnalysis: referenceVisual.analysis } : {}) } } : {}),
@@ -6343,7 +6372,7 @@ ${jsonShapeLine}`;
           explicitCardScript?.preamble,
           ...(explicitCardScript?.blocks || []).map(block => block.text),
         ].filter(Boolean).join('\n'),
-        userInstructions: material?.context || '',
+        userInstructions: reviewContext ? String(reviewContext.userInstructions || '') : material?.context || '',
         presentationPath: presentationPathId,
         presentationTextLimits,
         presentationPlanning: isPresentationGeneration && !remix,
@@ -6361,7 +6390,11 @@ ${jsonShapeLine}`;
           referenceColors,
           ...(referenceVisual ? { referenceVisualAnalysis: referenceVisual.analysis } : {}),
           sources: [{ id: 'request', title: 'Pedido atual e marca', kind: 'brief', text: planningBrief }, ...presentationSources],
+          // Escrita do roteiro revisado: as fontes são as gravadas com o roteiro, como o planejamento as leu.
+          ...(reviewContext ? { sources: Array.isArray(reviewContext.sources) ? reviewContext.sources : [] } : {}),
         },
+        ...(planOnlyStep ? { planOnly: true } : {}),
+        ...(reviewedPlan ? { approvedPlan: reviewedPlan.plan, planReviewText: String(reviewedPlan.editedText || '') } : {}),
         presentationLimitsForPlan: (plan, draftedSlides = []) => {
           if (effectiveVisualPresetDef?.isCustom) return null;
           const planRhythm = [];
@@ -6459,7 +6492,61 @@ ${jsonShapeLine}`;
         setGenProgress({ phase: 'text', current, total, label: `Etapa ${current} de ${total} · ${label}` });
       },
       onReview: () => { checkActive(); if (!isPresentationGeneration || remix) setGenProgress({ phase: 'text', current: 2, total: 3, label: 'Etapa 2 de 3 · Conferindo fatos, clareza e tamanho do texto' }); },
-    }, callAI);
+    };
+    // Roteiro editável, 1ª etapa: só o roteiro. Grava-o com o retrato do contexto
+    // e para; nenhum slide do projeto muda e nenhuma imagem é pedida.
+    let unreviewedPlan = null;
+    if (planOnlyStep) {
+      const planned = await generateReviewedCarousel(generationRequest, callAI);
+      checkActive();
+      const planning = generationRequest.config.planningContext;
+      const planReview = planReviewRecord({
+        plan: planned.plan,
+        generation: {
+          topic, count: Number(count), niche: n || '', tone, audience: audience || '', imgMode: chosenMode, imgParams: effectiveAxes,
+          mode: chosenNarrativeMode, creativePreset: cp, contentObjective: objectiveArg, presentationPath: presentationPathArg ?? presentationPathId,
+          slideTextDensity: densityArg ?? td, cardVisualStyle: cardStyleArg, visualPreset: visualPresetArg === undefined ? effectiveVisualPreset : visualPresetArg,
+          preserveBrandIdentity, brandVisualOverrides, fetchImagesNow,
+        },
+        sources: planning.sources,
+        referenceVisualRecord: referenceVisual?.record || null,
+        planningBrief,
+        userInstructions: generationRequest.config.userInstructions,
+        kitColors: planning.kitColors,
+        referenceColors,
+        kitReferenceWithoutText: planning.kitReferenceWithoutText,
+      });
+      if (planReview) {
+        // A paleta e a leitura da referência ficam no kit como no fim da geração
+        // completa: a sincronização as mantém presas às referências até a escrita.
+        const reviewCommitKit = referenceVisual ? history.getState().styleKit : null;
+        const reviewVisual = referenceVisual ? await resolveReferenceVisualRecordForKit(
+          referenceVisual.record, styleKit, reviewCommitKit, {
+            loadSources: () => resolveImageReferences(reviewCommitKit, null, null, null), signal: job.signal,
+          }) : null;
+        checkActive();
+        history.set(d => {
+          const boundVisual = reviewVisual ? referenceVisualRecordForKit(reviewVisual, reviewCommitKit, d.styleKit) : null;
+          return {
+            ...d, presentationPlanReview: planReview,
+            ...(referencePaletteField || boundVisual ? { styleKit: { ...normalizeStyleKit(d.styleKit),
+              ...(referencePaletteField ? { referencePalette: referencePaletteField } : {}),
+              ...(boundVisual ? { referenceVisual: boundVisual } : {}),
+            } } : {}),
+          };
+        });
+        // O roteiro agora aparece no editor da revisão, não na prévia de leitura.
+        setCreationPreviewPlan(null);
+        setCreationPreviewTotalCount(0);
+        return { cancelled: false, planReady: true };
+      }
+      // Roteiro sem o mínimo de slides da revisão: a geração segue completa com
+      // esse mesmo roteiro, sem planejar de novo.
+      unreviewedPlan = planned.plan;
+    }
+    const { result: generatedResult, reviewStatus, plan: generationPlan, socialPlan: generationSocialPlan, incomplete: generationIncomplete = false, interruptionReason: generationInterruptionReason, writingDiagnostics: generationWritingDiagnostics = [], reviewDiagnostics: generationReviewDiagnostics = [], completedCount: generatedCount, totalCount: requestedCount, violations: editorialViolations = [], issues: editorialIssues = [], materialGaps = [], repetitionNotice = '', repetitionRemaining = [], closingCtaNotice = '' } = await generateReviewedCarousel(unreviewedPlan
+      ? { ...generationRequest, config: { ...generationRequest.config, planOnly: false, approvedPlan: unreviewedPlan } }
+      : generationRequest, callAI);
     checkActive();
     // Modo livre: os trechos de negrito do roteiro (design.emphasis) saem em
     // **…** no texto final, uma vez cada, depois da revisão.
@@ -6810,6 +6897,9 @@ ${jsonShapeLine}`;
         ? referenceVisualRecordForKit(verifiedReferenceVisual, referenceVisualCommitKit, d.styleKit) : null;
       return ({
       ...d, brand: generationBrand, slides: newSlides, mode: effectiveMode, creativePreset: cp,
+      // Roteiro revisado virou apresentação: a revisão sai do projeto e a
+      // quantidade do projeto passa a ser a do roteiro aprovado.
+      ...(reviewedPlan ? { presentationPlanReview: null, quickCardCount: newSlides.length } : {}),
       ...(isPresentationGeneration ? {} : { visualBible: generationVisualBible }),
       ...(isPresentationGeneration
         ? { fmt: 'apresentacao', productKind: 'apresentacao', presentationPath: presentationPathId }
@@ -7382,6 +7472,8 @@ ${jsonShapeLine}`;
           ...current, brand: identity, fmt: 'apresentacao', productKind: 'apresentacao', creativePreset: 'apresentacao',
           slides: applyFinalizeCanvasMarginsToSlides(recovered, 'apresentacao'), caption: snapshot.draft.caption || '',
           quickCardCount: totalCount, presentationPath: snapshot.presentationPath, visualPreset: snapshot.visualPreset,
+          // O rascunho parcial veio do roteiro revisado: a revisão não fica esperando por baixo dele.
+          presentationPlanReview: null,
           ...(recoveredDeckDesign ? { presentationDeckDesign: recoveredDeckDesign } : {}),
           ...(recoveredVisual ? { styleKit: { ...normalizeStyleKit(current.styleKit), referenceVisual: recoveredVisual } } : {}),
           presentationPlan: snapshot.plan, editorialReviewStatus: reviewStatus,
@@ -7469,6 +7561,26 @@ ${jsonShapeLine}`;
     if (target && activeProjectRef.current !== target.id) {
       throw new Error('O projeto aberto mudou. Volte ao início para criar com segurança.');
     }
+    // Roteiro esperando revisão neste projeto ("Voltar às escolhas" e depois
+    // "Revisar o roteiro"): escolha que muda o roteiro pede confirmação e faz
+    // outro; tom ou identidade só atualizam as escolhas e o editor reabre.
+    const awaitingReview = target ? normalizePlanReviewRecord(history.getState().presentationPlanReview) : null;
+    let keptReview = null;
+    if (awaitingReview) {
+      const { planFirst: _planFirst, ...nextChoices } = draft.generation || {};
+      if (!isPresentation || planReviewInvalidatedBy(awaitingReview, nextChoices, draft.material, history.getState().material)) {
+        const discard = await new Promise(resolve => setPlanDiscardPrompt({ resolve }));
+        if (!discard) return { planReady: true };
+        // A confirmação é assíncrona: outra criação, troca de conta ou de projeto prevalecem.
+        if (!creationSession || creationRequestRef.current || getAIGenerationCount() > 0) return { cancelled: true };
+        if (creationTargetRef.current !== target || activeProjectRef.current !== target.id
+          || readDataOwner() !== creationSession.owner || !accountLibraryReadyRef.current || areAccountDataWritesLocked()) {
+          throw new Error('O projeto aberto mudou. Volte ao início para criar com segurança.');
+        }
+      } else {
+        keptReview = { ...awaitingReview, status: 'awaiting', context: { ...awaitingReview.context, generation: nextChoices } };
+      }
+    }
     const existingBrand = brandRoster.find(item => item.id === draft.brandId);
     const brandId = existingBrand?.id
       || (target?.sourceBrandId === draft.brandId ? target.brandId : null)
@@ -7520,19 +7632,46 @@ ${jsonShapeLine}`;
         targetId = target.id;
         readySlideId = slides[0]?.id;
         renameDoc(target.id, String(draft.name || '').trim() || activeEntry.name);
-        history.set(current => ({ ...current, ...seed }));
+        history.set(current => ({
+          ...current, ...seed,
+          ...(awaitingReview ? {
+            // Roteiro mantido continua esperando; roteiro descartado sai antes do novo.
+            presentationPlanReview: normalizePlanReviewRecord(keptReview),
+            // A paleta e a leitura da referência gravadas com o roteiro seguem
+            // no kit; cada uso confere se ainda são das mesmas referências.
+            styleKit: { ...seed.styleKit,
+              ...(current.styleKit?.referencePalette && !seed.styleKit.referencePalette ? { referencePalette: current.styleKit.referencePalette } : {}),
+              ...(current.styleKit?.referenceVisual && !seed.styleKit.referenceVisual ? { referenceVisual: current.styleKit.referenceVisual } : {}),
+            },
+          } : {}),
+        }));
       }
       creationTargetRef.current = { id: targetId, brandId, sourceBrandId: draft.brandId };
     });
+    if (keptReview) {
+      // Nenhuma chamada de IA: grava as escolhas novas e devolve a pessoa ao editor do roteiro.
+      await waitForPendingDocCommit();
+      const persisted = flushPersistRef.current?.();
+      if (Array.isArray(persisted)) setLibrary(persisted);
+      return { planReady: true };
+    }
     return new Promise((resolve, reject) => {
       creationRequestRef.current = {
         projectId: targetId, readySlideId, owner: creationSession.owner,
-        sessionId: creationSession.id, generation: draft.generation,
+        // Roteiro descartado pela pessoa: o novo também para na revisão.
+        sessionId: creationSession.id, generation: awaitingReview && isPresentation ? { ...draft.generation, planFirst: true } : draft.generation,
         resolve, reject, started: false,
       };
       setCreationRequestVersion(value => value + 1);
     });
   };
+
+  // Edição do roteiro em revisão: grava no projeto pelo salvamento automático.
+  const changePlanReviewDraft = useCallback((draft) => {
+    history.set(current => (current.presentationPlanReview?.status === 'awaiting'
+      ? { ...current, presentationPlanReview: withPlanReviewDraft(current.presentationPlanReview, draft) }
+      : current));
+  }, [history.set]);
 
   // A geração termina com `history.set` chamado depois de um `await`: o React
   // agenda essa atualização na fila normal, e `flushSync` só aplica a fila
@@ -7578,13 +7717,20 @@ ${jsonShapeLine}`;
         if (creationRequestRef.current !== request) return;
         const stillTarget = () => readDataOwner() === request.owner
           && activeProjectRef.current === request.projectId;
+        // Roteiro esperando revisão: o assistente continua aberto no passo 7.
+        const planReady = result?.planReady === true;
         if (!result?.cancelled && stillTarget()) {
           // Wait for React to apply the generated document before reading its
           // live persistence snapshot; flushSync alone leaves it pending.
           await waitForPendingDocCommit();
           if (creationRequestRef.current !== request) return;
         }
-        if (!result?.cancelled && stillTarget()) {
+        if (planReady && stillTarget()) {
+          // Grava o roteiro já: recarregar a página logo depois não o perde.
+          const persisted = flushPersistRef.current?.();
+          if (Array.isArray(persisted)) setLibrary(persisted);
+        }
+        if (!planReady && !result?.cancelled && stillTarget()) {
           flushSync(() => {
             setCreationSession(current => current?.id === request.sessionId ? null : current);
             setTab('texto');
@@ -7609,6 +7755,102 @@ ${jsonShapeLine}`;
   useEffect(() => {
     if (creationSession && readDataOwner() !== creationSession.owner) leaveCreation();
   }, [access.email, access.active, creationSession, leaveCreation]);
+
+  // Roteiro revisado → apresentação. Parte do roteiro que a pessoa aprovou e do
+  // contexto gravado com ele; nunca planeja de novo. Falha ou cancelamento antes
+  // de a apresentação ser gravada devolvem o roteiro à espera, com as edições.
+  const writeReviewedPlan = async () => {
+    const target = creationTargetRef.current;
+    if (!creationSession || !target || creationRequestRef.current || getAIGenerationCount() > 0) return { cancelled: true };
+    if (activeProjectRef.current !== target.id || readDataOwner() !== creationSession.owner
+      || !accountLibraryReadyRef.current || areAccountDataWritesLocked()) {
+      throw new Error('A conta ainda está carregando. Aguarde antes de escrever a apresentação.');
+    }
+    const record = normalizePlanReviewRecord(history.getState().presentationPlanReview);
+    if (!record) throw new Error('O roteiro não está mais neste projeto. Volte às escolhas para criar outro.');
+    // Lança com a regra que falhou (campo vazio, menos de 5 slides) antes de qualquer chamada.
+    const approved = applyPlanReview(record.originalPlan, record.draft);
+    const owner = creationSession.owner;
+    const sessionId = creationSession.id;
+    const stillTarget = () => readDataOwner() === owner && activeProjectRef.current === target.id;
+    const setReviewStatus = status => history.set(current => (current.presentationPlanReview
+      ? { ...current, presentationPlanReview: withPlanReviewStatus(current.presentationPlanReview, status) }
+      : current));
+    // O roteiro volta ao editor da revisão; a prévia de leitura não o repete no resumo.
+    const backToReview = () => { if (stillTarget()) { setReviewStatus('awaiting'); setCreationPreviewPlan(null); } };
+    // Marca a escrita como pedido em curso: sair da criação cancela a geração
+    // e nenhuma outra criação começa por cima.
+    const request = { projectId: target.id, owner, sessionId, started: true, resolve: () => {}, reject: () => {} };
+    creationRequestRef.current = request;
+    setReviewStatus('writing');
+    try {
+      const result = await handleGenerate({
+        ...record.context.generation,
+        // A quantidade é a do roteiro aprovado: texto, limites, imagens e estimativa.
+        count: approved.plan.slides.length,
+        approvedPlanReview: { plan: approved.plan, editedText: approved.editedText, context: record.context },
+      });
+      if (!result || result.cancelled) {
+        // Só há registro se a apresentação ainda não foi gravada.
+        backToReview();
+        return { cancelled: true };
+      }
+      if (creationRequestRef.current === request && stillTarget()) {
+        await waitForPendingDocCommit();
+        if (creationRequestRef.current === request && stillTarget()) {
+          flushSync(() => {
+            setCreationSession(current => current?.id === sessionId ? null : current);
+            setTab('texto');
+            setShellView('project');
+          });
+          const persisted = flushPersistRef.current?.();
+          if (Array.isArray(persisted)) setLibrary(persisted);
+          creationTargetRef.current = null;
+        }
+      }
+      return result;
+    } catch (error) {
+      backToReview();
+      throw error;
+    } finally {
+      if (creationRequestRef.current === request) creationRequestRef.current = null;
+    }
+  };
+
+  // Projeto com roteiro esperando revisão: abrir leva de volta ao assistente, no
+  // passo 7, com as edições gravadas. `writing` sem geração em curso é uma
+  // escrita interrompida (aba fechada, recarga) e volta a esperar.
+  const pendingPlanReviewStatus = doc.presentationPlanReview?.status || null;
+  useLayoutEffect(() => {
+    if (!pendingPlanReviewStatus || creationSession || shellView !== 'project' || accessFree) return;
+    if (!accountLibraryReady || !activeEntry?.id) return;
+    if (generationRef.current || getAIGenerationCount() > 0) return;
+    // Lê o documento vivo: na troca de projeto, `doc` deste render ainda pode ser o anterior.
+    const record = normalizePlanReviewRecord(history.getState().presentationPlanReview);
+    if (!record) return;
+    if (record.status === 'writing') {
+      history.setSilent(current => (current.presentationPlanReview
+        ? { ...current, presentationPlanReview: withPlanReviewStatus(current.presentationPlanReview, 'awaiting') }
+        : current));
+    }
+    const resume = creationStateFromPlanReview({
+      name: activeEntry.name, doc: history.getState(), generation: record.context.generation, brandRoster,
+    });
+    creationTargetRef.current = { id: activeEntry.id, brandId: resume.brand.id || brand.id, sourceBrandId: resume.brandId };
+    creationValidatedDraftRef.current = null;
+    setCreationPreviewSlides([]);
+    setCreationPreviewPlan(null);
+    setCreationPreviewCompletedCount(0);
+    setCreationPreviewTotalCount(0);
+    setCreationPreviewPhase('draft');
+    setLibraryOpen(false);
+    setSetupOpen(false);
+    setDrawerOpen(false);
+    setModesIntroOpen(false);
+    setTourOpen(false);
+    setCreationSession({ id: uid(), owner: readDataOwner(), productKind: 'apresentacao', name: activeEntry.name || '', resume });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingPlanReviewStatus, creationSession, shellView, accessFree, accountLibraryReady, activeEntry?.id]);
 
   const refineSlide = async (instruction) => {
     const projectId = activeProjectRef.current;
@@ -8751,6 +8993,10 @@ Retorne APENAS JSON: ${refineAllWantsBody
           useOwnImageKey={useOwnImageKey}
           onOpenKeys={openKeys}
           onCreate={createAndGenerateProject}
+          resume={creationSession.resume || null}
+          planReview={creationTargetRef.current?.id === activeDocId ? doc.presentationPlanReview || null : null}
+          onPlanReviewChange={changePlanReviewDraft}
+          onWritePlan={writeReviewedPlan}
           onCreateBlank={createBlankProject}
           freePlan={accessFree}
           onUpgrade={openUpgrade}
@@ -10243,6 +10489,21 @@ Retorne APENAS JSON: ${refineAllWantsBody
           toast('Gancho atualizado', 'success');
         }}
       />}
+      <ConfirmDialog
+        open={!!planDiscardPrompt}
+        title="Fazer outro roteiro?"
+        body="Mudar a quantidade, o material ou o estilo descarta este roteiro. O Moont fará outro."
+        confirmLabel="Fazer outro roteiro"
+        cancelLabel="Manter este roteiro"
+        onCancel={() => {
+          planDiscardPrompt?.resolve(false);
+          setPlanDiscardPrompt(null);
+        }}
+        onConfirm={() => {
+          planDiscardPrompt?.resolve(true);
+          setPlanDiscardPrompt(null);
+        }}
+      />
       <ConfirmDialog
         open={!!replaceCardsPrompt}
         title="Substituir os cards?"

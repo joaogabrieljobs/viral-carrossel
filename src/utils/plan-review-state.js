@@ -114,7 +114,9 @@ const same = value => String(value ?? '').trim();
 export function planReviewInvalidatedBy(record, nextGeneration, nextMaterial, prevMaterial) {
   const prev = record?.context?.generation || {};
   const next = nextGeneration || {};
-  if (Number(next.count) !== Number(prev.count)) return true;
+  // Quantidade ausente dos dois lados é a mesma escolha (NaN nunca é igual a NaN).
+  const countOf = value => (Number.isFinite(Number(value)) ? Number(value) : null);
+  if (countOf(next.count) !== countOf(prev.count)) return true;
   if (same(next.presentationPath) !== same(prev.presentationPath)) return true;
   if (isFreePresentationPreset(next.visualPreset) !== isFreePresentationPreset(prev.visualPreset)) return true;
   return ['content', 'sources', 'context'].some(field => same(nextMaterial?.[field]) !== same(prevMaterial?.[field]));

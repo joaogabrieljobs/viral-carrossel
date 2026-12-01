@@ -1758,9 +1758,11 @@ function salvagePresentationReview(draft, review, config) {
   return result ? { result, dropped: value.edits.length - valid.length } : null;
 }
 
-function approvedPlanResult(plan, onPlan) {
+function approvedPlanResult(plan, onPlan, signal) {
   const metadata = { attempts: 0, diagnostics: [] };
   onPlan?.(plan, metadata);
+  // Mesma conferência do roteiro planejado: cancelar em onPlan para antes da redação.
+  throwIfGenerationCancelled(signal);
   return { plan, ...metadata };
 }
 
@@ -1791,7 +1793,7 @@ export async function generatePlannedPresentation({ prompt, config, aiOptions, o
     ].filter(text => typeof text === 'string').join('\n'),
   };
   // Roteiro aprovado pela pessoa já foi validado: não planeja de novo.
-  const { plan, diagnostics: planningDiagnostics } = isObject(config.approvedPlan) ? approvedPlanResult(config.approvedPlan, onPlan) : await generatePresentationPlan({
+  const { plan, diagnostics: planningDiagnostics } = isObject(config.approvedPlan) ? approvedPlanResult(config.approvedPlan, onPlan, aiOptions?.signal) : await generatePresentationPlan({
     brief: planning.brief || '', userInstructions: config.userInstructions || '', sources, count: config.count, presentationPath: config.presentationPath,
     freeDesign: config.freeDesign === true,
     // Direção visual do deck: cores escritas no kit e referência que a IA não vê.

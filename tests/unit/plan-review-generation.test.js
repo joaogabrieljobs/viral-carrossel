@@ -68,4 +68,36 @@ describe('roteiro revisado pela pessoa na geração', () => {
     const output = await generateReviewedCarousel({ prompt: '', config: config({ approvedPlan: plan(), factualSource: sources[0].text }) }, ai);
     expect(output.violations.some(v => v.kind === 'factual')).toBe(true);
   });
+  it('approvedPlan confere o cancelamento depois de onPlan, antes de qualquer redação', async () => {
+    const controller = new AbortController();
+    const ai = vi.fn().mockResolvedValue(batch(0));
+    const onPlan = vi.fn(() => controller.abort());
+    const onStage = vi.fn();
+    const presentationLimitsForPlan = vi.fn(() => null);
+    await expect(generateReviewedCarousel({ prompt: '', config: config({ approvedPlan: plan(), presentationLimitsForPlan }),
+      aiOptions: { signal: controller.signal }, onPlan, onStage }, ai)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(onPlan).toHaveBeenCalledTimes(1);
+    // Para logo depois de onPlan: nem limites, nem etapa de redação, nem chamada de IA.
+    expect(presentationLimitsForPlan).not.toHaveBeenCalled();
+    expect(onStage).not.toHaveBeenCalled();
+    expect(ai).not.toHaveBeenCalled();
+  });
+
+  it('Livre: número digitado pela pessoa segura o número grande; sem o texto dela o bloco cai', async () => {
+    const write = () => {
+      const written = batch(0);
+      written.slides[1].title = 'Faturamento de 2026';
+      written.slides[1].presentationBlocks = [{ type: 'bignumber', value: 'R$ 2 mi', label: 'faturamento em 2026' }];
+      return written;
+    };
+    const run = async (extra) => {
+      const approved = plan(); approved.slides[1].keyMessage = 'Faturamos R$ 2 mi em 2026.';
+      const ai = vi.fn().mockResolvedValueOnce(write()).mockResolvedValue({ edits: [] });
+      return generateReviewedCarousel({ prompt: '', config: config({ approvedPlan: approved, freeDesign: true, factualSource: sources[0].text, ...extra }) }, ai);
+    };
+    const comTexto = await run({ planReviewText: 'Faturamos R$ 2 mi em 2026.' });
+    expect(comTexto.result.slides[1].presentationBlocks).toEqual([expect.objectContaining({ type: 'bignumber', value: 'R$ 2 mi' })]);
+    const semTexto = await run({});
+    expect(semTexto.result.slides[1].presentationBlocks).toEqual([]);
+  });
 });

@@ -125,6 +125,12 @@ describe('planReviewInvalidatedBy', () => {
   it('material: espaços e ausente igual a vazio não invalidam', () => {
     expect(planReviewInvalidatedBy(rec(), generation(), { content: ' a ', sources: 'b' }, { content: 'a', sources: 'b', context: '' })).toBe(false);
   });
+  it('quantidade ausente dos dois lados não invalida', () => {
+    const { count, ...semCount } = generation();
+    const semQuantidade = planReviewRecord(input({ generation: semCount }));
+    expect(planReviewInvalidatedBy(semQuantidade, semCount, material, material)).toBe(false);
+    expect(planReviewInvalidatedBy(semQuantidade, { ...semCount, count: 12 }, material, material)).toBe(true);
+  });
   it('false para tom, marca e cores', () => {
     const next = { ...generation(), tone: 'ousado', brand: { cor: 1 }, brandVisualOverrides: { accent: '#f00' } };
     expect(planReviewInvalidatedBy(rec(), next, material, material)).toBe(false);

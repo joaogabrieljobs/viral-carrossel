@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cloneCreationBrand, creationMaterialHasContent, NARRATIVE_CHOICES, readCreationTextFile, validCreationCount, neutralCreationIdentity, creationIdentitySummary, captureCreationVisualIdentity, applyCreationVisualChoice, clampCreationMaterial, creationMaterialForSubmission, creationMaterialLimits, creationMaterialOverageMessage, creationMaterialOverages } from '../../src/utils/create-project-flow.js';
+import { cloneCreationBrand, creationMaterialHasContent, NARRATIVE_CHOICES, readCreationTextFile, validCreationCount, neutralCreationIdentity, creationIdentitySummary, captureCreationVisualIdentity, applyCreationVisualChoice, clampCreationMaterial, creationMaterialForSubmission, creationMaterialLimits, creationMaterialOverageMessage, creationMaterialOverages, creationStateFromPlanReview, CREATION_FALLBACK_TOPIC } from '../../src/utils/create-project-flow.js';
 import { PRESENTATION_INSTRUCTIONS_MAX_CHARS } from '../../src/utils/presentation-material.js';
 
 describe('novo projeto: escolhas e material local', () => {
@@ -149,4 +149,40 @@ describe('novo projeto: escolhas e material local', () => {
     expect(applyCreationVisualChoice(explored, updatedBase).accent).toBe('#335577');
   });
 
+});
+
+describe('assistente reaberto com roteiro esperando revisão', () => {
+  const generation = { topic: 'Pitch da Aurora', count: 12, presentationPath: 'pitch', slideTextDensity: '1_3',
+    visualPreset: 'presentation_free', preserveBrandIdentity: true, brandVisualOverrides: { accent: '#ff5500' },
+    fetchImagesNow: true, imgParams: { fidelity: 70 }, tone: 'direto' };
+  const doc = { brand: { id: 'marca-1', name: 'Aurora', accent: '#ff5500', defaultTone: 'direto' },
+    styleKit: { contextMd: 'Café de especialidade.', stylePrompt: 'Luz natural.' },
+    material: { content: 'Vendas de 2025.', sources: 'https://exemplo.test', context: 'Fale com sócios.' },
+    quickPromptDraft: 'rascunho antigo', quickCardCount: 10, presentationPath: 'auto', slideTextDensity: '1_2' };
+
+  it('devolve as escolhas gravadas, no passo de revisão', () => {
+    const state = creationStateFromPlanReview({ name: 'Pitch Aurora', doc, generation, brandRoster: [{ id: 'marca-1', name: 'Aurora' }] });
+    expect(state).toMatchObject({ name: 'Pitch Aurora', productKind: 'apresentacao', formatId: 'apresentacao',
+      identityPath: 'saved', brandId: 'marca-1', topic: 'Pitch da Aurora', path: 'pitch', count: '12', density: '1_3',
+      visualPreset: 'presentation_free', wantImages: true, identityVisualEdited: true,
+      brandVisualOverrides: { accent: '#ff5500' },
+      material: { content: 'Vendas de 2025.', sources: 'https://exemplo.test', context: 'Fale com sócios.', refProfileId: null },
+      params: { fidelity: 70, creativity: 50, irreverence: 50, objectivity: 50 } });
+    expect(state.brand).toMatchObject({ id: 'marca-1', name: 'Aurora', accent: '#ff5500' });
+    expect(state.styleKit.contextMd).toBe('Café de especialidade.');
+  });
+
+  it('não compartilha objetos com o projeto e trata marca fora da lista como identidade do projeto', () => {
+    const state = creationStateFromPlanReview({ name: 'P', doc, generation, brandRoster: [] });
+    expect(state).toMatchObject({ identityPath: 'custom', brandId: '__local__' });
+    state.brand.name = 'Outra'; state.brandVisualOverrides.accent = '#000000';
+    expect(doc.brand.name).toBe('Aurora');
+    expect(generation.brandVisualOverrides.accent).toBe('#ff5500');
+  });
+
+  it('tema padrão do assistente volta como campo vazio; faltas caem no que o projeto guarda', () => {
+    const state = creationStateFromPlanReview({ name: 'P', doc, generation: { topic: CREATION_FALLBACK_TOPIC } });
+    expect(state).toMatchObject({ topic: '', path: 'auto', count: '10', density: '1_2', visualPreset: null, wantImages: false, identityVisualEdited: false, brandVisualOverrides: {} });
+    expect(creationStateFromPlanReview().material).toEqual({ content: '', sources: '', context: '', refProfileId: null });
+  });
 });
