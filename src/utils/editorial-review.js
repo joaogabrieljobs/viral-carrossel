@@ -5,6 +5,7 @@ import { normalizeInstagramCaption } from './editorial-strategy.js';
 import { isPitchPath, cleanPitchSlide, cleanPitchText } from './pitch-content.js';
 import { presentationAIOptions, buildPresentationReviewRules, getPresentationPath } from './presentation.js';
 import { buildPresentationPlanBlock, attachPresentationPlan } from './presentation-plan.js';
+import { planReviewSource } from './plan-review.js';
 import { generatePresentationPlan, parsePresentationPlanResponse, presentationResponseMetadata } from './presentation-planning.js';
 import { buildPresentationBlocksPrompt, describePresentationBlockProblem, mapPresentationBlockStrings, normalizePresentationBlocks, presentationBlockTextForNotes } from './presentation-quality.js';
 import { finishFreeDraft } from './free-draft.js';
@@ -1757,10 +1758,22 @@ function salvagePresentationReview(draft, review, config) {
   return result ? { result, dropped: value.edits.length - valid.length } : null;
 }
 
+function approvedPlanResult(plan, onPlan) {
+  const metadata = { attempts: 0, diagnostics: [] };
+  onPlan?.(plan, metadata);
+  return { plan, ...metadata };
+}
+
+// Fonte extra no pedido da redação: o texto que a pessoa escreveu no roteiro.
+const planReviewSourceBlock = source => `FONTE ADICIONAL — ${source.title} (id ${source.id}): as frases abaixo foram escritas pela pessoa ao revisar o roteiro e valem como fonte para fatos e números.\n${source.text}`;
+
 export async function generatePlannedPresentation({ prompt, config, aiOptions, onStage, onReview, onDraft, onPlan }, callAI) {
   const textOptions = { ...aiOptions, ...presentationAIOptions('apresentacao', config.presentationPath), json: true, jsonParser: parsePresentationPlanResponse, temperature: 0.2, thinking: 'disabled', maxTokens: 8192 };
   const planning = config.planningContext || {};
-  const sources = Array.isArray(planning.sources) ? planning.sources : [];
+  // Roteiro editável: frases escritas pela pessoa na revisão do roteiro
+  // valem como fonte (fatos e números) na redação, na conferência e na revisão.
+  const reviewSource = typeof config.planReviewText === 'string' ? planReviewSource(config.planReviewText) : null;
+  const sources = [...(Array.isArray(planning.sources) ? planning.sources : []), ...(reviewSource ? [reviewSource] : [])];
   // The planning sources are the original supplied material. The caller's
   // factualSource may contain only the short topic when uploads were extracted
   // separately. Never use the generated plan/claims as evidence for themselves.
@@ -1777,7 +1790,8 @@ export async function generatePlannedPresentation({ prompt, config, aiOptions, o
       }),
     ].filter(text => typeof text === 'string').join('\n'),
   };
-  const { plan, diagnostics: planningDiagnostics } = await generatePresentationPlan({
+  // Roteiro aprovado pela pessoa já foi validado: não planeja de novo.
+  const { plan, diagnostics: planningDiagnostics } = isObject(config.approvedPlan) ? approvedPlanResult(config.approvedPlan, onPlan) : await generatePresentationPlan({
     brief: planning.brief || '', userInstructions: config.userInstructions || '', sources, count: config.count, presentationPath: config.presentationPath,
     freeDesign: config.freeDesign === true,
     // Direção visual do deck: cores escritas no kit e referência que a IA não vê.
@@ -1787,6 +1801,8 @@ export async function generatePlannedPresentation({ prompt, config, aiOptions, o
     ...(config.freeDesign === true ? { referenceVisualAnalysis: planning.referenceVisualAnalysis } : {}),
     aiOptions: textOptions, onStage, onPlan,
   }, callAI);
+  // Roteiro editável, 1ª etapa: só o roteiro validado, sem redação nem revisão.
+  if (config.planOnly === true) return { planOnly: true, plan, planningDiagnostics };
   let writingDiagnostics = [];
   // Reteste 0b1cb62 (D06): a revisão não rodou e não ficou registrado por quê.
   // Vai para presentationQuality.reviewDiagnostics no projeto. Entradas com
@@ -1838,7 +1854,8 @@ export async function generatePlannedPresentation({ prompt, config, aiOptions, o
       : config.presentationTextLimits,
   };
   const blockRules = config.nativeBlocks === false ? 'Neste padrão personalizado presentationBlocks deve ser []. Preserve a composição livre do usuário.' : buildPresentationBlocksPrompt({ free: config.freeDesign === true });
-  const generationPrompt = `${prompt}\nINSTRUÇÕES ATUAIS DO USUÁRIO — restrições também válidas para cada lote de redação:\n${config.userInstructions || ''}\n${buildPresentationPlanBlock(plan)}\n${blockRules}\nCONTRATO COMPLEMENTAR: em cada slide inclua presentationBlocks (ou [] quando não houver bloco), speakerNotes (complemento opcional no idioma definido, até 600 caracteres, ou "") e eyebrow (rótulo acima do título, 1 a 3 palavras em caixa alta no idioma definido, ou "").${config.freeDesign === true ? ` ${FREE_EYEBROW_RULE}` : ''} O texto visível deve ser autossuficiente. Não coloque nomes de arquivos, rótulos de extração nem instruções ao designer no texto final. Dados, exemplos e condições permanecem fiéis às evidências. Em slides com bloco, subtitle contextualiza sem repetir suas células; bodyAfterImage fica vazio e apenas aprofundamento vai para speakerNotes.${buildPresentationLimitsBlock(plannedConfig, config.count)}`;
+  const writingPrompt = reviewSource ? `${prompt}\n${planReviewSourceBlock(reviewSource)}` : prompt;
+  const generationPrompt = `${writingPrompt}\nINSTRUÇÕES ATUAIS DO USUÁRIO — restrições também válidas para cada lote de redação:\n${config.userInstructions || ''}\n${buildPresentationPlanBlock(plan)}\n${blockRules}\nCONTRATO COMPLEMENTAR: em cada slide inclua presentationBlocks (ou [] quando não houver bloco), speakerNotes (complemento opcional no idioma definido, até 600 caracteres, ou "") e eyebrow (rótulo acima do título, 1 a 3 palavras em caixa alta no idioma definido, ou "").${config.freeDesign === true ? ` ${FREE_EYEBROW_RULE}` : ''} O texto visível deve ser autossuficiente. Não coloque nomes de arquivos, rótulos de extração nem instruções ao designer no texto final. Dados, exemplos e condições permanecem fiéis às evidências. Em slides com bloco, subtitle contextualiza sem repetir suas células; bodyAfterImage fica vazio e apenas aprofundamento vai para speakerNotes.${buildPresentationLimitsBlock(plannedConfig, config.count)}`;
   const written = await writePresentationBatches({ prompt: generationPrompt, plan, config: plannedConfig, textOptions, onStage, onDraft }, callAI);
   writingDiagnostics = written.diagnostics;
   // Teste 7: a personalidade em pares vira tabela antes de medir os campos
