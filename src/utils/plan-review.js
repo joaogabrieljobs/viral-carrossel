@@ -102,6 +102,21 @@ export function applyPlanReview(originalPlan, draft) {
   };
 }
 
+/**
+ * Quadro pela quantidade de itens (01/12): as trocas de quadro do roteiro
+ * proposto, com a posição de cada uma no roteiro revisado (reordenado ou com
+ * slides excluídos). Troca de slide excluído sai da lista.
+ */
+export function remapPlanBlockFits(fits, originalPlan, draft) {
+  const original = slidesOf(originalPlan);
+  const keys = (Array.isArray(draft?.slides) ? draft.slides : []).map(item => item?.key);
+  return (Array.isArray(fits) ? fits : []).flatMap(fit => {
+    const key = original[fit?.slideIndex] ? String(original[fit.slideIndex].index) : null;
+    const slideIndex = key === null ? -1 : keys.indexOf(key);
+    return slideIndex < 0 ? [] : [{ ...fit, slideIndex }];
+  });
+}
+
 export function planReviewSource(editedText) {
   const text = String(editedText ?? '').trim();
   return text ? { id: 'roteiro_revisado', title: 'Roteiro revisado pela pessoa', text } : null;

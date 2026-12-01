@@ -252,7 +252,8 @@ import { mergeGeneratedSlidesWithConcurrentMedia } from './src/utils/generation-
 import { createLatestRequestGate, isSameOpenProject, resolveOpenDocTarget, summaryNotesPatchForSlide, teamPullDestination } from './src/utils/operation-target.js';
 import { applyImportedTextToSlides } from './src/utils/import-text.js';
 import { creationMaterialOverages, creationStateFromPlanReview } from './src/utils/create-project-flow.js';
-import { applyPlanReview } from './src/utils/plan-review.js';
+import { applyPlanReview, remapPlanBlockFits } from './src/utils/plan-review.js';
+import { planningBlockFits } from './src/utils/presentation-planning.js';
 import { planReviewRecord, normalizePlanReviewRecord, planReviewInvalidatedBy, planReviewToResume, withPlanReviewDraft, withPlanReviewStatus } from './src/utils/plan-review-state.js';
 import {
   DEFAULT_CAROUSEL_VISUAL_PRESET_ID,
@@ -6503,9 +6504,13 @@ ${jsonShapeLine}`;
     // Roteiro editável, 1ª etapa: só o roteiro. Grava-o com o retrato do contexto
     // e para; nenhum slide do projeto muda e nenhuma imagem é pedida.
     let unreviewedPlan = null;
+    // Quadro pela quantidade de itens: troca de quadro feita no roteiro. No
+    // roteiro revisado ela vem guardada no contexto da revisão.
+    let plannedBlockFits = reviewedPlan ? planningBlockFits([{ blockFits: reviewContext?.planBlockFits }]) : [];
     if (planOnlyStep) {
       const planned = await generateReviewedCarousel(generationRequest, callAI);
       checkActive();
+      plannedBlockFits = planningBlockFits(planned.planningDiagnostics);
       trackEvent('carousel_plan_success', { product: 'apresentacao', slide_count: String(planned.plan?.slides?.length || 0) });
       planStepOpen = false;
       const planning = generationRequest.config.planningContext;
@@ -6524,6 +6529,7 @@ ${jsonShapeLine}`;
         kitColors: planning.kitColors,
         referenceColors,
         kitReferenceWithoutText: planning.kitReferenceWithoutText,
+        planBlockFits: plannedBlockFits,
       });
       if (planReview) {
         // A paleta e a leitura da referência ficam no kit como no fim da geração
@@ -6556,7 +6562,7 @@ ${jsonShapeLine}`;
       unreviewedPlan = planned.plan;
       trackEvent('carousel_generate_start', generationStartProps);
     }
-    const { result: generatedResult, reviewStatus, plan: generationPlan, socialPlan: generationSocialPlan, incomplete: generationIncomplete = false, interruptionReason: generationInterruptionReason, writingDiagnostics: generationWritingDiagnostics = [], reviewDiagnostics: generationReviewDiagnostics = [], completedCount: generatedCount, totalCount: requestedCount, violations: editorialViolations = [], issues: editorialIssues = [], materialGaps = [], repetitionNotice = '', repetitionRemaining = [], closingCtaNotice = '' } = await generateReviewedCarousel(unreviewedPlan
+    const { result: generatedResult, reviewStatus, plan: generationPlan, socialPlan: generationSocialPlan, incomplete: generationIncomplete = false, interruptionReason: generationInterruptionReason, writingDiagnostics: generationWritingDiagnostics = [], reviewDiagnostics: generationReviewDiagnostics = [], planningDiagnostics: generationPlanningDiagnostics = [], completedCount: generatedCount, totalCount: requestedCount, violations: editorialViolations = [], issues: editorialIssues = [], materialGaps = [], repetitionNotice = '', repetitionRemaining = [], closingCtaNotice = '' } = await generateReviewedCarousel(unreviewedPlan
       ? { ...generationRequest, config: { ...generationRequest.config, planOnly: false, approvedPlan: unreviewedPlan } }
       : generationRequest, callAI);
     checkActive();
@@ -6973,6 +6979,10 @@ ${jsonShapeLine}`;
           ...(generationIncomplete ? { incomplete: true, completedCount: generatedCount, totalCount: requestedCount } : {}),
           ...(presentationInterruptionMessage(generationInterruptionReason) ? { interruptionReason: generationInterruptionReason } : {}),
           writingDiagnostics: generationWritingDiagnostics,
+          ...(() => {
+            const planBlockFits = plannedBlockFits.length ? plannedBlockFits : planningBlockFits(generationPlanningDiagnostics);
+            return planBlockFits.length ? { planBlockFits } : {};
+          })(),
           // Reteste 0b1cb62 (D06): motivo de cada tentativa da revisão.
           reviewDiagnostics: generationReviewDiagnostics,
           repairs: visualQuality?.repairs || [],
@@ -7807,7 +7817,8 @@ ${jsonShapeLine}`;
         ...record.context.generation,
         // A quantidade é a do roteiro aprovado: texto, limites, imagens e estimativa.
         count: approved.plan.slides.length,
-        approvedPlanReview: { plan: approved.plan, editedText: approved.editedText, context: record.context },
+        approvedPlanReview: { plan: approved.plan, editedText: approved.editedText,
+          context: { ...record.context, planBlockFits: remapPlanBlockFits(record.context.planBlockFits, record.originalPlan, record.draft) } },
       });
       if (!result || result.cancelled) {
         // Só há registro se a apresentação ainda não foi gravada.

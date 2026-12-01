@@ -6,6 +6,7 @@ import {
   FREE_ART_MAX_SLIDES, FREE_BLOCKS, FREE_DISPLAY_ONLY_FONTS, FREE_FAMILY_GUIDE, FREE_FONT_FAMILIES, FREE_GROUNDS, FREE_ICONS,
   FREE_PALETTE_KEYS, FREE_PHOTO_SIZES, FREE_REFERENCE_SNAP_KEYS, normalizeDeckDesign, normalizeProposedDesign, snapDeckDesignToPalette,
 } from './free-design.js';
+import { COMPARISON_PAIRS_MAX_ROWS, PRESENTATION_BLOCK_CAPACITY, fitBlockToItems, normalizePlanItems } from './presentation-quality.js';
 import { normalizeReferencePalette } from './reference-palette.js';
 import { buildReferenceVisualAnalysisContext } from './reference-visual-analysis.js';
 import {
@@ -35,7 +36,35 @@ const SLIDE_KEYS_V2 = Object.freeze(['index', 'visualRole', 'purpose', 'question
 export const PRESENTATION_PLAN_FREE_SCHEMA_VERSION = 3;
 export const PRESENTATION_PLAN_FREE_PROMPT_VERSION = 'presentation-plan-v3';
 const SLIDE_KEYS_V3 = Object.freeze([...SLIDE_KEYS_V2, 'design']);
-const DESIGN_KEYS = Object.freeze(['family', 'ground', 'photo', 'block', 'emphasis', 'icons']);
+const DESIGN_KEYS = Object.freeze(['family', 'ground', 'photo', 'block', 'emphasis', 'icons', 'items']);
+
+/**
+ * Quadro pela quantidade de itens (01/12): o design do roteiro v3 corrigido
+ * pelos enums e com o quadro trocado quando não comporta a contagem declarada
+ * em items. A contagem nunca reprova o roteiro: inválida vira 0 e nada troca.
+ * Fica fora de normalizeProposedDesign, que também serve ao Livre social.
+ */
+function planSlideDesign(raw) {
+  const design = normalizeProposedDesign(raw);
+  if (!design) return null;
+  const items = normalizePlanItems(raw.items);
+  const { block } = fitBlockToItems(design.block, items);
+  return { ...design, block, icons: block === 'icons' ? design.icons : [], items };
+}
+
+/** As trocas de quadro que a coerção fará no roteiro v3, na ordem dos slides. */
+export function presentationPlanBlockFits(raw) {
+  let value = raw;
+  if (typeof raw === 'string') { try { value = JSON.parse(raw.trim()); } catch { return []; } }
+  if (!isObject(value) || value.schemaVersion !== PRESENTATION_PLAN_FREE_SCHEMA_VERSION || !Array.isArray(value.slides)) return [];
+  return value.slides.flatMap((slide, slideIndex) => {
+    const design = normalizeProposedDesign(slide?.design);
+    if (!design) return [];
+    const items = normalizePlanItems(slide.design.items);
+    const fit = fitBlockToItems(design.block, items);
+    return fit.changed ? [{ slideIndex, from: design.block, to: fit.block, items }] : [];
+  });
+}
 
 /** 3 para o roteiro do modo livre, 2 para o v2, 1 para o formato antigo, 0 para versão desconhecida. */
 export function presentationPlanSchema(plan) {
@@ -107,6 +136,7 @@ ${families}
 - ground accent sem foto: texto em cor cheia com título grande, para uma página de frase, síntese ou comportamento.
 - Personalidade em pares: quando o material descreve a marca em 3 ou mais pares "traço sem ser / sem depender / sem recorrer…" (ex.: "Brasileira sem ser caricata"), a posição usa block comparison, a tabela de duas colunas (traço | "sem ser…", uma linha por par, até 7), em vez de um parágrafo.
 - block: comparison, metrics ou steps só quando a posição terá esses dados em presentationBlocks; quote só com citação literal do material; bignumber só com um número do material; icons com até 4 nomes desta lista: ${FREE_ICONS.join(', ')}; caso contrário none. icons é [] quando block não é icons.
+- items: quantos itens paralelos a mensagem da posição tem (indicadores, etapas, pilares, linhas); 0 sem lista. Cabem: metrics ${PRESENTATION_BLOCK_CAPACITY.metrics.min} a ${PRESENTATION_BLOCK_CAPACITY.metrics.max}, steps ${PRESENTATION_BLOCK_CAPACITY.steps.min} a ${PRESENTATION_BLOCK_CAPACITY.steps.max}, icons ${PRESENTATION_BLOCK_CAPACITY.icons.min} a ${PRESENTATION_BLOCK_CAPACITY.icons.max}, comparison até ${PRESENTATION_BLOCK_CAPACITY.comparison.max} linhas (pares: até ${COMPARISON_PAIRS_MAX_ROWS}). Mais de ${PRESENTATION_BLOCK_CAPACITY.comparison.max} itens, fora os pares: agrupe ou divida em duas posições.
 - Enums fechados: ground: ${FREE_GROUNDS.join(', ')}. photo: ${FREE_PHOTO_SIZES.join(', ')}. block: ${FREE_BLOCKS.join(', ')}. family: ${Object.keys(FREE_FAMILY_GUIDE).join(', ')}.
 - Capa abre o tema; fecho declara decisão ou próxima ação. O código valida contraste, ritmo e contrato.`;
 }
@@ -152,7 +182,7 @@ export function buildPresentationPlanPrompt({ brief = '', userInstructions = '',
   const schemaVersion = free ? PRESENTATION_PLAN_FREE_SCHEMA_VERSION : PRESENTATION_PLAN_SCHEMA_VERSION;
   const promptVersion = free ? PRESENTATION_PLAN_FREE_PROMPT_VERSION : PRESENTATION_PLAN_PROMPT_VERSION;
   const deckContract = free ? `,"deckDesign":{"palette":{${FREE_PALETTE_KEYS.map(key => `"${key}":"#RRGGBB"`).join(',')}},"fonts":{"display":"fonte da biblioteca","text":"fonte da biblioteca"},"mood":"one sentence photo direction"}` : '';
-  const slideDesignContract = free ? ',"design":{"family":"editorial","ground":"bg","photo":"half","block":"none","emphasis":["expressão curta"],"icons":[]}' : '';
+  const slideDesignContract = free ? ',"design":{"family":"editorial","ground":"bg","photo":"half","block":"none","emphasis":["expressão curta"],"icons":[],"items":0}' : '';
   // No Livre, esta orientação substitui a definição genérica de scene:
   // manter as duas repetia o contrato e estourava o orçamento do roteiro.
   const visibleSceneDirection = free ? `- scene: inglês; uma decisão visual distintiva para função editorial e briefing. Para experiência, pessoas ou comportamento, mostre gestos/interações observáveis; fotografia comunica presença, desejo e atmosfera. Adjetivos não substituem decisões. Campos sem aplicação: "".
@@ -256,7 +286,7 @@ export function coercePresentationPlanShape(raw, { count } = {}) {
         : { imageBrief: clip(slide.imageBrief, 220) }),
       // v3: enums corrigidos para o permitido mais próximo; sem design, null
       // (o diretor determinístico decide a página).
-      ...(v3 ? { design: normalizeProposedDesign(slide.design) } : {}),
+      ...(v3 ? { design: planSlideDesign(slide.design) } : {}),
     };
   });
   const rules = v2 && Array.isArray(value.rules)
@@ -286,7 +316,8 @@ function validSlideDesign(design) {
     && FREE_PHOTO_SIZES.includes(design.photo) && FREE_BLOCKS.includes(design.block)
     && Array.isArray(design.emphasis) && design.emphasis.length <= 3 && design.emphasis.every(item => compact(item, 60))
     && Array.isArray(design.icons) && design.icons.length <= 4 && design.icons.every(icon => FREE_ICONS.includes(icon))
-    && (design.block === 'icons' || !design.icons.length);
+    && (design.block === 'icons' || !design.icons.length)
+    && (design.items === undefined || (Number.isInteger(design.items) && design.items >= 0 && design.items <= 7));
 }
 
 /** Reject an invalid plan as a whole; never normalize fabricated evidence into a valid one. */
@@ -397,7 +428,7 @@ export function validatePresentationPlan(raw, { count, sources = [], freeDesign 
         ...SCENE_EXTRA_FIELDS.filter(key => String(slide.scene[key] || '').trim()).map(key => [key, slide.scene[key].trim()]),
       ]) : null, avoid: String(slide.avoid || '').trim() }
         : { imageBrief: slide.imageBrief.trim() }),
-      ...(v3 ? { design: slide.design ? normalizeProposedDesign(slide.design) : null } : {}) })),
+      ...(v3 ? { design: slide.design ? planSlideDesign(slide.design) : null } : {}) })),
   };
   return { valid: true, plan, errors: [], issues: [] };
 }

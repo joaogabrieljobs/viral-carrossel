@@ -60,7 +60,9 @@ function normalizeContext(raw) {
     userInstructions: jsonClean(ctx.userInstructions, ''),
     kitColors: list(ctx.kitColors),
     referenceColors: list(ctx.referenceColors),
-    kitReferenceWithoutText: ctx.kitReferenceWithoutText === true
+    kitReferenceWithoutText: ctx.kitReferenceWithoutText === true,
+    // Quadro pela quantidade de itens: troca feita no roteiro, levada até a escrita.
+    ...(list(ctx.planBlockFits).length ? { planBlockFits: list(ctx.planBlockFits) } : {})
   };
 }
 
@@ -83,7 +85,7 @@ export function normalizePlanReviewRecord(raw) {
 
 export function planReviewRecord({
   plan, generation, sources, referenceVisualRecord, planningBrief, userInstructions,
-  kitColors, referenceColors, kitReferenceWithoutText
+  kitColors, referenceColors, kitReferenceWithoutText, planBlockFits = []
 }) {
   return normalizePlanReviewRecord({
     status: 'awaiting',
@@ -93,7 +95,7 @@ export function planReviewRecord({
     draft: planReviewDraft(plan),
     context: {
       generation, sources, referenceVisualRecord, planningBrief, userInstructions,
-      kitColors, referenceColors, kitReferenceWithoutText
+      kitColors, referenceColors, kitReferenceWithoutText, planBlockFits
     }
   });
 }

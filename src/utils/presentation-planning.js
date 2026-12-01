@@ -1,6 +1,6 @@
 import { coercePresentationPlanShape, auditPresentationPlanScenes, snapPlanColorsToReference,
   buildPresentationPlanPrompt, validatePresentationPlan,
-  presentationPlanMaxTokens, PRESENTATION_PLAN_SYSTEM_PROMPT,
+  presentationPlanMaxTokens, presentationPlanBlockFits, PRESENTATION_PLAN_SYSTEM_PROMPT,
 } from './presentation-plan.js';
 import { isGenerationCancelled, throwIfGenerationCancelled } from './generation-control.js';
 import { quoteCandidatesBlock, summarizePlanIssues } from './presentation-plan-repair.js';
@@ -72,6 +72,16 @@ ${sceneRepairLine(issues)}${quoteCandidatesBlock(previous, issues, sources)}Copi
  * Only a validated plan can reach onPlan or the writing stage. Diagnostics
  * intentionally contain no generated values, evidence IDs, source text or
  * provider error messages. The caller controls how to display/store them. */
+/**
+ * Quadro pela quantidade de itens (01/12): as trocas de quadro registradas
+ * pelo roteiro aceito, sem texto gerado. [] quando não houve troca.
+ */
+export function planningBlockFits(diagnostics) {
+  const fits = [...(Array.isArray(diagnostics) ? diagnostics : [])].reverse().find(item => Array.isArray(item?.blockFits))?.blockFits || [];
+  return fits.filter(fit => Number.isInteger(fit?.slideIndex) && typeof fit.from === 'string' && typeof fit.to === 'string' && Number.isInteger(fit.items))
+    .map(({ slideIndex, from, to, items }) => ({ slideIndex, from, to, items }));
+}
+
 export async function generatePresentationPlan({ brief = '', userInstructions = '', sources = [], count = 12, presentationPath = 'auto', freeDesign = false, kitColors = [], kitReferenceWithoutText = false, referenceColors = [], referenceVisualAnalysis = null, aiOptions = {}, onStage, onPlan }, callAI) {
   if (!Number.isInteger(Number(count)) || Number(count) < 1 || Number(count) > 72) {
     throw Object.assign(new Error('Escolha uma quantidade válida de slides antes de gerar.'), { code: 'presentation_input_invalid' });
@@ -116,7 +126,7 @@ export async function generatePresentationPlan({ brief = '', userInstructions = 
     } catch (error) {
       if (isGenerationCancelled(error) || aiOptions.signal?.aborted) throw error;
       if (fallback) {
-        diagnostics.push({ stage: 'planning', attempt, outcome: 'repair_failed_kept_previous', sceneIssues: fallback.sceneIssues });
+        diagnostics.push({ stage: 'planning', attempt, outcome: 'repair_failed_kept_previous', sceneIssues: fallback.sceneIssues, ...(fallback.blockFits.length ? { blockFits: fallback.blockFits } : {}) });
         return accept(fallback.plan, attempt);
       }
       if (!recoverableResponse(error)) throw error;
@@ -133,18 +143,20 @@ export async function generatePresentationPlan({ brief = '', userInstructions = 
     // o problema anotado: é qualidade da imagem, não evidência inventada.
     const sceneIssues = validation.valid ? auditPresentationPlanScenes(validation.plan) : [];
     if (validation.valid && sceneIssues.length && attempt === 1) {
-      fallback = { plan: validation.plan, sceneIssues };
+      fallback = { plan: validation.plan, sceneIssues, blockFits: presentationPlanBlockFits(raw) };
       issues = sceneIssues;
       previous = raw;
       diagnostics.push({ stage: 'planning', attempt, outcome: 'invalid_plan', issues, ...(response ? { response } : {}) });
       continue;
     }
     if (validation.valid) {
-      diagnostics.push({ stage: 'planning', attempt, outcome: 'validated', issues: [], ...(wasJsonRepaired(raw) ? { jsonRepaired: true } : {}), ...(sceneIssues.length ? { sceneIssues } : {}), ...(response ? { response } : {}) });
+      // Quadro pela quantidade de itens: a troca feita pela coerção fica no diagnóstico.
+      const blockFits = presentationPlanBlockFits(raw);
+      diagnostics.push({ stage: 'planning', attempt, outcome: 'validated', issues: [], ...(wasJsonRepaired(raw) ? { jsonRepaired: true } : {}), ...(sceneIssues.length ? { sceneIssues } : {}), ...(blockFits.length ? { blockFits } : {}), ...(response ? { response } : {}) });
       return accept(validation.plan, attempt);
     }
     if (fallback) {
-      diagnostics.push({ stage: 'planning', attempt, outcome: 'repair_failed_kept_previous', issues: validation.issues, sceneIssues: fallback.sceneIssues, ...(response ? { response } : {}) });
+      diagnostics.push({ stage: 'planning', attempt, outcome: 'repair_failed_kept_previous', issues: validation.issues, sceneIssues: fallback.sceneIssues, ...(fallback.blockFits.length ? { blockFits: fallback.blockFits } : {}), ...(response ? { response } : {}) });
       return accept(fallback.plan, attempt);
     }
     issues = validation.issues;
