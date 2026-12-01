@@ -90,7 +90,12 @@ export function applyPlanReview(originalPlan, draft) {
     if (!question || !keyMessage) throw invalid('Pergunta e mensagem não podem ficar vazias.');
     note(question, clip(base.question, PLAN_REVIEW_LIMITS.question));
     note(keyMessage, clip(base.keyMessage, PLAN_REVIEW_LIMITS.keyMessage));
-    return { ...base, index: i + 1, question, keyMessage };
+    // Quadro pela quantidade de itens (01/12): a contagem foi declarada para a
+    // mensagem proposta. Editada a pergunta ou a mensagem, ela deixa de valer;
+    // o quadro escolhido continua.
+    const rewritten = question !== clip(base.question, PLAN_REVIEW_LIMITS.question) || keyMessage !== clip(base.keyMessage, PLAN_REVIEW_LIMITS.keyMessage);
+    const design = rewritten && base.design && typeof base.design === 'object' && base.design.items ? { ...base.design, items: 0 } : base.design;
+    return { ...base, index: i + 1, question, keyMessage, ...(design !== base.design ? { design } : {}) };
   });
 
   const reordered = slides.length !== original.length || slides.some((item, i) => item.key !== String(original[i].index));

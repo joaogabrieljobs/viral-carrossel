@@ -31,6 +31,18 @@ describe('revisão do roteiro', () => {
     expect(removePlanSlide(five, '2').slides).toHaveLength(PLAN_REVIEW_LIMITS.minSlides);
   });
 
+  it('mensagem editada deixa de carregar a contagem de itens; o quadro fica', () => {
+    const withItems = () => { const p = plan(); p.slides[2].design = { family: 'editorial', block: 'steps', items: 4 }; p.slides[3].design = { family: 'editorial', block: 'metrics', items: 3 }; return p; };
+    const draft = planReviewDraft(withItems());
+    draft.slides[2] = { ...draft.slides[2], keyMessage: 'Agora são duas frentes.' };
+    const { plan: out } = applyPlanReview(withItems(), draft);
+    expect(out.slides[2].design).toEqual({ family: 'editorial', block: 'steps', items: 0 });
+    expect(out.slides[3].design).toEqual({ family: 'editorial', block: 'metrics', items: 3 });
+    const asked = planReviewDraft(withItems());
+    asked.slides[3] = { ...asked.slides[3], question: 'Qual é o número que importa?' };
+    expect(applyPlanReview(withItems(), asked).plan.slides[3].design.items).toBe(0);
+  });
+
   it('só o texto que a pessoa mudou vira fonte', () => {
     const draft = planReviewDraft(plan());
     draft.slides[2] = { ...draft.slides[2], keyMessage: 'Faturamos R$ 2 mi em 2026.' };
