@@ -1,0 +1,101 @@
+// Revisão do roteiro pela pessoa: lógica pura (sem React, sem I/O).
+// O draft é uma visão enxuta do roteiro; cena, design e evidências ficam no
+// roteiro original e voltam ao slide de mesma `key` em applyPlanReview.
+
+export const PLAN_REVIEW_LIMITS = { question: 180, keyMessage: 400, thesis: 180, minSlides: 5 };
+
+// Mesma regra do clip de coercePresentationPlanShape.
+const clip = (text, limit) => {
+  const str = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (str.length <= limit) return str;
+  const cut = str.slice(0, limit);
+  return (cut.lastIndexOf(' ') > limit * 0.6 ? cut.slice(0, cut.lastIndexOf(' ')) : cut).trim();
+};
+
+const invalid = message => Object.assign(new Error(message), { code: 'plan_review_invalid' });
+
+const slidesOf = plan => (Array.isArray(plan?.slides) ? plan.slides : []);
+
+export function planReviewDraft(plan) {
+  return {
+    thesis: String(plan?.thesis ?? ''),
+    slides: slidesOf(plan).map(slide => ({
+      key: String(slide.index),
+      question: String(slide.question ?? ''),
+      keyMessage: String(slide.keyMessage ?? '')
+    }))
+  };
+}
+
+const positionOf = (draft, key) => draft.slides.findIndex(slide => slide.key === key);
+
+// Capa é a primeira posição e fecho a última: nenhum dos dois se move nem troca.
+export function canMovePlanSlide(draft, key, direction) {
+  const at = positionOf(draft, key);
+  if (at < 1 || at > draft.slides.length - 2) return false;
+  const target = at + direction;
+  return (direction === -1 || direction === 1) && target >= 1 && target <= draft.slides.length - 2;
+}
+
+export function canRemovePlanSlide(draft, key) {
+  const at = positionOf(draft, key);
+  return at >= 1 && at <= draft.slides.length - 2 && draft.slides.length > PLAN_REVIEW_LIMITS.minSlides;
+}
+
+export function movePlanSlide(draft, key, direction) {
+  if (!canMovePlanSlide(draft, key, direction)) return draft;
+  const at = positionOf(draft, key);
+  const slides = [...draft.slides];
+  [slides[at], slides[at + direction]] = [slides[at + direction], slides[at]];
+  return { ...draft, slides };
+}
+
+export function removePlanSlide(draft, key) {
+  if (!canRemovePlanSlide(draft, key)) return draft;
+  return { ...draft, slides: draft.slides.filter(slide => slide.key !== key) };
+}
+
+export function applyPlanReview(originalPlan, draft) {
+  const original = slidesOf(originalPlan);
+  const byKey = new Map(original.map(slide => [String(slide.index), slide]));
+  const slides = Array.isArray(draft?.slides) ? draft.slides : [];
+  if (slides.length < PLAN_REVIEW_LIMITS.minSlides) throw invalid('Roteiro com menos de 5 slides.');
+  const seen = new Set();
+  for (const item of slides) {
+    if (!byKey.has(item?.key)) throw invalid('Slide desconhecido no roteiro revisado.');
+    if (seen.has(item.key)) throw invalid('Slide repetido no roteiro revisado.');
+    seen.add(item.key);
+  }
+  if (slides[0].key !== String(original[0].index) || slides[slides.length - 1].key !== String(original[original.length - 1].index)) {
+    throw invalid('Capa e fecho precisam ficar no lugar.');
+  }
+
+  const edited = [];
+  const note = (next, before) => { if (next !== before) edited.push(next); };
+
+  const thesis = clip(draft.thesis, PLAN_REVIEW_LIMITS.thesis) || clip(originalPlan.thesis, PLAN_REVIEW_LIMITS.thesis);
+  note(thesis, clip(originalPlan.thesis, PLAN_REVIEW_LIMITS.thesis));
+
+  const finalSlides = slides.map((item, i) => {
+    const base = byKey.get(item.key);
+    const question = clip(item.question, PLAN_REVIEW_LIMITS.question);
+    const keyMessage = clip(item.keyMessage, PLAN_REVIEW_LIMITS.keyMessage);
+    if (!question || !keyMessage) throw invalid('Pergunta e mensagem não podem ficar vazias.');
+    note(question, clip(base.question, PLAN_REVIEW_LIMITS.question));
+    note(keyMessage, clip(base.keyMessage, PLAN_REVIEW_LIMITS.keyMessage));
+    return { ...base, index: i + 1, question, keyMessage };
+  });
+
+  const reordered = slides.length !== original.length || slides.some((item, i) => item.key !== String(original[i].index));
+  const editedText = edited.join('\n');
+  return {
+    plan: { ...originalPlan, thesis, slides: finalSlides },
+    editedText,
+    changed: reordered || edited.length > 0
+  };
+}
+
+export function planReviewSource(editedText) {
+  const text = String(editedText ?? '').trim();
+  return text ? { id: 'roteiro_revisado', title: 'Roteiro revisado pela pessoa', text } : null;
+}
