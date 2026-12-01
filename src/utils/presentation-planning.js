@@ -5,6 +5,7 @@ import { coercePresentationPlanShape, auditPresentationPlanScenes, snapPlanColor
 import { isGenerationCancelled, throwIfGenerationCancelled } from './generation-control.js';
 import { quoteCandidatesBlock, summarizePlanIssues } from './presentation-plan-repair.js';
 import { normalizeReferenceVisualAnalysis } from './reference-visual-analysis.js';
+import { hoistSlideFieldsOutOfScene, parseJsonWithMissingClosers } from './json-missing-closer.js';
 
 /** A private response must not end up in the general JSON parser's console
  * previews. Accept the requested JSON (and a harmless surrounding code fence),
@@ -15,9 +16,20 @@ export function parsePresentationPlanResponse(raw) {
   }
   const text = raw.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1').trim();
   try { return JSON.parse(text); } catch {
+    // Único reparo aceito: fecho de objeto que falta, provado pelo próprio
+    // texto. O resultado ainda passa pela validação estrita do roteiro.
+    const repaired = parseJsonWithMissingClosers(text);
+    if (repaired && typeof repaired === 'object') {
+      REPAIRED_RESPONSES.set(repaired, true);
+      return hoistSlideFieldsOutOfScene(repaired);
+    }
     throw Object.assign(new Error('Não recebemos um roteiro completo em formato válido.'), { code: 'ai_invalid_json' });
   }
 }
+
+const REPAIRED_RESPONSES = new WeakMap();
+/** A resposta passou pelo reparo de fecho faltante (vai para o diagnóstico). */
+export const wasJsonRepaired = value => !!value && typeof value === 'object' && REPAIRED_RESPONSES.has(value);
 
 const recoverableResponse = error => error?.code === 'ai_output_truncated' || error?.code === 'ai_invalid_json' || error?.name === 'SyntaxError';
 const responseIssue = error => ({ code: error?.code === 'ai_output_truncated' ? 'output_truncated' : 'invalid_json', path: '$' });
@@ -128,7 +140,7 @@ export async function generatePresentationPlan({ brief = '', userInstructions = 
       continue;
     }
     if (validation.valid) {
-      diagnostics.push({ stage: 'planning', attempt, outcome: 'validated', issues: [], ...(sceneIssues.length ? { sceneIssues } : {}), ...(response ? { response } : {}) });
+      diagnostics.push({ stage: 'planning', attempt, outcome: 'validated', issues: [], ...(wasJsonRepaired(raw) ? { jsonRepaired: true } : {}), ...(sceneIssues.length ? { sceneIssues } : {}), ...(response ? { response } : {}) });
       return accept(validation.plan, attempt);
     }
     if (fallback) {

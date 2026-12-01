@@ -49,7 +49,13 @@ export function normalizeReferenceVisualAnalysis(raw) {
   if (!isObject(source.evidence) || !isObject(source.direction)) return null;
   const evidence = Object.fromEntries(EVIDENCE_KEYS.map(key => [key, boundedText(source.evidence[key], REFERENCE_VISUAL_ANALYSIS_LIMITS.evidence)]));
   const invariants = boundedList(source.direction.invariants);
-  const synthesis = boundedText(source.synthesis, REFERENCE_VISUAL_ANALYSIS_LIMITS.synthesis);
+  // ZEUS 5 (01/12): glm-4.6v devolveu JSON válido com a síntese um nível
+  // abaixo (resposta terminando em `style."}}`), e a leitura inteira caiu.
+  // Só a síntese é procurada nos blocos de primeiro nível; as evidências
+  // obrigatórias continuam exigidas no lugar certo.
+  const nestedSynthesis = typeof source.synthesis === 'string' && source.synthesis.trim() ? source.synthesis
+    : ['direction', 'interpretation', 'briefingRelation', 'evidence'].map(key => source[key]?.synthesis).find(value => typeof value === 'string' && value.trim());
+  const synthesis = boundedText(nestedSynthesis, REFERENCE_VISUAL_ANALYSIS_LIMITS.synthesis);
   const background = backgroundDirection(source.direction.background);
   if (REQUIRED_EVIDENCE.some(key => !evidence[key]) || !invariants.length || !synthesis) return null;
   return {
