@@ -1,6 +1,6 @@
 # Guia de projetos, contexto e geração
 
-Atualizado em 29/09/2026. Aplicável ao [Moont](https://moont.ai).
+Atualizado em 01/12/2026. Aplicável ao [Moont](https://moont.ai).
 
 ## Preparar um projeto
 
@@ -36,6 +36,53 @@ Depois de gerar, **Gerar imagens** abre a seleção de cards. Escolha todos ou s
 A opção de modo narrativo é salva no projeto. O rascunho do prompt permanece ao mudar a orientação/tamanho da tela, mas é limpo ao trocar de projeto e não é um arquivo salvo para reutilização após recarregar.
 
 Os modos de interface **Criar rápido, Controle profissional e Studio** (internamente criador/diretor/studio) controlam ferramentas visíveis; não são modos narrativos nem o plano comercial «Criador».
+
+## Revisar o roteiro antes de escrever
+
+Vale só para **apresentação**, no assistente de criar projeto (não vale para carrossel, Livre social, Criar rápido nem para o modal **Gerar de novo**).
+
+**A escolha.** No passo 7 (Revisão) aparece **Como você quer criar?** com duas opções:
+
+- **Revisar o roteiro antes**: o Moont organiza a sequência e para. O botão principal vira **Criar roteiro de N slides**.
+- **Gerar a apresentação completa**: roteiro, texto e imagens de uma vez, como sempre foi. O botão principal é **Criar e gerar N slides**.
+
+Na primeira vez vem marcado **Revisar o roteiro antes**. Depois, o assistente lembra a última escolha neste aparelho. A escolha não vai para a conta: em outro aparelho vale a escolha daquele aparelho.
+
+**O que você vê.** A tela **Roteiro para revisar** mostra a **Ideia central** do deck e, para cada slide, a **Pergunta** e a **Mensagem**. Abaixo, em **O material não traz**, ficam as lacunas que o Moont encontrou no material. Os botões do fim são **Voltar às escolhas** e **Escrever a apresentação (N slides)**.
+
+**O que dá para editar.**
+
+- A ideia central (até 180 caracteres).
+- A pergunta (até 180) e a mensagem (até 400) de cada slide.
+- A ordem dos slides do meio, com os botões de subir e descer.
+- Excluir slides do meio.
+
+**O que fica fixo.**
+
+- A capa é sempre o primeiro slide e o fecho é sempre o último: nenhum dos dois sobe, desce ou sai.
+- O mínimo é 5 slides. Com 5, o botão de excluir fica desligado e a tela avisa.
+- A cena, o design de cada slide, o visual do deck e as evidências ficam como o Moont planejou. Excluir um slide leva junto a cena e o design dele.
+- Não dá para adicionar slides nem trocar foto, família ou quadro de um slide nesta tela.
+
+**O que você escreve vale como fonte.** O texto que você alterou na ideia central, nas perguntas e nas mensagens entra como uma fonte a mais, chamada **Roteiro revisado pela pessoa**. Se você escrever "faturamos R$ 2 mi", a conferência de fatos não reprova nem apaga esse número, e ele pode aparecer no texto e também em destaques e números grandes. Só vale o que você mudou: mensagens que o Moont gerou e você não tocou continuam sem valer como prova de si mesmas. A conferência das citações do material não afrouxa.
+
+**O que custa em chamadas de IA.**
+
+- **Criar roteiro**: a leitura da referência visual, quando o projeto tem referência, mais uma chamada de roteiro. Não escreve texto de slide nem gera imagem.
+- **Escrever a apresentação**: a redação em lotes, a revisão e as imagens, como na geração completa. A escrita nunca monta o roteiro de novo. Os créditos de imagem e o tempo estimado usam o número de slides do roteiro que você aprovou.
+- Escolher **Gerar a apresentação completa** não muda nada: o mesmo caminho e o mesmo custo de antes.
+
+**O roteiro fica no projeto.** Ele e as suas edições são gravados no projeto e sobrevivem a recarregar a página, fechar a aba e trocar de aparelho (na conta com sincronização, a última gravação vence, como no resto do projeto). Abrir pela biblioteca um projeto que tem roteiro esperando e ainda não tem slides leva direto ao editor do roteiro, no passo 7, com as edições feitas. Projeto que já tem slides abre no editor de sempre.
+
+**Voltar às escolhas.** Mudar só o **tom de voz** ou a **identidade visual** mantém o roteiro e não gasta chamada de IA: o editor do roteiro reabre. Mudar a **quantidade**, o **material** (conteúdo, fontes ou instruções) ou o **estilo** (Livre para um estilo fixo, ou o contrário) pede confirmação em **Fazer outro roteiro?**. **Fazer outro roteiro** descarta o roteiro atual e o Moont faz outro, com nova chamada de roteiro. **Manter este roteiro** deixa o roteiro como está e não aplica as escolhas novas.
+
+**Se a escrita falhar.** Falha ou cancelamento antes de a apresentação ser gravada devolve o roteiro à espera, com as suas edições. Tentar de novo não refaz o roteiro. Se a escrita parar no meio, vale o comportamento de sempre: o rascunho parcial fica no projeto.
+
+**Coisas que valem saber.**
+
+- **Desfazer** logo depois de escrever volta ao projeto vazio, nunca ao roteiro, e **Refazer** traz os slides de volta. Editar o roteiro não entra no histórico de desfazer.
+- **Abrir rascunho no editor**, num projeto que já tem slides, abre esses slides e descarta o roteiro que estava esperando.
+- Escrever uma apresentação nova num projeto que já tem slides pede a confirmação de sempre, **Substituir os cards?**.
 
 ## Trocar o estilo visual
 

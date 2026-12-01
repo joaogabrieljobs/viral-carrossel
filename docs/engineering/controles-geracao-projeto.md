@@ -18,3 +18,77 @@ Publicado em 28/09/2026 no domínio oficial, commit `d2043b6`. [CI aprovado](htt
 - O rascunho do prompt permanece ao alternar entre sidebar desktop e drawer mobile. A troca de projeto limpa o rascunho para não carregar o pedido de outro carrossel.
 - Validação local: 343 testes de código, verificações de identificadores e props, e 66 testes de navegador aprovados. Após o ajuste final de redimensionamento/cancelamento, os 11 cenários de geração, contexto e revisão editorial passaram novamente.
 - Nenhuma imagem paga é gerada pelos testes. Qualidade criativa do modelo real continua sujeita à resposta do provedor; as regressões verificam instruções enviadas e comportamento do aplicativo.
+
+## Roteiro editável antes da redação (apresentação)
+
+Apresentação em duas etapas: "criar roteiro" gera só o roteiro, grava no projeto e para; "escrever" faz a segunda geração a partir do roteiro aprovado, sem planejar de novo. Carrossel, Livre social, Criar rápido e o modal "Gerar de novo" ficam de fora. Desenho em `docs/superpowers/specs/2026-12-01-roteiro-editavel-design.md`; uso em [guia](../product/guia-projetos-geracao.md).
+
+### Registro `doc.presentationPlanReview`
+
+JSON puro, sincroniza com a nuvem pelo mesmo caminho de `presentationPlan` (`account_projects.entry.doc`). `null` quando não há roteiro pendente. Lógica em `src/utils/plan-review-state.js`; tela em `src/components/PlanReviewEditor.jsx`; regras de edição em `src/utils/plan-review.js`.
+
+| Campo | Conteúdo |
+| --- | --- |
+| `status` | `'awaiting'` ou `'writing'`. |
+| `version` | Sempre `1`. |
+| `createdAt` | ISO 8601 da criação do roteiro. |
+| `originalPlan` | Roteiro validado como a IA o planejou (`thesis`, `slides[]`, `gaps`, `deckDesign` e os campos que o Moont acrescenta, como `referenceVisualAnalysis`). Nunca é editado. |
+| `draft` | Visão enxuta que a pessoa edita: `{ thesis, slides: [{ key, question, keyMessage }] }`. `key` é o `index` original do slide, como texto; é a ordem de `draft.slides` que vale. |
+| `context` | Retrato do que a escrita precisa e que não fica no projeto (ver abaixo). |
+
+`context`:
+
+| Campo | Conteúdo |
+| --- | --- |
+| `generation` | Escolhas da geração: `topic`, `count`, `niche`, `tone`, `audience`, `imgMode`, `imgParams`, `mode`, `creativePreset`, `contentObjective`, `presentationPath`, `slideTextDensity`, `cardVisualStyle`, `visualPreset`, `preserveBrandIdentity`, `brandVisualOverrides`, `fetchImagesNow`. |
+| `sources` | Fontes do roteiro, só `{ id, title, text }` (sem `chunks`). Inclui a fonte `request` (marca, tom, kit, instruções) e o texto dos links, que são montados na hora da geração e não existem depois. |
+| `referenceVisualRecord` | Leitura da referência visual (`null` sem referência). |
+| `planningBrief` | Brief usado no roteiro. |
+| `userInstructions` | Instruções do usuário da geração. |
+| `kitColors`, `referenceColors` | Listas de cores do kit e extraídas da referência. |
+| `kitReferenceWithoutText` | Booleano: há referência de kit que a IA não vê. |
+
+Limites das fontes: 60.000 caracteres por fonte e 250.000 no total (`PLAN_REVIEW_SOURCE_LIMITS`), cortados em ordem; passado o total, as fontes seguintes saem. Limites de texto do `draft` na tela e em `applyPlanReview`: pergunta 180, mensagem 400, ideia central 180.
+
+### Normalização
+
+`normalizePlanReviewRecord` roda em `ensureDocShape` (`src/utils/doc-schema.js`, default `null`), então vale para o que vem de armazenamento local, nuvem, backup e importação. Devolve `null` quando `status` não é `awaiting|writing`, quando `originalPlan.slides` tem menos de 5 itens ou não é serializável. `version` sai sempre `1`; `createdAt` ausente vira a época zero; `draft` quebrado é refeito a partir do `originalPlan`; `context` ganha valores vazios nos campos que faltam.
+
+### As três chaves de `config` (`generatePlannedPresentation`, `src/utils/editorial-review.js`)
+
+- `planOnly: true`: faz só o planejamento e devolve `{ planOnly: true, plan, planningDiagnostics }`, antes de qualquer redação, revisão ou imagem. A chamada de roteiro é uma só.
+- `approvedPlan: <roteiro>`: não chama `generatePresentationPlan`. Usa o roteiro como veio, chama `onPlan(plan, { attempts: 0, diagnostics: [] })`, confere o cancelamento logo depois de `onPlan` (cancelar ali para antes da redação) e segue para a redação em lotes. O retorno é o da geração completa; `planningDiagnostics` fica vazio.
+- `planReviewText: <string>`: o texto que a pessoa mudou (`editedText` de `applyPlanReview`). Vira a fonte `{ id: 'roteiro_revisado', title: 'Roteiro revisado pela pessoa', text }` (`planReviewSource`; texto vazio não cria fonte). Entra nas fontes da conferência de fatos e do Livre (`groundPresentationBlocks`) e como bloco "FONTE ADICIONAL" no pedido da redação. Só o que a pessoa alterou entra; o que a IA escreveu e ela não tocou não vira fonte de si mesmo.
+
+No monólito, `handleGenerate` aceita `planFirst` (vem de `draft.generation.planFirst`, só apresentação, nunca remix) e `approvedPlanReview: { plan, editedText, context }`. Com `planFirst`, devolve `{ cancelled: false, planReady: true }` depois de gravar o registro. Se o roteiro vier com menos de 5 slides, não há registro: a geração segue completa com esse mesmo roteiro (`approvedPlan`), sem planejar de novo.
+
+`applyPlanReview(originalPlan, draft)` não passa o roteiro editado pelo `validatePresentationPlan` (o plano gravado já tem campos do próprio Moont que o validador recusaria). Ela confere o draft contra o original: slides conhecidos e sem repetição, capa e fecho nos extremos, mínimo de 5, pergunta e mensagem não vazias. Cada slide volta com a cena, o design e as evidências do original, `index` renumerado em ordem. Falha com `code: 'plan_review_invalid'`.
+
+### Ciclo de vida do registro
+
+1. **Criado** (`awaiting`): ao fim do roteiro, `planReviewRecord` grava o registro, junto da paleta e da leitura da referência no kit. Nenhum slide muda.
+2. **Editado**: `changePlanReviewDraft` troca só `draft`, e só em `awaiting`.
+3. **Escrevendo** (`writing`): `writeReviewedPlan` marca o registro, chama `handleGenerate` com `approvedPlanReview` e `count` igual ao do roteiro aprovado.
+4. **Removido**: ao gravar os slides gerados (inclusive rascunho parcial), o registro sai (`presentationPlanReview: null`) antes de `history.set` dos slides. Também sai ao abrir o rascunho no editor (`openCreationDraft`) e em toda geração que troca os slides.
+5. **De volta a `awaiting`**: falha ou cancelamento antes de os slides serem gravados (`backToReview`), com as edições. Tentar de novo não refaz o roteiro.
+
+Todas as gravações do registro usam `history.setSilent`: ficam fora da pilha de desfazer. O passo que Desfazer recupera é o projeto de antes da escrita, sem roteiro pendente, e nunca reabre o assistente. A confirmação "Fazer outro roteiro?" (`planReviewInvalidatedBy`) compara quantidade, `presentationPath`, Livre contra estilo fixo (`isFreePresentationPreset`) e os campos `content`, `sources` e `context` do material (com `trim`); tom, marca e cores não invalidam. Mantido o roteiro, só `context.generation` recebe as escolhas novas, sem chamada de IA.
+
+### Retomada ao abrir o projeto
+
+`planReviewToResume(doc, { hasContent })`: devolve o registro só quando o projeto não tem conteúdo (`projectHasCarouselContent(slides)` falso); com slides devolve `null`, mesmo com registro por baixo. `writing` lido ao abrir, sem geração em curso, é escrita interrompida (aba fechada, recarga) e volta a `awaiting`. A avaliação é por abertura (`planReviewOpenRef` guarda o id do projeto já avaliado): Desfazer, gravação da nuvem ou fechar o assistente não reabrem nada. O assistente abre no passo 7 com as escolhas de `creationStateFromPlanReview` (`src/utils/create-project-flow.js`).
+
+### Eventos de analytics
+
+`carousel_plan_start` ao começar a etapa do roteiro, `carousel_plan_success` (`product`, `slide_count`) ao fim dela e `carousel_plan_error` (`code`, `stage`, sem mensagem bruta) se ela falha. Com isso o roteiro esperando revisão não conta como geração abandonada no funil de `carousel_generate_*`, que só dispara na escrita. Fluxo completo: `carousel_generate_start` e `_success` apenas. Roteiro seguido de escrita: `carousel_plan_start`, `carousel_plan_success`, `carousel_generate_start`, `carousel_generate_success`.
+
+### Testes
+
+| Parte | Arquivo |
+| --- | --- |
+| Reordenar, excluir, regras de capa, fecho e mínimo, `applyPlanReview`, fonte `roteiro_revisado`, limites de texto | `tests/unit/plan-review.test.js` |
+| Forma do registro, limites de fonte, `normalizePlanReviewRecord`, `withPlanReviewDraft`/`Status`, `planReviewInvalidatedBy`, `doc.presentationPlanReview` em `ensureDocShape`, `planReviewToResume` | `tests/unit/plan-review-state.test.js` |
+| `planOnly`, `approvedPlan`, `planReviewText` na geração (uma chamada de roteiro, ordem aprovada, cancelamento após `onPlan`, fato digitado pela pessoa, Livre) | `tests/unit/plan-review-generation.test.js` |
+| Tela do editor: rótulos, controles de capa, fecho e meio, mínimo, rodapé, lacunas, `busy`, assistente com e sem roteiro | `tests/unit/plan-review-editor.test.js` |
+| Eventos `carousel_plan_*` e privacidade do erro | `tests/unit/analytics-error-event-privacy.test.js` |
+| Fluxo completo no navegador (editar, reordenar, excluir, recarregar, escrever sem segundo roteiro; geração completa inalterada; falha antes do primeiro slide; Voltar às escolhas com e sem confirmação; recarga com escrita em curso; Livre com referência; abrir rascunho; Desfazer e Refazer) | `tests/e2e/roteiro-editavel.spec.js` |
