@@ -118,3 +118,21 @@ A tabela de sete pares compartilha suas métricas com o renderer. Quando necess�
 A nova leitura visual solicitada para a referência está descrita no [adendo de direção de arte](direcao-de-arte-imagens.md#adendo--apoteose-8-ler-o-anexo-antes-de-escrever-a-direção). Ela acrescenta uma chamada de visão para a apresentação Livre com anexo e mantém GPT Image 2 para gerar imagens. O registro acompanha o plano salvo e o rascunho recuperado, sujeito à correspondência do kit.
 
 O teste de geração completa do Teste 8 e as evidências do diagnóstico estão em [Apoteose 8: referência visual](../engineering/apoteose8-referencia-visual.md).
+
+## Adendo 01/12/2026: quadro pela quantidade de itens
+
+Origem: no pitch do ZEUS, o roteiro do Livre pediu ícones para uma mensagem com 5 itens. Ícones comportam no máximo 4, e a redação devolveu o bloco inválido até o deck parar. Desenho e plano: `docs/superpowers/specs/2026-12-01-quadro-por-contagem-design.md` e `docs/superpowers/plans/2026-12-01-quadro-por-contagem.md`.
+
+**Contagem no roteiro.** No Livre (roteiro v3), cada `design` declara `items`: quantos itens paralelos a mensagem da posição tem (indicadores, etapas, pilares, linhas), ou 0 sem lista. O campo é opcional. Só vale inteiro de 1 a 7; texto, decimal, negativo ou acima de 7 vira 0, e a contagem nunca reprova o roteiro. Roteiro salvo antes, sem `items`, continua válido e não troca nada.
+
+**Tabela de capacidade.** `PRESENTATION_BLOCK_CAPACITY` (`src/utils/presentation-quality.js`) é a única fonte do quanto cada quadro comporta: métricas de 1 a 4, passos de 2 a 5, ícones de 2 a 4, tabela de 1 a 5 linhas. Os pares de personalidade continuam com até 7 linhas (`COMPARISON_PAIRS_MAX_ROWS`). O normalizador, o diagnóstico do bloco inválido, os pedidos de redação e de revisão e o pedido do roteiro leem dessa tabela. Nenhum limite mudou de valor.
+
+**Troca antes da redação, sem IA.** Quando o quadro pedido não comporta a contagem, o código troca na coerção do roteiro, pela fila: ícones, depois passos, depois tabela, depois sem quadro; para passos e métricas, tabela e depois sem quadro. A troca usa a capacidade comum, então ícones, passos ou métricas com 6 ou 7 itens ficam sem quadro e a lista vai para o texto; só um quadro que já era tabela aceita 6 ou 7 linhas, porque pode ser a variante de pares. Contagem abaixo do mínimo (um item só) também fica sem quadro. Trocado o quadro de ícones, `design.icons` fica vazio.
+
+**Registro.** O diagnóstico do roteiro aceito ganha `blockFits` com cada troca (`slideIndex`, `from`, `to`, `items`), sem texto gerado. O projeto guarda a lista em `presentationQuality.planBlockFits`, também quando a pessoa revisa o roteiro antes de escrever: a posição acompanha a reordenação, e troca de slide excluído sai da lista. Na revisão do roteiro, editar a pergunta ou a mensagem de um slide zera a contagem dele; o quadro escolhido fica.
+
+**Redação.** O pedido de redação do Livre diz que, com `design.items` maior que zero, o bloco traz esse número de itens sem passar do limite do tipo; o excedente vai para as notas. Se ainda assim a redação devolver ícones com 5 itens, todos da lista e dentro dos limites de texto dos ícones, o código converte em passos antes de validar, sem nova chamada. O diagnóstico do lote registra `blockConversions`. Qualquer outro bloco inválido segue o caminho de antes (nova tentativa e, na posição isolada, slide sem o quadro com o texto nas notas).
+
+**O que não mudou.** Estilos fixos: os pedidos do roteiro v2 e de redação comum seguem byte a byte, conferidos por resumo nos testes. Fora do Livre, ícones com 5 itens continuam indo para nova tentativa. `schemaVersion` e `promptVersion` do roteiro v3 não mudaram, nem `normalizeProposedDesign`, usado também pelo Livre social.
+
+**Prova.** Testes unitários em `tests/unit/quadro-por-contagem*.test.js` e `tests/unit/plan-review.test.js`; geração completa simulada de 15 slides em `tests/e2e/quadro-por-contagem.spec.js`, com captura do slide de passos em 1920 × 1080 (`test-results/quadro-por-contagem/slide-04.png`). Não houve geração com IA real.
