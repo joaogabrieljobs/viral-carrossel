@@ -187,3 +187,33 @@ export function blockWithChart(block, kind) {
   }
   return { ...block, chart: kind };
 }
+
+// Categoria que é um período: ano, mês (com ou sem ano), trimestre, semestre,
+// "Semana 3", data curta. Só esses formatos fazem linha; o resto é barra.
+const MONTHS = '(?:jan|fev|feb|mar|abr|apr|mai|may|jun|jul|ago|aug|set|sep|out|oct|nov|dez|dec)[\\p{L}]*\\.?';
+const PERIOD_RE = new RegExp([
+  '(?:19|20)\\d{2}',
+  `${MONTHS}(?:\\s*(?:de\\s+)?\\/?\\s*(?:19|20)?\\d{2})?`,
+  '[1-4]\\s*[ºo°]?\\s*(?:tri|trimestre|sem|semestre)(?:\\s*(?:de\\s+)?\\/?\\s*(?:19|20)?\\d{2})?',
+  '[QT][1-4](?:\\s*\\/?\\s*(?:19|20)?\\d{2})?',
+  '(?:semana|mês|mes|ano|dia|week|month|year)\\s*\\d{1,4}',
+  '\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?',
+].map(part => `(?:${part})`).join('|').replace(/^/, '^(?:').replace(/$/, ')$'), 'iu');
+
+const isPeriod = text => PERIOD_RE.test(String(text ?? '').trim());
+
+/**
+ * Gráfico na geração (02/12, pedido do João: "o gráfico sair sozinho"):
+ * tabela gerada sem `chart` cujas colunas de valor são todas números legíveis
+ * ganha barras, ou linha quando as categorias são 3 ou mais períodos. Só para
+ * o que a IA acabou de escrever; projeto salvo e escolha da pessoa não passam
+ * aqui. Coluna de anos sem unidade (1900–2100) é dado, não medida: fica tabela.
+ */
+export function generatedTableChart(block, { lang = 'pt-BR' } = {}) {
+  if (!isComparison(block) || block.variant === 'pairs' || CHART_KINDS.includes(block.chart)) return null;
+  const model = chartModel({ ...block, chart: 'bar' }, { lang });
+  if (!model.ok) return null;
+  const yearLike = item => !item.unit && item.values.every(value => Number.isInteger(value) && value >= 1900 && value <= 2100);
+  if (model.series.some(yearLike)) return null;
+  return model.categories.length >= CHART_LIMITS.lineMinRows && model.categories.every(isPeriod) ? 'line' : 'bar';
+}

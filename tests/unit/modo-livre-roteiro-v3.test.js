@@ -82,7 +82,8 @@ describe('modo livre, fase 2: pedido do roteiro v3', () => {
   it('mesmo limite de saída: o pedido continua compacto', () => {
     const v2 = buildPresentationPlanPrompt({ brief: 'Festival', sources: SRC, count: 10 });
     // 01/12: regra de items do quadro por contagem (antes, teto de 6000).
-    expect(p.length - v2.length).toBeLessThan(6300);
+    // 02/12: regra do gráfico no roteiro (antes, teto de 6300).
+    expect(p.length - v2.length).toBeLessThan(6600);
   });
 });
 

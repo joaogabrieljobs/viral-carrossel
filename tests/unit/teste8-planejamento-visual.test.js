@@ -68,7 +68,8 @@ describe('Teste 8 — intenção visual no planejamento Livre', () => {
     const prompt = buildPresentationPlanPrompt(freeOptions);
     // Baseline 7cc1106: 24.561 caracteres nas mesmas opções. O ajuste de
     // intenção substitui instruções; não duplica o contrato inteiro.
-    expect(prompt.length).toBeLessThanOrEqual(25_361);
+    // 02/12: +284 caracteres da regra do gráfico no roteiro (antes, teto de 25.361).
+    expect(prompt.length).toBeLessThanOrEqual(25_661);
     expect(prompt.match(/^- subject:/gm)).toHaveLength(1);
     expect(prompt.match(/DIREÇÃO VISUAL DO DECK \(/g)).toHaveLength(1);
     expect(prompt).toContain('8192 tokens');

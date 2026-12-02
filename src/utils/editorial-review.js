@@ -10,6 +10,7 @@ import { planReviewSource } from './plan-review.js';
 import { generatePresentationPlan, parsePresentationPlanResponse, presentationResponseMetadata } from './presentation-planning.js';
 import { PRESENTATION_BLOCK_CAPACITY, buildPresentationBlocksPrompt, keepChart, describePresentationBlockProblem, fitComparisonRows, iconsToSteps, mapPresentationBlockStrings, normalizePresentationBlocks, presentationBlockTextForNotes } from './presentation-quality.js';
 import { finishFreeDraft } from './free-draft.js';
+import { generatedTableChart } from './chart-data.js';
 import { auditOwnScriptFidelity, buildOwnScriptWritingRule, composeOwnScriptSlide, ownScriptOnlyInNotes } from './own-script.js';
 import { requiresSocialTitles, recoverSocialTitle, recoverSocialTitleForEditing, missingSocialTitleIndexes, auditSocialTextDensity, buildSocialTextLimitsPrompt } from './social-generation.js';
 import { auditDraftFactuality, auditUnsupportedCommercialClaims, buildFactualGroundingPrompt, buildReviewFactCheckPrompt, goalTitleAsFactSlides, groundPresentationBlocks, replaceEmDashes, splitBriefingNotes } from './factual-grounding.js';
@@ -1694,10 +1695,18 @@ ${attempt > 1 ? `A resposta anterior deste lote não pôde ser utilizada. Refaç
               return { ...slide, presentationBlocks: steps };
             }
             const table = fitComparisonRows(slide.presentationBlocks);
-            if (!table) return slide;
-            blockConversions.push({ slideIndex: offset + position, from: 'comparison', to: 'comparison', items: slide.presentationBlocks[0].rows.length, kept: table.blocks[0].rows.length });
-            const notes = typeof slide.speakerNotes === 'string' ? slide.speakerNotes.trim() : '';
-            return { ...slide, presentationBlocks: table.blocks, speakerNotes: [notes, table.moved.join('\n')].filter(Boolean).join('\n\n') };
+            let next = slide;
+            if (table) {
+              blockConversions.push({ slideIndex: offset + position, from: 'comparison', to: 'comparison', items: slide.presentationBlocks[0].rows.length, kept: table.blocks[0].rows.length });
+              const notes = typeof slide.speakerNotes === 'string' ? slide.speakerNotes.trim() : '';
+              next = { ...slide, presentationBlocks: table.blocks, speakerNotes: [notes, table.moved.join('\n')].filter(Boolean).join('\n\n') };
+            }
+            // Gráfico sozinho (02/12): tabela só de números sem "chart" ganha barras ou linha.
+            const blocks = Array.isArray(next.presentationBlocks) ? next.presentationBlocks : [];
+            const chart = blocks.length === 1 ? generatedTableChart(blocks[0], { lang: textOptions.contentLanguage || 'pt-BR' }) : null;
+            if (!chart) return next;
+            blockConversions.push({ slideIndex: offset + position, from: 'comparison', to: 'chart', chart, items: blocks[0].rows.length });
+            return { ...next, presentationBlocks: [{ ...blocks[0], chart }] };
           });
           if (blockConversions.length) raw = { ...raw, slides: converted };
         }

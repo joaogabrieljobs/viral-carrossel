@@ -106,7 +106,8 @@ describe('fase 3: guarda de fatos — citação e número grande só com fonte n
 describe('fase 3: pedido à IA', () => {
   it('fora do modo livre o pedido de blocos é o mesmo de antes', () => {
     // 01/12: opção de gráfico na tabela (frente gráficos nativos); antes, dcbe58805e94baab.
-    expect(createHash('sha256').update(buildPresentationBlocksPrompt()).digest('hex').slice(0, 16)).toBe('ec97c32e1d06510f');
+    // 02/12: mesmo indicador em categorias ou períodos vai em tabela (gráfico); antes, ec97c32e1d06510f.
+    expect(createHash('sha256').update(buildPresentationBlocksPrompt()).digest('hex').slice(0, 16)).toBe('c381cd9dc4a45433');
     expect(buildPresentationBlocksPrompt()).not.toMatch(/quote|bignumber|icons/);
   });
   it('no modo livre o pedido descreve os 3 blocos, a lista de ícones e a regra de fonte', () => {

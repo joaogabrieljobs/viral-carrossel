@@ -119,6 +119,25 @@ Aprovadas em 01/12 como recomendadas:
     partes de um todo → rosca). O roteiro não muda: gráfico é uma tabela, e o
     roteiro já pede `comparison`.
 
+    **Mudança de 02/12 (pedido do João: "o gráfico sair sozinho no roteiro").**
+    No teste real do relatório das salas nenhum gráfico saiu: o roteiro do
+    Livre escolheu métricas para a ocupação de cada sala em dois meses. Agora:
+    - o roteiro do Livre manda o mesmo indicador em 2 a 5 categorias ou
+      períodos para `block comparison` (métricas ficam para indicadores
+      diferentes entre si); o roteiro dos estilos fixos não muda, porque não
+      tem o campo `block`;
+    - a redação, em todos os estilos, recebe a mesma regra e põe só o número
+      com a unidade nas células de valor;
+    - no código (`generatedTableChart` em `chart-data.js`, chamado na redação),
+      tabela gerada sem `chart` cujas colunas de valor são todas números
+      legíveis ganha barras, ou linha quando as categorias são 3 ou mais
+      períodos. Coluna de anos sem unidade e qualquer dúvida de leitura ficam
+      tabela. Não vale para projeto salvo nem para a conversa: a escolha
+      "Tabela" da pessoa continua valendo.
+    Reteste real (02/12, relatório das salas, 8 slides, Livre e Modular
+    contemporâneo): os dois decks trouxeram a ocupação por sala como gráfico
+    de barras.
+
 ## Não objetivos
 
 - Carrossel e Livre social: continuam mostrando a tabela (o campo é ignorado).
