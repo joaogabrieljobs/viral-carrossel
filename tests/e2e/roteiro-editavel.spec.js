@@ -7,7 +7,8 @@ import path from 'node:path';
 import { mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
 import { presentationBatch } from './helpers/presentation-batches.js';
 import { enterEditorFromHome, openProjectLibrary } from './helpers/project-entry.js';
-import { PRESENTATION_PLAN_PROMPT_VERSION } from '../../src/utils/presentation-plan.js';
+import { PRESENTATION_PLAN_PROMPT_VERSION, presentationSceneQuery } from '../../src/utils/presentation-plan.js';
+import { creativeDirectorReply, isCreativeDirectorPrompt } from './helpers/creative-director.js';
 import { getPresentationPath } from '../../src/utils/presentation.js';
 import { APOTEOSE_REFERENCE_VISUAL_ANALYSIS, referenceVisualAnalysisReply } from './helpers/reference-visual-analysis.js';
 
@@ -150,7 +151,9 @@ async function setup(page, { failWriting = () => false, planCount = () => 10, ho
       if (body.purpose === 'reference_visual_analysis') { visuals.push(body); return route.fulfill({ json: completion(referenceVisualAnalysisReply()) }); }
       const system = body.payload.messages.find(message => message.role === 'system')?.content || '';
       const prompt = body.payload.messages.find(message => message.role === 'user').content;
-      const kind = system.includes('planejador editorial') ? 'plan' : prompt.includes('POSIÇÕES DESTA CHAMADA: ') ? 'write' : 'review';
+      // Diretor criativo (02/12): no Livre, depois da revisão, antes das imagens.
+      const kind = system.includes('planejador editorial') ? 'plan' : prompt.includes('POSIÇÕES DESTA CHAMADA: ') ? 'write'
+        : isCreativeDirectorPrompt(prompt) ? 'director' : 'review';
       calls.push({ kind, system, prompt, raw: JSON.stringify(body) });
       // `failWriting` e `holdWritingFrom` recebem quantos lotes de redação já foram respondidos.
       const writeIndex = kind === 'write' ? writeCalls : -1;
@@ -161,7 +164,7 @@ async function setup(page, { failWriting = () => false, planCount = () => 10, ho
       // Primeiro roteiro preso: a geração é cancelada ainda na etapa do roteiro.
       if (kind === 'plan' && holdPlanOnce && planCalls++ === 0) { await holdPlanOnce; return route.abort().catch(() => {}); }
       const plan = () => (prompt.includes('presentation-plan-v3') ? planV3() : planV2(planCount()));
-      return route.fulfill({ json: completion(kind === 'plan' ? plan() : kind === 'write' ? writeBatch(prompt) : { edits: [] }) });
+      return route.fulfill({ json: completion(kind === 'plan' ? plan() : kind === 'write' ? writeBatch(prompt) : kind === 'director' ? creativeDirectorReply(prompt) : { edits: [] }) });
     },
     '/api/ai/sjinn-image': async route => {
       images.push(route.request().postDataJSON());
@@ -618,8 +621,8 @@ test('recarregar com a escrita em curso devolve o projeto ao editor do roteiro',
 test(`Livre com referência: a leitura da referência acontece uma vez, no roteiro, e segue até a apresentação (${V2 ? 'V2' : 'legado'})`, async ({ page }) => {
   test.setTimeout(180_000);
   const SYNTHESIS = APOTEOSE_REFERENCE_VISUAL_ANALYSIS.synthesis;
-  const { calls, visuals, kinds } = await setup(page, { brand: referenceBrand });
-  let wizard = await toReviewStep(page, { brand: referenceBrand });
+  const { calls, visuals, kinds, images } = await setup(page, { brand: referenceBrand });
+  let wizard = await toReviewStep(page, { brand: referenceBrand, images: true });
   await wizard.getByRole('button', { name: 'Criar roteiro de 10 slides', exact: true }).click();
   await expect(wizard.getByRole('heading', { name: 'Roteiro para revisar' })).toBeVisible({ timeout: 30_000 });
   await expect(messages(wizard)).toHaveCount(10);
@@ -657,10 +660,47 @@ test(`Livre com referência: a leitura da referência acontece uma vez, no rotei
   expect(done.styleKit.referenceVisual?.analysis?.synthesis, 'e no kit, para refazer uma imagem depois').toBe(SYNTHESIS);
   expect(done.presentationDeckDesign?.palette?.bg, 'o deck nasce da direção de arte do roteiro').toBe('#2B2158');
   for (const [index, slide] of done.slides.entries()) expect(slide.presentationFreeDesign, `slide ${index + 1}: página do Livre`).toBeTruthy();
-  // O slide que subiu uma posição (era o 6) leva a cena e o design dele.
+  // O slide que subiu uma posição (era o 6) leva a pergunta e o design dele;
+  // a cena agora é a dirigida (diretor criativo, 02/12).
   expect(done.slides[4].presentationPlan.question).toBe(QUESTIONS[5]);
-  expect(done.slides[4].presentationPlan.scene).toEqual(fixture.presentationPlan.slides[5].scene);
   expect(done.slides[2].subtitle).toContain('R$ 2 mi');
+
+  // Diretor criativo (02/12): "Escrever" roda o diretor uma vez, depois da
+  // redação e da revisão, sobre o texto final das páginas com foto.
+  const order = kinds();
+  expect(order.filter(kind => kind === 'director'), 'uma chamada do diretor').toHaveLength(1);
+  expect(order.indexOf('director'), 'depois da última redação').toBeGreaterThan(order.lastIndexOf('write'));
+  expect(order.indexOf('director'), 'depois da revisão').toBeGreaterThan(order.lastIndexOf('review'));
+  const directorPrompt = calls.find(call => call.kind === 'director').prompt;
+  const photoPositions = done.presentationPlan.slides.filter(slide => slide.scene && slide.design?.photo !== 'none').map(slide => slide.index);
+  expect(photoPositions).toHaveLength(6);
+  expect(directorPrompt, 'o pedido declara as páginas com foto').toContain(`exatamente estes index: ${JSON.stringify(photoPositions)}`);
+  for (const index of photoPositions) {
+    expect(directorPrompt, `texto final da página ${index} no pedido`).toContain(JSON.stringify(plain(done.slides[index - 1].title).replace(/\s+/g, ' ').trim()));
+  }
+  expect(done.presentationPlan.creativeDirection).toMatchObject({ status: 'applied', attempts: 1, issuesAfter: 0,
+    centralIdea: 'A festa reúne gente diferente em torno da mesma música.' });
+  expect(done.presentationPlan.cast).toHaveLength(6);
+  expect(done.presentationQuality?.creativeDirection?.status, 'diagnóstico no projeto').toBe('applied');
+  for (const [position, slide] of done.slides.entries()) {
+    const planned = done.presentationPlan.slides[position];
+    if (!photoPositions.includes(planned.index)) {
+      expect(slide.presentationPlan.scene?.director, `slide ${position + 1}: sem foto, sem cena dirigida`).toBeUndefined();
+      continue;
+    }
+    expect(planned.scene).toMatchObject({ director: true, pageIdea: `Ideia da página ${planned.index}` });
+    expect(planned.scene.action).toContain('visual metaphor: ');
+    // A cena dirigida chega aos campos que a imagem usa.
+    expect(slide.presentationPlan.scene, `slide ${position + 1}: cena dirigida no card`).toEqual(planned.scene);
+    expect(slide.imageQuery, `slide ${position + 1}: pedido de imagem da cena dirigida`).toBe(presentationSceneQuery(planned.scene));
+  }
+  // Fotos do lote: cena dirigida e, com a leitura gravada, sem o flyer anexado.
+  const photos = images.filter(image => image.usageContext?.cardId !== 'deck-art');
+  expect(photos.length, 'as fotos saem depois do diretor').toBeGreaterThan(0);
+  for (const image of photos) {
+    expect(image.imageList || [], `foto ${image.usageContext?.cardNumber}: sem a foto de estilo`).toEqual([]);
+    expect(image.prompt, `foto ${image.usageContext?.cardNumber}: cena dirigida`).toContain('visual metaphor:');
+  }
 });
 
 // Rodada de correção 1.

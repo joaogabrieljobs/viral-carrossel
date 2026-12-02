@@ -127,6 +127,16 @@ describe('diretor criativo na geração planejada', () => {
     expect(output.result.slides).toHaveLength(6);
   });
 
+  it('cota ou assinatura no diretor: uma chamada só, a geração segue com as cenas do roteiro', async () => {
+    const { ai, kinds } = fakeAI({ directorResponses: [Object.assign(new Error('sem cota'), { status: 402, code: 'payment_required' })] });
+    const original = deck();
+    const output = await generateReviewedCarousel({ prompt: '', config: config({ approvedPlan: deck() }) }, ai);
+    expect(kinds.filter(kind => kind === 'director')).toHaveLength(1);
+    expect(output.plan.creativeDirection).toMatchObject({ status: 'failed', attempts: 1, reason: 'access_interrupted' });
+    expect(output.plan.slides.map(entry => entry.scene)).toEqual(original.slides.map(entry => entry.scene));
+    expect(output.result.slides).toHaveLength(6);
+  });
+
   it('cancelamento durante o diretor propaga', async () => {
     const controller = new AbortController();
     const abort = Object.assign(new Error('cancelado'), { name: 'AbortError' });

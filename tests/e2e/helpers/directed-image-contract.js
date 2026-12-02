@@ -12,6 +12,11 @@ const normalized = value => String(value || '').normalize('NFC').toLowerCase()
   .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const containsFact = (prompt, fact) => !!normalized(fact) && normalized(prompt).includes(normalized(fact));
 const variationFields = ['action', 'setting', 'shot'];
+// Diretor criativo (revisão de 02/12): a cena dirigida grava a ação com
+// "; key element: ...; visual metaphor: ..." no fim. A linha de variação dos
+// outros slides leva só a ação (o resto estourava o núcleo da rota sjinn).
+const variationValue = (scene, field) => field === 'action' && scene?.director === true
+  ? String(scene.action || '').replace(/;\s*(?:key element|visual metaphor):[\s\S]*$/, '') : scene?.[field];
 
 function attachmentProof(dataUrl) {
   const match = String(dataUrl || '').match(/^data:(image\/[a-z0-9.+-]+);base64,(.+)$/is);
@@ -86,10 +91,10 @@ export async function assertDirectedImageRequests({
     const others = photoPlans.filter(item => item.cardNumber !== cardNumber)
       .filter(item => variationFields.every(field => item.scene[field]));
     const distinctNeighbors = [...new Map(others.map(item => [
-      variationFields.map(field => normalized(item.scene[field])).join('|'), item,
+      variationFields.map(field => normalized(variationValue(item.scene, field))).join('|'), item,
     ])).values()];
     const matchingNeighbors = distinctNeighbors.filter(item =>
-      variationFields.every(field => containsFact(prompt, item.scene[field])));
+      variationFields.every(field => containsFact(prompt, variationValue(item.scene, field))));
     const attachments = (request.imageList || []).map(attachmentProof);
     const expectedAttachments = (expectedReferences[cardNumber] || []).map(attachmentProof);
     const attachmentIdentity = await Promise.all(expectedAttachments.map(async (source, index) => {
@@ -117,7 +122,7 @@ export async function assertDirectedImageRequests({
         [field, containsFact(prompt, plan?.scene?.[field])])),
       missingAvoid: avoid.filter(line => !containsFact(prompt, line)),
       possibleNeighbors: distinctNeighbors.map(item => ({ cardNumber: item.cardNumber,
-        ...Object.fromEntries(variationFields.map(field => [field, item.scene[field]])) })),
+        ...Object.fromEntries(variationFields.map(field => [field, variationValue(item.scene, field)])) })),
       matchingNeighbors: matchingNeighbors.map(item => item.cardNumber),
       orphanHeadings: orphanHeadings(prompt),
       referenceMap: referenceMapFacts(prompt, attachments.length, expectedReferenceMaps[cardNumber] || []),

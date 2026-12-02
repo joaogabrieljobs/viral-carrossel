@@ -140,7 +140,7 @@ describe('auditCreativeDirection', () => {
   it('desk_overused: mais de 2 cenas de mesa, notebook ou computador', () => {
     const value = goodDirection();
     value.scenes[0].setting = 'wooden desk'; value.scenes[1].keyElement = 'open laptop'; value.scenes[2].subject = 'a computer monitor';
-    expect(audit(value)).toEqual([{ code: 'desk_overused', index: 3 }]);
+    expect(audit(value)).toEqual([{ code: 'desk_overused', index: 3, term: 'computer' }]);
     const ok = goodDirection(); ok.scenes[0].setting = 'wooden desk'; ok.scenes[1].keyElement = 'notebook';
     expect(audit(ok)).toEqual([]);
   });
@@ -148,7 +148,7 @@ describe('auditCreativeDirection', () => {
     const value = goodDirection();
     // 5 de 13 em plano médio (limite 4); o resto se divide em quatro outros.
     value.scenes.forEach((scene, order) => { scene.shot = order < 5 ? 'Medium shot' : ['close-up', 'wide shot', 'overhead flat lay', 'low angle'][order % 4]; });
-    expect(audit(value)).toEqual([{ code: 'shot_overused', index: 5 }]);
+    expect(audit(value)).toEqual([{ code: 'shot_overused', index: 5, shot: 'medium' }]);
   });
   it('setting_overused: mesmo lugar em mais de 2 slides', () => {
     const value = goodDirection();

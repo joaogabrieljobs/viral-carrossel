@@ -135,7 +135,20 @@ no máximo 2 posições) não pega o problema: os sujeitos variam nas palavras
 Comparação de palavras: mesmo critério de `sceneWords` do roteiro (minúsculas,
 sem acento, sem palavras vazias). Mesa/notebook: lista fechada de termos em
 inglês e português (`desk`, `laptop`, `notebook`, `computer`, `monitor`,
-`workstation`, `escrivaninha`, `computador`).
+`workstation`, `desktop`, `screen`, `escrivaninha`, `computador`, `mesa`,
+`tela`, `home office`).
+
+Revisão de 02/12 (ensaio real no glm-4.7, ZEUS 5): os campos de cena vieram em
+português mesmo com o pedido em inglês, e 8 de 10 cenas citavam mesa ou
+monitor. Por isso: listas bilíngues; enquadramento comparado pelo tipo
+(`close`, `medium`, `wide`, `overhead`, `low`, `over_shoulder`...), o
+primeiro que aparece no texto ("Medium shot, frontal" e "Medium shot,
+levemente baixo" são o mesmo); pessoa sem personagem do elenco ("homem",
+"woman", "pessoa"...) é `generic_subject` e não conta como cena sem pessoa;
+traços da referência conferidos só em `look`/`wardrobe` do elenco e
+`wardrobe` da cena (nunca na ação: "watching" é verbo). O reparo lista as
+cenas de mesa com o termo achado. Falha de acesso (sessão, assinatura, cota,
+limite) no diretor não pede a segunda chamada.
 
 Se houver problema, **um** reparo: o diretor recebe a própria resposta e a
 lista de problemas (código + slide), e devolve a resposta inteira corrigida.

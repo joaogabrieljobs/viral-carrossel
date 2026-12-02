@@ -83,6 +83,12 @@ export function socialFreeOtherScenes(slides, index) {
   return presentationOtherScenes((Array.isArray(slides) ? slides : []).map(slide => ({ presentationPlan: slide?.socialPlan })), index);
 }
 
+// Diretor criativo (revisão de 02/12): a cena dirigida leva o elemento-chave
+// e a metáfora no fim da ação. Para "não repita a ação dos outros slides"
+// basta a ação; o resto estourava o núcleo de 4000 da rota sjinn.
+const DIRECTOR_ACTION_TAIL = /;\s*(?:key element|visual metaphor):[\s\S]*$/;
+const variationAction = scene => clean(scene?.director === true ? String(scene.action || '').replace(DIRECTOR_ACTION_TAIL, '') : scene?.action);
+
 /** Diferenças fotografáveis, sem gastar o resumo repetindo o mesmo sujeito. */
 function directedSceneVariation(slides, index, social) {
   const list = Array.isArray(slides) ? slides : [];
@@ -95,7 +101,7 @@ function directedSceneVariation(slides, index, social) {
     const design = social ? slide?.socialFreeDesign : slide?.presentationFreeDesign;
     const scene = plan?.scene;
     if (position === index || design?.photo === 'none' || plan?.design?.photo === 'none' || !scene) return null;
-    const value = { index: position, action: clean(scene.action), setting: clean(scene.setting), shot: clean(scene.shot) };
+    const value = { index: position, action: variationAction(scene), setting: clean(scene.setting), shot: clean(scene.shot) };
     return value.action || value.setting || value.shot ? value : null;
   }).filter(Boolean)
     .sort((a, b) => Math.abs(a.index - index) - Math.abs(b.index - index) || a.index - b.index)
@@ -152,9 +158,10 @@ export function presentationStyleAttachments({ slide = null, baseRefs = [], refe
   return normalizeReferenceVisualAnalysis(referenceVisualAnalysis)?.synthesis ? [] : refs;
 }
 
-// 150 por linha (o plano previa 300): com a cena dirigida, o pedido no pior
-// caso ainda cabe nos 4000 caracteres do núcleo da rota sjinn.
-const REFERENCE_EVIDENCE_CHARS = 150;
+// 100 por linha (o plano previa 300; a 1ª versão, 150): com as linhas de
+// variação dos outros slides, a cena dirigida sem anexo não pode pedir mais
+// que a cena do roteiro no teto com o anexo (revisão de 02/12).
+const REFERENCE_EVIDENCE_CHARS = 100;
 const evidenceLine = (label, value) => {
   const text = clean(value);
   if (!text) return '';
