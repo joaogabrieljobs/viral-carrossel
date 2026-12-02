@@ -169,7 +169,9 @@ test('ZEUS 5: Livre de 15 páginas sem superfície marrom, grade sobre texto, fa
   })), null, 2));
 
   // O deck reproduz os casos: as famílias e fundos planejados chegaram ao slide.
-  expect.soft(designs[0], 'capa Cultural com foto').toMatchObject({ family: 'cultural', photo: 'half' });
+  // Decisão do João em 02/12: no Livre com imagens a capa é sempre foto de tela cheia com o texto por cima.
+  expect.soft(designs[0], 'capa em foto de tela cheia').toMatchObject({ photo: 'full', ground: 'photo' });
+  expect.soft(['cinematic', 'photo'], 'capa Cinematográfica ou Fotográfica').toContain(designs[0].family);
   expect.soft(designs[5], 'página 6: Técnico invertido').toMatchObject({ family: 'technical', ground: 'inverse' });
   expect.soft(designs[9], 'página 10: Técnico em superfície').toMatchObject({ family: 'technical', ground: 'surface' });
   expect.soft(designs[13], 'página 14: Suíço em superfície').toMatchObject({ family: 'swiss', ground: 'surface' });
