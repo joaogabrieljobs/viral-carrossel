@@ -114,41 +114,32 @@ export function TeamSharePanel({
 
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{
-        fontSize: 10, fontWeight: 600, fontFamily: 'var(--font-mono)',
-        letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)',
-      }}>
+      <div className="vc-caps">
         Equipe · mesmo projeto
       </div>
-      <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.45 }}>
+      <p className="vc-hint">
         Envie o <strong>link</strong> à equipe. Quem abrir entra com a conta Moont e o projeto
         aparece na biblioteca. Depois: <strong>Enviar alterações</strong> / <strong>Receber alterações</strong>.
       </p>
 
       {linked ? (
-        <div style={{
-          padding: 12, borderRadius: 12, border: '1px solid var(--hairline)',
-          background: 'var(--bg-pearl)', display: 'grid', gap: 8,
-        }}>
+        <div className="vc-panel-card vc-panel-card--quiet" style={{ display: 'grid', gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Users size={14} color="var(--accent)" />
-            <span style={{ fontSize: 13, fontWeight: 600 }}>Código: {activeCode}</span>
+            <span className="vc-title-sm">Código: {activeCode}</span>
             {shareRevision ? (
-              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>rev. {shareRevision}</span>
+              <span className="vc-hint vc-hint--sm">rev. {shareRevision}</span>
             ) : null}
           </div>
           {inviteUrl ? (
-            <div style={{
-              fontSize: 11, color: 'var(--text-muted)', wordBreak: 'break-all',
-              fontFamily: 'var(--font-mono)', lineHeight: 1.4,
-            }}>
+            <div className="vc-hint vc-hint--sm" style={{ wordBreak: 'break-all', fontFamily: 'var(--font-mono)' }}>
               {inviteUrl}
             </div>
           ) : null}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <button
               type="button"
-              className="vc-btn"
+              className="vc-btn vc-btn-primary vc-btn-sm"
               disabled={busy || !canPushCurrentDoc}
               aria-describedby={pushBlockedMessage ? 'vc-team-share-send-help' : undefined}
               onClick={() => run(async () => {
@@ -171,17 +162,14 @@ export function TeamSharePanel({
                   ? `Publicado com ${res.packedImages} foto${res.packedImages === 1 ? '' : 's'} para a equipe.`
                   : 'Alterações publicadas para a equipe.';
               })}
-              style={{
-                minHeight: 40, padding: '0 14px', borderRadius: 9999, border: 'none',
-                background: 'var(--accent)', color: '#fff', fontWeight: 600, fontSize: 12,
-              }}
+              style={{ minHeight: 40 }}
             >
-              {busy ? <Loader2 size={14} style={{ animation: 'spin 0.8s linear infinite' }} /> : <RefreshCw size={14} />}
+              {busy ? <Loader2 size={14} className="vc-spin" /> : <RefreshCw size={14} />}
               Enviar alterações à equipe
             </button>
             <button
               type="button"
-              className="vc-btn vc-btn-ghost"
+              className="vc-btn vc-btn-ghost vc-btn-sm"
               disabled={busy}
               onClick={() => run(async () => {
                 const res = await pullProjectShare(activeCode);
@@ -210,16 +198,16 @@ export function TeamSharePanel({
                 }
                 return 'Projeto e imagens atualizados a partir da equipe.';
               })}
-              style={{ minHeight: 40, fontSize: 12 }}
+              style={{ minHeight: 40 }}
             >
               Receber alterações da equipe
             </button>
             <button
               type="button"
-              className="vc-btn vc-btn-ghost"
+              className="vc-btn vc-btn-ghost vc-btn-sm"
               disabled={busy}
               onClick={() => copyInviteLink(activeCode)}
-              style={{ minHeight: 40, fontSize: 12 }}
+              style={{ minHeight: 40 }}
             >
               <Link2 size={14} /> Copiar link
             </button>
@@ -228,13 +216,13 @@ export function TeamSharePanel({
             <p
               id="vc-team-share-send-help"
               role="status"
-              style={{ margin: 0, fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.4 }}
+              className="vc-hint vc-hint--sm"
             >
               {pushBlockedMessage}
             </p>
           ) : null}
           {legacyBindingPending ? (
-            <p role="status" style={{ margin: 0, fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.4 }}>
+            <p role="status" className="vc-hint vc-hint--sm">
               Vínculo antigo: o primeiro envio atualizará a conexão sem apagar sua edição local.
             </p>
           ) : null}
@@ -243,7 +231,7 @@ export function TeamSharePanel({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <button
             type="button"
-            className="vc-btn"
+            className="vc-btn vc-btn-primary"
             disabled={busy || !doc}
             onClick={() => run(async () => {
               const res = await createProjectShare({ doc, name: projectName });
@@ -269,13 +257,8 @@ export function TeamSharePanel({
               }
               return 'Link de convite copiado. Envie à equipe.';
             })}
-            style={{
-              minHeight: 44, borderRadius: 9999, border: 'none',
-              background: 'var(--accent)', color: '#fff', fontWeight: 600, fontSize: 12,
-              display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-            }}
           >
-            {busy ? <Loader2 size={14} style={{ animation: 'spin 0.8s linear infinite' }} /> : <Users size={14} />}
+            {busy ? <Loader2 size={14} className="vc-spin" /> : <Users size={14} />}
             Convidar para editar
           </button>
         </div>
@@ -293,7 +276,7 @@ export function TeamSharePanel({
         />
         <button
           type="button"
-          className="vc-btn vc-btn-ghost"
+          className="vc-btn vc-btn-ghost vc-btn-sm"
           disabled={busy || joinCode.length < 6}
           onClick={() => run(async () => {
             const res = await joinProjectShare(joinCode);
@@ -303,7 +286,7 @@ export function TeamSharePanel({
             setJoinCode('');
             return res;
           }, 'Entrou no projeto — está na sua biblioteca.')}
-          style={{ minHeight: 40, fontSize: 12, whiteSpace: 'nowrap' }}
+          style={{ minHeight: 40, whiteSpace: 'nowrap' }}
         >
           Entrar
         </button>

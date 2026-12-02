@@ -111,27 +111,12 @@ function PerSlideImageRefBlock({
       aria-describedby={disabledReason ? reasonId : undefined}
       aria-busy={generateImageBusy || undefined}
       aria-label={imageAction.label}
-      className="vc-btn vc-btn-ghost"
+      className="vc-btn vc-btn-ghost vc-btn-sm"
       title={disabledReason || imageAction.title}
-      style={{
-        flex: 1,
-        width: '100%',
-        height: 34,
-        marginTop: 0,
-        borderRadius: 9999,
-        fontSize: 12,
-        fontWeight: 500,
-        fontFamily: 'var(--font-ui)',
-        letterSpacing: '-0.011em',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 6,
-        padding: '0 12px',
-      }}
+      style={{ flex: 1, width: '100%', marginTop: 0, display: 'flex', gap: 6 }}
     >
       {generateImageBusy ? (
-        <Loader2 size={12} style={{ animation: 'spin 0.8s linear infinite' }} />
+        <Loader2 size={12} className="vc-spin" />
       ) : (
         <Sparkles size={12} />
       )}
@@ -139,7 +124,7 @@ function PerSlideImageRefBlock({
     </button>
   );
   const reasonText = disabledReason && (
-    <p id={reasonId} role="status" style={{ margin: '8px 0 0', color: 'var(--text-secondary)', fontSize: 11, lineHeight: 1.45 }}>
+    <p id={reasonId} role="status" className="vc-hint vc-hint--sm" style={{ marginTop: 8, color: 'var(--text-secondary)' }}>
       {disabledReason}
     </p>
   );
@@ -152,13 +137,10 @@ function PerSlideImageRefBlock({
           <button
             type="button"
             onClick={() => setAberto(true)}
-            className="vc-btn vc-btn-ghost"
+            className="vc-btn vc-btn-ghost vc-btn-sm"
             aria-expanded={false}
             title={`Referência e direção da imagem deste ${itemLabel}`}
-            style={{
-              height: 34, borderRadius: 9999, fontSize: 12, fontWeight: 500, padding: '0 12px',
-              fontFamily: 'var(--font-ui)', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0,
-            }}
+            style={{ display: 'flex', gap: 6, flexShrink: 0 }}
           >
             <ImageIcon size={12} /> Direção <ChevronDown size={12} />
           </button>
@@ -170,18 +152,11 @@ function PerSlideImageRefBlock({
 
   return (
     <div
-      style={{
-        width: width || '100%',
-        marginTop: 10,
-        padding: 12,
-        borderRadius: 11,
-        border: '1px solid var(--hairline)',
-        background: 'var(--bg-pearl)',
-        boxSizing: 'border-box',
-      }}
+      className="vc-panel-card vc-panel-card--quiet"
+      style={{ width: width || '100%', marginTop: 10, boxSizing: 'border-box' }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-        <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', letterSpacing: '-0.011em' }}>
+        <div className="vc-title-sm">
           Referência + direção da imagem
         </div>
         {collapsible && (
@@ -190,10 +165,8 @@ function PerSlideImageRefBlock({
             onClick={() => setAberto(false)}
             aria-expanded
             aria-label="Fechar direção da imagem"
-            style={{
-              background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)',
-              minWidth: 28, minHeight: 28, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-            }}
+            className="vc-icon-btn"
+            style={{ minWidth: 28, minHeight: 28, padding: 0 }}
           >
             <ChevronDown size={14} style={{ transform: 'rotate(180deg)' }} />
           </button>
@@ -210,7 +183,7 @@ function PerSlideImageRefBlock({
                 <div style={{ width:56, height:56, borderRadius:8, border:'1px solid var(--border)', background:'var(--bg-card)', display:'flex', alignItems:'center', justifyContent:'center', overflow:'hidden', color:'var(--text-muted)' }} title={item.name}>
                   {preview?.url ? <img src={preview.url} alt={item.name} style={{ width:'100%', height:'100%', objectFit:'cover' }}/>
                     : unavailable ? <ImageIcon size={18} aria-label="Referência indisponível"/>
-                      : <Loader2 size={18} aria-label="Carregando referência" style={{ animation:'spin 0.8s linear infinite' }}/>}</div>
+                      : <Loader2 size={18} aria-label="Carregando referência" className="vc-spin"/>}</div>
                 <button type="button" onClick={() => onRemoveRef?.(item.key)} aria-label={`Remover ${item.name}`} title={`Remover ${item.name}`} style={{ position:'absolute', top:-7, right:1, width:28, height:28, padding:0, borderRadius:999, border:'1px solid var(--border)', background:'var(--bg-base)', color:'var(--text-primary)', display:'inline-flex', alignItems:'center', justifyContent:'center', cursor:'pointer' }}><X size={14}/></button>
                 <label title={`Nome desta imagem no prompt. Arquivo: ${item.name}`} style={{ marginTop:4, width:64, minHeight:28, border:'1px solid var(--border)', borderRadius:6, display:'flex', alignItems:'center', padding:'0 4px', boxSizing:'border-box', background:'var(--bg-card)', color:'var(--text-muted)', fontSize:12, fontFamily:'var(--font-mono)' }}>
                   <span aria-hidden="true">@</span>
@@ -261,7 +234,8 @@ function PerSlideImageRefBlock({
               onClick={() => insertMention(item.mention)}
               aria-label={`Inserir @${item.mention} no prompt`}
               title={`Inserir @${item.mention} no prompt (${item.name})`}
-              style={{ minHeight:24, padding:'2px 7px', borderRadius:999, border:'1px solid var(--border)', background:'var(--bg-card)', color:'var(--text-secondary)', fontSize:10, fontFamily:'var(--font-mono)', cursor:'pointer' }}
+              className="vc-chip"
+              style={{ minHeight:24, padding:'2px 8px' }}
             >@{item.mention}</button>)}
           </div>}
           <textarea
@@ -290,7 +264,7 @@ function PerSlideImageRefBlock({
             rows={3}
             placeholder="Ex.: fundo branco minimalista, garrafa centralizada, sombra suave, estética skincare premium…"
             className="vc-input vc-textarea"
-            style={{ fontSize: 13, lineHeight: 1.47, letterSpacing: '-0.011em', width: '100%', resize: 'vertical', minHeight: 56 }}
+            style={{ minHeight: 56 }}
           />
         </div>
       </div>
@@ -300,17 +274,8 @@ function PerSlideImageRefBlock({
         <button
           type="button"
           onClick={() => onRemoveRef?.('all')}
-          style={{
-            fontSize: 11,
-            fontWeight: 600,
-            fontFamily: 'var(--font-ui)',
-            color: 'var(--text-muted)',
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            padding: 0,
-            letterSpacing: '-0.011em',
-          }}
+          className="vc-hint vc-hint--sm"
+          style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontWeight: 600 }}
         >
           Remover todas as referências
         </button>

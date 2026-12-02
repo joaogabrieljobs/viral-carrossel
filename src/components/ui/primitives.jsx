@@ -54,7 +54,7 @@ const ColorRow = ({ label, value, onChange, contrastBg, contrastKind }) => (
     </div>
     <input
       value={value} onChange={e=>onChange(e.target.value)}
-      className="vc-input" style={{ fontSize:13, fontFamily:'var(--font-mono)', flex:1 }}
+      className="vc-input" style={{ fontSize:12, flex:1, minWidth:0, paddingLeft:6, paddingRight:6, fontVariantNumeric:'tabular-nums' }}
     />
     {contrastBg ? <WcagBadge fg={value} bg={contrastBg} kind={contrastKind || 'body'} /> : null}
     <span className="vc-hint" style={{ flexShrink:0, width:60, textAlign:'right', fontWeight:600 }}>

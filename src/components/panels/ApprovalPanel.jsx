@@ -5,7 +5,7 @@ import { FileCheck } from 'lucide-react';
 export function ApprovalPanel({ review = {}, onChange, onExportPDF, exporting, onStatus, toast }) {
   return (
     <section aria-label="Aprovação do cliente" style={{ display:'grid', gap:10 }}>
-      <p style={{ margin:0, fontSize:12, color:'var(--text-secondary)', lineHeight:1.5 }}>
+      <p className="vc-hint" style={{ color:'var(--text-secondary)' }}>
         Baixe o PDF para enviar ao cliente. Ele pode revisar sem acesso de edição. Registre aqui o retorno recebido.
       </p>
       <button type="button" className="vc-btn vc-btn-primary" disabled={exporting} onClick={async () => {

@@ -23,25 +23,18 @@ export function ContextStatusBar({
   return (
     <div
       role="status"
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 8,
-        padding: '10px 12px',
-        borderRadius: 12,
-        border: '1px solid var(--glass-border-strong)',
-        background: 'var(--bg-card)',
-      }}
+      className="vc-panel-card"
+      style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px' }}
     >
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', letterSpacing: '-0.011em' }}>
+        <div className="vc-title-sm">
           {nome} · {status.label}
         </div>
-        <div style={{ fontSize: 10, fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
+        <div className="vc-caps">
           {readyCount}/{items.length}
         </div>
       </div>
-      <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+      <div className="vc-hint vc-hint--sm" style={{ color: 'var(--text-secondary)' }}>
         {summary}
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -49,16 +42,12 @@ export function ContextStatusBar({
           <span
             key={item.id}
             title={item.hint}
-            style={{
-              fontSize: 10,
-              fontFamily: 'var(--font-mono)',
-              letterSpacing: '0.02em',
-              padding: '4px 8px',
-              borderRadius: 9999,
-              border: `1px solid ${item.ready ? 'rgba(30, 166, 74, 0.35)' : 'var(--hairline)'}`,
-              background: item.ready ? 'rgba(30, 166, 74, 0.08)' : 'transparent',
-              color: item.ready ? 'var(--success)' : 'var(--text-muted)',
-            }}
+            className="vc-chip"
+            style={item.ready ? {
+              borderColor: 'rgba(30, 166, 74, 0.35)',
+              background: 'rgba(30, 166, 74, 0.08)',
+              color: 'var(--success)',
+            } : undefined}
           >
             {item.ready ? '✓ ' : ''}{item.label}
           </span>

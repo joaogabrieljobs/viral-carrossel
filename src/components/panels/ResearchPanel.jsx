@@ -155,21 +155,16 @@ function ResearchPanel({
               onKeyDown={e=>{if(e.key==='Enter')run();}}
             />
             <button onClick={run} disabled={busy||!niche.trim()} className="vc-btn vc-btn-primary" aria-label="Pesquisar"
-              style={{ padding:'0 16px', height:40, opacity:(busy||!niche.trim())?0.5:1 }}
+              style={{ padding:'0 16px', height:40 }}
             >
-              {busy ? <Loader2 size={14} style={{animation:'spin 0.8s linear infinite'}}/> : <Search size={14}/>}
+              {busy ? <Loader2 size={14} className="vc-spin"/> : <Search size={14}/>}
             </button>
           </div>
 
           {/* Preset niches */}
           <div style={{ display:'flex', flexWrap:'wrap', gap:5 }}>
             {PRESET_NICHES.map(n=>(
-              <button key={n} onClick={()=>setNiche(n)} style={{
-                fontSize:11, padding:'4px 10px', borderRadius:99, cursor:'pointer',
-                fontFamily:'var(--font-ui)', fontWeight:500,
-                background:'var(--bg-card)', border:'1px solid var(--border)',
-                color:'var(--text-secondary)', transition:'all 0.12s',
-              }}
+              <button key={n} onClick={()=>setNiche(n)} className="vc-chip"
               onMouseEnter={e=>{e.currentTarget.style.color='var(--text-primary)';e.currentTarget.style.borderColor='var(--accent)';}}
               onMouseLeave={e=>{e.currentTarget.style.color='var(--text-secondary)';e.currentTarget.style.borderColor='var(--border)';}}
               >{n}</button>
@@ -177,14 +172,11 @@ function ResearchPanel({
           </div>
 
           {err && (
-            <div style={{ fontSize:13, color:'#c5251c', background:'rgba(255,59,48,0.10)', border:'1px solid rgba(255,59,48,0.22)', borderRadius:11, padding:'10px 14px', letterSpacing:'-0.011em' }}>{err}</div>
+            <div className="vc-note vc-note--danger">{err}</div>
           )}
 
           {degraded && !err && (
-            <div style={{
-              fontSize:12, color:'var(--text-secondary)', background:'var(--bg-pearl)', border:'1px solid var(--hairline)',
-              borderRadius:11, padding:'10px 14px', letterSpacing:'-0.011em', lineHeight:1.45, fontFamily:'var(--font-ui)',
-            }}>
+            <div className="vc-note">
               {isPresentation
                 ? 'Sem pesquisa web ao vivo nesta sessão. Os ângulos e evidências sugeridas são hipóteses para validar antes de apresentar.'
                 : 'Sem pesquisa web ao vivo nesta sessão. As sugestões são hipóteses editoriais para validar, não notícias atuais.'}
@@ -194,9 +186,9 @@ function ResearchPanel({
           {busy && (
             <div style={{ textAlign:'center', padding:'32px 0', display:'flex', flexDirection:'column', alignItems:'center', gap:12 }}>
               <div style={{ position:'relative', width:40, height:40 }}>
-                <div style={{ width:40, height:40, borderRadius:'50%', border:'2px solid var(--border)', borderTopColor:'var(--accent-amber)', animation:'spin 1s linear infinite' }}/>
+                <div className="vc-spin" style={{ width:40, height:40, borderRadius:'50%', border:'2px solid var(--border)', borderTopColor:'var(--accent-amber)' }}/>
               </div>
-              <p style={{ fontSize:12, color:'var(--text-muted)', fontFamily:'var(--font-ui)' }}>{degraded ? 'Explorando ideias para o tema…' : 'Pesquisando fatos e referências…'}</p>
+              <p className="vc-hint">{degraded ? 'Explorando ideias para o tema…' : 'Pesquisando fatos e referências…'}</p>
             </div>
           )}
 
@@ -210,7 +202,7 @@ function ResearchPanel({
 
               {isPresentation && data.presentation_angles?.length > 0 && (
                 <div>
-                  <div style={{ fontSize:13, fontWeight:600, color:'var(--text-primary)', marginBottom:10, display:'flex', alignItems:'center', gap:6, fontFamily:'var(--font-ui)', letterSpacing:'-0.011em' }}>
+                  <div className="vc-title-sm" style={{ marginBottom:10, display:'flex', alignItems:'center', gap:6 }}>
                     <Lightbulb size={12} style={{color:'var(--accent-amber)'}}/>Ângulos de apresentação — clique para usar
                   </div>
                   <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
@@ -228,12 +220,12 @@ function ResearchPanel({
                           researchIdeaMaterial(idea, data.evidence_topics),
                         )}
                       >
-                        <div style={{ fontSize:14, fontWeight:600, color:'var(--text-primary)', lineHeight:1.29, marginBottom:6, fontFamily:'var(--font-ui)', letterSpacing:'-0.014em' }}>{idea.title}</div>
-                        {idea.angle && <div style={{ fontSize:11, color:'var(--text-secondary)', lineHeight:1.4, fontFamily:'var(--font-ui)' }}>{idea.angle}</div>}
-                        {idea.evidence && <div style={{ fontSize:11, color:'var(--text-secondary)', lineHeight:1.4, fontFamily:'var(--font-ui)', marginTop:6 }}><strong>Evidência:</strong> {idea.evidence}</div>}
-                        {idea.decision && <div style={{ fontSize:11, color:'var(--text-secondary)', lineHeight:1.4, fontFamily:'var(--font-ui)', marginTop:4 }}><strong>Decisão:</strong> {idea.decision}</div>}
-                        <div style={{ fontSize:11, color:'var(--text-muted)', marginTop:6 }}>{idea.sourceIndexes.length ? 'Com fontes da pesquisa' : 'Hipótese para validar'}</div>
-                        <div style={{ marginTop:10, fontSize:13, color:'var(--accent)', fontWeight:600, letterSpacing:'-0.011em' }}>Usar no deck →</div>
+                        <div className="vc-title-sm" style={{ marginBottom:6 }}>{idea.title}</div>
+                        {idea.angle && <div className="vc-hint vc-hint--sm" style={{ color:'var(--text-secondary)' }}>{idea.angle}</div>}
+                        {idea.evidence && <div className="vc-hint vc-hint--sm" style={{ color:'var(--text-secondary)', marginTop:6 }}><strong>Evidência:</strong> {idea.evidence}</div>}
+                        {idea.decision && <div className="vc-hint vc-hint--sm" style={{ color:'var(--text-secondary)', marginTop:4 }}><strong>Decisão:</strong> {idea.decision}</div>}
+                        <div className="vc-hint vc-hint--sm" style={{ marginTop:6 }}>{idea.sourceIndexes.length ? 'Com fontes da pesquisa' : 'Hipótese para validar'}</div>
+                        <div className="vc-title-sm" style={{ marginTop:10, color:'var(--accent)' }}>Usar no deck →</div>
                       </button>
                     ))}
                   </div>
@@ -242,16 +234,16 @@ function ResearchPanel({
 
               {!isPresentation && data.carousel_ideas?.length > 0 && (
                 <div>
-                  <div style={{ fontSize:13, fontWeight:600, color:'var(--text-primary)', marginBottom:10, display:'flex', alignItems:'center', gap:6, fontFamily:'var(--font-ui)', letterSpacing:'-0.011em' }}>
+                  <div className="vc-title-sm" style={{ marginBottom:10, display:'flex', alignItems:'center', gap:6 }}>
                     <Lightbulb size={12} style={{color:'var(--accent-amber)'}}/>Ideias prontas — clique para usar
                   </div>
                   <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
                     {data.carousel_ideas.map((idea,i)=>(
                       <button key={i} className="idea-card" onClick={()=>onUseIdea(idea.title+(idea.angle?'. '+idea.angle:''), researchIdeaMaterial(idea, data.trending_topics))}>
-                        <div style={{ fontSize:14, fontWeight:600, color:'var(--text-primary)', lineHeight:1.29, marginBottom:6, fontFamily:'var(--font-ui)', letterSpacing:'-0.014em' }}>{idea.title}</div>
-                        <div style={{ fontSize:11, color:'var(--text-secondary)', lineHeight:1.4, fontFamily:'var(--font-ui)' }}>{idea.angle}</div>
-                        <div style={{ fontSize:11, color:'var(--text-muted)', marginTop:6 }}>{idea.sourceIndexes.length ? 'Com referências da pesquisa' : 'Hipótese para validar'}</div>
-                        <div style={{ marginTop:10, fontSize:13, color:'var(--accent)', fontWeight:600, letterSpacing:'-0.011em' }}>Usar  →</div>
+                        <div className="vc-title-sm" style={{ marginBottom:6 }}>{idea.title}</div>
+                        <div className="vc-hint vc-hint--sm" style={{ color:'var(--text-secondary)' }}>{idea.angle}</div>
+                        <div className="vc-hint vc-hint--sm" style={{ marginTop:6 }}>{idea.sourceIndexes.length ? 'Com referências da pesquisa' : 'Hipótese para validar'}</div>
+                        <div className="vc-title-sm" style={{ marginTop:10, color:'var(--accent)' }}>Usar  →</div>
                       </button>
                     ))}
                   </div>
@@ -260,7 +252,7 @@ function ResearchPanel({
 
               {isPresentation && data.decision_openings?.length > 0 && (
                 <div>
-                  <div style={{ fontSize:13, fontWeight:600, color:'var(--text-primary)', marginBottom:10, display:'flex', alignItems:'center', gap:6, fontFamily:'var(--font-ui)', letterSpacing:'-0.011em' }}>
+                  <div className="vc-title-sm" style={{ marginBottom:10, display:'flex', alignItems:'center', gap:6 }}>
                     <Zap size={12} style={{color:'var(--accent)'}}/>Aberturas orientadas à decisão
                   </div>
                   <div style={{ display:'flex', flexDirection:'column', gap:4 }}>
@@ -272,9 +264,9 @@ function ResearchPanel({
                       ].filter(Boolean).join('\n');
                       return (
                         <div key={i} className="hook-row">
-                          <span style={{ fontSize:10, color:'var(--text-muted)', fontFamily:'var(--font-mono)', marginTop:1, width:16, flexShrink:0 }}>{String(i+1).padStart(2,'0')}</span>
-                          <span style={{ flex:1, fontSize:12, color:'var(--text-secondary)', lineHeight:1.5, fontFamily:'var(--font-ui)' }}>{opening.title}</span>
-                          <button onClick={()=>navigator.clipboard?.writeText(openingText)} aria-label="Copiar abertura" style={{ background:'none', border:'none', cursor:'pointer', color:'var(--text-muted)', padding:8, borderRadius:6, transition:'color 0.12s, background 0.12s', flexShrink:0, minWidth:32, minHeight:32, display:'inline-flex', alignItems:'center', justifyContent:'center' }}
+                          <span className="vc-caps" style={{ marginTop:1, width:16, flexShrink:0 }}>{String(i+1).padStart(2,'0')}</span>
+                          <span className="vc-hint" style={{ flex:1, color:'var(--text-secondary)' }}>{opening.title}</span>
+                          <button onClick={()=>navigator.clipboard?.writeText(openingText)} aria-label="Copiar abertura" className="vc-icon-btn" style={{ padding:8, minWidth:32, minHeight:32 }}
                             onMouseEnter={e=>{ e.currentTarget.style.color='var(--text-primary)'; e.currentTarget.style.background='rgba(0,0,0,0.04)'; }}
                             onMouseLeave={e=>{ e.currentTarget.style.color='var(--text-muted)'; e.currentTarget.style.background='none'; }}
                           ><Copy size={11}/></button>
@@ -287,15 +279,15 @@ function ResearchPanel({
 
               {!isPresentation && data.viral_hooks?.length > 0 && (
                 <div>
-                  <div style={{ fontSize:13, fontWeight:600, color:'var(--text-primary)', marginBottom:10, display:'flex', alignItems:'center', gap:6, fontFamily:'var(--font-ui)', letterSpacing:'-0.011em' }}>
+                  <div className="vc-title-sm" style={{ marginBottom:10, display:'flex', alignItems:'center', gap:6 }}>
                     <Zap size={12} style={{color:'var(--accent)'}}/>Ganchos virais
                   </div>
                   <div style={{ display:'flex', flexDirection:'column', gap:4 }}>
                     {data.viral_hooks.map((h,i)=>(
                       <div key={i} className="hook-row">
-                        <span style={{ fontSize:10, color:'var(--text-muted)', fontFamily:'var(--font-mono)', marginTop:1, width:16, flexShrink:0 }}>{String(i+1).padStart(2,'0')}</span>
-                        <span style={{ flex:1, fontSize:12, color:'var(--text-secondary)', lineHeight:1.5, fontFamily:'var(--font-ui)' }}>{h}</span>
-                        <button onClick={()=>navigator.clipboard?.writeText(h)} aria-label="Copiar gancho" style={{ background:'none', border:'none', cursor:'pointer', color:'var(--text-muted)', padding:8, borderRadius:6, transition:'color 0.12s, background 0.12s', flexShrink:0, minWidth:32, minHeight:32, display:'inline-flex', alignItems:'center', justifyContent:'center' }}
+                        <span className="vc-caps" style={{ marginTop:1, width:16, flexShrink:0 }}>{String(i+1).padStart(2,'0')}</span>
+                        <span className="vc-hint" style={{ flex:1, color:'var(--text-secondary)' }}>{h}</span>
+                        <button onClick={()=>navigator.clipboard?.writeText(h)} aria-label="Copiar gancho" className="vc-icon-btn" style={{ padding:8, minWidth:32, minHeight:32 }}
                           onMouseEnter={e=>{ e.currentTarget.style.color='var(--text-primary)'; e.currentTarget.style.background='rgba(0,0,0,0.04)'; }}
                           onMouseLeave={e=>{ e.currentTarget.style.color='var(--text-muted)'; e.currentTarget.style.background='none'; }}
                         ><Copy size={11}/></button>
@@ -307,17 +299,17 @@ function ResearchPanel({
 
               {(isPresentation ? data.evidence_topics : data.trending_topics)?.length > 0 && (
                 <div>
-                  <div style={{ fontSize:13, fontWeight:600, color:'var(--text-primary)', marginBottom:10, display:'flex', alignItems:'center', gap:6, fontFamily:'var(--font-ui)', letterSpacing:'-0.011em' }}>
+                  <div className="vc-title-sm" style={{ marginBottom:10, display:'flex', alignItems:'center', gap:6 }}>
                     <TrendingUp size={12} style={{color:'var(--accent-amber)'}}/>{isPresentation
                       ? (degraded ? 'Evidências para validar' : 'Evidências e fontes')
                       : (degraded ? 'Assuntos para explorar' : 'Assuntos e fontes')}
                   </div>
                   <div style={{ display:'flex', flexDirection:'column', gap:4 }}>
                     {(isPresentation ? data.evidence_topics : data.trending_topics).map((t,i)=>(
-                      <div key={i} style={{ background:'var(--bg-card)', borderRadius:8, padding:'10px 12px' }}>
-                        <div style={{ fontSize:12, fontWeight:600, color:'var(--text-primary)', fontFamily:'var(--font-ui)' }}>{t.topic}</div>
-                        <div style={{ fontSize:11, color:'var(--text-secondary)', marginTop:3, lineHeight:1.4, fontFamily:'var(--font-ui)' }}>{t.why}</div>
-                        <div style={{ fontSize:11, color:'var(--text-muted)', marginTop:6 }}>
+                      <div key={i} className="vc-panel-card" style={{ padding:'10px 12px' }}>
+                        <div className="vc-title-sm">{t.topic}</div>
+                        <div className="vc-hint vc-hint--sm" style={{ color:'var(--text-secondary)', marginTop:3 }}>{t.why}</div>
+                        <div className="vc-hint vc-hint--sm" style={{ marginTop:6 }}>
                           {t.sources.length ? 'Fontes indicadas pela pesquisa:' : 'Hipótese — sem fonte datada.'}
                           {t.eventDate && <span> Evento: {t.eventDate}.</span>}
                           {t.sources.map(source => (

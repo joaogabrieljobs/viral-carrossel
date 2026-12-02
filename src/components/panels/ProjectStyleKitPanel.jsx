@@ -36,7 +36,7 @@ function Fold({ title, note, children }) {
     <details className="vc-fold">
       <summary>
         <span className="vc-fold-copy">
-          <span style={{ fontSize: 13, fontWeight: 600, letterSpacing: '-0.011em', color: 'var(--text-primary)' }}>{title}</span>
+          <span className="vc-title-sm">{title}</span>
           {note ? <span className="vc-fold-hint">{note}</span> : null}
         </span>
         <ChevronDown size={16} className="vc-fold-chevron" aria-hidden />
@@ -56,17 +56,11 @@ function Field({ label, hint, children }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div>
-        <div style={{
-          fontSize: 12, fontWeight: 600, color: 'var(--text-primary)',
-          letterSpacing: '-0.011em', fontFamily: 'var(--font-ui)',
-        }}>
+        <div className="vc-title-sm">
           {label}
         </div>
         {hint ? (
-          <p style={{
-            margin: '4px 0 0', fontSize: 11, lineHeight: 1.45,
-            color: 'var(--text-muted)', letterSpacing: '-0.005em',
-          }}>
+          <p className="vc-hint vc-hint--sm" style={{ marginTop: 4 }}>
             {hint}
           </p>
         ) : null}
@@ -206,10 +200,9 @@ function ProjectStyleKitPanel({
             </span>
             <button
               type="button"
-              className="vc-btn vc-btn-ghost"
+              className="vc-btn vc-btn-danger"
               onClick={() => patch({ logo: null })}
               aria-label="Remover logo deste projeto"
-              style={{ minHeight: 36, padding: '0 10px', color: '#f87171' }}
             >
               <Trash2 size={13} /> Remover
             </button>
@@ -220,7 +213,7 @@ function ProjectStyleKitPanel({
           className="vc-btn vc-btn-ghost"
           disabled={uploading}
           onClick={() => logoInputRef.current?.click()}
-          style={{ width: '100%', minHeight: 44 }}
+          style={{ width: '100%' }}
         >
           {kit.logo ? 'Trocar logo' : 'Importar logo PNG'}
         </button>
@@ -230,9 +223,9 @@ function ProjectStyleKitPanel({
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button
             type="button"
-            className="vc-btn vc-btn-ghost"
+            className="vc-btn vc-btn-ghost vc-btn-sm"
             onClick={() => contextFileRef.current?.click()}
-            style={{ height: 40, borderRadius: 9999, fontSize: 12, fontWeight: 600, padding: '0 14px' }}
+            style={{ minHeight: 40 }}
           >
             <Upload size={13} /> Carregar .md / .txt
           </button>
@@ -258,17 +251,10 @@ function ProjectStyleKitPanel({
           rows={6}
           placeholder={`# ${nome}\n\n## Produto\n...\n\n## Público\n...\n\n## Tom e regras\n...`}
           className="vc-input vc-textarea"
-          style={{
-            minHeight: 120, resize: 'vertical', lineHeight: 1.5,
-            fontFamily: 'var(--font-mono)', fontSize: 12,
-          }}
+          style={{ minHeight: 120, fontFamily: 'var(--font-mono)', fontSize: 12 }}
         />
         {kit.contextMd?.trim() ? (
-          <div style={{
-            fontSize: 10, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)',
-            letterSpacing: '0.04em', textAlign: 'right',
-            display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6,
-          }}>
+          <div className="vc-hint vc-hint--sm" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
             <FileText size={10} />
             {kit.contextMd.length.toLocaleString('pt-BR')} caracteres
           </div>
@@ -298,7 +284,7 @@ function ProjectStyleKitPanel({
           rows={5}
           placeholder="Ex.: fotografia editorial 4:5, luz natural, paleta bege/preto, espaço negativo para tipografia…"
           className="vc-input vc-textarea"
-          style={{ minHeight: 100, resize: 'vertical', lineHeight: 1.5, fontSize: 13 }}
+          style={{ minHeight: 100 }}
         />
       </Fold>
 
@@ -350,7 +336,7 @@ function ProjectStyleKitPanel({
           ) : null}
         </div>
         {isPresentation && refs.length ? (
-          <p style={{ fontSize: 11, lineHeight: 1.5, color: 'var(--text-muted)', margin: '8px 0 0' }}>
+          <p className="vc-hint vc-hint--sm" style={{ marginTop: 8 }}>
             Na apresentação, estas imagens guiam o visual de todas as fotos (paleta, luz e textura); a cena de cada slide é nova, sem repetir as pessoas, os objetos nem a composição da referência.
           </p>
         ) : null}

@@ -31,29 +31,13 @@ export function SectionLabel({ title, children, className = '', hint, kicker, se
   return (
     <div className={className} data-vc-editor-section={sectionId || undefined} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {kicker ? (
-        <div style={{
-          fontSize: 10,
-          fontWeight: 600,
-          fontFamily: 'var(--font-mono)',
-          letterSpacing: '0.08em',
-          textTransform: 'uppercase',
-          color: 'var(--accent)',
-          lineHeight: 1.2,
-        }}>
+        <div className="vc-caps" style={{ color: 'var(--accent)' }}>
           {kicker}
         </div>
       ) : null}
       <div className="section-label" style={kicker ? { marginTop: -2 } : undefined}>{title}</div>
       {hint ? (
-        <div style={{
-          fontSize: 12,
-          color: 'var(--text-muted)',
-          fontFamily: 'var(--font-ui)',
-          lineHeight: 1.45,
-          letterSpacing: '-0.011em',
-          marginTop: -4,
-          marginBottom: 2,
-        }}>
+        <div className="vc-hint" style={{ marginTop: -4, marginBottom: 2 }}>
           {hint}
         </div>
       ) : null}
@@ -67,34 +51,14 @@ export function PageIntro({ title, children }) {
   return (
     <div
       role="note"
-      style={{
-        padding: '12px 14px',
-        borderRadius: 12,
-        border: '1px solid var(--glass-border)',
-        background: 'rgba(255, 255, 255, 0.03)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 4,
-      }}
+      className="vc-panel-card vc-panel-card--quiet"
+      style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 4 }}
     >
-      <div style={{
-        fontSize: 14,
-        fontWeight: 600,
-        color: 'var(--text-primary)',
-        letterSpacing: '-0.014em',
-        fontFamily: 'var(--font-ui)',
-        lineHeight: 1.3,
-      }}>
+      <div className="vc-title-sm">
         {title}
       </div>
       {children ? (
-        <div style={{
-          fontSize: 12,
-          color: 'var(--text-muted)',
-          lineHeight: 1.45,
-          letterSpacing: '-0.011em',
-          fontFamily: 'var(--font-ui)',
-        }}>
+        <div className="vc-hint">
           {children}
         </div>
       ) : null}

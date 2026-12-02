@@ -85,9 +85,7 @@ function ExportMoreFormats({
             padding:6, display:'flex', flexDirection:'column', gap:2, zIndex:50,
           }}
         >
-          <p style={{
-            margin: '4px 10px 8px', fontSize: 12, lineHeight: 1.4, color: 'var(--text-muted)',
-          }}>
+          <p className="vc-hint" style={{ margin: '4px 10px 8px' }}>
             {isPresentation ? 'Baixe a apresentação em PDF ou os slides em PNG.' : 'Baixa os arquivos. A publicação é no Instagram.'}
           </p>
 
@@ -102,7 +100,7 @@ function ExportMoreFormats({
           >
             <Download size={13} style={{ color:'var(--text-muted)' }}/>
             <span style={{ flex:1 }}>{`Todos os ${slides.length} ${isPresentation ? 'slides' : 'cards'} (ZIP)`}</span>
-            <span style={{ color:'var(--text-muted)', fontSize:10, fontFamily:'var(--font-mono)' }}>
+            <span className="vc-caps">
               {slides.length} {isPresentation ? 'slides' : 'cards'}
             </span>
           </button>
@@ -118,7 +116,7 @@ function ExportMoreFormats({
             >
               <Download size={13} style={{ color:'var(--accent)' }}/>
               <span style={{ flex:1, fontWeight:600 }}>Somente {itemLabel.toLowerCase()} {activeIdx + 1}</span>
-              <span style={{ color:'var(--text-muted)', fontSize:10, fontFamily:'var(--font-mono)' }}>PNG</span>
+              <span className="vc-caps">PNG</span>
             </button>
           )}
           {onCopyCaption ? (
@@ -162,7 +160,7 @@ function ExportMoreFormats({
             >
               <FileText size={13} style={{ color:'var(--text-muted)' }}/>
               <span style={{ flex:1 }}>{isPresentation ? 'Backup da apresentação' : 'Fazer backup do projeto'}</span>
-              <span style={{ color:'var(--text-muted)', fontSize:10, fontFamily:'var(--font-mono)' }}>JSON</span>
+              <span className="vc-caps">JSON</span>
             </button>
           ) : null}
           <button
@@ -190,7 +188,7 @@ function ExportMoreFormats({
             >
               <ImageIcon size={13} style={{ color:'var(--text-muted)' }}/>
               <span style={{ flex:1 }}>Apenas fotos limpas</span>
-              <span style={{ color:'var(--text-muted)', fontSize:10, fontFamily:'var(--font-mono)' }}>
+              <span className="vc-caps">
                 {photoCount}{aiCount > 0 ? ` · ${aiCount} IA` : ''}
               </span>
             </button>

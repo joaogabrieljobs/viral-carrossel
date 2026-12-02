@@ -65,7 +65,7 @@ export function SignatureTextFields({ slide, creativePreset = 'livre', itemLabel
         </div>
       </div>
       {notice ? (
-        <div data-vc-signature-notice="" style={{ fontSize: 11, lineHeight: 1.45, color: 'var(--text-muted)' }}>
+        <div data-vc-signature-notice="" className="vc-hint vc-hint--sm">
           {notice}
         </div>
       ) : null}

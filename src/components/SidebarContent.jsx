@@ -212,23 +212,15 @@ function imageTargetMatches(current, expected) {
 
 function UnlockGroupedElementsNotice({ onUnlock, itemLabel = 'card' }) {
   return (
-    <div style={{
-      display:'flex', flexDirection:'column', gap:8, padding:10,
-      border:'1px solid var(--glass-border-strong)', borderRadius:10,
-      background:'var(--bg-card)',
-    }}>
-      <p style={{ fontSize:11, color:'var(--text-secondary)', margin:0, lineHeight:1.5, fontFamily:'var(--font-ui)' }}>
+    <div className="vc-panel-card" style={{ display:'flex', flexDirection:'column', gap:8 }}>
+      <p className="vc-hint vc-hint--sm" style={{ color:'var(--text-secondary)' }}>
         Este {itemLabel} ainda usa o movimento agrupado antigo. Separe para arrastar título, subtítulo, foto e texto final individualmente.
       </p>
       <button
         type="button"
         onClick={onUnlock}
-        style={{
-          width:'100%', minHeight:40, borderRadius:9999, cursor:'pointer',
-          border:'1px solid var(--accent)', background:'var(--accent)', color:'var(--text-on-accent)',
-          fontSize:12, fontWeight:600, fontFamily:'var(--font-ui)',
-          display:'flex', alignItems:'center', justifyContent:'center', gap:7,
-        }}
+        className="vc-btn vc-btn-primary vc-btn-sm"
+        style={{ width:'100%', minHeight:40 }}
       >
         <Move size={14} aria-hidden /> Separar elementos deste {itemLabel}
       </button>
@@ -488,7 +480,7 @@ function SidebarContent({
       <div style={{ display:'grid', gap:4, marginTop:8 }}>
         <div style={{ display:'flex', justifyContent:'space-between', alignItems:'baseline' }}>
           <label htmlFor={`vc-tam-${campo}`} className="vc-label-sm">{rotulo}</label>
-          <span style={{ fontSize:10, color:'var(--text-muted)', fontFamily:'var(--font-mono, var(--font-ui))' }}>
+          <span className="vc-hint vc-hint--sm">
             {Math.round(valor)}%
           </span>
         </div>
@@ -509,11 +501,7 @@ function SidebarContent({
             onClick={() => setBrand({ ...brand, [campo]: padrao })}
             disabled={Math.round(valor) === padrao}
             title="Voltar ao tamanho padrão"
-            style={{
-              height:24, padding:'0 8px', borderRadius:9999, cursor: Math.round(valor) === padrao ? 'default' : 'pointer',
-              border:'1px solid var(--border)', background:'var(--bg-card)', color:'var(--text-muted)',
-              fontSize:10, fontFamily:'var(--font-ui)', opacity: Math.round(valor) === padrao ? 0.5 : 1,
-            }}
+            className="vc-chip"
           >
             padrão
           </button>
@@ -579,25 +567,6 @@ function SidebarContent({
       }
     }
   };
-
-  const btnStyle = (active) => ({
-    padding: '8px 0',
-    borderRadius: 10,
-    fontSize: 11,
-    fontWeight: 600,
-    cursor: 'pointer',
-    fontFamily: 'var(--font-ui)',
-    transition: 'all 0.12s',
-    border: '1px solid',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    minHeight: 40,
-    background: active ? 'var(--accent)' : 'var(--bg-card)',
-    borderColor: active ? 'var(--accent)' : 'var(--glass-border-strong)',
-    color: active ? '#fff' : 'var(--text-secondary)',
-  });
 
   const bgFitKey = slide.bgFit ?? 'custom';
   const sidebarBgPreviewFilter = slide.bgImage ? slideStoredPresentationCssFilter(slide) : undefined;
@@ -861,13 +830,8 @@ function SidebarContent({
                           toast('Não consegui extrair cor dominante (imagem muito uniforme?).', 'warning');
                         }
                       }}
-                      style={{
-                        marginTop: 6, padding: '8px 12px', borderRadius: 8, cursor: 'pointer',
-                        background: 'var(--bg-card)', border: '1px solid var(--border)',
-                        color: 'var(--text-secondary)', fontSize: 12, fontFamily: 'var(--font-ui)',
-                        letterSpacing: '-0.011em', textAlign: 'left',
-                        display: 'flex', alignItems: 'center', gap: 8,
-                      }}
+                      className="vc-btn vc-btn-ghost vc-btn-sm"
+                      style={{ marginTop: 6, padding: '8px 12px', textAlign: 'left', justifyContent: 'flex-start' }}
                     >
                       <Sparkles size={14} style={{ color: 'var(--accent)' }} aria-hidden/>
                       <span>Usar cor dominante da foto do {itemLabel} atual como «Destaques»</span>
@@ -1021,7 +985,7 @@ function SidebarContent({
                 </button>
                 {/* Reteste 22/11: ativar num card mudava o layout de todos sem avisar. */}
                 {!anyCanvasEnabled && slides.length > 1 && (
-                  <p style={{ margin:0, fontSize:11.5, lineHeight:1.45, color:'var(--text-muted)' }}>
+                  <p className="vc-hint vc-hint--sm">
                     {canvasLayoutScopeNotice(slides.length, itemsLabel)}
                   </p>
                 )}
@@ -1080,8 +1044,9 @@ function SidebarContent({
                   }}
                 />
                 {!anyCanvasEnabled && (
-                  <div style={{ fontSize:10, color:'var(--text-muted)', fontFamily:'var(--font-ui)', marginTop:4, letterSpacing:'-0.005em' }}>
+                  <div className="vc-hint vc-hint--sm" style={{ marginTop:4 }}>
                     {anyCanvasSaved
+
                       ? 'O layout salvo continua aplicado. Clique em Editar composição para mover as áreas.'
                       : `Crie a composição para dividir o ${itemLabel} em áreas editáveis.`}
                   </div>
@@ -1111,8 +1076,6 @@ function SidebarContent({
                   background:'var(--accent-surface)', color:'var(--accent)',
                 };
                 const importTextWrap = { display:'flex', flexDirection:'column', gap:2, flex:1, minWidth:0 };
-                const importTitle = { fontSize:12, fontWeight:600, color:'var(--text-primary)', letterSpacing:'-0.011em', lineHeight:1.3 };
-                const importSub = { fontSize:10, color:'var(--text-muted)', letterSpacing:'-0.005em', lineHeight:1.35 };
                 const onEnter = e => { e.currentTarget.style.borderColor='var(--accent)'; e.currentTarget.style.background='var(--accent-surface)'; };
                 const onLeave = e => { e.currentTarget.style.borderColor='var(--hairline)'; e.currentTarget.style.background='var(--bg-card)'; };
                 // htmlFor + input clipado: Safari/WebKit abre o seletor de forma
@@ -1153,8 +1116,8 @@ function SidebarContent({
                     >
                       <span style={importIconWrap} aria-hidden><Upload size={14} strokeWidth={2.25}/></span>
                       <span style={importTextWrap}>
-                        <span style={importTitle}>Importar em lote</span>
-                        <span style={importSub}>1 arquivo = 1 {itemLabel}; cria {itemLabel}s novos se faltar</span>
+                        <span className="vc-title-sm">Importar em lote</span>
+                        <span className="vc-hint vc-hint--sm">1 arquivo = 1 {itemLabel}; cria {itemLabel}s novos se faltar</span>
                       </span>
                     </label>
                     <input
@@ -1183,15 +1146,15 @@ function SidebarContent({
                     >
                       <span style={importIconWrap} aria-hidden><ImageIcon size={14} strokeWidth={2.25}/></span>
                       <span style={importTextWrap}>
-                        <span style={importTitle}>Importar foto neste {itemLabel}</span>
-                        <span style={importSub}>Substitui só a zona de imagem do {itemLabel} {activeIdx + 1}</span>
+                        <span className="vc-title-sm">Importar foto neste {itemLabel}</span>
+                        <span className="vc-hint vc-hint--sm">Substitui só a zona de imagem do {itemLabel} {activeIdx + 1}</span>
                       </span>
                     </label>
                     <button type="button" onClick={() => onPickVideo?.()} style={importBtnStyle} onMouseEnter={onEnter} onMouseLeave={onLeave} aria-label="MP4 / MOV / WebM até 60 MB. Substitui foto se houver." title="MP4 / MOV / WebM até 60 MB. Substitui foto se houver.">
                       <span style={importIconWrap} aria-hidden><Video size={14} strokeWidth={2.25}/></span>
                       <span style={importTextWrap}>
-                        <span style={importTitle}>Importar vídeo neste {itemLabel}</span>
-                        <span style={importSub}>MP4 · MOV · WebM — até 60 MB · substitui a foto</span>
+                        <span className="vc-title-sm">Importar vídeo neste {itemLabel}</span>
+                        <span className="vc-hint vc-hint--sm">MP4 · MOV · WebM — até 60 MB · substitui a foto</span>
                       </span>
                     </button>
                     {slide.videoId ? (
@@ -1224,18 +1187,13 @@ function SidebarContent({
                 <button
                   type="button"
                   onClick={() => onOpenPhotoPosition()}
-                  style={{
-                    width: '100%', minHeight: 40, borderRadius: 11, cursor: 'pointer',
-                    border: '1px solid var(--accent)', background: 'var(--success-surface)',
-                    color: 'var(--text-primary)', fontSize: 13, fontWeight: 600,
-                    fontFamily: 'var(--font-ui)', letterSpacing: '-0.011em',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                  }}
+                  className="vc-btn vc-btn-ghost"
+                  style={{ width: '100%' }}
                 >
                   <Move size={14} aria-hidden/>
                   Abrir preview grande pra arrastar
                 </button>
-                <div style={{ fontSize: 10, color: 'var(--text-muted)', fontFamily: 'var(--font-ui)', lineHeight: 1.5 }}>
+                <div className="vc-hint vc-hint--sm">
                   Tem grade de rule-of-thirds + crosshair pra centralizar com precisão.
                 </div>
                 <button
@@ -1255,13 +1213,8 @@ function SidebarContent({
                     });
                     toast?.(`Imagem removida deste ${itemLabel}. Use desfazer se precisar.`, 'success');
                   }}
-                  style={{
-                    width:'100%', minHeight:40, borderRadius:11, cursor:'pointer',
-                    border:'1px solid rgba(239,68,68,.45)', background:'rgba(239,68,68,.08)',
-                    color:'var(--danger, #ef4444)', fontSize:12, fontWeight:600,
-                    fontFamily:'var(--font-ui)', display:'flex', alignItems:'center',
-                    justifyContent:'center', gap:7,
-                  }}
+                  className="vc-btn vc-btn-danger vc-btn-sm"
+                  style={{ width:'100%', minHeight:40 }}
                 >
                   <Trash2 size={14} aria-hidden/> Excluir imagem deste {itemLabel}
                 </button>
@@ -1288,17 +1241,12 @@ function SidebarContent({
                             updateSlide({ presentationImgAdjust: { ...p.vals } });
                           }
                         }}
-                        style={{
-                          padding:'10px 12px', borderRadius:8, cursor:'pointer',
-                          border: isActive ? '1px solid var(--accent)' : '1px solid var(--border)',
-                          background: isActive ? 'var(--success-surface)' : 'var(--bg-card)',
-                          color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-                          fontSize:12, fontFamily:'var(--font-ui)', textAlign:'left',
-                          display:'flex', flexDirection:'column', gap:2, letterSpacing:'-0.011em',
-                        }}
+                        className={`vc-panel-card ${isActive ? 'is-selected' : ''}`}
+                        style={{ padding:'10px 12px', display:'flex', flexDirection:'column', gap:2 }}
                       >
-                        <span style={{ fontWeight:600 }}>{p.label}</span>
-                        <span style={{ fontSize:10, color:'var(--text-muted)' }}>{p.desc}</span>
+                        <span className="vc-title-sm">{p.label}</span>
+                        <span className="vc-hint vc-hint--sm">{p.desc}</span>
+
                       </button>
                     );
                   })}
@@ -1474,15 +1422,8 @@ function SidebarContent({
                 disabled={refining}
                 title="Aplica a cor Destaques da marca ao trecho selecionado (sem alterar o texto). Use no título, subtítulo ou bloco inferior."
                 aria-label="Marcar destaque no texto selecionado"
-                style={{
-                  width:'100%', minHeight:36, borderRadius:9999, cursor: refining ? 'not-allowed' : 'pointer',
-                  border:'1px solid var(--accent)', background:'var(--bg-pearl)', color:'var(--accent)',
-                  fontSize:12,
-                  display:'flex', alignItems:'center', justifyContent:'center', gap:8,
-                  opacity: refining ? 0.5 : 1,
-                  transition:'transform 0.1s var(--ease-smooth)',
-                  ...BTN_CAPS,
-                }}
+                className="vc-btn vc-btn-ghost vc-btn-sm"
+                style={{ width:'100%', borderColor:'var(--accent)', color:'var(--accent)' }}
               >
                 <Highlighter size={15} aria-hidden />
                 Marcar Destaque
@@ -1495,13 +1436,8 @@ function SidebarContent({
                 onClick={()=>setHookVarsOpen(true)}
                 disabled={refining}
                 aria-label="Gerar variações de gancho"
-                style={{
-                  width:'100%', height:36, borderRadius:8, cursor:'pointer',
-                  background:'var(--bg-card)', border:'1px solid var(--border)',
-                  color:'var(--text-secondary)', fontSize:11,
-                  display:'flex', alignItems:'center', justifyContent:'center', gap:6, transition:'all 0.12s',
-                  ...BTN_CAPS,
-                }}
+                className="vc-btn vc-btn-ghost vc-btn-sm"
+                style={{ width:'100%', color:'var(--text-secondary)' }}
                 onMouseEnter={e=>{e.currentTarget.style.color='var(--text-primary)';e.currentTarget.style.borderColor='var(--accent)';}}
                 onMouseLeave={e=>{e.currentTarget.style.color='var(--text-secondary)';e.currentTarget.style.borderColor='var(--border)';}}
               >
@@ -1519,17 +1455,11 @@ function SidebarContent({
                   });
                   toast?.(`Textos removidos deste ${isPresentationProject ? 'slide' : 'card'}. Use desfazer se precisar.`, 'success');
                 }}
-                style={{
-                  width:'100%', minHeight:40, borderRadius:11,
-                  cursor: (!String(slide.title || '').trim() && !String(slide.subtitle || '').trim() && !String(slide.bodyAfterImage || '').trim()) ? 'not-allowed' : 'pointer',
-                  border:'1px solid rgba(239,68,68,.45)', background:'rgba(239,68,68,.08)',
-                  color:'var(--danger, #ef4444)', fontSize:12, fontWeight:600,
-                  fontFamily:'var(--font-ui)', display:'flex', alignItems:'center',
-                  justifyContent:'center', gap:7,
-                  opacity: (!String(slide.title || '').trim() && !String(slide.subtitle || '').trim() && !String(slide.bodyAfterImage || '').trim()) ? 0.45 : 1,
-                }}
+                className="vc-btn vc-btn-danger vc-btn-sm"
+                style={{ width:'100%', minHeight:40 }}
               >
-                <Trash2 size={14} aria-hidden/> Limpar textos deste {itemLabel}
+                <Trash2 size={14} aria-hidden/> Limpar textos
+ deste {itemLabel}
               </button>
             </S>)}
 
@@ -1600,12 +1530,7 @@ function SidebarContent({
                   </div>
                 </div>
               )}
-              <div style={{
-                fontSize:11, lineHeight:1.47, letterSpacing:'-0.011em', fontFamily:'var(--font-ui)',
-                color:'var(--text-muted)',
-                background:'var(--bg-pearl)', border:'1px solid var(--hairline)', borderRadius:11,
-                padding:'8px 10px',
-              }}>
+              <div className="vc-note">
                 {hasOpenAI
                   ? 'Fundo: GPT Image 2. Buscar altera as palavras-chave; ⟳ gera outra imagem com o mesmo tema.'
                   : 'Para gerar fundos com IA, confirme o plano ou a chave em Configurar IA. Até lá, use Upload ou URL.'}
@@ -1627,20 +1552,9 @@ function SidebarContent({
                 const pr = normalizePhotoRegion(slide);
                 return (
                   <div>
-                    <div style={{
-                      fontFamily:'var(--font-mono)',
-                      fontSize:10,
-                      letterSpacing:'0.06em',
-                      fontWeight:600,
-                      color:'var(--text-muted)',
-                      textTransform:'uppercase',
-                      marginBottom:6,
-                    }}>Área da foto no {itemLabel}</div>
+                    <div className="vc-caps" style={{ marginBottom:6 }}>Área da foto no {itemLabel}</div>
                     {photoInsetBlocked ? (
-                      <div style={{
-                        fontSize:11, lineHeight:1.47, color:'var(--text-muted)', fontFamily:'var(--font-ui)',
-                        background:'var(--bg-pearl)', border:'1px solid var(--hairline)', borderRadius:11, padding:'8px 10px',
-                      }}>
+                      <div className="vc-note">
                         Faixa com margens e cantos arredondados só no <strong style={{ fontWeight:600 }}>layout clássico</strong>
                         {' '}(sem canvas e sem sanduíche cultura neste {itemLabel}).
                       </div>
@@ -1653,8 +1567,8 @@ function SidebarContent({
                               key={row.id}
                               type="button"
                               onClick={() => updateSlide({ photoRegion: row.id })}
+                              className={`vc-seg-item ${active ? 'active' : ''}`}
                               style={{
-                                ...btnStyle(active),
                                 flexDirection: 'column',
                                 gap: 4,
                                 padding: '8px 4px 6px',
@@ -1663,15 +1577,7 @@ function SidebarContent({
                               aria-label={`${row.lab1} ${row.lab2}`}
                             >
                               <PhotoRegionMiniIcon regionId={row.id} active={active} />
-                              <span style={{
-                                fontSize:8,
-                                fontWeight:600,
-                                fontFamily:'var(--font-mono)',
-                                letterSpacing:'0.04em',
-                                lineHeight:1.15,
-                                textAlign:'center',
-                                color: active ? '#fff' : 'var(--text-muted)',
-                              }}>
+                              <span className="vc-caps" style={{ fontSize:8, lineHeight:1.15, textAlign:'center', color: active ? '#fff' : undefined }}>
                                 {row.lab1}<br />{row.lab2}
                               </span>
                             </button>
@@ -1721,17 +1627,8 @@ function SidebarContent({
                     type="button"
                     onClick={action}
                     disabled={disabled}
-                    style={{
-                      background: disabled ? 'var(--bg-pearl)' : 'var(--bg-card)',
-                      border: '1px solid var(--border)',
-                      borderRadius: 8,
-                      padding:'8px 0',
-                      cursor: disabled ? 'not-allowed' : 'pointer',
-                      display:'flex', flexDirection:'column',
-                      alignItems:'center', gap:4, transition:'all 0.12s',
-                      color: 'var(--text-muted)',
-                      opacity: disabled ? 0.55 : 1,
-                    }}
+                    className="vc-btn vc-btn-ghost vc-btn-sm"
+                    style={{ flexDirection:'column', gap:4, padding:'8px 0', color:'var(--text-muted)' }}
                     onMouseEnter={(e)=>{
                       if (disabled) return;
                       e.currentTarget.style.color = danger ? '#ff5470' : 'var(--text-primary)';
@@ -1743,17 +1640,14 @@ function SidebarContent({
                       e.currentTarget.style.borderColor='var(--border)';
                     }}
                   >
-                    <Icon size={12}/><span style={{ fontSize:11, fontWeight:600, letterSpacing:'-0.011em' }}>{label}</span>
+                    <Icon size={12}/><span>{label}</span>
+
                   </button>
                 ))}
               </div>
 
               {slide.imageQuery && (
-                <div style={{
-                  fontSize:11, color:'var(--text-muted)', fontFamily:'var(--font-mono)',
-                  background:'var(--accent-surface)', border:'1px solid rgba(0,0,0,0.1)',
-                  borderRadius:8, padding:'6px 10px', lineHeight:1.5,
-                }}>
+                <div className="vc-note vc-note--accent">
                   {hasOpenAI ? 'GPT · ' : ''}Palavras-chave · &quot;{slide.imageQuery}&quot;
                 </div>
               )}
@@ -1761,26 +1655,13 @@ function SidebarContent({
               {slide.bgImage && (
                 <>
                   {slide.canvas?.enabled && (
-                    <div style={{
-                      fontSize:11, lineHeight:1.47, letterSpacing:'-0.011em', fontFamily:'var(--font-ui)',
-                      color:'var(--text-muted)',
-                      background:'var(--bg-pearl)', border:'1px solid var(--hairline)', borderRadius:11,
-                      padding:'8px 10px',
-                    }}>
+                    <div className="vc-note">
                       Com <strong style={{ fontWeight:600 }}>composição</strong> ativo, o modo e o foco aplicam-se à{' '}
                       <strong style={{ fontWeight:600 }}>foto dentro da zona de imagem</strong> — arraste a moldura no preview para mudar o quadro.
                     </div>
                   )}
                   <div>
-                    <div style={{
-                      fontFamily:'var(--font-mono)',
-                      fontSize:10,
-                      letterSpacing:'0.06em',
-                      fontWeight:600,
-                      color:'var(--text-muted)',
-                      textTransform:'uppercase',
-                      marginBottom:6,
-                    }}>Modo da imagem</div>
+                    <div className="vc-caps" style={{ marginBottom:6 }}>Modo da imagem</div>
                     <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:4 }}>
                       {IMAGE_MODE_PRESETS.map((m) => {
                         const on = activeImageModePresetId(slide) === m.id;
@@ -1789,8 +1670,8 @@ function SidebarContent({
                             key={m.id}
                             type="button"
                             onClick={() => updateSlide(m.patch)}
+                            className={`vc-seg-item ${on ? 'active' : ''}`}
                             style={{
-                              ...btnStyle(on),
                               flexDirection: 'column',
                               gap: 2,
                               padding: '8px 6px',
@@ -1799,23 +1680,16 @@ function SidebarContent({
                             }}
                             aria-label={`${m.label}: ${m.sub}`}
                           >
-                            <span style={{ fontSize:11, fontWeight:600, fontFamily:'var(--font-ui)', letterSpacing:'-0.011em' }}>{m.label}</span>
-                            <span style={{ fontSize:9, fontFamily:'var(--font-ui)', opacity: on ? 0.92 : 1, color: on ? 'rgba(255,255,255,0.92)' : 'var(--text-muted)' }}>{m.sub}</span>
+                            <span>{m.label}</span>
+                            <span className="vc-hint vc-hint--sm" style={{ color: on ? 'rgba(255,255,255,0.92)' : undefined }}>{m.sub}</span>
+
                           </button>
                         );
                       })}
                     </div>
                   </div>
                   <div>
-                    <div style={{
-                      fontFamily:'var(--font-mono)',
-                      fontSize:10,
-                      letterSpacing:'0.06em',
-                      fontWeight:600,
-                      color:'var(--text-muted)',
-                      textTransform:'uppercase',
-                      marginBottom:6,
-                    }}>Foco no recorte</div>
+                    <div className="vc-caps" style={{ marginBottom:6 }}>Foco no recorte</div>
                     <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:4 }}>
                       {LAYOUTS.map((l) => {
                         const active = activeImageFocalLayoutId(slide) === l.id;
@@ -1825,8 +1699,8 @@ function SidebarContent({
                             key={l.id}
                             type="button"
                             onClick={() => updateSlide({ bgX: px, bgY: py })}
+                            className={`vc-seg-item ${active ? 'active' : ''}`}
                             style={{
-                              ...btnStyle(active),
                               flexDirection: 'column',
                               gap: 4,
                               padding: '8px 4px 6px',
@@ -1836,15 +1710,7 @@ function SidebarContent({
                             title={`Ancorar recorte: ${l.posLab.join(' ')}`}
                           >
                             <ImageFocalMiniIcon layoutId={l.id} active={active} />
-                            <span style={{
-                              fontSize:8,
-                              fontWeight:600,
-                              fontFamily:'var(--font-mono)',
-                              letterSpacing:'0.04em',
-                              lineHeight:1.15,
-                              textAlign:'center',
-                              color: active ? '#fff' : 'var(--text-muted)',
-                            }}>
+                            <span className="vc-caps" style={{ fontSize:8, lineHeight:1.15, textAlign:'center', color: active ? '#fff' : undefined }}>
                               {l.posLab[0]}<br />{l.posLab[1]}
                             </span>
                           </button>
@@ -1881,101 +1747,43 @@ function SidebarContent({
                       key={opt.id}
                       type="button"
                       onClick={() => updateSlide({ bgPattern: opt.id })}
-                      style={{
-                        width:'100%',
-                        textAlign:'left',
-                        padding:'10px 12px',
-                        borderRadius:10,
-                        cursor:'pointer',
-                        border:`1px solid ${on ? 'var(--accent)' : 'var(--hairline)'}`,
-                        background: on ? 'var(--accent-surface-strong)' : 'var(--bg-card)',
-                        fontSize:12,
-                        fontWeight:600,
-                        fontFamily:'var(--font-ui)',
-                        color:'var(--text-primary)',
-                        letterSpacing:'-0.011em',
-                        transition:'border-color 0.12s, background 0.12s',
-                      }}
+                      className={`vc-panel-card ${on ? 'is-selected' : ''}`}
+                      style={{ width:'100%', padding:'10px 12px', fontSize:12, fontWeight:600 }}
                     >{opt.label}</button>
+
                   );
                 })}
               </div>
             </S>)}
 
-            {(tab==='layout'||tab==='slide') && (<><details className="vc-adjust-details" style={{ border:'1px solid var(--glass-border-strong)', borderRadius:12, background:'var(--bg-card)' }}>
-              <summary style={{
-                padding:'10px 12px',
-                cursor:'pointer',
-                display:'flex',
-                alignItems:'center',
-                justifyContent:'space-between',
-                fontFamily:'var(--font-mono)',
-                fontSize:10,
-                letterSpacing:'0.06em',
-                fontWeight:600,
-                color:'var(--text-secondary)',
-                textTransform:'uppercase',
-                userSelect:'none',
-              }}>
+            {(tab==='layout'||tab==='slide') && (<><details className="vc-adjust-details vc-panel-card vc-panel-card--flush">
+              <summary className="vc-caps" style={{ padding:'10px 12px', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'space-between', userSelect:'none', color:'var(--text-secondary)' }}>
                 Grade de imagens
                 <ChevronDown size={14} strokeWidth={2} style={{ opacity:0.45, flexShrink:0 }} aria-hidden />
               </summary>
               <div style={{ padding:'0 12px 12px' }}>
                 <Toggle label="Mostrar grade" value={showPreviewAlignGrid} onChange={setShowPreviewAlignGrid} />
-                <p style={{
-                  margin:'8px 0 0',
-                  fontSize:11,
-                  lineHeight:1.47,
-                  color:'var(--text-muted)',
-                  fontFamily:'var(--font-ui)',
-                  letterSpacing:'-0.011em',
-                }}>
+                <p className="vc-hint vc-hint--sm" style={{ margin:'8px 0 0' }}>
                   Grelha só no preview do editor — não entra nas exportações.
                 </p>
               </div>
             </details>
 
-            <details className="vc-adjust-details" open style={{ border:'1px solid var(--glass-border-strong)', borderRadius:12, background:'var(--bg-card)' }}>
-              <summary style={{
-                padding:'10px 12px',
-                cursor:'pointer',
-                display:'flex',
-                alignItems:'center',
-                justifyContent:'space-between',
-                fontFamily:'var(--font-mono)',
-                fontSize:10,
-                letterSpacing:'0.06em',
-                fontWeight:600,
-                color:'var(--text-secondary)',
-                textTransform:'uppercase',
-                userSelect:'none',
-              }}>
+            <details className="vc-adjust-details vc-panel-card vc-panel-card--flush" open>
+              <summary className="vc-caps" style={{ padding:'10px 12px', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'space-between', userSelect:'none', color:'var(--text-secondary)' }}>
                 Título & subtítulo
                 <ChevronDown size={14} strokeWidth={2} style={{ opacity:0.45, flexShrink:0 }} aria-hidden />
               </summary>
               <div style={{ padding:'0 12px 12px', display:'flex', flexDirection:'column', gap:12 }}>
                 {slide.canvas?.enabled && (
-                  <div style={{
-                    fontSize:11, lineHeight:1.47, letterSpacing:'-0.011em', fontFamily:'var(--font-ui)',
-                    color:'var(--text-muted)',
-                    background:'var(--bg-pearl)', border:'1px solid var(--hairline)', borderRadius:11,
-                    padding:'8px 10px',
-                  }}>
+                  <div className="vc-note">
                     Com composição ativa, esta grade posiciona o texto <strong style={{ fontWeight:600 }}>dentro</strong>
                     {' '}das zonas (junto com «Distância das bordas»).
                     Para mover o quadro inteiro no {itemLabel}, ligue «Mostrar zonas» e arraste a moldura na prévia.
                   </div>
                 )}
                 <div>
-                  <div style={{
-                    fontFamily:'var(--font-mono)',
-                    fontSize:10,
-                    letterSpacing:'0.06em',
-                    fontWeight:600,
-                    color:'var(--text-muted)',
-                    textTransform:'uppercase',
-                    marginBottom:6,
-                  }}>Layout & posição</div>
+                  <div className="vc-caps" style={{ marginBottom:6 }}>Layout & posição</div>
                   <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:4 }}>
                     {LAYOUTS.map((l) => {
                       const active = slide.layout === l.id;
@@ -1984,8 +1792,8 @@ function SidebarContent({
                           key={l.id}
                           type="button"
                           onClick={() => updateSlide({ layout: l.id })}
+                          className={`vc-seg-item ${active ? 'active' : ''}`}
                           style={{
-                            ...btnStyle(active),
                             flexDirection: 'column',
                             gap: 4,
                             padding: '8px 4px 6px',
@@ -1995,15 +1803,7 @@ function SidebarContent({
                           title={`${l.posLab[0]} ${l.posLab[1]}`}
                         >
                           <LayoutMiniIcon layoutId={l.id} active={active} />
-                          <span style={{
-                            fontSize:8,
-                            fontWeight:600,
-                            fontFamily:'var(--font-mono)',
-                            letterSpacing:'0.04em',
-                            lineHeight:1.15,
-                            textAlign:'center',
-                            color: active ? '#fff' : 'var(--text-muted)',
-                          }}>
+                          <span className="vc-caps" style={{ fontSize:8, lineHeight:1.15, textAlign:'center', color: active ? '#fff' : undefined }}>
                             {l.posLab[0]}<br />{l.posLab[1]}
                           </span>
                         </button>
@@ -2041,15 +1841,10 @@ function SidebarContent({
                   if (p.layout != null || p.align != null) parts.push('bloco de texto reposicionado');
                   toast?.(`Ajuste aplicado: ${parts.join(' · ')}.`, 'success');
                 }}
-                style={{
-                  width:'100%', minHeight:40, borderRadius:9999, cursor:'pointer',
-                  border:'1px solid var(--accent)',
-                  background:'var(--accent)', color:'#fff',
-                  fontSize:13, fontWeight:400, fontFamily:'var(--font-ui)', letterSpacing:'-0.011em',
-                  display:'flex', alignItems:'center', justifyContent:'center', gap:10,
-                  transition:'transform 0.1s var(--ease-smooth)',
-                }}
+                className="vc-btn vc-btn-primary"
+                style={{ width:'100%' }}
                 onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.95)'; }}
+
                 onMouseUp={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
                 onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
               >
@@ -2114,14 +1909,8 @@ function SidebarContent({
               {/* Ajustes avançados: tracking + leading do título.
                   Escondidos por default — reduz cognitive overload no
                   domínio Texto (90% dos users não vão mexer aqui). */}
-              <details className="vc-adjust-details" style={{ marginTop:6, border:'1px solid var(--hairline)', borderRadius:11, background:'var(--bg-pearl)' }}>
-                <summary style={{
-                  padding:'10px 12px', cursor:'pointer',
-                  display:'flex', alignItems:'center', justifyContent:'space-between',
-                  fontFamily:'var(--font-mono)', fontSize:10, letterSpacing:'0.06em',
-                  fontWeight:600, color:'var(--text-secondary)', textTransform:'uppercase',
-                  userSelect:'none',
-                }}>
+              <details className="vc-adjust-details vc-panel-card vc-panel-card--flush vc-panel-card--quiet" style={{ marginTop:6 }}>
+                <summary className="vc-caps" style={{ padding:'10px 12px', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'space-between', userSelect:'none', color:'var(--text-secondary)' }}>
                   Ajustes avançados (título)
                   <ChevronDown size={14} strokeWidth={2} style={{ opacity:0.45, flexShrink:0 }} aria-hidden/>
                 </summary>
@@ -2135,14 +1924,8 @@ function SidebarContent({
             {/* Subtítulo: tracking/leading também vão atrás de details
                 (são ajustes finos, não primary controls). */}
             {(tab==='texto'||tab==='slide') && (<S title="Estilo do subtítulo" hint="Ajustes finos de espaçamento em «Ajustes avançados».">
-              <details className="vc-adjust-details" style={{ border:'1px solid var(--hairline)', borderRadius:11, background:'var(--bg-pearl)' }}>
-                <summary style={{
-                  padding:'10px 12px', cursor:'pointer',
-                  display:'flex', alignItems:'center', justifyContent:'space-between',
-                  fontFamily:'var(--font-mono)', fontSize:10, letterSpacing:'0.06em',
-                  fontWeight:600, color:'var(--text-secondary)', textTransform:'uppercase',
-                  userSelect:'none',
-                }}>
+              <details className="vc-adjust-details vc-panel-card vc-panel-card--flush vc-panel-card--quiet">
+                <summary className="vc-caps" style={{ padding:'10px 12px', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'space-between', userSelect:'none', color:'var(--text-secondary)' }}>
                   Ajustes avançados (subtítulo)
                   <ChevronDown size={14} strokeWidth={2} style={{ opacity:0.45, flexShrink:0 }} aria-hidden/>
                 </summary>
@@ -2162,25 +1945,8 @@ function SidebarContent({
                   onClick={() => applyTypographyToAllCards?.()}
                   title={slides.length <= 1 ? `Precisa de pelo menos dois ${itemsLabel}` : `Copia tamanhos, espaçamento e legibilidade para todos os ${itemsLabel}`}
                   aria-label={`Aplicar tipografia deste ${itemLabel} a todos os ${itemsLabel}`}
-                  style={{
-                    width:'100%', minHeight:44,
-                    padding:'0 16px',
-                    borderRadius:9999,
-                    border:'1px solid var(--accent)',
-                    background:'var(--accent)',
-                    color:'#fff',
-                    fontSize:12,
-                    fontWeight:600,
-                    fontFamily:'var(--font-ui)',
-                    letterSpacing:'-0.011em',
-                    cursor: (!applyTypographyToAllCards || slides.length <= 1) ? 'not-allowed' : 'pointer',
-                    opacity: (!applyTypographyToAllCards || slides.length <= 1) ? 0.45 : 1,
-                    display:'flex',
-                    alignItems:'center',
-                    justifyContent:'center',
-                    gap:8,
-                    transition:'transform 0.1s var(--ease-smooth), opacity 0.12s',
-                  }}
+                  className="vc-btn vc-btn-primary"
+                  style={{ width:'100%' }}
                   onMouseDown={e => { if (slides.length > 1 && applyTypographyToAllCards) e.currentTarget.style.transform = 'scale(0.95)'; }}
                   onMouseUp={e => { e.currentTarget.style.transform = 'scale(1)'; }}
                   onMouseLeave={e => { e.currentTarget.style.transform = 'scale(1)'; }}
@@ -2188,13 +1954,7 @@ function SidebarContent({
                   <Layers size={14} strokeWidth={2}/>
                   Aplicar em todos os {itemsLabel}
                 </button>
-                <p style={{
-                  margin:'8px 0 0',
-                  fontSize:11,
-                  lineHeight:1.47,
-                  letterSpacing:'-0.011em',
-                  color:'var(--text-muted)',
-                }}>
+                <p className="vc-hint vc-hint--sm" style={{ margin:'8px 0 0' }}>
                   Usa os ajustes de <strong style={{ fontWeight:600, color:'var(--text-secondary)' }}>Tamanho</strong>,{' '}
                   <strong style={{ fontWeight:600, color:'var(--text-secondary)' }}>Espaçamento</strong>,
                   {' '}<strong style={{ fontWeight:600, color:'var(--text-secondary)' }}>Título &amp; subtítulo</strong>{' '}
@@ -2222,13 +1982,7 @@ function SidebarContent({
                             type="button"
                             onClick={() => updateSlide(resetElementOffsetsPatch(slide, e.key))}
                             title={`Repor ${e.label.toLowerCase()} no lugar do layout`}
-                            style={{
-                              display:'inline-flex', alignItems:'center', gap:5,
-                              fontSize:11, padding:'6px 10px', borderRadius:9999,
-                              border:'1px solid var(--hairline)', background:'var(--bg-card)',
-                              color:'var(--text-secondary)', fontFamily:'var(--font-ui)',
-                              cursor:'pointer', letterSpacing:'-0.011em',
-                            }}
+                            className="vc-chip"
                           >
                             {e.label}<X size={10} aria-hidden/>
                           </button>
@@ -2237,18 +1991,14 @@ function SidebarContent({
                       <button
                         type="button"
                         onClick={() => updateSlide(resetElementOffsetsPatch(slide))}
-                        style={{
-                          alignSelf:'flex-start', fontSize:11, padding:'7px 14px',
-                          borderRadius:9999, border:'1px solid var(--hairline)',
-                          background:'var(--bg-card)', color:'var(--text-secondary)',
-                          fontFamily:'var(--font-ui)', fontWeight:600, cursor:'pointer',
-                        }}
+                        className="vc-chip"
+                        style={{ alignSelf:'flex-start' }}
                       >
                         Repor tudo
                       </button>
                     </>
                   ) : !groupedCultureElements ? (
-                    <p style={{ fontSize:11, color:'var(--text-muted)', margin:0, lineHeight:1.5, fontFamily:'var(--font-ui)' }}>
+                    <p className="vc-hint vc-hint--sm">
                       Nada foi movido neste {itemLabel}. Arraste um elemento na pré-visualização
                       e ele aparece aqui para repor.
                     </p>
@@ -2265,13 +2015,8 @@ function SidebarContent({
                   { label:'Subir', icon:ArrowUp, action:()=>moveSlide(activeIdx,-1), disabled:activeIdx===0 },
                   { label:'Descer', icon:ArrowDown, action:()=>moveSlide(activeIdx,1), disabled:activeIdx===slides.length-1 },
                 ].map(({label,icon:Icon,action,disabled,danger})=>(
-                  <button key={label} onClick={action} disabled={disabled} style={{
-                    background:'var(--bg-card)', border:'1px solid var(--border)',
-                    borderRadius:8, padding:'8px 0', cursor:disabled?'not-allowed':'pointer',
-                    display:'flex', alignItems:'center', justifyContent:'center', gap:5,
-                    fontSize:11, fontWeight:600, fontFamily:'var(--font-ui)',
+                  <button key={label} onClick={action} disabled={disabled} className="vc-btn vc-btn-ghost vc-btn-sm" style={{
                     color: disabled ? 'var(--text-muted)' : danger ? '#f87171' : 'var(--text-secondary)',
-                    opacity: disabled ? 0.35 : 1, transition:'all 0.12s',
                   }}
                   onMouseEnter={e=>{ if(!disabled) e.currentTarget.style.color = danger ? '#ef4444' : 'var(--text-primary)'; }}
                   onMouseLeave={e=>{ if(!disabled) e.currentTarget.style.color = danger ? '#f87171' : 'var(--text-secondary)'; }}
@@ -2316,21 +2061,17 @@ function SidebarContent({
                   />
                   <button
                     type="button"
-                    className="vc-btn"
+                    className="vc-btn vc-btn-primary"
                     onClick={() => {
                       saveCustomVisualPreset(customPresetName);
                       setCustomPresetName('');
                     }}
-                    style={{
-                      minHeight: 44, borderRadius: 9999, border: 'none',
-                      background: 'var(--accent)', color: 'var(--accent-on-dark, #fff)',
-                      fontWeight: 700,
-                    }}
                   >
                     <Bookmark size={14} /> Salvar padrão personalizado
                   </button>
-                  <p style={{ margin: 0, fontSize: 11, lineHeight: 1.45, color: 'var(--text-muted)' }}>
-                    Ele entra nesta biblioteca e fica disponível nos outros projetos deste navegador.
+                  <p className="vc-hint vc-hint--sm">
+                    Ele entra nesta biblioteca
+ e fica disponível nos outros projetos deste navegador.
                   </p>
                 </div>
               ) : null}
@@ -2376,12 +2117,8 @@ function SidebarContent({
               <S title="Marcas" hint="Troca a marca ativa. O brief fechado abaixo vale só para projetos novos.">
                 <button
                   onClick={() => setBrandsOpen(true)}
-                  style={{
-                    width:'100%', padding:'10px 12px', borderRadius:9, cursor:'pointer',
-                    background:'var(--bg-card)', border:'1px solid var(--border)',
-                    display:'flex', alignItems:'center', justifyContent:'space-between', gap:10,
-                    transition:'all 0.12s',
-                  }}
+                  className="vc-panel-card"
+                  style={{ width:'100%', padding:'10px 12px', display:'flex', alignItems:'center', justifyContent:'space-between', gap:10 }}
                   onMouseEnter={e=>e.currentTarget.style.borderColor='var(--accent)'}
                   onMouseLeave={e=>e.currentTarget.style.borderColor='var(--border)'}
                 >
@@ -2395,10 +2132,10 @@ function SidebarContent({
                       ))}
                     </div>
                     <div style={{ textAlign:'left', minWidth:0, flex:1 }}>
-                      <div style={{ fontSize:12, fontWeight:600, color:'var(--text-primary)', letterSpacing:'-0.011em', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
+                      <div className="vc-title-sm" style={{ whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
                         {brandRoster.find(b => b.id === activeBrandId)?.name || 'Marca personalizada'}
                       </div>
-                      <div style={{ fontSize:10, color:'var(--text-muted)', fontFamily:'var(--font-mono)', letterSpacing:'0.04em' }}>
+                      <div className="vc-hint vc-hint--sm">
                         {brandRoster.length} {brandRoster.length === 1 ? 'marca' : 'marcas'}
                         {brandRoster.find(b => b.id === activeBrandId)?.styleKit?.contextMd?.trim() ? ' · contexto ON' : ''}
                       </div>
@@ -2414,11 +2151,36 @@ function SidebarContent({
                       onSaveBrandContext(activeBrandId, styleKit);
                       toast?.('Contexto deste projeto salvo na marca. Novos projetos herdam.', 'success', 4000);
                     }}
-                    style={{ width: '100%', minHeight: 36, fontSize: 12, marginTop: 8 }}
+                    style={{ width: '100%', marginTop: 8 }}
                   >
                     Usar contexto deste projeto na marca
                   </button>
                 ) : null}
+              </S>
+            )}
+
+            {tab==='brand' && (
+              <S
+                fold
+                sectionId="marca-logo"
+                title="Logo nos cards"
+                hint={`Padrão da marca e ajuste do ${itemLabel} ${activeIdx + 1}. A logo do projeto fica em Deste projeto.`}
+              >
+                <SlideLogoPanel
+                  key={`${activeEntry?.id}-${slide.id}`}
+                  slide={slide}
+                  updateSlide={updateSlide}
+                  toast={toast}
+                  styleKit={styleKit}
+                  setStyleKit={setStyleKit}
+                  brand={brand}
+                  setBrand={setBrand}
+                  setSlides={setSlides}
+                  editDoc={editDoc}
+                  onSaveBrandLogo={onSaveBrandLogo}
+                  cardIndex={activeIdx}
+                  selectedSlideIds={selectedSlideIds}
+                />
               </S>
             )}
 
@@ -2440,7 +2202,7 @@ function SidebarContent({
                       onSaveBrandContext(activeBrandId, styleKit);
                       toast?.('Contexto deste projeto salvo na marca. Novos projetos herdam.', 'success', 4000);
                     }}
-                    style={{ width: '100%', minHeight: 36, fontSize: 12 }}
+                    style={{ width: '100%' }}
                   >
                     Usar contexto deste projeto na marca
                   </button>
@@ -2478,15 +2240,7 @@ function SidebarContent({
 
             {tab==='texto' && (<S title={`Texto nos ${itemsLabel}`} hint={`Padrão da marca para tamanho, tracking e peso. ${itemsLabel[0].toUpperCase() + itemsLabel.slice(1)} novos herdam; ajustes finos por ${itemLabel} continuam na edição individual.`}>
               <div>
-                <div style={{
-                  fontFamily:'var(--font-mono)',
-                  fontSize:10,
-                  letterSpacing:'0.06em',
-                  fontWeight:600,
-                  color:'var(--text-muted)',
-                  textTransform:'uppercase',
-                  marginBottom:6,
-                }}>Tamanho</div>
+                <div className="vc-caps" style={{ marginBottom:6 }}>Tamanho</div>
                 <Slider label="Tamanho título" value={brand.textTitleSize ?? 100} min={50} max={180} onChange={v => setBrandTypography({ textTitleSize: v })} />
                 <Slider label="Tamanho subtítulo" value={brand.textSubSize ?? 100} min={50} max={180} onChange={v => setBrandTypography({ textSubSize: v })} />
                 {(creativePreset === 'tendencia_cultura' || slides.some((s) => s.useCultureLayout || !!(String(s.bodyAfterImage || '').trim()))) ? (
@@ -2500,36 +2254,23 @@ function SidebarContent({
                 ) : null}
               </div>
               <div style={{ marginTop: 4 }}>
-                <div style={{
-                  fontFamily:'var(--font-mono)',
-                  fontSize:10,
-                  letterSpacing:'0.06em',
-                  fontWeight:600,
-                  color:'var(--text-muted)',
-                  textTransform:'uppercase',
-                  marginBottom:6,
-                }}>Espaçamento — Título</div>
+                <div className="vc-caps" style={{ marginBottom:6 }}>Espaçamento — Título</div>
                 <Slider label="Entre letras (tracking)" value={brand.textTitleTracking ?? 0} min={-10} max={30} onChange={v => setBrandTypography({ textTitleTracking: v })} />
                 <Slider label="Entre linhas (leading)" value={brand.textTitleLeading ?? 105} min={80} max={180} onChange={v => setBrandTypography({ textTitleLeading: v })} />
                 <div>
                   <label className="vc-label-sm">Peso da fonte</label>
-                  <div style={{ display:'grid', gridTemplateColumns:'repeat(4, 1fr)', gap:4 }}>
+                  <div className="vc-seg" style={{ gridTemplateColumns:'repeat(4, 1fr)' }}>
                     {[400, 600, 700, 800].map(w => (
                       <button key={w} type="button" onClick={()=>setBrandTypography({ textTitleWeight: w })}
-                        style={{
-                          padding:'7px 0', borderRadius:6, fontSize:11, cursor:'pointer',
-                          fontWeight:w, fontFamily: effectiveTitleFontFamily(brand), transition:'all 0.12s',
-                          background: (brand.textTitleWeight ?? 800) === w ? 'var(--text-primary)' : 'var(--bg-card)',
-                          border: `1px solid ${(brand.textTitleWeight ?? 800) === w ? 'transparent' : 'var(--border)'}`,
-                          color:    (brand.textTitleWeight ?? 800) === w ? 'var(--bg-base)'  : 'var(--text-secondary)',
-                        }}
+                        className={`vc-seg-item${(brand.textTitleWeight ?? 800) === w ? ' active' : ''}`}
+                        style={{ fontWeight:w, fontFamily: effectiveTitleFontFamily(brand) }}
                       >{w}</button>
                     ))}
                   </div>
                 </div>
                 <div>
                   <label className="vc-label-sm">Caixa do título</label>
-                  <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:6 }}>
+                  <div className="vc-seg" style={{ gridTemplateColumns:'1fr 1fr 1fr' }}>
                     {[
                       // Preview-as-label: cada botão mostra "Ab" renderizado no caso real
                       // — usuário vê o efeito antes de clicar. CSS textTransform faz o resto.
@@ -2546,25 +2287,16 @@ function SidebarContent({
                           title={c.title}
                           aria-label={c.title}
                           aria-pressed={on}
-                          style={{
-                            display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center',
-                            gap:2, padding:'8px 4px', borderRadius:8, cursor:'pointer',
-                            fontFamily:'var(--font-ui)', transition:'all 0.12s',
-                            background: on ? 'var(--text-primary)' : 'var(--bg-card)',
-                            border: `1px solid ${on ? 'transparent' : 'var(--border)'}`,
-                            color:    on ? 'var(--bg-base)' : 'var(--text-secondary)',
-                          }}
+                          className="vc-seg-item"
+                          style={{ flexDirection:'column', gap:2, padding:'8px 4px' }}
                         >
                           {/* Preview tipográfico — o "Aa" é renderizado no caso real */}
                           <span style={{
                             fontSize:16, fontWeight:700, lineHeight:1, letterSpacing:'-0.02em',
                             textTransform: c.cssCase,
                           }}>{c.label}</span>
-                          <span style={{
-                            fontSize:9, fontFamily:'var(--font-mono)',
-                            letterSpacing:'0.04em', textTransform:'uppercase',
-                            opacity: on ? 0.85 : 0.6,
-                          }}>{c.hint}</span>
+                          <span className="vc-caps" style={{ fontSize:9, color:'inherit', opacity: on ? 0.85 : 0.6 }}>{c.hint}</span>
+
                         </button>
                       );
                     })}
@@ -2572,15 +2304,7 @@ function SidebarContent({
                 </div>
               </div>
               <div style={{ marginTop: 4 }}>
-                <div style={{
-                  fontFamily:'var(--font-mono)',
-                  fontSize:10,
-                  letterSpacing:'0.06em',
-                  fontWeight:600,
-                  color:'var(--text-muted)',
-                  textTransform:'uppercase',
-                  marginBottom:6,
-                }}>Espaçamento — Subtítulo</div>
+                <div className="vc-caps" style={{ marginBottom:6 }}>Espaçamento — Subtítulo</div>
                 <Slider label="Entre letras (tracking)" value={brand.textSubTracking ?? 0} min={-10} max={30} onChange={v => setBrandTypography({ textSubTracking: v })} />
                 <Slider label="Entre linhas (leading)" value={brand.textSubLeading ?? 150} min={100} max={220} onChange={v => setBrandTypography({ textSubLeading: v })} />
               </div>
@@ -2589,24 +2313,8 @@ function SidebarContent({
                   type="button"
                   onClick={() => applyBrandTypographyToAllSlides?.()}
                   aria-label={`Aplicar tipografia da marca a todos os ${itemsLabel}`}
-                  style={{
-                    width:'100%', minHeight:44,
-                    padding:'0 16px',
-                    borderRadius:9999,
-                    border:'1px solid var(--accent)',
-                    background:'var(--accent)',
-                    color:'#fff',
-                    fontSize:12,
-                    fontWeight:600,
-                    fontFamily:'var(--font-ui)',
-                    letterSpacing:'-0.011em',
-                    cursor:'pointer',
-                    display:'flex',
-                    alignItems:'center',
-                    justifyContent:'center',
-                    gap:8,
-                    transition:'transform 0.1s var(--ease-smooth)',
-                  }}
+                  className="vc-btn vc-btn-primary"
+                  style={{ width:'100%' }}
                   onMouseDown={e => { e.currentTarget.style.transform = 'scale(0.95)'; }}
                   onMouseUp={e => { e.currentTarget.style.transform = 'scale(1)'; }}
                   onMouseLeave={e => { e.currentTarget.style.transform = 'scale(1)'; }}
@@ -2619,26 +2327,17 @@ function SidebarContent({
                     <button
                       type="button"
                       onClick={() => restoreStyleHierarchy?.()}
-                      style={{
-                        width:'100%', minHeight:44, padding:'0 16px', borderRadius:9999,
-                        border:'1px solid var(--border)', background:'var(--bg-card)', color:'var(--text-primary)',
-                        fontSize:12, fontWeight:600, fontFamily:'var(--font-ui)', letterSpacing:'-0.011em', cursor:'pointer',
-                      }}
+                      className="vc-btn vc-btn-ghost"
+                      style={{ width:'100%' }}
                     >
                       Restaurar hierarquia do estilo
                     </button>
-                    <p style={{ margin:'8px 0 0', fontSize:11, lineHeight:1.47, letterSpacing:'-0.011em', color:'var(--text-muted)' }}>
+                    <p className="vc-hint vc-hint--sm" style={{ margin:'8px 0 0' }}>
                       Este projeto ficou com título, subtítulo e apoio no mesmo tamanho-base. Restaurar devolve os tamanhos que o estilo define para capa e miolo, sem mexer no texto nem nas fotos.
                     </p>
                   </div>
                 ) : null}
-                <p style={{
-                  margin:'8px 0 0',
-                  fontSize:11,
-                  lineHeight:1.47,
-                  letterSpacing:'-0.011em',
-                  color:'var(--text-muted)',
-                }}>
+                <p className="vc-hint vc-hint--sm" style={{ margin:'8px 0 0' }}>
                   Não altera textos nem layout — só copia os valores acima para cada {itemLabel}.
                 </p>
               </div>
@@ -2656,33 +2355,15 @@ function SidebarContent({
               </div>
               <Toggle label={`Mostrar @ nos ${itemsLabel}`} value={brand.showHandle} onChange={v=>setBrand({...brand,showHandle:v})}/>
               <details
-                className="vc-adjust-details"
-                style={{
-                  marginTop: 10,
-                  border: '1px solid var(--hairline)',
-                  borderRadius: 11,
-                  background: 'var(--bg-pearl)',
-                }}
+                className="vc-adjust-details vc-panel-card vc-panel-card--flush vc-panel-card--quiet"
+                style={{ marginTop: 10 }}
               >
-                <summary style={{
-                  padding: '10px 12px',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 10,
-                  letterSpacing: '0.06em',
-                  fontWeight: 600,
-                  color: 'var(--text-secondary)',
-                  textTransform: 'uppercase',
-                  userSelect: 'none',
-                }}>
+                <summary className="vc-caps" style={{ padding:'10px 12px', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'space-between', userSelect:'none', color:'var(--text-secondary)' }}>
                   Posição do @ no {itemLabel}
                   <ChevronDown size={14} strokeWidth={2} style={{ opacity: 0.45, flexShrink: 0 }} aria-hidden />
                 </summary>
                 <div style={{ padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <p style={{ fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.45, margin: 0, fontFamily: 'var(--font-ui)' }}>
+                  <p className="vc-hint vc-hint--sm">
                     Percentagem da largura e da altura do cartão — referência no canto superior esquerdo da pílula. Pode alinhar ao texto ou ao fundo.
                   </p>
                   <Slider label="Da esquerda (%)" value={brand.handleBadgeX ?? 5} min={0} max={100} onChange={(v) => setBrand({ ...brand, handleBadgeX: v })} />
@@ -2690,20 +2371,8 @@ function SidebarContent({
                   <button
                     type="button"
                     onClick={() => setBrand({ ...brand, handleBadgeX: 5, handleBadgeY: 4 })}
-                    style={{
-                      alignSelf: 'flex-start',
-                      marginTop: 2,
-                      fontSize: 11,
-                      padding: '7px 14px',
-                      borderRadius: 9999,
-                      border: '1px solid var(--hairline)',
-                      background: 'var(--bg-card)',
-                      color: 'var(--text-secondary)',
-                      fontFamily: 'var(--font-ui)',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      letterSpacing: '-0.011em',
-                    }}
+                    className="vc-chip"
+                    style={{ alignSelf: 'flex-start', marginTop: 2 }}
                   >
                     Repor posição padrão
                   </button>
@@ -2713,11 +2382,7 @@ function SidebarContent({
                 <label className="vc-label-sm">Foto no ícone do @</label>
                 {brand.handleAvatar ? (
                   <>
-                  <div style={{
-                    display:'flex', alignItems:'center', gap:10,
-                    background:'var(--bg-card)', border:'1px solid var(--border)',
-                    borderRadius:9, padding:10, marginTop:4,
-                  }}>
+                  <div className="vc-panel-card" style={{ display:'flex', alignItems:'center', gap:10, padding:10, marginTop:4 }}>
                     <div style={{
                       width:48, height:48, borderRadius:'50%', flexShrink:0,
                       overflow:'hidden',
@@ -2738,7 +2403,7 @@ function SidebarContent({
                       />
                     </div>
                   </div>
-                    <div style={{ flex:1, fontSize:11, color:'var(--text-secondary)', fontFamily:'var(--font-ui)', lineHeight:1.45 }}>
+                    <div className="vc-hint vc-hint--sm" style={{ flex:1, color:'var(--text-secondary)' }}>
                       Aparece dentro do anel do badge nos {itemsLabel}.
                     </div>
                     <button
@@ -2752,40 +2417,22 @@ function SidebarContent({
                         handleAvatarZoom: 100,
                       })}
                       aria-label="Remover foto do perfil" title="Remover foto do perfil"
-                      style={{ width:30, height:30, borderRadius:6, border:'1px solid var(--border)', background:'var(--bg-elevated)', color:'#f87171', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}
+                      className="vc-icon-btn" style={{ color:'#f87171' }}
                     >
                       <Trash2 size={11}/>
                     </button>
                   </div>
                   <details
-                    className="vc-adjust-details"
+                    className="vc-adjust-details vc-panel-card vc-panel-card--flush vc-panel-card--quiet"
                     open
-                    style={{
-                      marginTop: 10,
-                      border: '1px solid var(--hairline)',
-                      borderRadius: 11,
-                      background: 'var(--bg-pearl)',
-                    }}
+                    style={{ marginTop: 10 }}
                   >
-                    <summary style={{
-                      padding: '10px 12px',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: 10,
-                      letterSpacing: '0.06em',
-                      fontWeight: 600,
-                      color: 'var(--text-secondary)',
-                      textTransform: 'uppercase',
-                      userSelect: 'none',
-                    }}>
+                    <summary className="vc-caps" style={{ padding:'10px 12px', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'space-between', userSelect:'none', color:'var(--text-secondary)' }}>
                       Enquadramento 360° no círculo
                       <ChevronDown size={14} strokeWidth={2} style={{ opacity: 0.45, flexShrink: 0 }} aria-hidden />
                     </summary>
                     <div style={{ padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <p style={{ fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.45, margin: 0, fontFamily: 'var(--font-ui)' }}>
+                      <p className="vc-hint vc-hint--sm">
                         Posição, rotação e zoom valem só para a foto dentro do anel do @ nos {itemsLabel}.
                       </p>
                       <Slider label="Esquerda → direita" value={brand.handleAvatarPosX ?? 50} min={0} max={100} onChange={(v) => setBrand({ ...brand, handleAvatarPosX: v })} />
@@ -2801,20 +2448,8 @@ function SidebarContent({
                           handleAvatarRotate: 0,
                           handleAvatarZoom: 100,
                         })}
-                        style={{
-                          alignSelf: 'flex-start',
-                          marginTop: 2,
-                          fontSize: 11,
-                          padding: '7px 14px',
-                          borderRadius: 9999,
-                          border: '1px solid var(--hairline)',
-                          background: 'var(--bg-card)',
-                          color: 'var(--text-secondary)',
-                          fontFamily: 'var(--font-ui)',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          letterSpacing: '-0.011em',
-                        }}
+                        className="vc-chip"
+                        style={{ alignSelf: 'flex-start', marginTop: 2 }}
                       >
                         Repor enquadramento
                       </button>
@@ -2860,10 +2495,10 @@ function SidebarContent({
                       }}>📷</span>
                     </span>
                     <span style={{ display:'flex', flexDirection:'column', gap:2, flex:1, minWidth:0 }}>
-                      <span style={{ fontSize:12, fontWeight:600, color:'var(--text-primary)', letterSpacing:'-0.011em', lineHeight:1.3 }}>
+                      <span className="vc-title-sm">
                         Carregar foto de perfil
                       </span>
-                      <span style={{ fontSize:10, color:'var(--text-muted)', letterSpacing:'-0.005em' }}>
+                      <span className="vc-hint vc-hint--sm">
                         Sem foto, os {itemsLabel} mostram 📷 · PNG · JPG · WebP até 2&nbsp;MB
                       </span>
                     </span>
@@ -2894,8 +2529,8 @@ function SidebarContent({
               <p
                 role="note"
                 data-vc-signature-hint
-                style={{ margin:'4px 0 8px', padding:'8px 10px', borderRadius:8, fontSize:12, lineHeight:1.45,
-                  color:'var(--text-secondary)', background:'var(--bg-card)', border:'1px solid var(--border)' }}
+                className="vc-note"
+                style={{ margin:'4px 0 8px' }}
               >
                 Este estilo tem espaço para a sua marca. Preencha o @ ou o nome, ou escreva seu texto nos campos abaixo, para que apareça nos cards. Enquanto estiver vazio, nada provisório é impresso.
               </p>
@@ -3046,31 +2681,6 @@ function SidebarContent({
               </S>
             )}
 
-            {tab==='brand' && (
-              <S
-                fold
-                sectionId="marca-logo"
-                title="Logo nos cards"
-                hint={`Padrão da marca e ajuste do ${itemLabel} ${activeIdx + 1}. A logo do projeto fica em Deste projeto.`}
-              >
-                <SlideLogoPanel
-                  key={`${activeEntry?.id}-${slide.id}`}
-                  slide={slide}
-                  updateSlide={updateSlide}
-                  toast={toast}
-                  styleKit={styleKit}
-                  setStyleKit={setStyleKit}
-                  brand={brand}
-                  setBrand={setBrand}
-                  setSlides={setSlides}
-                  editDoc={editDoc}
-                  onSaveBrandLogo={onSaveBrandLogo}
-                  cardIndex={activeIdx}
-                  selectedSlideIds={selectedSlideIds}
-                />
-              </S>
-            )}
-
             {tab==='brand' && (<S fold title="Identidade verbal" hint={(() => {
               const filled = [brand.bio, brand.positioning, brand.defaultTone, brand.defaultAudience, brand.signature, brand.links].filter((value) => String(value || '').trim()).length;
               return filled ? `${filled} de 6 preenchidos · a IA usa isto na geração` : 'Bio, tom, público e assinatura. A IA usa isto na geração.';
@@ -3133,7 +2743,7 @@ function SidebarContent({
                   <button
                     key={p.name}
                     type="button"
-                    className="palette-swatch"
+                    className={`palette-swatch vc-panel-card ${brandMatchesPalette(brand, p) ? 'is-selected' : ''}`}
                     aria-label={`Paleta ${p.name}`}
                     onClick={() =>
                       setBrand((b) => ({
@@ -3146,21 +2756,14 @@ function SidebarContent({
                         accent: p.accent,
                       }))
                     }
-                    style={{
-                      background:'var(--bg-card)',
-                      border: brandMatchesPalette(brand, p)
-                        ? '2px solid var(--accent)'
-                        : '1px solid var(--border)',
-                      borderRadius:8, padding:'10px 10px 8px', textAlign:'left', cursor:'pointer',
-                      transition:'all 0.15s',
-                    }}
+                    style={{ padding:'10px 10px 8px' }}
                   >
                     <div style={{ display:'flex', flexWrap:'wrap', gap:4, marginBottom:6 }}>
                       {[p.bg, p.title, p.subtitle, p.text, p.accent].map((c,i)=>(
                         <div key={i} style={{ width:18, height:18, borderRadius:4, background:c, border:'1px solid rgba(255,255,255,0.08)', flexShrink:0 }}/>
                       ))}
                     </div>
-                    <div style={{ fontSize:10, color:'var(--text-secondary)', fontFamily:'var(--font-ui)', fontWeight:600, letterSpacing:'0.02em' }}>{p.name}</div>
+                    <div className="vc-hint vc-hint--sm" style={{ color:'var(--text-secondary)', fontWeight:600 }}>{p.name}</div>
                   </button>
                 ))}
               </div>
@@ -3179,10 +2782,7 @@ function SidebarContent({
                 })}
               />
               {brand.interleaveBg ? (
-                <div style={{
-                  fontSize:11, lineHeight:1.47, letterSpacing:'-0.011em', fontFamily:'var(--font-ui)',
-                  color:'var(--text-muted)', marginTop:-4, marginBottom:2,
-                }}>
+                <div className="vc-hint vc-hint--sm" style={{ marginTop:-4, marginBottom:2 }}>
                   {itemsLabel[0].toUpperCase() + itemsLabel.slice(1)} 1 e 3 usam «Fundo» · 2 e 4 usam a segunda cor. Um «Fundo por {itemLabel}» substitui esta regra nesse {itemLabel}.
                 </div>
               ) : null}
@@ -3202,10 +2802,7 @@ function SidebarContent({
                 <div>
                   <label className="vc-label-sm">Ficheiro — títulos da marca</label>
                   {brand.customTitleFont?.dataUrl ? (
-                    <div style={{
-                      display:'flex', alignItems:'center', gap:10, marginTop:4,
-                      background:'var(--bg-card)', border:'1px solid var(--border)', borderRadius:9, padding:10,
-                    }}>
+                    <div className="vc-panel-card" style={{ display:'flex', alignItems:'center', gap:10, marginTop:4, padding:10 }}>
                       <div
                         style={{
                           fontSize:18, fontWeight:600, color:'var(--text-primary)', fontFamily: effectiveTitleFontFamily(brand),
@@ -3214,14 +2811,14 @@ function SidebarContent({
                       >
                         Aa
                       </div>
-                      <div style={{ fontSize:10, color:'var(--text-muted)', fontFamily:'var(--font-mono)', maxWidth:140, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }} title={brand.customTitleFont.fileName}>
+                      <div className="vc-hint vc-hint--sm" style={{ maxWidth:140, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }} title={brand.customTitleFont.fileName}>
                         {brand.customTitleFont.fileName || 'fonte-título'}
                       </div>
                       <button
                         type="button"
                         onClick={() => setBrand({ ...brand, customTitleFont: null })}
                         aria-label="Remover fonte de título" title="Remover fonte de título"
-                        style={{ width:30, height:30, borderRadius:6, border:'1px solid var(--border)', background:'var(--bg-elevated)', color:'#f87171', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}
+                        className="vc-icon-btn" style={{ color:'#f87171' }}
                       >
                         <Trash2 size={11}/>
                       </button>
@@ -3253,10 +2850,10 @@ function SidebarContent({
                         <Upload size={13} strokeWidth={2.25}/>
                       </span>
                       <span style={{ display:'flex', flexDirection:'column', gap:2, flex:1, minWidth:0 }}>
-                        <span style={{ fontSize:12, fontWeight:600, color:'var(--text-primary)', letterSpacing:'-0.011em', lineHeight:1.3 }}>
+                        <span className="vc-title-sm">
                           Carregar fonte do título
                         </span>
-                        <span style={{ fontSize:10, color:'var(--text-muted)', letterSpacing:'-0.005em' }}>
+                        <span className="vc-hint vc-hint--sm">
                           WOFF2 · WOFF · TTF · OTF — até 5&nbsp;MB
                         </span>
                       </span>
@@ -3292,10 +2889,7 @@ function SidebarContent({
                 <div>
                   <label className="vc-label-sm">Ficheiro — corpo / subtítulo</label>
                   {brand.customBodyFont?.dataUrl ? (
-                    <div style={{
-                      display:'flex', alignItems:'center', gap:10, marginTop:4,
-                      background:'var(--bg-card)', border:'1px solid var(--border)', borderRadius:9, padding:10,
-                    }}>
+                    <div className="vc-panel-card" style={{ display:'flex', alignItems:'center', gap:10, marginTop:4, padding:10 }}>
                       <div
                         style={{
                           fontSize:14, fontWeight:400, color:'var(--text-primary)', fontFamily: effectiveBodyFontFamily(brand),
@@ -3304,14 +2898,14 @@ function SidebarContent({
                       >
                         Texto de exemplo
                       </div>
-                      <div style={{ fontSize:10, color:'var(--text-muted)', fontFamily:'var(--font-mono)', maxWidth:140, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }} title={brand.customBodyFont.fileName}>
+                      <div className="vc-hint vc-hint--sm" style={{ maxWidth:140, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }} title={brand.customBodyFont.fileName}>
                         {brand.customBodyFont.fileName || 'fonte-corpo'}
                       </div>
                       <button
                         type="button"
                         onClick={() => setBrand({ ...brand, customBodyFont: null })}
                         aria-label="Remover fonte de corpo" title="Remover fonte de corpo"
-                        style={{ width:30, height:30, borderRadius:6, border:'1px solid var(--border)', background:'var(--bg-elevated)', color:'#f87171', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}
+                        className="vc-icon-btn" style={{ color:'#f87171' }}
                       >
                         <Trash2 size={11}/>
                       </button>
@@ -3343,10 +2937,10 @@ function SidebarContent({
                         <Upload size={13} strokeWidth={2.25}/>
                       </span>
                       <span style={{ display:'flex', flexDirection:'column', gap:2, flex:1, minWidth:0 }}>
-                        <span style={{ fontSize:12, fontWeight:600, color:'var(--text-primary)', letterSpacing:'-0.011em', lineHeight:1.3 }}>
+                        <span className="vc-title-sm">
                           Carregar fonte do corpo
                         </span>
-                        <span style={{ fontSize:10, color:'var(--text-muted)', letterSpacing:'-0.005em' }}>
+                        <span className="vc-hint vc-hint--sm">
                           WOFF2 · WOFF · TTF · OTF — até 5&nbsp;MB
                         </span>
                       </span>
@@ -3427,11 +3021,8 @@ function SidebarContent({
               <div
                 id="vc-material-content-count"
                 role={contentOverage ? 'alert' : 'status'}
-                style={{
-                  fontSize:10,
-                  color:contentOverage ? 'var(--danger-text)' : 'var(--text-muted)',
-                  fontFamily:'var(--font-mono)', letterSpacing:'0.04em', textAlign:'right', lineHeight:1.45,
-                }}
+                className="vc-hint vc-hint--sm"
+                style={{ color:contentOverage ? 'var(--danger-text)' : undefined, textAlign:'right' }}
               >
                 {contentLength.toLocaleString('pt-BR')} / {materialLimits.content.toLocaleString('pt-BR')} caracteres
                 {contentOverage
@@ -3481,17 +3072,8 @@ function SidebarContent({
                 onClick={() => !hasMaterialOverage && setSetupOpen(true)}
                 disabled={hasMaterialOverage}
                 title={hasMaterialOverage ? 'Reduza os campos acima até os limites indicados para gerar sem perder conteúdo.' : undefined}
-                style={{
-                  width:'100%', height:44, borderRadius:9999,
-                  background:'var(--accent)', border:'none',
-                  color:'#fff', fontSize:12,
-                  display:'flex', alignItems:'center', justifyContent:'center', gap:8,
-                  whiteSpace:'nowrap',
-                  opacity:hasMaterialOverage ? 0.55 : 1,
-                  cursor:hasMaterialOverage ? 'not-allowed' : 'pointer',
-                  transition:'background-color 0.15s var(--ease-smooth), transform 0.1s var(--ease-smooth)',
-                  ...BTN_CAPS,
-                }}
+                className="vc-btn vc-btn-primary"
+                style={{ width:'100%', whiteSpace:'nowrap' }}
               >
                 <Sparkles size={14}/>Gerar com este material
               </button>
@@ -3535,11 +3117,8 @@ function SidebarContent({
               <div
                 role="group"
                 aria-label="Tipo de projeto para criar"
-                style={{
-                  display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4,
-                  padding: 4, marginBottom: 10, borderRadius: 10,
-                  border: '1px solid var(--glass-border-strong)', background: 'var(--bg-card)',
-                }}
+                className="vc-panel-card"
+                style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, padding: 4, marginBottom: 10 }}
               >
                 {HOME_CREATION_TYPES.map(({ id, label, name, eyebrow, format, flow, icon: Icon }) => {
                   const active = homeCreationType === id;
@@ -3551,15 +3130,8 @@ function SidebarContent({
                       aria-label={id === 'apresentacao' ? 'Apresentação' : 'Carrossel'}
                       title={`${name}: ${eyebrow}. ${format}. ${flow}.`}
                       onClick={() => setHomeCreationType(id)}
-                      style={{
-                        minHeight: 58, padding: '8px 7px', borderRadius: 8,
-                        border: active ? '1px solid var(--accent)' : '1px solid transparent',
-                        background: active ? 'var(--accent-surface)' : 'transparent',
-                        color: active ? 'var(--text-primary)' : 'var(--text-muted)',
-                        cursor: 'pointer', fontSize: 11, fontWeight: 650,
-                        fontFamily: 'var(--font-ui)', display: 'flex',
-                        alignItems: 'flex-start', justifyContent: 'flex-start', gap: 6, textAlign: 'left',
-                      }}
+                      className="vc-seg-item"
+                      style={{ minHeight: 58, padding: '8px 7px', alignItems: 'flex-start', justifyContent: 'flex-start', textAlign: 'left' }}
                     >
                       <Icon size={13} color={active ? 'var(--accent)' : 'currentColor'} style={{ flexShrink: 0, marginTop: 1 }} />
                       <span style={{ display: 'grid', gap: 2, minWidth: 0 }}>
@@ -3583,14 +3155,11 @@ function SidebarContent({
                 }}
               >
                 {projectsForPanel(library, activeBrandId, activeDocId || activeEntry?.id).length === 0 ? (
-                  <div style={{
+                  <div className="vc-hint" style={{
                     gridColumn: '1 / -1',
                     padding: '14px 12px',
                     borderRadius: 12,
                     border: '1px dashed var(--glass-border-strong)',
-                    fontSize: 12,
-                    color: 'var(--text-muted)',
-                    lineHeight: 1.45,
                     textAlign: 'center',
                   }}>
                     Nenhum projeto nesta marca ainda. Crie Comunica ou Apresenta.
@@ -3622,6 +3191,7 @@ function SidebarContent({
                           if (onOpenProject) onOpenProject(entry.id);
                           else setLibraryOpen(true);
                         }}
+                        className={`vc-panel-card ${isActive ? 'is-selected' : ''}`}
                         style={{
                           display: 'flex',
                           flexDirection: 'column',
@@ -3629,16 +3199,11 @@ function SidebarContent({
                           gap: 6,
                           padding: '10px 8px 10px',
                           minHeight: 108,
-                          borderRadius: 12,
-                          border: `1.5px solid ${isActive ? 'var(--accent)' : 'var(--glass-border-strong)'}`,
-                          background: isActive ? 'var(--accent-surface)' : 'var(--bg-card)',
-                          cursor: isActive ? 'default' : 'pointer',
+                          cursor: isActive ? 'default' : undefined,
                           textAlign: 'center',
-                          minWidth: 0,
                           width: '100%',
                           boxSizing: 'border-box',
                           overflow: 'hidden',
-                          transition: 'border-color 0.15s, background-color 0.15s, transform 0.1s',
                         }}
                         onMouseDown={(e) => {
                           if (!isActive) e.currentTarget.style.transform = 'scale(0.97)';
@@ -3674,10 +3239,8 @@ function SidebarContent({
                             {String(slidesOf.length).padStart(2, '0')}
                           </span>
                         </div>
-                        <span style={{
-                          fontSize: 11, fontWeight: 600, lineHeight: 1.25,
-                          color: isActive ? 'var(--accent)' : 'var(--text-primary)',
-                          letterSpacing: '-0.011em',
+                        <span className="vc-title-sm" style={{
+                          color: isActive ? 'var(--accent)' : undefined,
                           display: '-webkit-box',
                           WebkitLineClamp: 2,
                           WebkitBoxOrient: 'vertical',
@@ -3689,13 +3252,11 @@ function SidebarContent({
                         }}>
                           {label}
                         </span>
-                        <span style={{
+                        <span className="vc-caps" style={{
                           width: '100%',
                           maxWidth: '100%',
                           minWidth: 0,
-                          fontSize: 8, fontWeight: 650, color: 'var(--text-muted)',
-                          fontFamily: 'var(--font-mono)', letterSpacing: '0.03em',
-                          textTransform: 'uppercase', lineHeight: 1.2,
+                          fontSize: 9,
                           overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                         }}>
                           {typeLabel}
@@ -3708,6 +3269,7 @@ function SidebarContent({
                     type="button"
                     aria-label={`Criar ${homeCreationType === 'apresentacao' ? 'nova apresentação' : 'nova comunicação'}`}
                     onClick={() => onNewProject(homeCreationType)}
+                    className="vc-panel-card"
                     style={{
                       display: 'flex',
                       flexDirection: 'column',
@@ -3718,19 +3280,16 @@ function SidebarContent({
                       minHeight: 108,
                       width: '100%',
                       boxSizing: 'border-box',
-                      borderRadius: 12,
-                      border: '1.5px dashed var(--glass-border-strong)',
-                      background: 'rgba(255,255,255,0.03)',
-                      cursor: 'pointer',
+                      borderStyle: 'dashed',
                       color: 'var(--text-secondary)',
-                      transition: 'border-color 0.15s, transform 0.1s',
+                      textAlign: 'center',
                     }}
                     onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.97)'; }}
                     onMouseUp={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
                     onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
                   >
                     <FolderPlus size={20} strokeWidth={2} />
-                    <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '-0.011em' }}>
+                    <span className="vc-title-sm" style={{ color: 'inherit' }}>
                       {homeCreationType === 'apresentacao' ? 'Nova apresentação' : 'Nova comunicação'}
                     </span>
                   </button>
@@ -3741,7 +3300,7 @@ function SidebarContent({
                   type="button"
                   className="vc-btn vc-btn-ghost"
                   onClick={() => setLibraryOpen(true)}
-                  style={{ flex: 1, minHeight: 40, fontSize: 12, fontWeight: 600 }}
+                  style={{ flex: 1 }}
                 >
                   <Layers size={13} /> Biblioteca
                 </button>
@@ -3753,7 +3312,7 @@ function SidebarContent({
                     if (onGenerateProject) onGenerateProject(homeCreationType);
                     else setSetupOpen?.(true);
                   }}
-                  style={{ flex: 1, minHeight: 40, fontSize: 12 }}
+                  style={{ flex: 1, padding: '6px 12px', fontSize: 13 }}
                 >
                   <Sparkles size={13} />
                   {homeCreationType === 'apresentacao' ? 'Gerar com Apresenta' : 'Gerar com Comunica'}
@@ -3762,12 +3321,9 @@ function SidebarContent({
                 {onDeleteProject && (activeDocId || activeEntry?.id) ? (
                   <button
                     type="button"
-                    className="vc-btn vc-btn-ghost"
+                    className="vc-btn vc-btn-ghost vc-btn-danger"
                     onClick={() => onDeleteProject(activeDocId || activeEntry?.id)}
-                    style={{
-                      flex: '1 1 100%', minHeight: 40, fontSize: 12, fontWeight: 600,
-                      color: '#f87171', borderColor: 'rgba(248,113,113,0.35)',
-                    }}
+                    style={{ flex: '1 1 100%' }}
                   >
                     <Trash2 size={13} /> Apagar projeto inteiro
                   </button>
@@ -3784,8 +3340,9 @@ function SidebarContent({
               hint="Acesso de edição para sua equipe. Para o cliente revisar, use Aprovação."
             >
               {freePlan ? <div data-vc-free-share style={{ display:'grid', gap:10 }}>
-                <p style={{ margin:0, fontSize:13, lineHeight:1.5, color:'var(--text-muted)' }}>Convidar a equipe para editar faz parte dos planos pagos. No grátis, envie o arquivo de backup do projeto.</p>
-                {onUpgrade && <button type="button" className="vc-btn vc-btn-ghost" style={{ minHeight:44 }} onClick={() => onUpgrade('share')}>Ver planos</button>}
+                <p className="vc-hint">Convidar a equipe para editar faz parte dos planos pagos. No grátis, envie o arquivo de backup do projeto.</p>
+                {onUpgrade && <button type="button" className="vc-btn vc-btn-ghost" onClick={() => onUpgrade('share')}>Ver planos</button>}
+
               </div> : <TeamSharePanel
                 key={activeDocId || activeEntry?.id || 'sem-projeto'}
                 doc={historyDoc}
@@ -3867,7 +3424,7 @@ function SidebarContent({
                 title="Resultados"
                 hint="Números das publicações deste projeto."
               >
-                <button type="button" className="vc-btn vc-btn-ghost" onClick={onOpenResults} style={{ width: '100%', minHeight: 40 }}>
+                <button type="button" className="vc-btn vc-btn-ghost" onClick={onOpenResults} style={{ width: '100%' }}>
                   Resultados das publicações
                 </button>
               </S>
@@ -3881,38 +3438,32 @@ function SidebarContent({
               <button
                 type="button"
                 onClick={() => setImportTextOpen(true)}
+                className="vc-panel-card vc-panel-card--accent"
                 style={{
-                  width: '100%', minHeight: 48, borderRadius: 12, border: '1.5px solid var(--accent)',
-                  background: 'var(--accent-surface)', color: 'var(--text-primary)',
-                  cursor: 'pointer', fontSize: 13, fontWeight: 600, fontFamily: 'var(--font-ui)',
+                  width: '100%', minHeight: 48, fontSize: 13, fontWeight: 600,
                   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                 }}
               >
                 <FileText size={16} color="var(--accent)" />
                 Importar texto para os {itemsLabel}
               </button>
-              <p style={{
-                margin: '8px 0 0', fontSize: 11, lineHeight: 1.4, color: 'var(--text-muted)',
-                fontFamily: 'var(--font-mono)',
-              }}>
+              <p className="vc-hint vc-hint--sm" style={{ margin: '8px 0 0' }}>
                 Título · Headline · Subtítulo · CTA · Legenda
               </p>
             </div>
 
             <S title={creativePreset === 'apresentacao' || fmt === 'apresentacao' ? 'Slides' : 'Cards'} hint={creativePreset === 'apresentacao' || fmt === 'apresentacao' ? 'Ordem do deck. Marca a caixa para ações em massa (logo).' : 'Ordem dos cards. Marca a caixa para ações em massa (logo).'}>
               {selectedSlideIds.length > 0 ? (
-                <div style={{
+                <div className="vc-note vc-note--accent" style={{
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-                  marginBottom: 8, padding: '8px 10px', borderRadius: 10,
-                  border: '1px solid var(--hairline)', background: 'var(--accent-surface)',
-                  fontSize: 12,
+                  marginBottom: 8, padding: '8px 10px',
                 }}>
                   <span style={{ fontWeight: 600 }}>{selectedSlideIds.length} selecionado{selectedSlideIds.length === 1 ? '' : 's'}</span>
                   <button
                     type="button"
-                    className="vc-btn vc-btn-ghost"
+                    className="vc-btn vc-btn-ghost vc-btn-sm"
                     onClick={() => setSelectedSlideIds([])}
-                    style={{ minHeight: 28, fontSize: 11 }}
+                    style={{ minHeight: 28 }}
                   >
                     Limpar
                   </button>
@@ -3976,19 +3527,13 @@ function SidebarContent({
                           }}>{String(i + 1).padStart(2, '0')}</span>
                         </div>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{
-                            fontSize: 13, fontWeight: 600,
-                            color: isActive ? 'var(--accent)' : 'var(--text-primary)',
-                            letterSpacing: '-0.011em',
+                          <div className="vc-title-sm" style={{
+                            color: isActive ? 'var(--accent)' : undefined,
                             overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                           }}>{titlePreview}</div>
                         </div>
                         {isActive ? (
-                          <span style={{
-                            fontSize: 9, fontWeight: 700, color: 'var(--accent)',
-                            fontFamily: 'var(--font-mono)', letterSpacing: '0.06em',
-                            textTransform: 'uppercase',
-                          }}>Ativo</span>
+                          <span className="vc-caps" style={{ color: 'var(--accent)' }}>Ativo</span>
                         ) : null}
                       </button>
                     </div>
@@ -3999,34 +3544,31 @@ function SidebarContent({
                 <div
                   role="group"
                   aria-label="Confirmar geração de imagens"
-                  style={{
-                    marginTop: 10, padding: 10, borderRadius: 11,
-                    border: '1px solid var(--accent)', background: 'var(--accent-surface)',
-                    display: 'flex', flexDirection: 'column', gap: 8,
-                  }}
+                  className="vc-note vc-note--accent"
+                  style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}
                 >
-                  <div style={{ fontSize: 12, lineHeight: 1.45, color: 'var(--text-primary)' }}>
+                  <div>
                     Gerar {pendingImageCreditCount} imagem{pendingImageCreditCount === 1 ? '' : 's'} agora?
                     {' '}Esta ação usa até <strong>{pendingImageCreditCount} crédito{pendingImageCreditCount === 1 ? '' : 's'} de imagem</strong> — 1 por {itemLabel}.
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button
                       type="button"
-                      className="vc-btn vc-btn-ghost"
+                      className="vc-btn vc-btn-ghost vc-btn-sm"
                       onClick={() => setImageBatchConfirmOpen(false)}
-                      style={{ minHeight: 36, flex: 1, fontSize: 11 }}
+                      style={{ flex: 1 }}
                     >
                       Cancelar
                     </button>
                     <button
                       type="button"
-                      className="vc-btn vc-btn-primary"
+                      className="vc-btn vc-btn-primary vc-btn-sm"
                       disabled={imagesBatchBusy || pendingImageCreditCount < 1}
                       onClick={async () => {
                         setImageBatchConfirmOpen(false);
                         await generateMissingImages?.(selectedSlideIds.length ? selectedSlideIds : null);
                       }}
-                      style={{ minHeight: 36, flex: 1, fontSize: 11 }}
+                      style={{ flex: 1 }}
                     >
                       Confirmar · {pendingImageCreditCount} crédito{pendingImageCreditCount === 1 ? '' : 's'}
                     </button>
@@ -4048,7 +3590,8 @@ function SidebarContent({
                   title={selectedSlideIds.length ? 'Gerar imagens dos itens selecionados' : 'Gerar as imagens pendentes'}
                   style={{ minHeight: 44, fontSize: 11, lineHeight: 1.15, padding: '6px 12px', textAlign: 'center' }}
                 >
-                  {imagesBatchBusy ? <Loader2 size={14} style={{ animation:'spin .8s linear infinite', flexShrink: 0 }}/> : <ImageIcon size={14} style={{ flexShrink: 0 }}/>}
+                  {imagesBatchBusy ? <Loader2 size={14} className="vc-spin" style={{ flexShrink: 0 }}/> : <ImageIcon size={14} style={{ flexShrink: 0 }}/>}
+
                   {/* Rótulo curto: no grid de 2 colunas "Gerar imagens pendentes (1)"
                       quebrava em 3 linhas e passava da altura da pílula (reteste 20/11). */}
                   {`Gerar imagens (${pendingImageCreditCount})`}
@@ -4127,26 +3670,14 @@ function SidebarContent({
               {onOpenSeries && appMode !== 'criador' && !isPresentationProject ? (
                 <button
                   type="button"
-                  className="vc-btn"
+                  className="vc-btn vc-btn-ghost"
                   onClick={() => { trackEvent('series_open'); onOpenSeries(); }}
-                  style={{
-                    width: '100%', height: 40, borderRadius: 10, marginBottom: 8,
-                    border: '1px solid var(--hairline)', background: 'var(--bg-card)',
-                    fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center',
-                    justifyContent: 'center', gap: 8, cursor: 'pointer',
-                  }}
+                  style={{ width: '100%', marginBottom: 8 }}
                 >
                   <Layers size={14} /> Gerar série
                 </button>
               ) : null}
-              <button onClick={()=>setSetupOpen(true)} style={{
-                width:'100%', height:44, borderRadius:9999, border:'none', cursor:'pointer',
-                background:'var(--accent)',
-                color:'#fff', fontSize:12,
-                display:'flex', alignItems:'center', justifyContent:'center', gap:8,
-                transition:'background-color 0.15s var(--ease-smooth), transform 0.1s var(--ease-smooth)',
-                ...BTN_CAPS,
-              }}
+              <button onClick={()=>setSetupOpen(true)} className="vc-btn vc-btn-primary" style={{ width:'100%' }}
               onMouseEnter={e=>e.currentTarget.style.background='var(--accent-hover)'}
               onMouseLeave={e=>e.currentTarget.style.background='var(--accent)'}
               onMouseDown={e=>e.currentTarget.style.transform='scale(0.98)'}
@@ -4155,26 +3686,14 @@ function SidebarContent({
                 <Sparkles size={14}/>{isPresentationProject ? 'Criar com Moont Apresenta' : 'Criar com Moont Comunica'}
               </button>
               <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:6 }}>
-                {!isPresentationProject && <button onClick={()=>setTemplatesOpen?.(true)} style={{
-                  height:38, borderRadius:8, cursor:'pointer',
-                  background:'var(--bg-card)', border:'1px solid var(--border)',
-                  color:'var(--text-secondary)', fontSize:11,
-                  display:'flex', alignItems:'center', justifyContent:'center', gap:6, transition:'all 0.12s',
-                  ...BTN_CAPS,
-                }}
+                {!isPresentationProject && <button onClick={()=>setTemplatesOpen?.(true)} className="vc-btn vc-btn-ghost vc-btn-sm" style={{ color:'var(--text-secondary)' }}
                 onMouseEnter={e=>{e.currentTarget.style.color='var(--text-primary)';e.currentTarget.style.borderColor='var(--accent)';}}
                 onMouseLeave={e=>{e.currentTarget.style.color='var(--text-secondary)';e.currentTarget.style.borderColor='var(--border)';}}
                 aria-label="Abrir templates prontos"
                 >
                   <Layout size={12}/>Templates
                 </button>}
-                <button onClick={()=>setResearchOpen(true)} style={{
-                  height:38, borderRadius:8, cursor:'pointer',
-                  background:'var(--bg-card)', border:'1px solid var(--border)',
-                  color:'var(--text-secondary)', fontSize:11,
-                  display:'flex', alignItems:'center', justifyContent:'center', gap:6, transition:'all 0.12s',
-                  ...BTN_CAPS,
-                }}
+                <button onClick={()=>setResearchOpen(true)} className="vc-btn vc-btn-ghost vc-btn-sm" style={{ color:'var(--text-secondary)' }}
                 onMouseEnter={e=>{e.currentTarget.style.color='var(--text-primary)';e.currentTarget.style.borderColor='var(--accent)';}}
                 onMouseLeave={e=>{e.currentTarget.style.color='var(--text-secondary)';e.currentTarget.style.borderColor='var(--border)';}}
                 aria-label="Pesquisar nicho"
@@ -4226,13 +3745,13 @@ function SidebarContent({
                     <button
                       type="button"
                       onClick={handleCopyCaption}
-                      className="vc-btn vc-btn-ghost"
-                      style={{ height:34 }}
+                      className="vc-btn vc-btn-ghost vc-btn-sm"
                     >
                       <Copy size={11}/>Copiar
                     </button>
-                    <button type="button" onClick={generateCaption} disabled={genCaption} className="vc-btn vc-btn-ghost" style={{ height:34, opacity:genCaption?0.5:1 }}>
-                      {genCaption ? <Loader2 size={11} style={{animation:'spin 0.8s linear infinite'}}/> : <RefreshCw size={11}/>}Regerar
+                    <button type="button" onClick={generateCaption} disabled={genCaption} className="vc-btn vc-btn-ghost vc-btn-sm">
+                      {genCaption ? <Loader2 size={11} className="vc-spin"/> : <RefreshCw size={11}/>}Regerar
+
                     </button>
                   </div>
                 </>

@@ -22,6 +22,11 @@ cartões e controles, 8 em peças pequenas, pílula em chips, fonte da interface
 | Botão de ícone | `vc-icon-btn` | botão só com ícone |
 | Campo | `vc-input`, `vc-textarea`, `vc-label`, `vc-label-sm` | campos montados à mão |
 | Segmentado | `vc-seg` + `vc-seg-item` (`aria-pressed`) | grupo de opções lado a lado |
+| Ajuda em cinza claro | `vc-hint vc-hint--strong` | texto de ajuda em `--text-secondary` |
+| Link de texto | `vc-link` (+ `--danger`) | botão de texto sublinhado sem borda |
+| Divisória | `vc-divider` | `borderTop:'1px solid var(--hairline)'` |
+| Área de soltar arquivo | `vc-dropzone` (+ `.is-dragging`) | caixa tracejada de upload |
+| Botão com estado | `vc-btn` + `aria-pressed="true"` / `.is-active` | escopo "Todos / Este card" |
 | Girando | `vc-spin` | `animation:'spin 0.8s linear infinite'` |
 | Seção | `section-label` / componente `S` de `ui/SectionLabel.jsx` | — |
 

@@ -22,13 +22,6 @@ const QUICK_PRODUCTS = [
   { ...MOONT_NARRATIVES.apresentacao, flow: 'Faça uma ideia avançar' },
 ];
 
-const BTN_CAPS = {
-  textTransform: 'uppercase',
-  letterSpacing: '0.04em',
-  fontFamily: 'var(--font-mono)',
-  fontWeight: 600,
-};
-
 /** Resolve o modo que o Criar rápido enviará ao mesmo motor do editor. */
 export function resolveQuickNarrativeMode(objectiveId, fallbackMode = 'none') {
   return OBJECTIVE_TEMPLATES.find((item) => item.id === objectiveId)?.narrativeMode
@@ -246,18 +239,18 @@ export function CriarRapidoHome({
                   }
                   trackEvent('product_kind_switch', { to: id });
                 }}
-                style={{ minHeight: 70, padding: '9px 8px', fontSize: 12, alignItems: 'flex-start', textAlign: 'left' }}
+                style={{ minHeight: 70, padding: '9px 8px', alignItems: 'flex-start', textAlign: 'left' }}
               >
                 <span style={{ display: 'grid', gap: 3, width: '100%' }}>
-                  <span style={{ color: 'var(--text-primary)', fontSize: 12, fontWeight: 700 }}>{name}</span>
-                  <span style={{ color: 'var(--text-muted)', fontSize: 9.5, lineHeight: 1.25, fontWeight: 500 }}>{eyebrow}</span>
+                  <span className="vc-title-sm">{name}</span>
+                  <span className="vc-hint vc-hint--sm" style={{ lineHeight: 1.25 }}>{eyebrow}</span>
                   <span style={{ color: active ? 'var(--accent)' : 'var(--text-secondary)', fontSize: 9.5, lineHeight: 1.25 }}>{flow}</span>
                 </span>
               </button>
             );
           })}
         </div>
-        <p style={{ margin: 0, fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.4 }}>
+        <p className="vc-hint vc-hint--sm">
           {isPresentation
             ? 'Moont Apresenta · Apresentação 16:9 para pitches, aulas, propostas, relatórios e keynotes. Exporta PDF paisagem.'
             : 'Moont Comunica · Carrossel 4:5 com gancho, argumento, ritmo visual e fechamento para publicar.'}
@@ -283,40 +276,24 @@ export function CriarRapidoHome({
                       onPresentationPathChange?.(path.id);
                       trackEvent('presentation_path_selected', { path: path.id, surface: 'criar_rapido' });
                     }}
-                    style={{
-                      minHeight: 32,
-                      padding: '0 10px',
-                      borderRadius: 9999,
-                      border: `1px solid ${active ? 'var(--accent)' : 'var(--hairline)'}`,
-                      background: active ? 'var(--accent-surface)' : 'var(--bg-card)',
-                      color: active ? 'var(--text-primary)' : 'var(--text-muted)',
-                      cursor: genBusy ? 'not-allowed' : 'pointer',
-                      fontFamily: 'var(--font-ui)',
-                      fontSize: 11,
-                      fontWeight: active ? 650 : 500,
-                    }}
+                    className="vc-chip"
                   >
                     {path.shortLabel}
                   </button>
                 );
               })}
             </div>
-            <p style={{ margin: 0, fontSize: 11, lineHeight: 1.45, color: 'var(--text-muted)' }}>
+            <p className="vc-hint vc-hint--sm">
               {getPresentationPath(normalizedPresentationPath).description}
             </p>
           </div>
         ) : null}
       </section>
 
-      <div style={{
-        padding: '10px 12px', borderRadius: 12,
-        border: '1px solid var(--glass-border-strong)',
-        background: 'var(--bg-card)',
-        fontSize: 11, lineHeight: 1.5, color: 'var(--text-muted)',
-      }}>
+      <div className="vc-note">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           <div>
-            <strong style={{ color: 'var(--text-secondary)' }}>
+            <strong>
               {identityComplete
                 ? `${styleKit?.name || brand?.name || 'Marca'} — identidade salva automaticamente`
                 : checklist.status.label}
@@ -331,7 +308,7 @@ export function CriarRapidoHome({
               className="vc-btn vc-btn-ghost"
               aria-expanded={editingIdentity}
               onClick={() => setEditingIdentity((open) => !open)}
-              style={{ minHeight: 34, padding: '0 12px', flexShrink: 0, fontSize: 11 }}
+              style={{ flexShrink: 0 }}
             >
               {editingIdentity ? 'Fechar' : 'Editar'}
             </button>
@@ -339,11 +316,9 @@ export function CriarRapidoHome({
         </div>
         <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {identityItems.map((item) => (
-            <span key={item.id} style={{
-              fontSize: 10, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em',
-              textTransform: 'uppercase', padding: '3px 8px', borderRadius: 9999,
-              border: `1px solid ${item.ready ? 'var(--success)' : 'var(--hairline)'}`,
-              color: item.ready ? 'var(--success)' : 'var(--text-muted)',
+            <span key={item.id} className="vc-chip" style={{
+              minHeight: 24,
+              ...(item.ready ? { borderColor: 'var(--success)', color: 'var(--success)' } : null),
             }}>
               {item.ready ? '✓' : '·'} {item.label}
             </span>
@@ -365,9 +340,9 @@ export function CriarRapidoHome({
           placeholder={'O que você faz?\nPara quem?\nO que torna sua marca diferente?'}
           autoCapitalize="sentences"
           spellCheck
-          style={{ minHeight: 112, resize: 'vertical', lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'break-word' }}
+          style={{ minHeight: 112, whiteSpace: 'pre-wrap', overflowWrap: 'break-word' }}
         />
-        <p style={{ margin: 0, fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.4 }}>
+        <p className="vc-hint vc-hint--sm">
           Pode continuar sem preencher — o resultado será mais genérico.
         </p>
       </section>
@@ -380,7 +355,7 @@ export function CriarRapidoHome({
           className="vc-btn vc-btn-ghost"
           disabled={uploadingLogo}
           onClick={() => logoRef.current?.click()}
-          style={{ width: '100%', minHeight: 44 }}
+          style={{ width: '100%' }}
         >
           <Upload size={14} /> {brand?.logo || styleKit?.logo ? 'Trocar logo PNG' : 'Adicionar logo PNG'}
         </button>
@@ -420,7 +395,7 @@ export function CriarRapidoHome({
               <button
                 key={t.id}
                 type="button"
-                className="vc-btn"
+                className="vc-chip"
                 title={`${t.desc} — preenche o pedido se estiver vazio`}
                 aria-pressed={active}
                 onClick={() => {
@@ -436,13 +411,6 @@ export function CriarRapidoHome({
                   } else {
                     toast?.(`Objetivo «${t.label}» aplicado ao pedido atual.`, 'info', 3500);
                   }
-                }}
-                style={{
-                  minHeight: 32, padding: '0 10px', borderRadius: 9999,
-                  border: `1px solid ${active ? 'var(--accent)' : 'var(--hairline)'}`,
-                  background: active ? 'var(--accent-surface)' : 'var(--bg-card)',
-                  fontSize: 12, fontWeight: active ? 600 : 480, cursor: 'pointer',
-                  color: 'var(--text-primary)',
                 }}
               >
                 {t.label}
@@ -463,10 +431,10 @@ export function CriarRapidoHome({
           placeholder={isPresentation
             ? 'Ex.: Pitch de 10 slides sobre…\nAula introdutória de…\nProposta comercial para…\nRelatório executivo de…'
             : 'Ex.: Explique por que…\nAnuncie o lançamento de…\nConte a história de…\nCrie um passo a passo sobre…'}
-          style={{ minHeight: 110, resize: 'vertical', lineHeight: 1.5, fontSize: 14 }}
+          style={{ minHeight: 110 }}
         />
         {explicitCardScript && (
-          <div role="status" style={{ padding:'9px 11px', border:'1px solid var(--accent)', borderRadius:9, background:'var(--accent-surface)', color:'var(--text-secondary)', fontSize:11, lineHeight:1.45 }}>
+          <div role="status" className="vc-note vc-note--accent">
             Roteiro reconhecido: {explicitCardScript.count} cards. O Moont seguirá cada bloco na ordem indicada.
           </div>
         )}
@@ -495,7 +463,7 @@ export function CriarRapidoHome({
                     setCustomCountDraft('');
                     onQuickCardCountChange(value);
                   }}
-                  style={{ minHeight: 38, padding: '0 4px', fontSize: 11 }}
+                  style={{ padding: '0 4px' }}
                 >
                   {value === 'auto' ? 'Auto' : value}
                 </button>
@@ -512,7 +480,7 @@ export function CriarRapidoHome({
                   Number.isInteger(numericQuickCount) ? String(numericQuickCount) : '',
                 );
               }}
-              style={{ minHeight: 38, padding: '0 4px', fontSize: 10 }}
+              style={{ padding: '0 4px' }}
               title={`Número personalizado (${minCustomCount}–${maxCustomCount})`}
             >
               Outro
@@ -547,17 +515,14 @@ export function CriarRapidoHome({
                   }
                 }}
                 className="vc-input"
-                style={{
-                  width: 96, minHeight: 38, padding: '0 10px',
-                  fontSize: 13, fontVariantNumeric: 'tabular-nums',
-                }}
+                style={{ width: 96, minHeight: 38, padding: '0 10px', fontVariantNumeric: 'tabular-nums' }}
               />
-              <span role={customCountError ? 'alert' : undefined} style={{ fontSize: 10, color: customCountError ? 'var(--danger-text)' : 'var(--text-muted)', lineHeight: 1.35 }}>
+              <span role={customCountError ? 'alert' : undefined} className="vc-hint vc-hint--sm" style={customCountError ? { color: 'var(--danger-text)' } : undefined}>
                 {customCountError || `Digite de ${minCustomCount} a ${maxCustomCount} e confirme.`}
               </span>
             </div>
           ) : null}
-          <p style={{ margin: '6px 0 0', fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.4 }}>
+          <p className="vc-hint vc-hint--sm" style={{ marginTop: 6 }}>
             {isPresentation
               ? `Auto usa cerca de ${getPresentationPath(normalizedPresentationPath).defaultSlideCount} slides e adapta o arco de ${getPresentationPath(normalizedPresentationPath).shortLabel}.`
               : explicitCardScript
@@ -572,7 +537,7 @@ export function CriarRapidoHome({
             aria-pressed={!scopeImages}
             disabled={genBusy}
             onClick={() => setScopeImages(false)}
-            style={{ flex: 1, minHeight: 40, fontSize: 12 }}
+            style={{ flex: 1 }}
           >
             Gerar só o texto
           </button>
@@ -582,13 +547,13 @@ export function CriarRapidoHome({
             aria-pressed={scopeImages}
             disabled={genBusy || !hasOpenAI}
             onClick={() => setScopeImages(true)}
-            style={{ flex: 1, minHeight: 40, fontSize: 12, opacity: hasOpenAI ? 1 : 0.5 }}
+            style={{ flex: 1, opacity: hasOpenAI ? 1 : 0.5 }}
             title={hasOpenAI ? undefined : 'Imagens exigem plano ou chave própria'}
           >
             Texto e imagens
           </button>
         </div>
-        <p style={{ margin: 0, fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.4 }}>
+        <p className="vc-hint vc-hint--sm">
           {scopeImages
             ? 'Texto e imagens — pode consumir saldo de imagens do plano.'
             : 'Gerar só texto não consome o saldo de imagens do plano.'}
@@ -597,19 +562,13 @@ export function CriarRapidoHome({
         <button
           type="button"
           aria-label={isPresentation ? 'Gerar apresentação' : 'Gerar carrossel'}
+          className="vc-btn vc-btn-primary"
           disabled={genBusy || !generationPrompt || !!customCountError}
           onClick={handleGenerate}
-          style={{
-            width: '100%', height: 48, borderRadius: 9999, border: 'none',
-            cursor: genBusy || !generationPrompt || customCountError ? 'not-allowed' : 'pointer',
-            background: genBusy || !generationPrompt || customCountError ? 'var(--bg-pearl)' : 'var(--accent)',
-            color: genBusy || !generationPrompt || customCountError ? 'var(--text-muted)' : '#fff',
-            fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-            ...BTN_CAPS,
-          }}
+          style={{ width: '100%', height: 48 }}
         >
           {genBusy
-            ? <><Loader2 size={14} style={{ animation: 'spin 0.8s linear infinite' }} /> Criando o texto…</>
+            ? <><Loader2 size={14} className="vc-spin" /> Criando o texto…</>
             : <><Sparkles size={14} /> {isPresentation ? 'Gerar com Moont Apresenta' : 'Gerar com Moont Comunica'}</>}
         </button>
       </section>
@@ -655,12 +614,7 @@ export function CriarRapidoHome({
         </>
       ) : null}
 
-      <div style={{
-        padding: '10px 12px', borderRadius: 12,
-        border: '1px dashed var(--glass-border-strong)',
-        fontSize: 11, lineHeight: 1.5, color: 'var(--text-muted)',
-        display: 'flex', flexDirection: 'column', gap: 8,
-      }}>
+      <div className="vc-note" style={{ display: 'flex', flexDirection: 'column', gap: 8, borderStyle: 'dashed' }}>
         <span>{isPresentation
           ? 'A Moont prepara os slides. Exporte PDF 16:9 e apresente onde quiser.'
           : 'A Moont prepara os arquivos. A publicação é feita por você no Instagram.'}</span>
@@ -673,7 +627,7 @@ export function CriarRapidoHome({
             type="button"
             className="vc-btn vc-btn-ghost"
             onClick={() => { trackEvent('criar_rapido_backup'); onExportBackup(); }}
-            style={{ alignSelf: 'flex-start', minHeight: 36, fontSize: 11 }}
+            style={{ alignSelf: 'flex-start' }}
           >
             Fazer backup do projeto (JSON)
           </button>
@@ -703,10 +657,7 @@ export function PostGenerateActions({
   ];
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{
-        fontSize: 10, fontWeight: 600, fontFamily: 'var(--font-mono)',
-        letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)',
-      }}>
+      <div className="vc-caps">
         Próximo passo
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -717,13 +668,9 @@ export function PostGenerateActions({
             className="vc-btn vc-btn-ghost"
             disabled={disabled || !onClick}
             onClick={onClick}
-            style={{
-              minHeight: 48, borderRadius: 12, fontSize: 11, fontWeight: 600,
-              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4,
-              opacity: disabled ? 0.45 : 1,
-            }}
+            style={{ minHeight: 48, flexDirection: 'column', gap: 4 }}
           >
-            {busy ? <Loader2 size={16} style={{ animation: 'spin 0.8s linear infinite' }} /> : <Icon size={16} />}
+            {busy ? <Loader2 size={16} className="vc-spin" /> : <Icon size={16} />}
             {label}
           </button>
         ))}
@@ -745,11 +692,11 @@ export function ImageBatchPicker({ slides, selectedIds, setSelectedIds, busy, on
   ));
 
   return (
-    <section style={{ padding: 12, borderRadius: 14, border: '1px solid var(--glass-border-strong)', background: 'var(--bg-card)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <section className="vc-panel-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <div>
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>Quais {itemLabel} terão imagem?</div>
-          <div style={{ marginTop: 2, fontSize: 10, color: 'var(--text-muted)' }}>Selecione todos ou apenas alguns.</div>
+          <div className="vc-title-sm">Quais {itemLabel} terão imagem?</div>
+          <div className="vc-hint vc-hint--sm" style={{ marginTop: 2 }}>Selecione todos ou apenas alguns.</div>
         </div>
         <button type="button" className="vc-btn vc-btn-ghost" aria-label="Fechar seleção" onClick={onClose} style={{ width: 44, minWidth: 44, height: 44, padding: 0 }}><X size={16} /></button>
       </div>
@@ -758,12 +705,11 @@ export function ImageBatchPicker({ slides, selectedIds, setSelectedIds, busy, on
           type="button"
           className="vc-btn vc-btn-ghost"
           onClick={() => setSelectedIds(allSelected ? [] : eligible.map((s) => s.id))}
-          style={{ minHeight: 40, fontSize: 11 }}
         >
           {allSelected ? 'Desmarcar todos' : `Selecionar todos os ${itemLabel}`}
         </button>
       ) : (
-        <p role="status" style={{ margin: 0, fontSize: 11, lineHeight: 1.45, color: 'var(--text-muted)' }}>
+        <p role="status" className="vc-hint vc-hint--sm">
           Os {itemLabel} com descrição de imagem já têm foto. Para trocar uma foto, abra o {itemLabel === 'slides' ? 'slide' : 'card'} e gere a imagem de novo.
         </p>
       )}
@@ -785,12 +731,12 @@ export function ImageBatchPicker({ slides, selectedIds, setSelectedIds, busy, on
           );
         })}
       </div>
-      <div style={{ fontSize: 11, lineHeight: 1.45, color: 'var(--text-muted)' }}>
+      <div className="vc-hint vc-hint--sm">
         Usa 1 crédito por imagem. Ao confirmar, esta ação consumirá até <strong>{chosenIds.length} crédito{chosenIds.length === 1 ? '' : 's'} de imagem</strong>.
       </div>
       <button type="button" className="vc-btn vc-btn-primary" disabled={busy || !chosenIds.length} onClick={() => onGenerate(chosenIds)} style={{ minHeight: 46 }}>
         {busy
-          ? <><Loader2 size={15} style={{ animation: 'spin 0.8s linear infinite' }} /> Gerando…</>
+          ? <><Loader2 size={15} className="vc-spin" /> Gerando…</>
           : `Confirmar: gerar ${chosenIds.length || ''} ${chosenIds.length === 1 ? 'imagem' : 'imagens'} · ${chosenIds.length || 0} ${chosenIds.length === 1 ? 'crédito' : 'créditos'}`}
       </button>
     </section>

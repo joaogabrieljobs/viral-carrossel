@@ -20,19 +20,14 @@ export function TextAreaPanel({
     <section aria-label="Áreas de texto" style={{ display: 'grid', gap: 12 }}>
       <button
         type="button"
-        className="vc-btn"
+        className="vc-btn vc-btn-primary"
         disabled={!slide || !onCreate}
         onClick={() => onCreate?.()}
-        style={{
-          width: '100%', minHeight: 44, borderRadius: 9999, border: 'none',
-          background: 'var(--accent)', color: 'var(--accent-on-dark, #fff)',
-          fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-          opacity: !slide || !onCreate ? 0.5 : 1,
-        }}
+        style={{ width: '100%' }}
       >
         <Type size={15} aria-hidden /> Criar texto
       </button>
-      <p style={{ margin: 0, fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5 }}>
+      <p className="vc-hint vc-hint--sm">
         Control + clique no card para criar texto naquele ponto.
       </p>
       {selected ? (
@@ -43,7 +38,7 @@ export function TextAreaPanel({
           onRemove={() => onRemove(selected.id)}
         />
       ) : (
-        <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5 }}>
+        <p className="vc-hint">
           Selecione uma área de texto no card para editar.
         </p>
       )}
@@ -53,11 +48,8 @@ export function TextAreaPanel({
 
 export function TextOverlayEditor({ overlay, onChange, onRemove, brand = null }) {
   return (
-    <div style={{
-      display: 'grid', gap: 12, padding: 12, borderRadius: 12,
-      border: '1px solid var(--accent)', background: 'var(--accent-surface)',
-    }}>
-      <label style={fieldLabel}>
+    <div className="vc-panel-card vc-panel-card--accent" style={{ display: 'grid', gap: 12 }}>
+      <label className="vc-label-sm" style={fieldLabel}>
         Texto da área
         <textarea
           className="vc-input vc-textarea"
@@ -65,7 +57,6 @@ export function TextOverlayEditor({ overlay, onChange, onRemove, brand = null })
           onChange={(event) => onChange({ text: event.target.value })}
           rows={4}
           placeholder="Digite seu texto"
-          style={{ minHeight: 96, fontSize: 13, lineHeight: 1.5, resize: 'vertical' }}
         />
       </label>
       <FontFamilySelect
@@ -74,7 +65,7 @@ export function TextOverlayEditor({ overlay, onChange, onRemove, brand = null })
         onChange={(fontFamily) => onChange({ fontFamily })}
         brand={brand}
       />
-      <label style={fieldLabel}>
+      <label className="vc-label-sm" style={fieldLabel}>
         <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           Tamanho
           <span style={{ fontVariantNumeric: 'tabular-nums' }}>{Number(overlay.size).toLocaleString('pt-BR')}</span>
@@ -90,7 +81,7 @@ export function TextOverlayEditor({ overlay, onChange, onRemove, brand = null })
           style={{ width: '100%', accentColor: 'var(--accent)' }}
         />
       </label>
-      <label style={fieldLabel}>
+      <label className="vc-label-sm" style={fieldLabel}>
         Cor do texto
         <input
           type="color"
@@ -102,7 +93,7 @@ export function TextOverlayEditor({ overlay, onChange, onRemove, brand = null })
           }}
         />
       </label>
-      <div role="group" aria-label="Alinhamento do texto" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+      <div role="group" aria-label="Alinhamento do texto" className="vc-seg" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
         {[
           { value: 'left', label: 'Alinhar à esquerda', Icon: AlignLeft },
           { value: 'center', label: 'Centralizar texto', Icon: AlignCenter },
@@ -115,28 +106,21 @@ export function TextOverlayEditor({ overlay, onChange, onRemove, brand = null })
             title={label}
             aria-pressed={overlay.align === value}
             onClick={() => onChange({ align: value })}
-            style={{
-              minHeight: 36, borderRadius: 8, cursor: 'pointer',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              border: `1px solid ${overlay.align === value ? 'var(--accent)' : 'var(--border)'}`,
-              background: overlay.align === value ? 'var(--accent)' : 'var(--bg-card)',
-              color: overlay.align === value ? 'var(--accent-on-dark, #fff)' : 'var(--text-primary)',
-            }}
+            className="vc-seg-item"
           >
             <Icon size={15} aria-hidden />
           </button>
         ))}
       </div>
-      <button type="button" className="vc-btn vc-btn-ghost" onClick={onRemove} style={{ minHeight: 36, fontSize: 12, color: '#f87171' }}>
+      <button type="button" className="vc-btn vc-btn-danger" onClick={onRemove}>
         <Trash2 size={12} aria-hidden /> Remover texto
       </button>
     </div>
   );
 }
 
-const fieldLabel = {
-  display: 'grid', gap: 6, fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)',
-};
+/** Só layout: tipo e cor vêm de .vc-label-sm. */
+const fieldLabel = { display: 'grid', gap: 6, margin: 0 };
 
 function colorInputValue(value) {
   const color = String(value || '').trim();

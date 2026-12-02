@@ -58,19 +58,11 @@ function AccordionHeader({
         <Icon size={15} strokeWidth={2} />
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{
-          fontSize: 12, fontWeight: 600, color: 'var(--text-primary)',
-          letterSpacing: '0.04em', lineHeight: 1.3,
-          textTransform: 'uppercase',
-          fontFamily: 'var(--font-mono)',
-        }}>
+        <div className="vc-caps" style={{ color: 'var(--text-primary)' }}>
           {title}
         </div>
-        <div style={{
-          fontSize: 11, color: 'var(--text-muted)', letterSpacing: '-0.005em',
+        <div className="vc-hint vc-hint--sm" style={{
           marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-          fontFamily: 'var(--font-ui)',
-          textTransform: 'none',
         }}>
           {badge || hint}
         </div>
@@ -178,10 +170,7 @@ function NarrativaStudioPanels({
           connectBody
         />
         <AccordionPanel open={panel === 'prompt'}>
-          <p style={{
-            margin: 0, fontSize: 12, lineHeight: 1.45, color: 'var(--text-muted)',
-            letterSpacing: '-0.005em',
-          }}>
+          <p className="vc-hint">
             O pedido define o que criar e quantos cards gerar. O brief orienta o conteúdo
             e o estilo orienta a arte. O moodboard é enviado apenas a geradores de imagem compatíveis.
           </p>
@@ -197,39 +186,31 @@ function NarrativaStudioPanels({
             }
             className="vc-input vc-textarea"
             disabled={genBusy}
-            style={{
-              minHeight: 110, resize: 'vertical', lineHeight: 1.5, fontSize: 14,
-            }}
+            style={{ minHeight: 110 }}
           />
           <fieldset disabled={genBusy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
             {isPresentation ? (<>
-            <legend style={{ fontSize: 12, fontWeight: 600, marginBottom: 8 }}>Tipo de apresentação</legend>
+            <legend className="vc-label">Tipo de apresentação</legend>
             <select
               className="vc-input"
               aria-label="Tipo de apresentação"
               value={getPresentationPath(presentationPath).id}
               onChange={(e) => onPresentationPathChange(e.target.value)}
-              style={{ width: '100%', minHeight: 44, borderRadius: 10, cursor: genBusy ? 'not-allowed' : 'pointer', appearance: 'auto' }}
+              style={{ cursor: genBusy ? 'not-allowed' : 'pointer', appearance: 'auto' }}
             >
               {PRESENTATION_PATHS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
             </select>
-            <p style={{ fontSize: 11, lineHeight: 1.5, color: 'var(--text-muted)', margin: '8px 0 0' }}>
+            <p className="vc-hint vc-hint--sm" style={{ marginTop: 8 }}>
               {getPresentationPath(presentationPath).description || ''}
             </p>
             </>) : (<>
-            <legend style={{ fontSize: 12, fontWeight: 600, marginBottom: 8 }}>Modo narrativo</legend>
+            <legend className="vc-label">Modo narrativo</legend>
             <select
               className="vc-input"
               aria-label="Modo narrativo"
               value={modeId}
               onChange={(e) => onNarrativeModeChange(normalizeNarrativeModeId(e.target.value))}
-              style={{
-                width: '100%',
-                minHeight: 44,
-                borderRadius: 10,
-                cursor: genBusy ? 'not-allowed' : 'pointer',
-                appearance: 'auto',
-              }}
+              style={{ cursor: genBusy ? 'not-allowed' : 'pointer', appearance: 'auto' }}
             >
               {[GEN_MODES.find((item) => item.id === 'none'), ...GEN_MODES.filter((item) => item.id !== 'none')]
                 .filter(Boolean)
@@ -239,14 +220,14 @@ function NarrativaStudioPanels({
                   </option>
                 ))}
             </select>
-            <p style={{ fontSize: 11, lineHeight: 1.5, color: 'var(--text-muted)', margin: '8px 0 0' }}>
+            <p className="vc-hint vc-hint--sm" style={{ marginTop: 8 }}>
               {modeDef?.desc}
             </p>
             </>)}
             {toneReady ? (
-              <label style={{
+              <label className="vc-hint" style={{
                 display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 12,
-                fontSize: 12, color: 'var(--text-secondary)', cursor: 'pointer', lineHeight: 1.4,
+                color: 'var(--text-secondary)', cursor: 'pointer',
               }}>
                 <input
                   type="checkbox"
@@ -257,13 +238,13 @@ function NarrativaStudioPanels({
                 />
                 <span>
                   Falar como minha marca
-                  <span style={{ display: 'block', fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                  <span className="vc-hint vc-hint--sm" style={{ display: 'block', marginTop: 2 }}>
                     Voz sobre a estrutura do modo — não substitui o arco narrativo.
                   </span>
                 </span>
               </label>
             ) : (
-              <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '10px 0 0', lineHeight: 1.45 }}>
+              <p className="vc-hint vc-hint--sm" style={{ marginTop: 10 }}>
                 Sem tom analisado. Em Marca, use «Analisar meu tom» para manter a voz da marca.
               </p>
             )}
@@ -273,17 +254,8 @@ function NarrativaStudioPanels({
             type="button"
             disabled={genBusy || !promptTrim}
             onClick={() => onQuickGenerate?.(promptTrim, { withImages: effectiveScope === 'text_images', narrativeMode: modeId })}
-            style={{
-              width: '100%', height: 44, borderRadius: 9999, border: 'none',
-              cursor: genBusy || !promptTrim ? 'not-allowed' : 'pointer',
-              background: genBusy || !promptTrim ? 'var(--bg-pearl)' : 'var(--accent)',
-              color: genBusy || !promptTrim ? 'var(--text-muted)' : '#fff',
-              fontSize: 12,
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-              opacity: genBusy || !promptTrim ? 0.7 : 1,
-              transition: 'background-color 0.15s, transform 0.1s',
-              ...BTN_CAPS,
-            }}
+            className="vc-btn vc-btn-primary"
+            style={{ width: '100%', display: 'flex' }}
             onMouseDown={(e) => {
               if (!genBusy && promptTrim) e.currentTarget.style.transform = 'scale(0.97)';
             }}
@@ -291,7 +263,7 @@ function NarrativaStudioPanels({
             onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
           >
             {genBusy ? (
-              <><Loader2 size={14} style={{ animation: 'spin 0.8s linear infinite' }} /> Gerando…</>
+              <><Loader2 size={14} className="vc-spin" /> Gerando…</>
             ) : (
               <><Sparkles size={14} /> Gerar com contexto e referências</>
             )}
@@ -300,11 +272,10 @@ function NarrativaStudioPanels({
             <button
               type="button"
               onClick={onOpenBrandContext}
+              className="vc-caps"
               style={{
                 alignSelf: 'center', border: 'none', background: 'transparent',
-                cursor: 'pointer', color: 'var(--text-muted)', fontSize: 11,
-                fontFamily: 'var(--font-mono)', textDecoration: 'underline',
-                textUnderlineOffset: 3, textTransform: 'uppercase', letterSpacing: '0.04em',
+                cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3,
               }}
             >
               Preencher o contexto em Marca

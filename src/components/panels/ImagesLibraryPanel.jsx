@@ -23,10 +23,7 @@ function slug(txt) {
 export function AccountImageTile({ item, onRetry, onDownload }) {
   const card = String(item.cardNum).padStart(2, '0');
   return (
-    <li data-image-key={item.key} style={{
-      border: '1px solid var(--border)', borderRadius: 12, overflow: 'hidden',
-      background: 'var(--bg-card)', display: 'grid',
-    }}>
+    <li data-image-key={item.key} className="vc-panel-card vc-panel-card--flush" style={{ overflow: 'hidden', display: 'grid' }}>
       <div style={{ aspectRatio: '4 / 5', background: 'var(--bg-pearl)' }}>
         {item.status === 'ready' ? (
           <img
@@ -36,37 +33,29 @@ export function AccountImageTile({ item, onRetry, onDownload }) {
             style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
           />
         ) : item.status === 'error' ? (
-          <div role="alert" style={{
+          <div role="alert" className="vc-hint vc-hint--sm" style={{
             height: '100%', padding: 10, display: 'grid', gap: 8, alignContent: 'center', justifyItems: 'center',
-            textAlign: 'center', fontSize: 11, lineHeight: 1.4, color: 'var(--text-secondary)', fontFamily: 'var(--font-ui)',
+            textAlign: 'center', color: 'var(--text-secondary)',
           }}>
             <ImageOff size={16} aria-hidden/>
             Não foi possível carregar esta imagem.
-            <button type="button" onClick={() => onRetry?.(item)} style={{
-              minHeight: 32, padding: '0 12px', borderRadius: 9999, cursor: 'pointer',
-              border: '1px solid var(--border)', background: 'var(--bg-base)', color: 'var(--text-primary)',
-              fontSize: 11, fontWeight: 600, fontFamily: 'var(--font-ui)',
-            }}>Tentar de novo</button>
+            <button type="button" onClick={() => onRetry?.(item)} className="vc-chip">Tentar de novo</button>
           </div>
         ) : (
-          <div aria-busy="true" role="status" aria-label={`Carregando imagem do card ${item.cardNum} de ${item.docName}`} style={{
+          <div aria-busy="true" role="status" aria-label={`Carregando imagem do card ${item.cardNum} de ${item.docName}`} className="vc-hint vc-hint--sm" style={{
             height: '100%', display: 'grid', gap: 6, alignContent: 'center', justifyItems: 'center',
-            fontSize: 11, color: 'var(--text-muted)', fontFamily: 'var(--font-ui)',
           }}>
-            <Loader2 size={16} aria-hidden style={{ animation: 'spin 0.8s linear infinite' }}/>
+            <Loader2 size={16} aria-hidden className="vc-spin"/>
             Carregando…
           </div>
         )}
       </div>
       <div style={{ padding: '8px 10px', display: 'grid', gap: 6 }}>
-        <div style={{
-          fontSize: 11, fontWeight: 600, color: 'var(--text-primary)',
-          fontFamily: 'var(--font-ui)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-        }}>
+        <div className="vc-title-sm" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {item.docName}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <span style={{ fontSize: 10, color: 'var(--text-muted)', fontFamily: 'var(--font-mono, var(--font-ui))' }}>
+          <span className="vc-caps">
             card {card}
           </span>
           <button
@@ -234,19 +223,13 @@ export default function ImagesLibraryPanel({
         }}>
           Imagens geradas
         </h2>
-        <p style={{
-          margin: '8px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--text-muted)',
-          fontFamily: 'var(--font-ui)',
-        }}>
+        <p className="vc-hint" style={{ marginTop: 8 }}>
           Quanto você já usou do plano e as imagens de IA que continuam ligadas aos seus projetos, neste aparelho ou na conta.
         </p>
       </header>
 
       {/* Consumo do plano */}
-      <section style={{
-        border: '1px solid var(--border)', borderRadius: 14, padding: isMobile ? 16 : 20,
-        background: 'var(--bg-card)', display: 'grid', gap: 12,
-      }}>
+      <section className="vc-panel-card" style={{ padding: isMobile ? 16 : 20, display: 'grid', gap: 12 }}>
         {useOwnImageKey ? (
           <div style={{ fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-ui)' }}>
             Você está usando sua própria chave de imagem, por isso o plano não conta consumo.
@@ -263,7 +246,7 @@ export default function ImagesLibraryPanel({
                 fontSize: isMobile ? 20 : 24, fontWeight: 600, fontFamily: 'var(--font-display)',
                 letterSpacing: '-0.02em', color: 'var(--text-primary)',
               }}>
-                {usadas} de {limite} <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-muted)' }}>usadas neste ciclo</span>
+                {usadas} de {limite} <span className="vc-hint">usadas neste ciclo</span>
               </div>
               <div style={{ fontSize: 13, fontWeight: 600, color: restantes > 0 ? 'var(--text-primary)' : '#ff5470', fontFamily: 'var(--font-ui)' }}>
                 {restantes > 0 ? `${restantes} restantes` : 'Sem imagens restantes'}
@@ -275,10 +258,10 @@ export default function ImagesLibraryPanel({
                 background: restantes > 0 ? 'var(--accent)' : '#ff5470', transition: 'width 0.2s',
               }}/>
             </div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', fontFamily: 'var(--font-ui)' }}>
+            <div className="vc-hint">
               {usage.planName ? `${usage.planName}. ` : ''}O contador reinicia na renovação da assinatura.
             </div>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)', fontFamily: 'var(--font-ui)', lineHeight: 1.55 }}>
+            <div className="vc-hint" style={{ color: 'var(--text-secondary)' }}>
               O contador registra cada geração concluída. A galeria abaixo mostra somente imagens ainda vinculadas aos cards. As que estão só na conta são baixadas quando aparecem na tela. Imagens substituídas ou removidas continuam no histórico de Uso.
             </div>
           </>
@@ -289,7 +272,7 @@ export default function ImagesLibraryPanel({
               : 'Não foi possível confirmar o consumo. Abra Uso para atualizar o saldo.'}
           </div>
         )}
-        <button type="button" onClick={onOpenUsage} style={{ minHeight: 40, padding: '8px 16px', border: '1px solid var(--border)', borderRadius: 9999, background: 'var(--accent-surface)', color: 'var(--text-primary)', cursor: 'pointer' }}>Ver uso da conta</button>
+        <button type="button" onClick={onOpenUsage} className="vc-btn vc-btn-ghost">Ver uso da conta</button>
       </section>
 
       {/* Galeria */}
@@ -306,25 +289,19 @@ export default function ImagesLibraryPanel({
               type="button"
               onClick={baixarTudo}
               disabled={baixandoTudo}
-              style={{
-                height: 36, padding: '0 14px', borderRadius: 9999,
-                border: '1px solid var(--border)', background: 'var(--bg-card)',
-                color: 'var(--text-primary)', fontSize: 12, fontWeight: 600,
-                fontFamily: 'var(--font-ui)', cursor: baixandoTudo ? 'wait' : 'pointer',
-                display: 'inline-flex', alignItems: 'center', gap: 6,
-              }}
+              className="vc-chip"
+              style={{ minHeight: 36, padding: '0 14px', cursor: baixandoTudo ? 'wait' : undefined }}
             >
-              {baixandoTudo ? <Loader2 size={13} style={{ animation: 'spin 0.8s linear infinite' }}/> : <Package size={13}/>}
+              {baixandoTudo ? <Loader2 size={13} className="vc-spin"/> : <Package size={13}/>}
               {baixandoTudo ? 'Preparando…' : 'Baixar todas (.zip)'}
             </button>
           )}
         </div>
 
         {imagens.length === 0 ? (
-          <div style={{
-            border: '1px dashed var(--border)', borderRadius: 14, padding: 28,
+          <div className="vc-hint" style={{
+            border: '1px dashed var(--border)', borderRadius: 12, padding: 28,
             display: 'grid', gap: 8, justifyItems: 'center', textAlign: 'center',
-            color: 'var(--text-muted)', fontFamily: 'var(--font-ui)', fontSize: 13,
           }}>
             <ImageOff size={20} aria-hidden/>
             Ainda não há imagens geradas. Crie um carrossel com «Texto + imagem» ou use «Gerar imagem» em um card.

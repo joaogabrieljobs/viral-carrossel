@@ -93,3 +93,14 @@ Movimento: 120/180/280ms, cubic-bezier(.2,.8,.2,1); prefers-reduced-motion zera 
 
 Falta: componentes com estilo inline no monólito (`ViralCarrossel.jsx`, `SidebarContent.jsx`) herdam a fonte nova,
 mas o desenho deles (raios e sombras escritos à mão) só muda quando migrarem para as classes.
+
+### Painéis do editor (02/12/2026, segunda leva)
+
+Painel lateral e 24 painéis migrados para as classes do bloco "Painéis do
+editor" em `src/styles/global-style.js` (`vc-panel-card`, `vc-chip`,
+`vc-caps`, `vc-title-sm`, `vc-hint`, `vc-note`, `vc-link`, `vc-dropzone`,
+`vc-switch-row`, `vc-swatch`, `vc-btn-danger`, `vc-btn-sm`). Regras e
+exceções em `replica/design/migracao-paineis.md`. Fora desta leva: o topo do
+editor (`ui/editor-chrome.jsx`, seletor de formato e de modo) e as janelas
+modais (Gerar, Publicar resultados, Importar texto). "Logo nos cards" passou
+a ser o primeiro item da aba Marca.

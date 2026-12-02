@@ -254,7 +254,7 @@ export function SeriesPanel({
         </div>
 
         <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+          <p className="vc-hint" style={{ color: 'var(--text-secondary)' }}>
             Gera ideias para aprovar. Só depois cria projetos rascunho com o brief, tom e logo deste projeto — sem gerar cinco carrosséis de uma vez.
           </p>
 
@@ -263,7 +263,7 @@ export function SeriesPanel({
               <button
                 key={t.id}
                 type="button"
-                className="vc-btn"
+                className="vc-chip"
                 disabled={busy || creating}
                 onClick={() => {
                   if (t.id !== objectiveId && ideas.length) {
@@ -272,12 +272,7 @@ export function SeriesPanel({
                   setObjectiveId(t.id);
                 }}
                 aria-pressed={objectiveId === t.id}
-                style={{
-                  minHeight: 36, padding: '0 12px', borderRadius: 9999,
-                  border: `1px solid ${objectiveId === t.id ? 'var(--accent)' : 'var(--control-border)'}`,
-                  background: objectiveId === t.id ? 'var(--accent-surface)' : 'var(--bg-card)',
-                  fontWeight: objectiveId === t.id ? 600 : 480, fontSize: 12,
-                }}
+                style={{ minHeight: 36 }}
               >
                 {t.label}
               </button>
@@ -285,8 +280,8 @@ export function SeriesPanel({
           </div>
 
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
-              <span style={{ color: 'var(--text-muted)' }}>Quantidade</span>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span className="vc-label-sm" style={{ marginBottom: 0 }}>Quantidade</span>
               <select
                 value={ideaCount}
                 disabled={busy || creating}
@@ -301,8 +296,8 @@ export function SeriesPanel({
                 {[3, 4, 5, 6].map((n) => <option key={n} value={n}>{n} ideias</option>)}
               </select>
             </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
-              <span style={{ color: 'var(--text-muted)' }}>Variedade</span>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span className="vc-label-sm" style={{ marginBottom: 0 }}>Variedade</span>
               <select
                 value={variety}
                 disabled={busy || creating}
@@ -321,16 +316,12 @@ export function SeriesPanel({
             </label>
           </div>
 
-          <div style={{
-            display: 'flex', flexDirection: 'column', gap: 8,
-            padding: '10px 12px', borderRadius: 12,
-            border: '1px solid var(--control-border)', background: 'var(--bg-card)',
-          }}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>
+          <div className="vc-panel-card" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px' }}>
+            <div className="vc-title-sm">
               Destino dos rascunhos
             </div>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
-              <span style={{ color: 'var(--text-muted)' }}>Pasta</span>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span className="vc-label-sm" style={{ marginBottom: 0 }}>Pasta</span>
               <select
                 className="vc-input"
                 value={folderId || ''}
@@ -366,7 +357,7 @@ export function SeriesPanel({
                 />
                 <button
                   type="button"
-                  className="vc-btn"
+                  className="vc-btn vc-btn-ghost vc-btn-sm"
                   disabled={!String(newFolderName || '').trim()}
                   onClick={() => {
                     const name = String(newFolderName || '').trim();
@@ -378,17 +369,14 @@ export function SeriesPanel({
                       toast?.(`Pasta «${name}» criada.`, 'success', 2800);
                     }
                   }}
-                  style={{
-                    minHeight: 40, padding: '0 12px', borderRadius: 10,
-                    border: '1px solid var(--control-border)', fontSize: 12, fontWeight: 600,
-                  }}
+                  style={{ minHeight: 40 }}
                 >
                   Criar
                 </button>
               </div>
             ) : null}
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
-              <span style={{ color: 'var(--text-muted)' }}>Data editorial (opcional, todos os rascunhos)</span>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span className="vc-label-sm" style={{ marginBottom: 0 }}>Data editorial (opcional, todos os rascunhos)</span>
               <input
                 type="date"
                 className="vc-input"
@@ -397,7 +385,7 @@ export function SeriesPanel({
                 style={{ minHeight: 40, colorScheme: 'dark' }}
               />
             </label>
-            <p style={{ margin: 0, fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.4 }}>
+            <p className="vc-hint vc-hint--sm">
               A data é planejamento local — não publica no Instagram. Sem data, os rascunhos ficam em Rascunho.
             </p>
           </div>
@@ -405,27 +393,19 @@ export function SeriesPanel({
           {busy ? (
             <button
               type="button"
-              className="vc-btn"
+              className="vc-btn vc-btn-ghost"
               onClick={cancelIdeas}
-              style={{
-                minHeight: 48, borderRadius: 9999, border: '1px solid var(--accent)',
-                background: 'var(--bg-card)', color: 'var(--text-primary)', fontWeight: 600, fontSize: 13,
-                display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-              }}
+              style={{ minHeight: 48 }}
             >
-              <Loader2 size={14} className="spin" /> Cancelar geração de ideias
+              <Loader2 size={14} className="vc-spin" /> Cancelar geração de ideias
             </button>
           ) : (
             <button
               type="button"
-              className="vc-btn"
+              className="vc-btn vc-btn-primary"
               disabled={creating}
               onClick={runIdeas}
-              style={{
-                minHeight: 48, borderRadius: 9999, border: 'none',
-                background: 'var(--accent)', color: 'var(--text-on-accent)', fontWeight: 600, fontSize: 13,
-                display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-              }}
+              style={{ minHeight: 48 }}
             >
               Gerar ideias
             </button>
@@ -447,7 +427,7 @@ export function SeriesPanel({
 
           {ideas.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>
+              <div className="vc-title-sm">
                 Selecione as ideias para criar rascunhos ({selected.size}/{ideas.length})
               </div>
               {ideas.map((idea) => {
@@ -456,15 +436,10 @@ export function SeriesPanel({
                   <button
                     key={idea.id}
                     type="button"
-                    className="vc-btn"
+                    className="vc-panel-card"
                     onClick={() => toggle(idea.id)}
                     aria-pressed={on}
-                    style={{
-                      display: 'flex', alignItems: 'flex-start', gap: 10,
-                      padding: 12, borderRadius: 12, textAlign: 'left',
-                      border: `1px solid ${on ? 'var(--accent)' : 'var(--control-border)'}`,
-                      background: on ? 'var(--accent-surface)' : 'var(--bg-card)',
-                    }}
+                    style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}
                   >
                     <span aria-hidden="true" style={{
                       width: 20, height: 20, borderRadius: 6, flexShrink: 0, marginTop: 2,
@@ -475,11 +450,11 @@ export function SeriesPanel({
                       {on ? <Check size={12} /> : null}
                     </span>
                     <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>
+                      <span className="vc-title-sm" style={{ display: 'block' }}>
                         {idea.title}
                       </span>
                       {idea.angle ? (
-                        <span style={{ display: 'block', fontSize: 12, color: 'var(--text-muted)', marginTop: 4, lineHeight: 1.4 }}>
+                        <span className="vc-hint" style={{ display: 'block', marginTop: 4 }}>
                           {idea.angle}
                         </span>
                       ) : null}
@@ -489,14 +464,10 @@ export function SeriesPanel({
               })}
               <button
                 type="button"
-                className="vc-btn"
+                className="vc-btn vc-btn-primary"
                 disabled={creating || selected.size === 0}
                 onClick={createDrafts}
-                style={{
-                  minHeight: 48, borderRadius: 9999, border: 'none', marginTop: 4,
-                  background: 'var(--accent)', color: 'var(--text-on-accent)', fontWeight: 600, fontSize: 13,
-                  opacity: creating || selected.size === 0 ? 0.5 : 1,
-                }}
+                style={{ minHeight: 48, marginTop: 4 }}
               >
                 {creating
                   ? 'Criando rascunhos…'

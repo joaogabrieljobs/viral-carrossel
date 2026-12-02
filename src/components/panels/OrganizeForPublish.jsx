@@ -52,14 +52,11 @@ export function OrganizeForPublish({
   };
 
   return (
-    <div style={{
+    <div className="vc-panel-card" style={{
       display: 'flex',
       flexDirection: 'column',
       gap: compact ? 8 : 10,
       padding: compact ? '10px 12px' : '12px 14px',
-      borderRadius: 12,
-      border: '1px solid var(--glass-border-strong)',
-      background: 'var(--bg-card)',
     }}>
       <button
         type="button"
@@ -78,32 +75,26 @@ export function OrganizeForPublish({
         <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
           <CalendarDays size={14} style={{ flexShrink: 0, color: 'var(--text-muted)' }} />
           <span style={{ minWidth: 0 }}>
-            <span style={{
-              display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-primary)',
-              letterSpacing: '-0.011em',
-            }}>
+            <span className="vc-title-sm" style={{ display: 'block' }}>
               Organizar para publicar
             </span>
-            <span style={{
-              display: 'block', fontSize: 11, color: 'var(--text-muted)', marginTop: 2,
+            <span className="vc-hint vc-hint--sm" style={{
+              display: 'block', marginTop: 2,
               overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
             }}>
               {hasOrg ? summary : 'Pasta e data locais — a publicação continua no Instagram'}
             </span>
           </span>
         </span>
-        <span style={{
-          fontSize: 10, fontFamily: 'var(--font-mono)', color: 'var(--text-muted)',
-          textTransform: 'uppercase', letterSpacing: '0.04em',
-        }}>
+        <span className="vc-caps">
           {open ? 'Fechar' : (hasOrg ? 'Editar' : 'Abrir')}
         </span>
       </button>
 
       {open ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
-            <span style={{ color: 'var(--text-muted)' }}>Pasta</span>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <span className="vc-label-sm" style={{ marginBottom: 0 }}>Pasta</span>
             <select
               className="vc-input"
               value={folderId || ''}
@@ -138,24 +129,20 @@ export function OrganizeForPublish({
               />
               <button
                 type="button"
-                className="vc-btn"
+                className="vc-btn vc-btn-ghost"
                 disabled={creating || !String(newFolderName || '').trim()}
                 onClick={createFolder}
                 aria-label="Criar pasta e aplicar a este projeto"
                 title="Criar pasta e aplicar a este projeto"
-                style={{
-                  minHeight: 40, minWidth: 40, padding: '0 12px', borderRadius: 10,
-                  border: '1px solid var(--hairline)', background: 'var(--bg-pearl)',
-                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                }}
+                style={{ height: 40, minHeight: 40, minWidth: 40, padding: '0 12px' }}
               >
                 <FolderPlus size={14} />
               </button>
             </div>
           ) : null}
 
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
-            <span style={{ color: 'var(--text-muted)' }}>Data planejada</span>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <span className="vc-label-sm" style={{ marginBottom: 0 }}>Data planejada</span>
             <input
               type="date"
               className="vc-input"
@@ -169,7 +156,7 @@ export function OrganizeForPublish({
             />
           </label>
 
-          <p style={{ margin: 0, fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.4 }}>
+          <p className="vc-hint vc-hint--sm">
             A data faz parte do planejamento do projeto. A publicação no Instagram é feita por você.
             {publicationDate ? ' Com data, o estado passa a Agendado.' : ''}
           </p>

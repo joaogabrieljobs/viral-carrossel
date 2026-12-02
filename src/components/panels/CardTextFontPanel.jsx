@@ -205,7 +205,7 @@ export function CardTextFontPanel({ slide, brand, selectedKey, onSelect, onUpdat
       </div>
       <div>
         <span className="vc-type-inspector__label">Alinhamento</span>
-        <div role="group" aria-label="Alinhamento" style={{ display: 'grid', gridTemplateColumns: `repeat(${alignOptions.length}, 1fr)`, gap: 4, marginTop: 7 }}>
+        <div role="group" aria-label="Alinhamento" className="vc-seg" style={{ gridTemplateColumns: `repeat(${alignOptions.length}, 1fr)`, gap: 4, marginTop: 7 }}>
           {alignOptions.map((item) => {
             const active = align === item.id;
             return (
@@ -215,22 +215,8 @@ export function CardTextFontPanel({ slide, brand, selectedKey, onSelect, onUpdat
                 aria-label={item.label}
                 aria-pressed={active}
                 onClick={() => writeAlign(item.id)}
-                style={{
-                  minHeight: 52,
-                  borderRadius: 10,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 4,
-                  border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
-                  background: active ? 'var(--accent)' : 'var(--bg-card)',
-                  color: active ? 'var(--accent-on-dark, #fff)' : 'var(--text-primary)',
-                  fontFamily: 'var(--font-ui)',
-                  fontSize: 12,
-                  fontWeight: 600,
-                }}
+                className="vc-seg-item"
+                style={{ minHeight: 52, flexDirection: 'column', gap: 4 }}
               >
                 <item.Icon size={14} aria-hidden />
                 {item.short}

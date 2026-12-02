@@ -228,8 +228,8 @@ export function QuickAdjustmentsPanel({
         {catalogCount > quickVisiblePresets(presets, false, selectedPresetId).length && <button type="button" className="vc-quick-adjustments-link" aria-expanded={stylesExpanded} onClick={() => setStylesExpanded((value) => !value)}>{stylesExpanded ? 'Mostrar menos estilos' : `Ver todos os estilos (${catalogCount})`}<ChevronDown size={15} aria-hidden="true" /></button>}
         <p className="vc-quick-adjustments-hint">Cores, fontes e composição em um clique.</p>
         {onOpenTemplateGallery && <div style={{ display: 'flex', gap: 8, marginTop: 10 }} data-vc-template-gallery-entry>
-          <button type="button" className="vc-quick-adjustments-button" style={{ flex: 1, minHeight: 44 }} onClick={() => onOpenTemplateGallery('gallery')}>Galeria de modelos</button>
-          <button type="button" className="vc-quick-adjustments-button" style={{ flex: 1, minHeight: 44 }} onClick={() => onOpenTemplateGallery('publish')}>Publicar como modelo</button>
+          <button type="button" className="vc-quick-adjustments-button" style={{ flex: 1 }} onClick={() => onOpenTemplateGallery('gallery')}>Galeria de modelos</button>
+          <button type="button" className="vc-quick-adjustments-button" style={{ flex: 1 }} onClick={() => onOpenTemplateGallery('publish')}>Publicar como modelo</button>
         </div>}
       </section>
 

@@ -46,69 +46,42 @@ export function BrandWorkspacePanel({
   };
 
   const editors = (
-    <div style={{
-      padding: 12,
-      borderRadius: 12,
-      border: '1px solid var(--hairline)',
-      background: 'var(--bg-pearl)',
-      display: 'grid',
-      gap: 8,
-    }}>
-      <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.45 }}>
+    <div className="vc-panel-card vc-panel-card--quiet" style={{ display: 'grid', gap: 8 }}>
+      <p className="vc-hint">
         Vale para projetos novos desta marca. O projeto aberto continua com o contexto dele.
       </p>
       <label style={{ display: 'grid', gap: 4 }}>
-        <span style={{
-          fontSize: 10, fontWeight: 600, fontFamily: 'var(--font-mono)',
-          letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--text-muted)',
-        }}>
+        <span className="vc-caps">
           Brief da marca
         </span>
         <textarea
-          className="vc-input"
+          className="vc-input vc-textarea"
           rows={3}
           value={draftBrief}
           placeholder="Produto, público, voz, restrições… (herdado por projetos novos)"
           onChange={(e) => { setDraftBrief(e.target.value); setDirty(true); }}
-          style={{ resize: 'vertical', minHeight: 64, fontSize: 12, lineHeight: 1.45 }}
+          style={{ minHeight: 64 }}
         />
       </label>
       <label style={{ display: 'grid', gap: 4 }}>
-        <span style={{
-          fontSize: 10, fontWeight: 600, fontFamily: 'var(--font-mono)',
-          letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--text-muted)',
-        }}>
+        <span className="vc-caps">
           Estilo visual
         </span>
         <textarea
-          className="vc-input"
+          className="vc-input vc-textarea"
           rows={2}
           value={draftStyle}
           placeholder="Composição, tipografia, luz, atmosfera…"
           onChange={(e) => { setDraftStyle(e.target.value); setDirty(true); }}
-          style={{ resize: 'vertical', minHeight: 48, fontSize: 12, lineHeight: 1.45 }}
+          style={{ minHeight: 48 }}
         />
       </label>
       {onSaveBrandContext ? (
         <button
           type="button"
-          className="vc-btn"
+          className="vc-btn vc-btn-primary vc-btn-sm"
           disabled={!dirty}
           onClick={save}
-          style={{
-            minHeight: 36,
-            borderRadius: 9999,
-            border: 'none',
-            background: dirty ? 'var(--accent)' : 'var(--bg-pearl)',
-            color: dirty ? '#fff' : 'var(--text-muted)',
-            fontWeight: 600,
-            fontSize: 12,
-            opacity: dirty ? 1 : 0.7,
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 6,
-          }}
         >
           <Check size={13} />
           Salvar contexto da marca
@@ -125,13 +98,10 @@ export function BrandWorkspacePanel({
     <section style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: part === 'switcher' ? 0 : 12 }}>
       {part === 'all' ? (
         <>
-          <div style={{
-            fontSize: 10, fontWeight: 600, fontFamily: 'var(--font-mono)',
-            letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)',
-          }}>
+          <div className="vc-caps">
             Marcas
           </div>
-          <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.45 }}>
+          <p className="vc-hint">
             Cada marca tem um contexto. Ao criar um projeto nela, o brief e o estilo já vêm preenchidos.
           </p>
         </>
@@ -155,23 +125,8 @@ export function BrandWorkspacePanel({
               role="option"
               aria-selected={on}
               onClick={() => onSelectBrand(b.id)}
-              style={{
-                flex: '0 0 auto',
-                minHeight: 36,
-                padding: '0 12px',
-                borderRadius: 9999,
-                border: on ? '1px solid var(--accent)' : '1px solid var(--glass-border-strong)',
-                background: on ? 'var(--accent-surface)' : 'var(--bg-card)',
-                color: on ? 'var(--text-primary)' : 'var(--text-muted)',
-                cursor: 'pointer',
-                fontSize: 12,
-                fontWeight: 600,
-                fontFamily: 'var(--font-ui)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                whiteSpace: 'nowrap',
-              }}
+              className={`vc-chip ${on ? 'is-active' : ''}`}
+              style={{ flex: '0 0 auto', minHeight: 36 }}
             >
               <Building2 size={12} color={on ? 'var(--accent)' : 'currentColor'} />
               {b.name || 'Sem nome'}
@@ -189,21 +144,8 @@ export function BrandWorkspacePanel({
             type="button"
             onClick={onOpenBrands}
             aria-label="Gerenciar marcas"
-            style={{
-              flex: '0 0 auto',
-              minHeight: 36,
-              padding: '0 12px',
-              borderRadius: 9999,
-              border: '1px dashed var(--glass-border-strong)',
-              background: 'transparent',
-              color: 'var(--text-muted)',
-              cursor: 'pointer',
-              fontSize: 12,
-              fontWeight: 600,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-            }}
+            className="vc-chip"
+            style={{ flex: '0 0 auto', minHeight: 36, borderStyle: 'dashed' }}
           >
             <Plus size={12} /> Gerenciar
           </button>
@@ -211,7 +153,7 @@ export function BrandWorkspacePanel({
       </div>
 
       {active && part === 'switcher' ? (
-        <div style={{ fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.4 }}>
+        <div className="vc-hint">
           {projectCount} projeto{projectCount === 1 ? '' : 's'}
           {hasCtx ? ' · contexto da marca ligado' : ' · sem brief de marca'}
         </div>

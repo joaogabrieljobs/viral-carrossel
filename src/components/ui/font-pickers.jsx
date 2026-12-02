@@ -190,21 +190,14 @@ const FontPairingPicker = ({ brand, onApply, children }) => {
                 key={p.id}
                 type="button"
                 onClick={() => onApply(p)}
-                style={{
-                  padding: '10px 12px',
-                  borderRadius: 8,
-                  border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
-                  background: active ? 'var(--accent-surface)' : 'var(--bg-card)',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  display: 'grid',
-                  gap: 2,
-                }}
+                className={`vc-panel-card ${active ? 'is-selected' : ''}`}
+                style={{ padding: '10px 12px', display: 'grid', gap: 2 }}
               >
-                <span style={{ fontSize: 13, fontWeight: 600, fontFamily: p.titleFont, color: 'var(--text-primary)' }}>
+                {/* fontFamily fica: o nome do par é amostra da fonte de título. */}
+                <span className="vc-title-sm" style={{ fontFamily: p.titleFont }}>
                   {p.name}
                 </span>
-                <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'var(--font-ui)' }}>
+                <span className="vc-hint vc-hint--sm">
                   {p.use} · título + corpo
                 </span>
               </button>
@@ -214,17 +207,8 @@ const FontPairingPicker = ({ brand, onApply, children }) => {
         <button
           type="button"
           onClick={() => setShowAll((v) => !v)}
-          style={{
-            marginTop: 8,
-            height: 34,
-            borderRadius: 9999,
-            border: '1px solid var(--border)',
-            background: 'var(--bg-pearl)',
-            fontSize: 12,
-            fontWeight: 600,
-            cursor: 'pointer',
-            color: 'var(--text-secondary)',
-          }}
+          className="vc-chip"
+          style={{ marginTop: 8, minHeight: 34 }}
         >
           {showAll ? 'Ocultar fontes individuais' : 'Todas as fontes'}
         </button>
@@ -248,14 +232,7 @@ const FontPicker = ({ title, fonts, active, onChange }) => {
           <button
             key={c}
             onClick={() => setCat(c)}
-            style={{
-              fontSize:11, padding:'4px 12px', borderRadius:9999, cursor:'pointer',
-              fontWeight:400, letterSpacing:'-0.011em',
-              transition:'background-color 0.15s var(--ease-smooth), color 0.15s var(--ease-smooth)',
-              background: cat === c ? 'var(--accent)' : 'var(--bg-pearl)',
-              border: `1px solid ${cat === c ? 'var(--accent)' : 'var(--hairline)'}`,
-              color: cat === c ? '#fff' : 'var(--text-secondary)',
-            }}
+            className={`vc-chip ${cat === c ? 'is-active' : ''}`}
           >{FONT_CAT_LABELS[c] || c}</button>
         ))}
       </div>

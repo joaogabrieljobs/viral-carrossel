@@ -251,19 +251,12 @@ export function SlideLogoPanel({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* ── Padrão da marca ── */}
       {!cardOnly ? <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{
-          fontSize: 10, fontWeight: 600, fontFamily: 'var(--font-mono)',
-          letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)',
-        }}>
+        <div className="vc-caps">
           Padrão em todos os cards
         </div>
 
         {brand?.logo ? (
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: 10,
-            background: 'var(--bg-card)', border: '1px solid var(--glass-border-strong)',
-            borderRadius: 10, padding: 10,
-          }}>
+          <div className="vc-panel-card" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 10 }}>
             <div style={{
               width: 54, height: 54, borderRadius: 6, flexShrink: 0,
               background: `url(${brand.logo}) center/contain no-repeat`,
@@ -283,11 +276,8 @@ export function SlideLogoPanel({
                 }}
                 aria-label="Remover logo da marca"
                 title="Remove de todos os cards (exceto overrides)"
-                style={{
-                  width: 36, height: 36, borderRadius: 8, border: '1px solid var(--border)',
-                  background: 'var(--bg-elevated)', color: '#f87171', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }}
+                className="vc-btn vc-btn-danger vc-btn-sm"
+                style={{ width: 36, padding: 0, flexShrink: 0 }}
               >
                 <Trash2 size={14} />
               </button>
@@ -298,7 +288,7 @@ export function SlideLogoPanel({
             type="button"
             className="vc-btn vc-btn-ghost"
             onClick={() => brandFile.current?.click()}
-            style={{ width: '100%', minHeight: 48, justifyRadius: 12 }}
+            style={{ width: '100%', minHeight: 48 }}
           >
             <Upload size={14} /> Carregar logo da marca (PNG)
           </button>
@@ -330,7 +320,7 @@ export function SlideLogoPanel({
                       aria-label={p.name}
                       title={p.name}
                       onClick={() => setBrandLogo({ logoPosition: p.id })}
-                      style={{ minHeight: 40, fontSize: 14 }}
+                      style={{ fontSize: 14 }}
                     >
                       {p.label}
                     </button>
@@ -359,41 +349,30 @@ export function SlideLogoPanel({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <button
               type="button"
-              className="vc-btn"
+              className="vc-btn vc-btn-primary"
               disabled={busy}
               onClick={() => insertLogoOnAllCards(false)}
-              style={{
-                width: '100%', minHeight: 48, borderRadius: 9999,
-                background: 'var(--accent)', color: 'var(--accent-on-dark, #fff)',
-                border: 'none', fontWeight: 600, fontSize: 13,
-              }}
+              style={{ width: '100%', minHeight: 48 }}
             >
               {busy ? 'Inserindo…' : 'Aplicar em todos'}
             </button>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <button
                 type="button"
-                className="vc-btn"
+                className="vc-btn vc-btn-ghost vc-btn-sm"
                 disabled={busy}
                 onClick={() => removeLogoFromCards(false)}
-                style={{
-                  minHeight: 40, borderRadius: 10, fontSize: 12, fontWeight: 600,
-                  border: '1px solid var(--glass-border-strong)', background: 'var(--bg-card)',
-                }}
+                style={{ minHeight: 40 }}
               >
                 Remover de todos
               </button>
               <button
                 type="button"
-                className="vc-btn"
+                className="vc-btn vc-btn-ghost vc-btn-sm"
                 disabled={busy || !(selectedSlideIds?.length)}
                 onClick={() => insertLogoOnAllCards(true)}
                 title={selectedSlideIds?.length ? undefined : 'Selecione cards na lista Controles → Cards'}
-                style={{
-                  minHeight: 40, borderRadius: 10, fontSize: 12, fontWeight: 600,
-                  border: '1px solid var(--glass-border-strong)', background: 'var(--bg-card)',
-                  opacity: selectedSlideIds?.length ? 1 : 0.45,
-                }}
+                style={{ minHeight: 40 }}
               >
                 Só nos selecionados
               </button>
@@ -404,7 +383,6 @@ export function SlideLogoPanel({
                 className="vc-btn vc-btn-ghost"
                 disabled={busy}
                 onClick={() => removeLogoFromCards(true)}
-                style={{ minHeight: 36, fontSize: 12 }}
               >
                 Remover dos {selectedSlideIds.length} selecionados
               </button>
@@ -421,7 +399,7 @@ export function SlideLogoPanel({
               />
               <span>
                 Aplicar a logo nos novos cards deste projeto
-                <span style={{ display: 'block', fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                <span className="vc-hint vc-hint--sm" style={{ display: 'block', marginTop: 2 }}>
                   Preferência do projeto — pode desativar a qualquer momento.
                 </span>
               </span>
@@ -435,17 +413,14 @@ export function SlideLogoPanel({
         display: 'flex', flexDirection: 'column', gap: 10,
         paddingTop: 12, borderTop: '1px solid var(--glass-border)',
       }}>
-        <div style={{
-          fontSize: 10, fontWeight: 600, fontFamily: 'var(--font-mono)',
-          letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--accent-secondary)',
-        }}>
+        <div className="vc-caps" style={{ color: 'var(--accent-secondary)' }}>
           Só no card {cardN}
         </div>
 
         {(brand?.logo || brand?.logoImageId || hasProjectLogo || hasCustom) ? (
           <button
             type="button"
-            className="vc-btn"
+            className="vc-btn vc-btn-ghost"
             onClick={() => {
               if (hidden) {
                 updateSlide({ logoHidden: false });
@@ -456,17 +431,14 @@ export function SlideLogoPanel({
               }
             }}
             style={{
-              width: '100%', minHeight: 44, borderRadius: 10,
-              border: `1px solid ${hidden ? 'var(--accent)' : 'var(--glass-border-strong)'}`,
-              background: hidden ? 'var(--accent-surface)' : 'var(--bg-card)',
-              color: 'var(--text-primary)',
-              fontWeight: 600,
+              width: '100%',
+              ...(hidden ? { borderColor: 'var(--accent)', background: 'var(--accent-surface)' } : null),
             }}
           >
             {hidden ? `Mostrar logo no card ${cardN}` : `Ocultar logo só no card ${cardN}`}
           </button>
         ) : (
-          <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.45 }}>
+          <p className="vc-hint">
             Carregue a logo da marca acima ou importe um PNG só para este card.
           </p>
         )}
@@ -480,7 +452,6 @@ export function SlideLogoPanel({
                 aria-label="Posição da logo neste card"
                 value={ctrl.logoPosition}
                 onChange={(event) => setCardLayout({ logoPosition: event.target.value })}
-                style={{ minHeight: 40 }}
               >
                 <option value="tl">Superior esquerda ↖</option>
                 <option value="tr">Superior direita ↗</option>
@@ -503,7 +474,7 @@ export function SlideLogoPanel({
               max={100}
               onChange={(v) => setCardLayout({ logoOpacity: v })}
             />
-            {editDoc ? <button type="button" className="vc-btn vc-btn-ghost" style={{ alignSelf: 'flex-start', fontSize: 12 }}
+            {editDoc ? <button type="button" className="vc-btn vc-btn-ghost" style={{ alignSelf: 'flex-start' }}
               onClick={() => {
                 editDoc((d) => applyFormatEditToAll(d, { logoSize: ctrl.logoSize, logoSizeChosen: true, logoOpacity: ctrl.logoOpacity }));
                 toast?.('Tamanho e opacidade da logo aplicados em todos os cards. Use Desfazer para voltar.', 'success');
@@ -522,7 +493,7 @@ export function SlideLogoPanel({
                 aria-label="Aplicar logo do projeto neste card"
                 disabled={busy}
                 onClick={applyProjectOrBrandToCard}
-                style={{ width: '100%', minHeight: 40 }}
+                style={{ width: '100%' }}
               >
                 {hasProjectLogo ? 'Usar logo do projeto só neste card' : 'Duplicar logo da marca só neste card'}
               </button>
@@ -533,7 +504,7 @@ export function SlideLogoPanel({
               aria-label="Importar logo PNG neste card"
               disabled={busy}
               onClick={() => cardFile.current?.click()}
-              style={{ width: '100%', minHeight: 40 }}
+              style={{ width: '100%' }}
             >
               {busy ? 'Importando…' : hasCustom ? 'Trocar PNG deste card' : 'Importar PNG só neste card'}
             </button>
@@ -569,7 +540,7 @@ export function SlideLogoPanel({
                     logoHidden: false,
                     ...clearSlideLogoLayout(),
                   })}
-                  style={{ width: '100%', minHeight: 40 }}
+                  style={{ width: '100%' }}
                 >
                   Voltar à logo da marca neste card
                 </button>

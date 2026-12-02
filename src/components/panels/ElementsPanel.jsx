@@ -35,16 +35,13 @@ export function ElementsPanel({
 
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.45 }}>
+      <p className="vc-hint">
         Clique para inserir. No card: arraste, Delete remove. Abaixo, edite o texto e as cores do item selecionado.
       </p>
 
       {groups.map(([group, items]) => (
         <div key={group} style={{ display: 'grid', gap: 8 }}>
-          <div style={{
-            fontSize: 10, fontWeight: 600, fontFamily: 'var(--font-mono)',
-            letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)',
-          }}>
+          <div className="vc-caps">
             {group}
           </div>
           <div style={{
@@ -61,6 +58,7 @@ export function ElementsPanel({
                   toast?.(`${item.label} inserido no card.`, 'success', 2500);
                 }}
                 title={item.hint}
+                className="vc-panel-card"
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
@@ -68,12 +66,6 @@ export function ElementsPanel({
                   gap: 8,
                   padding: 10,
                   minHeight: 96,
-                  borderRadius: 12,
-                  border: '1px solid var(--hairline)',
-                  background: 'var(--bg-card)',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  transition: 'border-color 0.12s, transform 0.1s',
                 }}
                 onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.97)'; }}
                 onMouseUp={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
@@ -81,13 +73,10 @@ export function ElementsPanel({
                 onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--accent)'; }}
               >
                 <ElementPreview kind={item.preview} />
-                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.25 }}>
+                <span className="vc-title-sm">
                   {item.label}
                 </span>
-                <span style={{
-                  fontSize: 9, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)',
-                  letterSpacing: '0.03em', textTransform: 'uppercase',
-                }}>
+                <span className="vc-caps">
                   {item.hint}
                 </span>
               </button>
@@ -113,29 +102,23 @@ export function ElementsPanel({
           marginTop: 4, paddingTop: 12, borderTop: '1px solid var(--hairline)',
           display: 'grid', gap: 6,
         }}>
-          <div style={{
-            fontSize: 10, fontWeight: 600, fontFamily: 'var(--font-mono)',
-            letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-muted)',
-          }}>
+          <div className="vc-caps">
             Neste card · {overlays.length}
           </div>
           {overlays.map((ov, idx) => (
             <div
               key={ov.id}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 8,
-                padding: '8px 10px', borderRadius: 10,
-                border: `1px solid ${ov.id === selectedOverlayId ? 'var(--accent)' : 'var(--hairline)'}`,
-                background: ov.id === selectedOverlayId ? 'var(--accent-surface)' : 'var(--bg-pearl)',
-              }}
+              className={`vc-panel-card vc-panel-card--quiet ${ov.id === selectedOverlayId ? 'is-selected' : ''}`}
+              style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px' }}
             >
               <button
                 type="button"
                 onClick={() => onSelect(ov.id)}
+                className="vc-title-sm"
                 style={{
                   flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8,
                   background: 'transparent', border: 0, padding: 0, cursor: 'pointer',
-                  textAlign: 'left', fontSize: 12, fontWeight: 600, color: 'var(--text-primary)',
+                  textAlign: 'left',
                 }}
               >
                 {ov.type === 'rule' ? (
@@ -154,20 +137,15 @@ export function ElementsPanel({
                   {ov.type === 'cta' ? (ov.text || 'CTA') : ov.type === 'rule' ? 'Traço' : (ov.text || 'Texto').split('\n')[0]}
                 </span>
               </button>
-              <span style={{
-                fontSize: 9, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)',
-              }}>
+              <span className="vc-hint vc-hint--sm" style={{ fontVariantNumeric: 'tabular-nums' }}>
                 #{idx + 1}
               </span>
               <button
                 type="button"
                 aria-label="Remover elemento"
                 onClick={() => onRemove(ov.id)}
-                style={{
-                  width: 28, height: 28, borderRadius: 6, border: '1px solid var(--border)',
-                  background: 'var(--bg-card)', color: '#f87171', cursor: 'pointer',
-                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                }}
+                className="vc-btn vc-btn-danger vc-btn-sm"
+                style={{ width: 36, padding: 0 }}
               >
                 <Trash2 size={12} />
               </button>
@@ -189,8 +167,8 @@ function OverlayEditor({ overlay, onChange, onRemove, brand }) {
   }
   if (overlay.type === 'rule') {
     return (
-      <div data-vc-overlay-editor="" style={editorBox}>
-        <div style={editorTitle}>Editar traço</div>
+      <div data-vc-overlay-editor="" className="vc-panel-card vc-panel-card--accent" style={editorBox}>
+        <div className="vc-caps">Editar traço</div>
         <Slider
           label="Espessura"
           value={Math.max(1, Math.min(48, Math.round(Number(overlay.thickness) || 2)))}
@@ -205,7 +183,7 @@ function OverlayEditor({ overlay, onChange, onRemove, brand }) {
           max={90}
           onChange={(w) => onChange({ w })}
         />
-        <label style={fieldLabel}>
+        <label className="vc-label-sm" style={fieldLabel}>
           Cor
           <input
             type="color"
@@ -239,7 +217,7 @@ function OverlayEditor({ overlay, onChange, onRemove, brand }) {
             );
           })}
         </div>
-        <button type="button" className="vc-btn vc-btn-ghost" onClick={onRemove} style={{ minHeight: 36, fontSize: 12, color: '#f87171' }}>
+        <button type="button" className="vc-btn vc-btn-danger" onClick={onRemove}>
           <Trash2 size={12} /> Remover
         </button>
       </div>
@@ -247,8 +225,8 @@ function OverlayEditor({ overlay, onChange, onRemove, brand }) {
   }
   if (overlay.type !== 'cta') return null;
   return (
-    <div data-vc-overlay-editor="" style={editorBox}>
-      <div style={editorTitle}>Editar CTA</div>
+    <div data-vc-overlay-editor="" className="vc-panel-card vc-panel-card--accent" style={editorBox}>
+      <div className="vc-caps">Editar CTA</div>
       <FontFamilySelect label="Fonte da chamada" value={overlay.fontFamily || ''} brand={brand} onChange={fontFamily => onChange({ fontFamily })} />
       <Slider
         label="Tamanho"
@@ -257,31 +235,30 @@ function OverlayEditor({ overlay, onChange, onRemove, brand }) {
         max={240}
         onChange={(size) => onChange({ size })}
       />
-      <label style={fieldLabel}>
+      <label className="vc-label-sm" style={fieldLabel}>
         Texto
         <input
           className="vc-input"
           value={overlay.text || ''}
           maxLength={80}
           onChange={(e) => onChange({ text: e.target.value })}
-          style={{ minHeight: 40, fontSize: 13 }}
         />
       </label>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
-        <label style={fieldLabel}>
+        <label className="vc-label-sm" style={fieldLabel}>
           Fundo
           <input type="color" value={toColorInput(overlay.bg)} onChange={(e) => onChange({ bg: e.target.value, variant: 'filled' })} style={colorInput} />
         </label>
-        <label style={fieldLabel}>
+        <label className="vc-label-sm" style={fieldLabel}>
           Texto
           <input type="color" value={toColorInput(overlay.fg)} onChange={(e) => onChange({ fg: e.target.value })} style={colorInput} />
         </label>
-        <label style={fieldLabel}>
+        <label className="vc-label-sm" style={fieldLabel}>
           Borda
           <input type="color" value={toColorInput(overlay.border)} onChange={(e) => onChange({ border: e.target.value })} style={colorInput} />
         </label>
       </div>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600 }}>
+      <label className="vc-label-sm" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0 }}>
         <input
           type="checkbox"
           checked={overlay.arrow !== false}
@@ -289,38 +266,18 @@ function OverlayEditor({ overlay, onChange, onRemove, brand }) {
         />
         Seta
       </label>
-      <button type="button" className="vc-btn vc-btn-ghost" onClick={onRemove} style={{ minHeight: 36, fontSize: 12, color: '#f87171' }}>
+      <button type="button" className="vc-btn vc-btn-danger" onClick={onRemove}>
         <Trash2 size={12} /> Remover
       </button>
     </div>
   );
 }
 
-const editorBox = {
-  display: 'grid',
-  gap: 10,
-  padding: 12,
-  borderRadius: 12,
-  border: '1px solid var(--accent)',
-  background: 'var(--accent-surface)',
-};
+/** Só layout: superfície e borda vêm de .vc-panel-card--accent. */
+const editorBox = { display: 'grid', gap: 10 };
 
-const editorTitle = {
-  fontSize: 10,
-  fontWeight: 600,
-  fontFamily: 'var(--font-mono)',
-  letterSpacing: '0.06em',
-  textTransform: 'uppercase',
-  color: 'var(--text-muted)',
-};
-
-const fieldLabel = {
-  display: 'grid',
-  gap: 4,
-  fontSize: 11,
-  fontWeight: 600,
-  color: 'var(--text-muted)',
-};
+/** Só layout: tipo e cor vêm de .vc-label-sm. */
+const fieldLabel = { display: 'grid', gap: 4, margin: 0 };
 
 const colorInput = {
   width: '100%',

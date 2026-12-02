@@ -315,23 +315,15 @@ export function BrandTonePanel({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div>
-        <div style={{
-          fontSize: 12, fontWeight: 600, color: 'var(--text-primary)',
-          letterSpacing: '-0.011em', display: 'flex', alignItems: 'center', gap: 6,
-        }}>
+        <div className="vc-title-sm" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Fingerprint size={14} /> Tom de voz
         </div>
-        <p style={{
-          margin: '4px 0 0', fontSize: 11, lineHeight: 1.45, color: 'var(--text-muted)',
-        }}>
+        <p className="vc-hint vc-hint--sm" style={{ marginTop: 4 }}>
           Analisa o brief e a identidade. A voz acompanha qualquer modo narrativo — não substitui a estrutura do carrossel.
         </p>
       </div>
 
-      <div style={{
-        border: '1px solid var(--glass-border-strong)', borderRadius: 12,
-        background: 'var(--bg-card)', overflow: 'hidden',
-      }}>
+      <div className="vc-panel-card vc-panel-card--flush" style={{ overflow: 'hidden' }}>
         <button
           type="button"
           className="vc-btn vc-btn-ghost"
@@ -345,7 +337,7 @@ export function BrandTonePanel({
           style={{
             width: '100%', minHeight: 44, border: 0, borderRadius: 0,
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '0 12px', color: 'var(--text-primary)',
+            padding: '0 12px',
           }}
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
@@ -358,7 +350,7 @@ export function BrandTonePanel({
             padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 10,
             borderTop: '1px solid var(--hairline)',
           }}>
-            <p id={`${sourcePanelId}-help`} style={{ margin: '10px 0 0', fontSize: 11, lineHeight: 1.5, color: 'var(--text-muted)' }}>
+            <p id={`${sourcePanelId}-help`} className="vc-hint vc-hint--sm" style={{ marginTop: 10 }}>
               Cole o perfil ou até 8 posts públicos. Algumas redes, como o Instagram, podem bloquear a leitura do perfil; para um resultado confiável, cole também de 3 a 10 legendas reais.
             </p>
             <div>
@@ -372,7 +364,7 @@ export function BrandTonePanel({
                 onBlur={persistSourceDraft}
                 aria-describedby={`${sourcePanelId}-help`}
                 placeholder={'https://instagram.com/suamarca\nhttps://instagram.com/p/…'}
-                style={{ minHeight: 74, resize: 'vertical', lineHeight: 1.45 }}
+                style={{ minHeight: 74 }}
               />
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
@@ -395,24 +387,19 @@ export function BrandTonePanel({
                 className="vc-btn vc-btn-ghost"
                 disabled={readingImages || imageEvidence.length >= CAROUSEL_OCR_MAX_IMAGES}
                 onClick={() => imageInputRef.current?.click()}
-                style={{ width: '100%', minHeight: 42 }}
+                style={{ width: '100%' }}
               >
                 {readingImages
-                  ? <><Loader2 size={14} style={{ animation: 'spin 0.8s linear infinite' }} /> {imageProgress || 'Lendo imagens…'}</>
+                  ? <><Loader2 size={14} className="vc-spin" /> {imageProgress || 'Lendo imagens…'}</>
                   : <><FileImage size={14} /> Ler texto de prints/PNGs dos carrosséis</>}
               </button>
-              <div style={{ fontSize: 10.5, color: 'var(--text-muted)', lineHeight: 1.45 }}>
+              <div className="vc-hint vc-hint--sm">
                 {carouselOcrHelpText({ localAvailable: localOcrAvailable })}
               </div>
               {imageEvidence.length ? (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} aria-label={`${imageEvidence.length} imagens lidas`}>
                   {imageEvidence.map((item, index) => (
-                    <span key={`${item.name}-${index}`} style={{
-                      display: 'inline-flex', alignItems: 'center', gap: 4,
-                      border: '1px solid var(--glass-border-strong)', borderRadius: 9999,
-                      padding: '4px 5px 4px 8px', maxWidth: '100%', fontSize: 10.5,
-                      color: 'var(--text-secondary)',
-                    }}>
+                    <span key={`${item.name}-${index}`} className="vc-chip" style={{ gap: 4, padding: '0 2px 0 10px', maxWidth: '100%' }}>
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 180 }}>{item.name}</span>
                       <button
                         type="button"
@@ -443,7 +430,7 @@ export function BrandTonePanel({
                 onChange={(event) => setSocialSamples(event.target.value)}
                 onBlur={persistSourceDraft}
                 placeholder="Cole exemplos separados por uma linha em branco. A IA procura padrões de vocabulário, ritmo, postura e CTA."
-                style={{ minHeight: 104, resize: 'vertical', lineHeight: 1.45 }}
+                style={{ minHeight: 104 }}
               />
             </div>
             {sourceFeedback ? (
@@ -454,26 +441,17 @@ export function BrandTonePanel({
       </div>
 
       {draft ? (
-        <div style={{
-          border: '1px solid var(--accent)',
-          borderRadius: 12, padding: 12,
-          background: 'var(--accent-surface)',
-          display: 'flex', flexDirection: 'column', gap: 10,
-        }}>
-          <div style={{ fontSize: 11, fontWeight: 600, fontFamily: 'var(--font-mono)', letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--accent)' }}>
+        <div className="vc-panel-card vc-panel-card--accent" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="vc-caps" style={{ color: 'var(--accent)' }}>
             Confirme o tom antes de salvar
           </div>
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.4 }}>
+          <div className="vc-title-sm">
             {draft.summary}
           </div>
           {draft.traits?.length ? (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {draft.traits.map((t) => (
-                <span key={t} style={{
-                  fontSize: 10, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em',
-                  textTransform: 'uppercase', padding: '4px 8px', borderRadius: 9999,
-                  border: '1px solid var(--hairline)', color: 'var(--text-secondary)',
-                }}>{t}</span>
+                <span key={t} className="vc-chip" style={{ minHeight: 24 }}>{t}</span>
               ))}
             </div>
           ) : null}
@@ -488,34 +466,23 @@ export function BrandTonePanel({
             })}
           />
           <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" className="vc-btn" onClick={confirmDraft} style={{
-              flex: 1, minHeight: 44, borderRadius: 9999, background: 'var(--accent)', color: '#fff', border: 'none', fontWeight: 600,
-            }}>
+            <button type="button" className="vc-btn vc-btn-primary" onClick={confirmDraft} style={{ flex: 1 }}>
               Salvar tom da marca
             </button>
-            <button type="button" className="vc-btn vc-btn-ghost" onClick={discardDraft} style={{ minHeight: 44 }}>
+            <button type="button" className="vc-btn vc-btn-ghost" onClick={discardDraft}>
               Descartar
             </button>
           </div>
         </div>
       ) : ready ? (
-        <div style={{
-          border: '1px solid var(--glass-border-strong)',
-          borderRadius: 12, padding: 12,
-          background: 'var(--bg-card)',
-          display: 'flex', flexDirection: 'column', gap: 8,
-        }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.4 }}>
+        <div className="vc-panel-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="vc-title-sm">
             {preview.summary}
           </div>
           {preview.traits?.length ? (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {preview.traits.map((t) => (
-                <span key={t} style={{
-                  fontSize: 10, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em',
-                  textTransform: 'uppercase', padding: '4px 8px', borderRadius: 9999,
-                  border: '1px solid var(--hairline)', color: 'var(--text-secondary)',
-                }}>{t}</span>
+                <span key={t} className="vc-chip" style={{ minHeight: 24 }}>{t}</span>
               ))}
             </div>
           ) : null}
@@ -537,19 +504,19 @@ export function BrandTonePanel({
               className="vc-btn vc-btn-ghost"
               disabled={busy}
               onClick={runAnalyze}
-              style={{ minHeight: 40, flex: 1 }}
+              style={{ flex: 1 }}
             >
-              {busy ? <><Loader2 size={14} style={{ animation: 'spin 0.8s linear infinite' }} /> Analisando…</> : <><Sparkles size={14} /> Reanalisar</>}
+              {busy ? <><Loader2 size={14} className="vc-spin" /> Analisando…</> : <><Sparkles size={14} /> Reanalisar</>}
             </button>
-            <button type="button" className="vc-btn vc-btn-ghost" onClick={() => setOpenEdit((v) => !v)} style={{ minHeight: 40 }}>
+            <button type="button" className="vc-btn vc-btn-ghost" onClick={() => setOpenEdit((v) => !v)}>
               {openEdit ? 'Fechar' : 'Editar'}
             </button>
             <button
               type="button"
-              className="vc-btn vc-btn-ghost"
+              className="vc-btn vc-btn-danger"
               onClick={clearTone}
               aria-label="Remover tom da marca"
-              style={{ minHeight: 40, width: 40, padding: 0, color: '#f87171' }}
+              style={{ width: 40, padding: 0 }}
             >
               <Trash2 size={14} />
             </button>
@@ -558,18 +525,13 @@ export function BrandTonePanel({
       ) : (
         <button
           type="button"
-          className="vc-btn"
+          className="vc-btn vc-btn-primary"
           disabled={busy}
           onClick={runAnalyze}
-          style={{
-            width: '100%', minHeight: 48, borderRadius: 9999,
-            background: 'var(--accent)', color: '#fff', border: 'none',
-            fontWeight: 600, fontSize: 13,
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-          }}
+          style={{ width: '100%', minHeight: 48 }}
         >
           {busy
-            ? <><Loader2 size={14} style={{ animation: 'spin 0.8s linear infinite' }} /> Analisando publicações e contexto…</>
+            ? <><Loader2 size={14} className="vc-spin" /> Analisando publicações e contexto…</>
             : <><Sparkles size={14} /> Analisar meu tom</>}
         </button>
       )}
@@ -586,15 +548,15 @@ export function BrandTonePanel({
           </div>
           <div>
             <label className="vc-label-sm">Fazer</label>
-            <textarea className="vc-input vc-textarea" rows={3} aria-label="O que fazer no tom" value={fields.do} onChange={(e) => editTone('do', e.target.value)} onBlur={() => settleToneField('do')} style={{ resize: 'vertical', minHeight: 64 }} />
+            <textarea className="vc-input vc-textarea" rows={3} aria-label="O que fazer no tom" value={fields.do} onChange={(e) => editTone('do', e.target.value)} onBlur={() => settleToneField('do')} style={{ minHeight: 64 }} />
           </div>
           <div>
             <label className="vc-label-sm">Evitar</label>
-            <textarea className="vc-input vc-textarea" rows={3} aria-label="O que evitar no tom" value={fields.dont} onChange={(e) => editTone('dont', e.target.value)} onBlur={() => settleToneField('dont')} style={{ resize: 'vertical', minHeight: 64 }} />
+            <textarea className="vc-input vc-textarea" rows={3} aria-label="O que evitar no tom" value={fields.dont} onChange={(e) => editTone('dont', e.target.value)} onBlur={() => settleToneField('dont')} style={{ minHeight: 64 }} />
           </div>
           <div>
             <label className="vc-label-sm">Estilo de CTA</label>
-            <textarea className="vc-input vc-textarea" rows={3} aria-label="Estilo de CTA" value={fields.ctaStyle} onChange={(e) => editTone('ctaStyle', e.target.value)} onBlur={() => settleToneField('ctaStyle')} placeholder="Ex.: convite direto, pergunta curta, salvar pela utilidade — sem urgência artificial." style={{ resize: 'vertical', minHeight: 64 }} />
+            <textarea className="vc-input vc-textarea" rows={3} aria-label="Estilo de CTA" value={fields.ctaStyle} onChange={(e) => editTone('ctaStyle', e.target.value)} onBlur={() => settleToneField('ctaStyle')} placeholder="Ex.: convite direto, pergunta curta, salvar pela utilidade — sem urgência artificial." style={{ minHeight: 64 }} />
           </div>
         </div>
       ) : null}
