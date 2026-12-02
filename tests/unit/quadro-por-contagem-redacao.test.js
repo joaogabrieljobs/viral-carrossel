@@ -17,6 +17,9 @@ const fiveIcons = () => [{ type: 'icons', items: [
   { icon: 'clock', title: 'Trabalha sozinho' }, { icon: 'shield', title: 'Pede licença' },
 ] }];
 const freePlan3 = () => planoV3(3);
+// O diretor criativo (02/12) roda depois da revisão no Livre com foto; estas
+// contagens são só das chamadas de roteiro, redação e revisão.
+const textCalls = ai => ai.mock.calls.filter(([, options = {}]) => !String(options.systemPrompt || '').includes('diretor criativo')).length;
 const config = overrides => ({
   count: 3, presetId: 'apresentacao', presentationPath: 'pitch', presentationPlanning: true,
   planningContext: { brief: 'x', sources: SRC }, ...overrides,
@@ -61,7 +64,7 @@ describe('quadro pela quantidade de itens: redação do Livre', () => {
     const written = batch(0); written.slides[1].presentationBlocks = fiveIcons();
     const ai = vi.fn().mockResolvedValueOnce(freePlan3()).mockResolvedValueOnce(written).mockResolvedValueOnce({ edits: [] });
     const output = await generateReviewedCarousel({ prompt: '', config: config({ freeDesign: true }) }, ai);
-    expect(ai).toHaveBeenCalledTimes(3);
+    expect(textCalls(ai)).toBe(3);
     expect(output.result.slides[1].presentationBlocks).toEqual([{ type: 'steps', items: [
       { title: 'Conversa', body: '' }, { title: 'Age', body: '' }, { title: 'Lembra', body: '' }, { title: 'Trabalha sozinho', body: '' }, { title: 'Pede licença', body: '' } ] }]);
     expect(output.writingDiagnostics).toContainEqual(expect.objectContaining({ outcome: 'validated', blockConversions: [{ slideIndex: 1, from: 'icons', to: 'steps', items: 5 }] }));
@@ -72,7 +75,7 @@ describe('quadro pela quantidade de itens: redação do Livre', () => {
     const bad = () => { const value = batch(0); const blocks = fiveIcons(); blocks[0].items[2].title = 'x'.repeat(61); value.slides[1].presentationBlocks = blocks; return value; };
     const ai = vi.fn().mockResolvedValueOnce(freePlan3()).mockResolvedValueOnce(bad()).mockResolvedValueOnce(batch(0)).mockResolvedValueOnce({ edits: [] });
     const output = await generateReviewedCarousel({ prompt: '', config: config({ freeDesign: true }) }, ai);
-    expect(ai).toHaveBeenCalledTimes(4);
+    expect(textCalls(ai)).toBe(4);
     expect(output.writingDiagnostics.some(item => item.blockConversions)).toBe(false);
   });
 
