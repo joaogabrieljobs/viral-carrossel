@@ -198,3 +198,65 @@ describe('D4: composições fora da regra ficam como a família desenha', () => 
     expect(s.presentationChrome.chrome.some(d => d.t === 'rule' && d.w > 50), 'o fio entre título e citação continua').toBe(true);
   });
 });
+
+/* Revisão (02/12/2026) ---------------------------------------------------- */
+
+/** Fração da área do adorno (círculo como elipse, bloco como retângulo) que cai dentro de algum retângulo. */
+const fractionInside = (d, rects) => {
+  const w = d.t === 'circle' ? d.d : d.w; const h = d.t === 'circle' ? d.d * 16 / 9 : d.h;
+  let total = 0; let hit = 0;
+  for (let i = 0; i < 60; i += 1) for (let j = 0; j < 60; j += 1) {
+    const x = d.x + (i + 0.5) * w / 60; const y = d.y + (j + 0.5) * h / 60;
+    if (d.t === 'circle' && ((x - d.x - w / 2) / (w / 2)) ** 2 + ((y - d.y - h / 2) / (h / 2)) ** 2 > 1) continue;
+    total += 1;
+    if (rects.some(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h)) hit += 1;
+  }
+  return total ? hit / total : 0;
+};
+
+describe('revisão D3: adorno do Cultural não cobre a foto nem a moldura (capa do ZEUS 5)', () => {
+  const photo = { bgImage: 'data:image/png;base64,AAAA', imageQuery: zeus.draft[0].imageQuery };
+  it('o círculo que caía sobre o canto da foto e da moldura vai para trás das duas; a fita só encosta', () => {
+    const s = compose(0, photo);
+    const chrome = s.presentationChrome.chrome;
+    const p = s.canvas.zones.photo;
+    const frameAt = chrome.findIndex(d => d.t === 'block' && d.z !== 'over' && d.x === 55.5 && d.y === 17);
+    expect(frameAt, 'moldura deslocada atrás da foto').toBeGreaterThanOrEqual(0);
+    const footprint = [p, chrome[frameAt]];
+    const circle = chrome.findIndex(d => d.t === 'circle');
+    expect(circle, 'o círculo continua (parte dele aparece fora da moldura)').toBeGreaterThanOrEqual(0);
+    // Desenhado antes da moldura: fica atrás dela (e da foto, z 2).
+    expect(circle).toBeLessThan(frameAt);
+    // Nenhum adorno pintado depois da moldura cobre mais que um encosto de canto.
+    chrome.forEach((d, i) => {
+      if (i <= frameAt || d.z === 'over' || !['circle', 'block'].includes(d.t)) return;
+      expect(fractionInside(d, footprint), `adorno ${JSON.stringify(d)}`).toBeLessThanOrEqual(0.15);
+    });
+  });
+});
+
+describe('revisão D4: o fio do Cultural entre título e apoio desce com o apoio', () => {
+  for (const i of [4, 12, 13]) {
+    it(`página ${i + 1} em Cultural sem foto: nenhum fio ou bloco cruza o título`, () => {
+      const plan = { ...zeus.plan.slides[i], design: { ...zeus.plan.slides[i].design, family: 'cultural', photo: 'none', ground: 'bg' } };
+      const s = compose(i, { presentationPlan: plan });
+      const { title, subtitle } = s.canvas.zones;
+      expect(title.y, 'o grupo foi equilibrado').toBeGreaterThan(11);
+      const bar = s.presentationChrome.chrome.find(d => d.t === 'block' && d.w === 12 && d.h === 1.4);
+      expect(bar, 'o fio do Cultural continua').toBeTruthy();
+      expect(overlaps(bar, title), `fio ${JSON.stringify(bar)} dentro do título ${JSON.stringify(title)}`).toBe(false);
+      expect(bar.y).toBeGreaterThanOrEqual(title.y + title.h - 0.5);
+      expect(bar.y + bar.h).toBeLessThanOrEqual(subtitle.y + 0.01);
+    });
+  }
+});
+
+describe('revisão D1: superfície escrita no kit continua', () => {
+  const referenceColors = zeus.styleKit.referencePalette.colors;
+  it('o marrom escrito no kit é escolha explícita: não volta para a base', () => {
+    const plan = { deckDesign: structuredClone(DECK), visualDirection: structuredClone(zeus.plan.visualDirection) };
+    const kitColors = ['#1631FC', '#F4FB27', BROWN];
+    expect(snapPlanColorsToReference(plan, { referenceColors, kitColors }).deckDesign.palette.surface).toBe(BROWN);
+    expect(snapPlanColorsToReference(plan, { referenceColors: [], kitColors }).deckDesign.palette.surface).toBe(BROWN);
+  });
+});

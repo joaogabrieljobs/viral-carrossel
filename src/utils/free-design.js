@@ -22,7 +22,7 @@ import {
   contentAwarePresentationLayout, contentAwarePresentationOverrides, fittedTitleSize, hasBlocks,
   hasVisual, photoSizeOfLayout, resolvePresentationCompositionKind,
 } from './presentation-composition.js';
-import { rendererSubtitleSizePercent, rendererTitleSizePercent } from './presentation-families.js';
+import { FORMAT_SPECS, rendererSubtitleSizePercent, rendererTitleSizePercent } from './presentation-families.js';
 import { pitchCompositionOverrides } from './pitch-content.js';
 import { freeNeutralChrome, resolveChromeColor } from './presentation-chrome.js';
 import { titleTrackingBase } from './title-tracking.js';
@@ -215,6 +215,7 @@ function readableSurface(bg, ink) {
  * superfície neutra. Cor que a direção visual marca como sombra ou luz no
  * sujeito nunca vira superfície. Fora disso, a superfície volta a ser a base
  * um passo rumo à tinta (readableSurface), com 1,18:1 e tinta a 4,5:1.
+ * Exceção: a superfície é uma das cores escritas no kit (`explicit`).
  */
 const SURFACE_HUE_MAX = 30;
 const SURFACE_NEUTRAL_CHROMA = 12;
@@ -232,9 +233,11 @@ function surfaceVariesBase(surface, bg) {
   return Math.min(gap, 360 - gap) <= SURFACE_HUE_MAX;
 }
 export const FREE_SURFACE_FORBIDDEN_ROLES = Object.freeze(['shadow', 'subject_light']);
-export function freeSurfaceFromBase(deckDesign, { visualPalette = [] } = {}) {
+export function freeSurfaceFromBase(deckDesign, { visualPalette = [], explicit = [] } = {}) {
   if (!deckDesign || typeof deckDesign !== 'object') return deckDesign;
   const { palette } = normalizeDeckDesign(deckDesign);
+  // Superfície escrita no kit é explícita: vence a regra (brief do ZEUS 5).
+  if ((Array.isArray(explicit) ? explicit : []).map(normalizeHex).includes(palette.surface)) return deckDesign;
   const forbidden = new Set((Array.isArray(visualPalette) ? visualPalette : [])
     .filter(item => FREE_SURFACE_FORBIDDEN_ROLES.includes(item?.role)).map(item => normalizeHex(item.hex)).filter(Boolean));
   if (!forbidden.has(palette.surface) && surfaceVariesBase(palette.surface, palette.bg)) return deckDesign;
@@ -916,6 +919,56 @@ function edgeStripOverPhoto(d, photo) {
 }
 
 /**
+ * Revisão do ZEUS 5 (02/12/2026), D3: com a superfície azul, o círculo da
+ * capa do Cultural (84, 66, Ø 14) deixou de ter a cor da página e apareceu
+ * sobre o canto da moldura deslocada, colado na foto: parecia um acidente.
+ * No Livre, a foto e as molduras atrás dela (bloco sem `z: 'over'` com mais
+ * da metade da área sobre a foto) formam uma peça só. Adorno de forma
+ * (círculo ou bloco) pode encostar nessa peça até 15% da própria área: é o
+ * encosto de canto da fita, que mostra contato sem esconder a foto nem a
+ * moldura (a fita da capa encosta 3%). Acima disso ele passa para trás da
+ * peça (é desenhado antes da moldura, e a foto já fica acima do chrome) e
+ * continua só se ao menos 25% dele aparece; menos que isso é uma lasca, sai.
+ * Faixa sobre a foto (`z: 'over'`) tem regra própria (edgeStripOverPhoto).
+ */
+export const FREE_PHOTO_CORNER_TOUCH = 0.15;
+export const FREE_BEHIND_PHOTO_MIN_VISIBLE = 0.25;
+function shapeFractionInside(d, rects, aspect) {
+  const w = d.t === 'circle' ? d.d : d.w;
+  const h = d.t === 'circle' ? d.d * aspect : d.h;
+  if (!(w > 0 && h > 0)) return 0;
+  const n = 40; let total = 0; let hit = 0;
+  for (let i = 0; i < n; i += 1) for (let j = 0; j < n; j += 1) {
+    const x = d.x + (i + 0.5) * w / n; const y = d.y + (j + 0.5) * h / n;
+    if (d.t === 'circle' && ((x - d.x - w / 2) / (w / 2)) ** 2 + ((y - d.y - h / 2) / (h / 2)) ** 2 > 1) continue;
+    total += 1;
+    if (rects.some(r => covers(r, x, y))) hit += 1;
+  }
+  return total ? hit / total : 0;
+}
+export function freeDecorationsBehindPhoto(devices, photoZone, { aspect = 16 / 9 } = {}) {
+  const photo = photoZone && photoZone.w > 1 && photoZone.h > 1 && !(photoZone.x <= 0 && photoZone.y <= 0 && photoZone.w >= 100 && photoZone.h >= 100) ? photoZone : null;
+  if (!photo || !Array.isArray(devices)) return devices;
+  const area = r => Math.max(0, r.w) * Math.max(0, r.h);
+  const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  const frames = devices.filter(d => d.t === 'block' && d.z !== 'over' && !d.rotate && area(d) > 0 && overlap(d, photo) > area(d) / 2);
+  const piece = [photo, ...frames];
+  const first = frames.length ? devices.indexOf(frames[0]) : -1;
+  const behind = [];
+  const kept = devices.filter((d, i) => {
+    if (frames.includes(d) || d.z === 'over' || isLetterbox(d) || !(d.t === 'circle' || d.t === 'block')) return true;
+    if (first >= 0 && i < first) return true; // já é desenhado atrás da moldura
+    const inside = shapeFractionInside(d, piece, aspect);
+    if (inside <= FREE_PHOTO_CORNER_TOUCH) return true;
+    if (1 - inside >= FREE_BEHIND_PHOTO_MIN_VISIBLE) behind.push(d);
+    return false;
+  });
+  if (!behind.length) return kept;
+  const at = first >= 0 ? kept.indexOf(frames[0]) : 0;
+  return [...kept.slice(0, at), ...behind, ...kept.slice(at)];
+}
+
+/**
  * Chrome da família com as cores do deck resolvidas e lidas contra o que fica
  * atrás (conferência da fase 1): "CENA nn" em laranja sobre preto (3,5:1),
  * faixas do Cinemático creme com kit escuro e fio de destaque sumindo no
@@ -1004,8 +1057,9 @@ export function freeChromeDevices(chrome, { family, ground, palette, photoZone =
  * página inteira com opacidade 0,55 e cruzava as letras do título e do apoio.
  * No Livre ela vira textura: some dentro das zonas de texto e de dados
  * (título, apoio, bloco, rótulo e fólio), com folga, e a opacidade é a menor
- * que deixa a linha a 1,3:1 da página (entre 0,08 e 0,3). Os valores do ZEUS
- * 5 ficam em .superpowers/sdd/render-livre/report.md.
+ * que deixa a linha a 1,3:1 da página (entre 0,08 e 0,3). No ZEUS 5 dá
+ * 0,16 nos três fundos: branco sobre a base #1631FC, branco sobre a superfície
+ * #324AFC e #1631FC sobre o amarelo #F4FB27 (página 6).
  */
 export const FREE_GRID_LINE_CONTRAST = 1.3;
 export const FREE_GRID_OPACITY = Object.freeze({ min: 0.08, max: 0.3 });
@@ -1546,6 +1600,9 @@ function balancedDataReading({ zones, chrome, slide, titleSize, subSize, display
       if (d.follow === 'subtitle' && layout === 'row' && d.h > d.w) return { ...d, y: evY, h: round2(Math.min(Math.max(subH, bh), bottom - evY)) };
       if (d.follow === 'subtitle') return { ...d, y: round2(d.y + subShift) };
       if (anchoredAbove(d, t)) return { ...d, y: round2(d.y + titleShift) };
+      // O fio entre título e apoio (Cultural: 12 × 1,4 logo acima do apoio)
+      // desce com o apoio, como nas outras leituras; parado, cruzava o título.
+      if (anchoredAbove(d, sub, 4)) return { ...d, y: round2(d.y + subShift) };
       return d;
     })
     .filter(d => !crosses(d, evidence));
@@ -1928,14 +1985,16 @@ export function freePresentationCompositionOverrides(base, {
   const devices = freeChromeDevices(reading ? reading.chrome : familyChrome, art
     ? { family, ground: chromeGround, palette: { ...palette, bg: artProtection.surface }, photoZone: { x: FREE_ART_TEXT_MAX, y: 0, w: 100 - FREE_ART_TEXT_MAX, h: 100 }, deckColors }
     : { family, ground: chromeGround, palette, photoZone, deckColors });
+  const aspect = (() => { const f = FORMAT_SPECS[composed.presentationChrome?.format] || FORMAT_SPECS['16:9']; return f.w / f.h; })();
+  const placedDevices = !art && !onPhoto && photo !== 'none' ? freeDecorationsBehindPhoto(devices, photoZone, { aspect }) : devices;
   // Rótulo acima do título (eyebrow, parte 5): no modo livre toda página tem
   // lugar para ele, logo acima da primeira linha do título, na cor de destaque
   // que lê sobre o que fica atrás (4,5:1); sem rótulo no slide, nada aparece.
-  const chromeWithEyebrow = devices.some(d => String(d.text || '').includes('{kicker'))
-    ? devices
-    : [...devices, eyebrowDevice({
+  const chromeWithEyebrow = placedDevices.some(d => String(d.text || '').includes('{kicker'))
+    ? placedDevices
+    : [...placedDevices, eyebrowDevice({
       title: reading?.titleZone || zones.title, anchor: layout.anchors?.title, surface: surfaceTitle,
-      inks: [palette.accent, palette.accent2, titleInk], measure: { slide, titleSize, display, titleLeading: familySpec(family).type.titleLeading || 1.05 }, devices,
+      inks: [palette.accent, palette.accent2, titleInk], measure: { slide, titleSize, display, titleLeading: familySpec(family).type.titleLeading || 1.05 }, devices: placedDevices,
     })].filter(Boolean);
   const returnedZones = reading ? { ...zones, title: reading.titleZone, subtitle: reading.zone, ...(reading.evidence ? { evidence: reading.evidence } : {}) } : (composed.canvas?.zones || zones);
   // Altura medida do apoio (com o corpo final) e, na leitura equilibrada, do bloco.

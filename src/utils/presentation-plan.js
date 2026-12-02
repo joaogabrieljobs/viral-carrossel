@@ -444,8 +444,8 @@ export function validatePresentationPlan(raw, { count, sources = [], freeDesign 
 export function snapPlanColorsToReference(plan, { referenceColors = [], kitColors = [] } = {}) {
   const reference = normalizeReferencePalette(referenceColors);
   if (!isObject(plan)) return plan;
-  if (!reference.length) return withBaseSurface(plan);
   const explicit = [...new Set((Array.isArray(kitColors) ? kitColors : []).map(c => String(c).toUpperCase()).filter(c => HEX6.test(c)))];
+  if (!reference.length) return withBaseSurface(plan, explicit);
   // Os pesos são parte do contrato: descartá-los aqui fazia o preto da borda
   // ganhar da base índigo mesmo depois de extrair corretamente a referência.
   const allowed = [...reference, ...explicit.filter(hex => !reference.some(color => color.hex === hex))];
@@ -456,17 +456,18 @@ export function snapPlanColorsToReference(plan, { referenceColors = [], kitColor
     ...plan,
     ...(plan.visualDirection ? { visualDirection: snapVisualDirectionToPalette(plan.visualDirection, allowed, { explicitBase: explicitImageBase }) } : {}),
     ...(isObject(plan.deckDesign) ? { deckDesign: normalizeDeckDesign(snapDeckDesignToPalette(plan.deckDesign, allowed, { explicitBase: explicitDeckBase })) } : {}),
-  });
+  }, explicit);
 }
 
 /**
  * ZEUS 5, D1: depois de prender as cores à referência, a superfície do deck
  * volta a ser uma variação da base quando a IA escolheu outra família de cor
  * ou uma cor que a direção visual usa como sombra/luz (freeSurfaceFromBase).
+ * Cor escrita no kit é escolha da pessoa e fica (brief do ZEUS 5).
  */
-function withBaseSurface(plan) {
+function withBaseSurface(plan, explicit = []) {
   if (!isObject(plan.deckDesign)) return plan;
-  const deckDesign = freeSurfaceFromBase(plan.deckDesign, { visualPalette: plan.visualDirection?.palette });
+  const deckDesign = freeSurfaceFromBase(plan.deckDesign, { visualPalette: plan.visualDirection?.palette, explicit });
   return deckDesign === plan.deckDesign ? plan : { ...plan, deckDesign: normalizeDeckDesign(deckDesign) };
 }
 
