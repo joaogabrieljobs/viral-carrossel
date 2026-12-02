@@ -18,6 +18,10 @@
     <meta property="og:url" content="https://moont.ai/" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="pt_BR" />
+    <!-- Fontes da interface (Manrope e Bricolage Grotesque) entram por src/utils/ui-fonts.js,
+         sem bloquear a pintura: se o Google Fonts demorar, o app abre com a fonte do sistema. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- Tailwind CDN removido: CSP bloqueia cdn.tailwindcss.com; a UI usa GLOBAL_STYLE. -->
     <!-- Convites/recuperação não carregam analytics; lógica externa para CSP sem inline. -->
     <script defer src="/analytics-loader.js"></script>
@@ -29,10 +33,9 @@
         overscroll-behavior-y: contain;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
-        font-family: 'SF Pro Text', 'SF Pro Display', -apple-system, BlinkMacSystemFont, system-ui, 'Inter', 'Segoe UI', Helvetica, Arial, sans-serif;
+        font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Helvetica, Arial, sans-serif;
         font-size: 17px;
         line-height: 1.47;
-        letter-spacing: -0.011em;
       }
     </style>
   </head>

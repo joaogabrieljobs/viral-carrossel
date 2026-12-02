@@ -8,11 +8,17 @@
   --lp-paper-deep: #e7e2d7;
   --lp-line: rgba(17, 17, 24, 0.16);
   --lp-line-dark: rgba(255, 255, 255, 0.16);
+  /* A landing aprovada mantém as fontes de antes da troca do app (02/12/2026). */
+  --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter', 'Helvetica Neue', system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   min-height: 100vh;
   overflow: clip;
   background: var(--lp-paper);
   color: var(--lp-ink);
   font-family: var(--font-ui);
+  font-weight: 400;
+  letter-spacing: -0.011em;
   line-height: 1.5;
 }
 

@@ -100,9 +100,13 @@ export const GLOBAL_STYLE = `
     --warning: #ff9500;
 
     /* Typography — stack de sistema primeiro (WWDC: optical sizing + legibilidade) */
-    --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter', 'Helvetica Neue', system-ui, sans-serif;
-    --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+    /* Interface em Manrope; títulos em Bricolage Grotesque (ambas OFL, Google Fonts).
+       --font-mono virou a fonte dos rótulos pequenos (era JetBrains em caixa alta);
+       código e texto colado de verdade usam --font-code. */
+    --font-ui: 'Manrope', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif;
+    --font-display: 'Bricolage Grotesque', 'Manrope', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    --font-mono: var(--font-ui);
+    --font-code: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
     --font-serif: -apple-system, 'Inter', system-ui, serif;
 
     /* Motion Apple — response curta no press; settle suave no resto */
@@ -188,11 +192,11 @@ export const GLOBAL_STYLE = `
     font-family: var(--font-ui);
     font-size: 17px;
     line-height: 1.47;
-    letter-spacing: -0.011em;
-    font-weight: 400;
+    letter-spacing: 0;
+    font-weight: 500;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    font-feature-settings: 'cv11', 'ss01', 'kern' 1;
+    font-feature-settings: 'kern' 1;
     font-optical-sizing: auto;
     text-rendering: optimizeLegibility;
     overscroll-behavior-x: none;
@@ -204,8 +208,8 @@ export const GLOBAL_STYLE = `
   h1, h2, h3, h4 {
     font-family: var(--font-display);
     font-weight: 600;
-    letter-spacing: -0.022em;
-    line-height: 1.2;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
     color: var(--text-primary);
     font-optical-sizing: auto;
   }
@@ -465,21 +469,15 @@ export const GLOBAL_STYLE = `
   button[style*="background:var(--accent)"]:not(:disabled),
   button[style*="background: var(--accent)"]:not(:disabled),
   button[style*="background:'var(--accent)'"]:not(:disabled) {
-    background: var(--gradient-accent) !important;
+    background: var(--accent) !important;
     color: var(--text-on-accent) !important;
-    border: 1px solid rgba(255, 255, 255, 0.10) !important;
-    box-shadow:
-      0 8px 24px rgba(var(--accent-rgb), 0.24),
-      inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+    border: 1px solid transparent !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(0, 0, 0, 0.3) !important;
   }
   button[style*="background:var(--accent)"]:not(:disabled):hover,
   button[style*="background: var(--accent)"]:not(:disabled):hover,
   button[style*="background:'var(--accent)'"]:not(:disabled):hover {
-    transform: translateY(-2px);
-    box-shadow:
-      0 16px 40px rgba(var(--accent-rgb), 0.32),
-      0 0 24px rgba(var(--accent-rgb), 0.18),
-      inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+    background: var(--accent-hover) !important;
   }
 
   /* Botão dark (.text-primary) → sombra colored neutra elegante */
@@ -502,10 +500,8 @@ export const GLOBAL_STYLE = `
   textarea:focus,
   select:focus {
     outline: none;
-    border-color: rgba(var(--accent-rgb), 0.42) !important;
-    box-shadow:
-      0 0 0 4px rgba(var(--accent-rgb), 0.08),
-      0 8px 24px rgba(var(--accent-rgb), 0.12) !important;
+    border-color: var(--accent-violet) !important;
+    box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.28) !important;
   }
   /* UX-08: a regra acima vem depois e tem o mesmo peso de textarea:focus-visible,
      então apagava o contorno. Sobrava só o halo de 8% de opacidade. */
@@ -523,12 +519,10 @@ export const GLOBAL_STYLE = `
      ficariam BRANCOS em dark — visualmente errado). Viram accent gradient. */
   button[style*="background:var(--text-primary)"]:not(.vc-btn-primary):not(:disabled),
   button[style*="background: var(--text-primary)"]:not(.vc-btn-primary):not(:disabled) {
-    background: var(--gradient-accent) !important;
+    background: var(--accent) !important;
     color: var(--text-on-accent) !important;
     border-color: transparent !important;
-    box-shadow:
-      0 8px 24px rgba(var(--accent-rgb), 0.24),
-      inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(0, 0, 0, 0.3) !important;
   }
 
   /* Botões inativos com bg=bg-card → glass dark sutil */
@@ -593,7 +587,7 @@ export const GLOBAL_STYLE = `
   .vc-btn {
     display: inline-flex; align-items: center; justify-content: center;
     gap: 8px; font-family: var(--font-ui); font-weight: 600;
-    border-radius: 9999px; cursor: pointer;
+    border-radius: 12px; cursor: pointer;
     transition:
       transform 0.18s var(--ease-smooth),
       box-shadow 0.22s var(--ease-smooth),
@@ -605,19 +599,18 @@ export const GLOBAL_STYLE = `
     color: var(--text-primary);
     border: 1px solid var(--control-border);
     outline: none; position: relative; overflow: hidden;
-    letter-spacing: -0.014em;
-    font-feature-settings: 'cv11', 'ss01';
+    letter-spacing: 0;
     -webkit-tap-highlight-color: transparent;
     min-height: 44px;
     padding: 0 16px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.35);
   }
   .vc-btn:hover:not(:disabled):not(.vc-btn-primary) {
     background: rgba(255, 255, 255, 0.10);
     border-color: rgba(255, 255, 255, 0.34);
     color: var(--text-primary);
   }
-  .vc-btn:active { transform: scale(0.98); }
+  .vc-btn:active { transform: translateY(1px); }
   .vc-btn:focus-visible { outline: 2px solid var(--accent-focus); outline-offset: 3px; }
   .vc-btn:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
 
@@ -625,48 +618,28 @@ export const GLOBAL_STYLE = `
   .vc-btn-primary {
     color: var(--text-on-accent);
     padding: 0 22px; height: 44px; font-size: 14px; font-weight: 600;
-    background: var(--gradient-accent);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow:
-      0 8px 24px rgba(var(--accent-rgb), 0.24),
-      inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    background: var(--accent);
+    border: 1px solid transparent;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(0, 0, 0, 0.3);
   }
-  .vc-btn-primary:hover:not(:disabled) {
-    transform: translateY(-1px);
-    box-shadow:
-      0 16px 40px rgba(var(--accent-rgb), 0.32),
-      0 0 24px rgba(var(--accent-rgb), 0.18),
-      inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  }
-  .vc-btn-primary:active:not(:disabled) {
-    transform: scale(0.97);
-    box-shadow:
-      0 4px 12px rgba(var(--accent-rgb), 0.32),
-      inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  }
+  .vc-btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+  .vc-btn-primary:active:not(:disabled) { transform: translateY(1px); }
 
   /* Ghost — glass-white sobre dark, border sutil branca */
   .vc-btn-ghost {
-    background: var(--bg-glass-strong);
-    backdrop-filter: blur(18px) saturate(180%);
-    -webkit-backdrop-filter: blur(18px) saturate(180%);
-    color: var(--text-secondary);
-    border: 1px solid var(--glass-border-strong);
-    padding: 0 16px; height: 44px; font-size: 13px; font-weight: 500;
-    border-radius: 9999px;
-    box-shadow:
-      0 4px 16px rgba(0, 0, 0, 0.18),
-      inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    padding: 0 16px; height: 44px; font-size: 13px; font-weight: 600;
+    border-radius: 12px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.35);
   }
   .vc-btn-ghost:hover:not(:disabled) {
     color: var(--text-primary);
-    background: var(--bg-glass-deep);
-    border-color: rgba(255, 255, 255, 0.28);
-    box-shadow:
-      0 8px 24px rgba(0, 0, 0, 0.24),
-      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    background: var(--bg-tile-2);
+    border-color: rgba(255, 255, 255, 0.26);
   }
-  .vc-btn-ghost:active:not(:disabled) { transform: scale(0.97); }
+  .vc-btn-ghost:active:not(:disabled) { transform: translateY(1px); }
 
   /* Botão de ícone — alvo de toque 44px, hover com glass branca sutil */
   .vc-icon-btn {
@@ -705,10 +678,9 @@ export const GLOBAL_STYLE = `
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border: 1px solid var(--control-border);
-    border-radius: 9999px; padding: 11px 18px; font-size: 14px;
+    border-radius: 12px; padding: 11px 14px; font-size: 14px; font-weight: 500;
     color: var(--text-primary); font-family: var(--font-ui);
-    letter-spacing: -0.014em;
-    font-feature-settings: 'cv11', 'ss01';
+    letter-spacing: 0;
     outline: none;
     transition: border-color 0.18s var(--ease-smooth), box-shadow 0.18s var(--ease-smooth), background 0.18s;
     -webkit-appearance: none; appearance: none;
@@ -720,11 +692,9 @@ export const GLOBAL_STYLE = `
     background: rgba(255, 255, 255, 0.08);
   }
   .vc-input:focus {
-    border-color: rgba(var(--accent-rgb), 0.52);
-    background: rgba(255, 255, 255, 0.08);
-    box-shadow:
-      0 0 0 4px rgba(var(--accent-rgb), 0.10),
-      0 8px 24px rgba(var(--accent-rgb), 0.18);
+    border-color: var(--accent-violet);
+    background: rgba(255, 255, 255, 0.07);
+    box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.28);
   }
 
   /* O mesmo feedback tátil nos controles da conta e do editor. */
@@ -805,7 +775,7 @@ export const GLOBAL_STYLE = `
     line-height: 1.4;
   }
   @media (max-width: 767px) {
-    .vc-input { font-size: 16px; padding: 12px 18px; }
+    .vc-input { font-size: 16px; padding: 12px 14px; }
   }
 
   .vc-textarea {
@@ -813,8 +783,8 @@ export const GLOBAL_STYLE = `
     appearance: auto;
     -webkit-appearance: textarea;
     line-height: 1.45;
-    border-radius: 8px;
-    padding: 12px 16px;
+    border-radius: 12px;
+    padding: 12px 14px;
     min-height: 96px;
     overflow: auto;
   }
@@ -838,16 +808,14 @@ export const GLOBAL_STYLE = `
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--text-secondary);
-    font-weight: 600;
-    font-family: var(--font-mono);
-    display: flex; align-items: center; gap: 10px;
+    font-weight: 700;
+    font-family: var(--font-ui);
+    display: flex; align-items: center; gap: 8px;
   }
   .section-label::before {
-    content: ''; display: block; width: 18px; height: 2px;
+    content: ''; display: block; width: 12px; height: 2px;
     background: var(--accent); border-radius: 2px;
     flex-shrink: 0;
-    /* Brilho Orbital Blue sutil */
-    box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.5);
   }
 
   /* Tab bar — grelha 3 col. Linhas via gap (última linha incompleta não
@@ -859,8 +827,8 @@ export const GLOBAL_STYLE = `
     border-bottom: 1px solid var(--glass-border-strong);
   }
   .tab-bar-item {
-    padding: 11px 6px; font-size: 12px; font-weight: 500;
-    letter-spacing: -0.014em; text-transform: none;
+    padding: 11px 6px; font-size: 12px; font-weight: 600;
+    letter-spacing: 0; text-transform: none;
     font-family: var(--font-ui); cursor: pointer; border: none;
     background: var(--bg-sidebar); display: flex; align-items: center;
     justify-content: center; gap: 6px; position: relative;
@@ -870,17 +838,13 @@ export const GLOBAL_STYLE = `
     min-height: 48px;
   }
   .tab-bar-item.active {
-    color: #fff; font-weight: 600;
-    background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.22) 0%, rgba(var(--accent-rgb), 0.08) 100%);
-    box-shadow:
-      inset 0 0 0 1px rgba(var(--accent-rgb), 0.45),
-      inset 0 0 24px rgba(var(--accent-rgb), 0.12),
-      inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    color: var(--text-primary); font-weight: 700;
+    background: var(--bg-tertiary);
   }
+  .tab-bar-item.active svg { color: var(--accent-violet); }
   .tab-bar-item.active::after {
-    content: ''; position: absolute; bottom: 0; left: 10px; right: 10px;
+    content: ''; position: absolute; bottom: 0; left: 14px; right: 14px;
     height: 2px; background: var(--accent); border-radius: 99px;
-    box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.6);
   }
   .tab-bar-item:hover:not(.active) {
     color: var(--text-primary);
@@ -901,8 +865,8 @@ export const GLOBAL_STYLE = `
     min-height: 40px;
     padding: 8px 10px;
     border-radius: 10px;
-    border: 1px solid var(--glass-border-strong);
-    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.03);
     color: var(--text-secondary);
     font-family: var(--font-ui);
     font-weight: 600;
@@ -921,10 +885,10 @@ export const GLOBAL_STYLE = `
   }
   .vc-seg-item[aria-pressed="true"],
   .vc-seg-item.active {
-    background: var(--gradient-accent);
-    border-color: rgba(255, 255, 255, 0.18);
-    color: #fff;
-    box-shadow: 0 4px 14px rgba(var(--accent-rgb), 0.28), inset 0 1px 0 rgba(255,255,255,0.16);
+    background: var(--accent-surface-strong);
+    border-color: var(--accent);
+    color: var(--text-primary);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
   }
 
   /* Slide thumbs — foco com anel de primário (--accent-focus) */

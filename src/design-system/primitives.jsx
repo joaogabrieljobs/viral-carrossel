@@ -5,11 +5,11 @@ import { ChevronDown, Loader2, Sparkles, X } from 'lucide-react';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
 
-export function Button({ variant = 'primary', size = 'md', block, loading, icon: Icon, iconRight: IconRight, children, className, ...rest }) {
+export function Button({ variant = 'primary', size = 'md', block, loading, icon: Icon, iconRight: IconRight, children, ...rest }) {
   return (
     <button
       type="button"
-      className={cx('mds-btn', `mds-btn--${variant}`, size !== 'md' && `mds-btn--${size}`, block && 'mds-btn--block', className)}
+      className={cx('mds-btn', `mds-btn--${variant}`, size !== 'md' && `mds-btn--${size}`, block && 'mds-btn--block')}
       aria-busy={loading ? 'true' : undefined}
       disabled={rest.disabled}
       {...rest}
@@ -24,20 +24,20 @@ export function Button({ variant = 'primary', size = 'md', block, loading, icon:
   );
 }
 
-export function IconButton({ label, icon: Icon, variant, size, className, ...rest }) {
+export function IconButton({ label, icon: Icon, variant, size, ...rest }) {
   return (
     <button type="button" aria-label={label} title={label}
-      className={cx('mds-icon-btn', variant && `mds-icon-btn--${variant}`, size === 'sm' && 'mds-icon-btn--sm', className)} {...rest}>
+      className={cx('mds-icon-btn', variant && `mds-icon-btn--${variant}`, size === 'sm' && 'mds-icon-btn--sm')} {...rest}>
       <Icon aria-hidden="true" />
     </button>
   );
 }
 
-export function SplitButton({ label, menuLabel, onAction, onMenu }) {
+export function SplitButton({ label, menuLabel }) {
   return (
     <span className="mds-split">
-      <button type="button" onClick={onAction}>{label}</button>
-      <button type="button" aria-label={menuLabel} aria-haspopup="menu" onClick={onMenu}><ChevronDown aria-hidden="true" /></button>
+      <button type="button">{label}</button>
+      <button type="button" aria-label={menuLabel} aria-haspopup="menu"><ChevronDown aria-hidden="true" /></button>
     </span>
   );
 }
@@ -173,7 +173,7 @@ export function Dots({ total, current }) {
   );
 }
 
-export function GuidePopover({ step, total, title, children, onBack, onNext, onClose, nextLabel = 'Próximo', backLabel }) {
+export function GuidePopover({ step, total, title, children, onBack, onNext, onClose, nextLabel = 'Próximo' }) {
   return (
     <div className="mds-pop mds-guide" role="dialog" aria-label={title}>
       <div className="mds-guide__top">
@@ -188,7 +188,7 @@ export function GuidePopover({ step, total, title, children, onBack, onNext, onC
       <p>{children}</p>
       <Dots total={total} current={step} />
       <div className="mds-guide__actions">
-        <Button variant="secondary" onClick={onBack}>{backLabel || (step === 0 ? 'Pular' : 'Voltar')}</Button>
+        <Button variant="secondary" onClick={onBack}>{step === 0 ? 'Pular' : 'Voltar'}</Button>
         <Button onClick={onNext}>{step === total - 1 ? 'Entendi' : nextLabel}</Button>
       </div>
     </div>

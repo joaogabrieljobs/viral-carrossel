@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { shouldShowOnboardingLanding } from './utils/landing-gate.js';
 import BootScreen from './components/BootScreen.jsx';
 import { isModuleLoadError } from './utils/cloud-sync-feedback.js';
+import { loadUiFonts } from './utils/ui-fonts.js';
 
 const CHUNK_RELOAD_KEY = 'vc_chunk_reload';
 
@@ -131,6 +132,8 @@ const rootEl = document.getElementById('root');
 if (!rootEl) {
   throw new Error('index.html sem #root');
 }
+
+loadUiFonts();
 
 ReactDOM.createRoot(rootEl).render(
   <React.StrictMode>

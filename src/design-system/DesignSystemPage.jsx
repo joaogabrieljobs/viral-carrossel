@@ -40,7 +40,7 @@ function Thumb({ art, title }) {
   );
 }
 
-function Section({ eyebrow, title, intro, children }) {
+function DsSection({ eyebrow, title, intro, children }) {
   return (
     <section style={{ display: 'grid', gap: 24, padding: '56px 0', borderTop: '1px solid var(--mds-border)' }}>
       <div className="mds-hgroup" style={{ maxWidth: 640 }}>
@@ -411,18 +411,18 @@ export default function DesignSystemPage() {
         </div>
       </header>
       <main style={{ maxWidth: 'var(--mds-layout-content-max)', margin: '0 auto', padding: '0 32px 96px' }}>
-        <Section eyebrow="01 · Tela" title="Criar projeto" intro="Composição da tela de criação com as primitivas novas: tipo do projeto, formato, idioma, briefing e modelos.">
+        <DsSection eyebrow="01 · Tela" title="Criar projeto" intro="Composição da tela de criação com as primitivas novas: tipo do projeto, formato, idioma, briefing e modelos.">
           <CreateScreen />
-        </Section>
-        <Section eyebrow="02 · Editor" title="Painel da marca, refeito" intro="Mesmos controles do painel atual de logo, com hierarquia: uma ação principal, secundárias contidas, seção por card separada.">
+        </DsSection>
+        <DsSection eyebrow="02 · Editor" title="Painel da marca, refeito" intro="Mesmos controles do painel atual de logo, com hierarquia: uma ação principal, secundárias contidas, seção por card separada.">
           <EditorPanel />
-        </Section>
-        <Section eyebrow="03 · Primitivas" title="Componentes base" intro="Cada componente com variantes, tamanhos e estados. Foco visível no teclado em todos.">
+        </DsSection>
+        <DsSection eyebrow="03 · Primitivas" title="Componentes base" intro="Cada componente com variantes, tamanhos e estados. Foco visível no teclado em todos.">
           <Primitives />
-        </Section>
-        <Section eyebrow="04 · Fundamentos" title="Tipografia e cor">
+        </DsSection>
+        <DsSection eyebrow="04 · Fundamentos" title="Tipografia e cor">
           <Foundations />
-        </Section>
+        </DsSection>
       </main>
     </div>
   );

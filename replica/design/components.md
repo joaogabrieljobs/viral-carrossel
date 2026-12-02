@@ -80,9 +80,16 @@ Menu / Dialog / Toast / EmptyState / Toolbar / Rail / Panel
 Movimento: 120/180/280ms, cubic-bezier(.2,.8,.2,1); prefers-reduced-motion zera tudo.
 ```
 
-## O que ainda não está no app
+## Aplicado no app (02/12/2026)
 
-Nada disso foi aplicado às telas. Próximo passo (replica-build): trocar a fonte da interface e
-reestilizar os componentes compartilhados (`src/components/ui/primitives.jsx`, `global-style.js`),
-mantendo nomes e cores atuais. As fontes dos cards e slides não mudam: os overlays usam `--font-ui`,
-o conteúdo do card usa as fontes escolhidas pelo usuário.
+- `index.html`: carrega Manrope e Bricolage Grotesque do Google Fonts (o CSP já liberava).
+- `global-style.js`: `--font-ui` = Manrope, `--font-display` = Bricolage, `--font-mono` passa a apontar para a
+  fonte da interface (os rótulos em caixa alta deixam de ser JetBrains); `--font-code` guarda a mono para código.
+  Botões sem gradiente nem brilho (cor chapada do `--accent`, raio 12), campos com raio 12 e anel de foco de 3px,
+  abas com fundo elevado e traço, segmentados ativos em `--accent-surface-strong` com borda accent, rótulo de seção na fonte da interface.
+- Cores e nomes de tokens: os mesmos de antes.
+- Landing pública (`.moont-product-landing`): continua com as fontes antigas, fixadas no próprio CSS.
+- Cards e slides exportados: não mudam (o texto do card usa as fontes do projeto; os selos com `--font-mono` só aparecem no editor).
+
+Falta: componentes com estilo inline no monólito (`ViralCarrossel.jsx`, `SidebarContent.jsx`) herdam a fonte nova,
+mas o desenho deles (raios e sombras escritos à mão) só muda quando migrarem para as classes.
