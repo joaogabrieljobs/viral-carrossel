@@ -7,6 +7,7 @@ import {
   FREE_PALETTE_KEYS, FREE_PHOTO_SIZES, FREE_REFERENCE_SNAP_KEYS, normalizeDeckDesign, normalizeProposedDesign, snapDeckDesignToPalette,
 } from './free-design.js';
 import { COMPARISON_PAIRS_MAX_ROWS, PRESENTATION_BLOCK_CAPACITY, fitBlockToItems, normalizePlanItems } from './presentation-quality.js';
+import { buildOwnScriptPlanBlock } from './own-script.js';
 import { normalizeReferencePalette } from './reference-palette.js';
 import { buildReferenceVisualAnalysisContext } from './reference-visual-analysis.js';
 import {
@@ -173,7 +174,9 @@ Escreva a direção comum a todas as imagens do deck, a partir do briefing, do e
 ${colors.length ? `Cores do kit (use exatamente estes hex): ${colors.join(', ')}. Distribua os papéis entre elas.\n` : ''}${referenceLine}${referenceNotice}${freeSourcePriority}${referenceContext ? `${referenceContext}\n` : ''}Sem cor escrita no material nem no kit, proponha uma paleta coerente com o briefing.${freeDesign ? '\nNo modo livre, visualDirection combina com deckDesign: base é o bg de deckDesign.palette e accent é o accent; as outras cores completam a luz, a sombra e os grafismos.' : ''}`;
 }
 
-export function buildPresentationPlanPrompt({ brief = '', userInstructions = '', sources = [], count = 12, presentationPath = 'auto', compactRepair = false, freeDesign = false, kitColors = [], kitReferenceWithoutText = false, referenceColors = [], referenceVisualAnalysis = null } = {}) {
+export function buildPresentationPlanPrompt({ brief = '', userInstructions = '', sources = [], count: requestedCount = 12, presentationPath = 'auto', compactRepair = false, freeDesign = false, kitColors = [], kitReferenceWithoutText = false, referenceColors = [], referenceVisualAnalysis = null, ownScript = null } = {}) {
+  // Já tenho o roteiro: a quantidade e a sequência são as dos blocos da pessoa.
+  const count = ownScript ? ownScript.count : requestedCount;
   const sourceBlock = safeSources(sources).map(source => ({ id: source.id, title: source.title || '', excerpts: Array.isArray(source.chunks) && source.chunks.length ? source.chunks.map(chunk => chunk.text) : [source.text] }));
   const briefText = typeof brief === 'string' ? brief : JSON.stringify(brief);
   const route = getPresentationPath(presentationPath);
@@ -200,11 +203,11 @@ Identidade recorrente somente se solicitada ou planejada explicitamente. A ficha
 Esta é uma etapa anterior à redação: construa o argumento completo e a função de cada posição. Não escreva os textos finais nem exponha raciocínio interno. O plano deve ser um artefato editorial objetivo.
 Caminho solicitado: ${String(presentationPath).slice(0, 80)}. Quantidade EXATA: ${count} slides, index de 1 até ${count}, em ordem.
 
-INTENÇÃO DE ${route.label.toUpperCase()}: ${route.intent}
+${ownScript ? buildOwnScriptPlanBlock(ownScript) : `INTENÇÃO DE ${route.label.toUpperCase()}: ${route.intent}
 Uso: ${route.deliveryMode === 'live' ? 'apresentação ao vivo; preserve ritmo, exemplos e apoio à fala' : route.deliveryMode === 'leave-behind' ? 'leitura autônoma; o argumento precisa ser compreendido sem apresentador' : 'ajuste a profundidade ao uso informado no briefing'}.
 ${buildPresentationRoadmapPrompt(presentationPath, count, { keyMessageLimit })}
 
-${presentationPlanningForRoute(route)}
+${presentationPlanningForRoute(route)}`}
 
 BRIEFING DO USUÁRIO (objetivo, público, assunto e contexto):
 ${briefText.slice(0, 12_000)}
