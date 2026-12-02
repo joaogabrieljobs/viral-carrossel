@@ -6621,10 +6621,13 @@ ${jsonShapeLine}`;
       toast(generationIncomplete
         ? `Preservei ${generatedCount} de ${requestedCount} slides. ${presentationInterruptionMessage(generationInterruptionReason) || 'A geração parou antes de completar a apresentação.'} Confira o rascunho no editor.`
         : isPresentationGeneration
-        ? 'Preservei o texto completo. Confira as informações e o encaixe dos slides antes de exportar. As imagens aguardam essa revisão.'
-        : 'Rascunho preservado. Confira as informações e o tamanho dos textos antes de exportar. As imagens não foram iniciadas para você revisar primeiro.', 'warning', 10000);
-      // Do not spend image credits on copy known to need a factual/text fix.
-      fetchImagesNow = false;
+        ? `Preservei o texto completo. Confira as informações e o encaixe dos slides antes de exportar.${fetchImagesNow ? ' As imagens seguem sendo geradas.' : ''}`
+        : `Rascunho preservado. Confira as informações e o tamanho dos textos antes de exportar.${fetchImagesNow ? ' As imagens seguem sendo geradas.' : ''}`, 'warning', 10000);
+      // ZEUS 6 (02/12): aviso de texto não segura mais as imagens. A pessoa pediu
+      // "texto e imagens" e recebia só texto, sem saber como seguir. A imagem
+      // depende da cena do slide, não do ajuste fino do texto. Só a geração
+      // interrompida (deck incompleto) continua sem gastar crédito.
+      if (generationIncomplete) fetchImagesNow = false;
     }
     if (!result?.slides?.length) { setGenProgress(null); throw new Error('IA não retornou slides. Tente um tema mais específico.'); }
     setGenProgress({ phase: 'text', current: isPresentationGeneration ? 4 : 3, total: isPresentationGeneration ? 5 : 3, label: isPresentationGeneration ? 'Etapa 4 de 5 · Compondo a apresentação' : 'Etapa 3 de 3 · Montando os cards' });

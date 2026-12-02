@@ -585,4 +585,40 @@ describe('revisão da apresentação com uma edição inválida', () => {
     expect(output.reviewStatus).toBe('revised');
     expect(output.reviewDiagnostics).toEqual([expect.objectContaining({ attempt: 1, outcome: 'salvaged', dropped: 1 }), { stage: 'repetition', outcome: 'repetition_none', sizeBefore: 0, sizeAfter: 0 }]);
   });
+
+  // ZEUS 6 (02/12): a edição com bloco inválido levava junto o texto corrigido.
+  it('edição com bloco inválido perde só o bloco e mantém o texto', async () => {
+    const review = { edits: [
+      { slideIndex: 1, reason: 'Clareza', subtitle: 'Uma oferta pequena em estudo.', presentationBlocks: [{ type: 'steps', items: 'não é lista' }] },
+    ] };
+    const ai = vi.fn().mockResolvedValueOnce(plan()).mockResolvedValueOnce(draft()).mockResolvedValueOnce(review);
+    const output = await generateReviewedCarousel({ prompt: 'Material.', config: config() }, ai);
+    expect(ai).toHaveBeenCalledTimes(3);
+    expect(output.result.slides[1].subtitle).toBe('Uma oferta pequena em estudo.');
+    expect(output.result.slides[1].presentationBlocks).toEqual(draft().slides[1].presentationBlocks);
+    expect(output.reviewDiagnostics[0]).toEqual(expect.objectContaining({ attempt: 1, outcome: 'salvaged', dropped: 1 }));
+  });
+
+  // ZEUS 6 (02/12): cada edição era conferida sozinha contra o deck inteiro.
+  // Um trecho sem fonte já presente no rascunho ("vem com a fonte") reprovava
+  // todas as edições, e a revisão caía nas duas tentativas.
+  it('problema que já estava no rascunho não derruba as edições válidas', async () => {
+    const comPromessa = () => {
+      const value = draft();
+      value.slides[2].subtitle = 'O piloto vem com suporte dedicado.';
+      return value;
+    };
+    const review = { edits: [
+      { slideIndex: 0, reason: 'Clareza', subtitle: 'Software pronto para organizar informações.' },
+      { slideIndex: 1, reason: 'Bloco', presentationBlocks: [{ type: 'steps', items: 'não é lista' }] },
+    ] };
+    const repair = { edits: [{ slideIndex: 2, reason: 'Fonte', subtitle: 'A próxima validação depende de escopo e preço.' }] };
+    const ai = vi.fn().mockResolvedValueOnce(plan()).mockResolvedValueOnce(comPromessa()).mockResolvedValueOnce(review).mockResolvedValue(repair);
+    const output = await generateReviewedCarousel({ prompt: 'Material.', config: config() }, ai);
+    expect(ai.mock.calls[3][0]).toContain('REPARO DE FATOS');
+    expect(output.result.slides[0].subtitle).toBe('Software pronto para organizar informações.');
+    expect(output.result.slides[2].subtitle).toBe('A próxima validação depende de escopo e preço.');
+    expect(output.reviewStatus).toBe('repaired');
+    expect(output.reviewDiagnostics[0]).toEqual(expect.objectContaining({ attempt: 1, outcome: 'salvaged_with_issues', dropped: 1 }));
+  });
 });

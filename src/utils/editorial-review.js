@@ -1878,10 +1878,29 @@ function salvagePresentationReview(draft, review, config) {
   if (!isObject(value) || !Array.isArray(value.edits) || !value.edits.length) return null;
   const indexes = value.edits.map(edit => edit?.slideIndex);
   if (new Set(indexes).size !== indexes.length) return null;
-  const valid = value.edits.filter(edit => leniently(() => { applyEditorialReview(draft, { edits: [edit] }, config); return true; }, false));
-  if (!valid.length || valid.length === value.edits.length) return null;
-  const result = leniently(() => applyEditorialReview(draft, { edits: valid }, config), null);
-  return result ? { result, dropped: value.edits.length - valid.length } : null;
+  // ZEUS 6 (02/12): cada edição era conferida contra o deck inteiro, com os
+  // limites de tamanho valendo. Com um subtítulo longo em qualquer slide,
+  // nenhuma edição passava e a revisão inteira caía. Agora a edição só precisa
+  // ter a forma certa; o excesso segue para o reparo de tamanho.
+  const claimSource = [config?.factualSource, config?.userInstructions].filter(Boolean).join('\n');
+  const claimsBefore = new Set(auditUnsupportedCommercialClaims(draft.slides, claimSource).map(item => item.claim));
+  const usable = edit => leniently(() => {
+    const applied = applyEditorialReview(draft, { edits: [edit] }, config, { deferQualityChecks: true });
+    return !auditUnsupportedCommercialClaims(applied.slides, claimSource).some(item => !claimsBefore.has(item.claim));
+  }, false);
+  const kept = [];
+  let dropped = 0;
+  for (const edit of value.edits) {
+    if (usable(edit)) { kept.push(edit); continue; }
+    dropped += 1;
+    // Bloco fora do contrato: a edição perde só o bloco e mantém o texto.
+    if (!isObject(edit) || !hasOwn(edit, 'presentationBlocks')) continue;
+    const { presentationBlocks: _invalidBlocks, ...textOnly } = edit;
+    if (Object.keys(textOnly).some(key => !['slideIndex', 'reason'].includes(key)) && usable(textOnly)) kept.push(textOnly);
+  }
+  if (!kept.length || !dropped) return null;
+  const sanitized = { ...value, edits: kept };
+  return { review: sanitized, result: leniently(() => applyEditorialReview(draft, sanitized, config), null), dropped };
 }
 
 function approvedPlanResult(plan, onPlan, signal) {
@@ -2272,9 +2291,17 @@ REPARO DE FATOS: edite somente os slides com slideIndex ${indexes.join(', ')}.${
       // Reteste 22/11 (WebExpresso): uma edição inválida (bloco fora do
       // contrato) descartava a revisão inteira. Aproveita as válidas.
       const salvaged = responded ? salvagePresentationReview(draft, review, plannedConfig) : null;
-      if (salvaged) {
+      if (salvaged?.result) {
         reviewDiagnostics.push({ attempt, outcome: 'salvaged', dropped: salvaged.dropped, message: String(error?.message || '').slice(0, 160) });
         return settle(salvaged.result, JSON.stringify(salvaged.result) === JSON.stringify(draft) ? 'unchanged' : 'revised');
+      }
+      // Edições aproveitáveis que não fecham a conferência completa (limite de
+      // tamanho ou trecho sem fonte que já vinha do rascunho): seguem para os
+      // reparos abaixo, como a revisão válida longa.
+      if (salvaged) {
+        review = salvaged.review;
+        reviewDiagnostics.push({ attempt, outcome: 'salvaged_with_issues', dropped: salvaged.dropped, message: String(error?.message || '').slice(0, 160) });
+        break;
       }
       reviewDiagnostics.push({
         attempt, outcome: responded ? 'invalid_response' : 'request_failed',

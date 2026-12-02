@@ -82,7 +82,9 @@ test('editor mostra a prévia enquanto a revisão espera e só aplica o texto fi
   await expect(preview).toHaveCount(0);
 });
 
-test('rascunho com informação não confirmada mostra aviso persistente e adia imagens', async ({ page }) => {
+// ZEUS 6 (02/12): o aviso de revisão não segura mais as imagens. Quem pediu
+// "Texto e imagens" recebia só texto; o aviso continua, as imagens seguem.
+test('rascunho com informação não confirmada mostra aviso persistente e gera as imagens pedidas', async ({ page }) => {
   test.setTimeout(60_000);
   const images = [];
   const unverified = draft('Crie com o MUSA');
@@ -102,8 +104,8 @@ test('rascunho com informação não confirmada mostra aviso persistente e adia 
   await generate(page);
   const notice = page.getByRole('region', { name:'Revisão pendente do conteúdo', exact:true });
   await expect(notice).toContainText('Cards: 2');
+  await expect.poll(() => images.length).toBeGreaterThan(0);
   await expect(page.getByRole('region', { name:'Geração em andamento', exact:true })).toHaveCount(0);
-  expect(images).toHaveLength(0);
   await expect.poll(async () => (await doc(page))?.editorialReviewStatus).toBe('needs_attention');
   expect((await doc(page)).slides).toHaveLength(3);
   await page.reload();
