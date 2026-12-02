@@ -181,3 +181,29 @@ describe('capa em foto de tela cheia', () => {
       'typographic:small', 'cultural:half', 'technical:half', 'photo:full', 'modular:half']);
   });
 });
+
+// ZEUS (02/12), slide 11: 4 ícones com texto longo ao lado da foto do Modular
+// partiam "Ecossistema" e passavam da faixa, cortando os círculos no alto.
+describe('foto ao lado do bloco só quando o bloco cabe', () => {
+  const longo = { type: 'icons', items: [
+    { title: 'Sem migração', body: 'Usa arquivos, logins e conversas que já estão na máquina.', icon: 'shield' },
+    { title: 'Modelos locais', body: 'Roda na própria máquina quando falta internet ou a tarefa não precisa sair.', icon: 'zap' },
+    { title: 'Ecossistema aberto', body: 'Conectores padrão MCP, habilidades e plugins ampliam capacidades.', icon: 'globe' },
+    { title: 'Dados sob controle', body: 'Memória e histórico ficam no computador do cliente.', icon: 'book-open' },
+  ] };
+  const curto = { type: 'icons', items: [
+    { title: 'Esquece tudo', body: 'Cada conversa começa do zero', icon: 'message-circle' },
+    { title: 'Só responde', body: 'Não executa ações reais', icon: 'clock' },
+    { title: 'Paga caro', body: 'Modelo de ponta para tudo', icon: 'dollar-sign' },
+    { title: 'Sem confiança', body: 'Ninguém delega dados sensíveis', icon: 'shield' },
+  ] };
+  const page = block => ({
+    title: 'O que é difícil de copiar está na combinação', subtitle: 'Arquivos, logins e conversas já moram no computador do dono do negócio. O ZEUS usa o que existe, sem migração.',
+    bodyAfterImage: '', imageQuery: 'small business owner', presentationBlocks: [block], presentationDeckDesign: { fonts: { display: 'Space Grotesk', text: 'Inter' } },
+    presentationPlan: { purpose: 'solution', visualRole: 'content', design: { family: 'modular', ground: 'surface', photo: 'small', block: 'icons', emphasis: [], icons: [] } },
+  });
+  it('Modular: texto curto mantém a foto; texto longo fica sem foto e com o bloco largo', () => {
+    expect(directFreeSlideDesign({ slide: page(curto), index: 10, count: 15, previous: [] })).toMatchObject({ family: 'modular', photo: 'small' });
+    expect(directFreeSlideDesign({ slide: page(longo), index: 10, count: 15, previous: [] })).toMatchObject({ family: 'modular', photo: 'none' });
+  });
+});

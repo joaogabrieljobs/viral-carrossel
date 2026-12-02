@@ -554,7 +554,11 @@ function freePresentationLayout(kind, slide, family, deckDesign) {
     const support = supportHeightPct(slide, sub.w, 32, font, familySpec(family).type.bodyLeading || 1.5) + 2;
     const top = Math.max(ev.y, sub.y + support + STACK_GAP);
     const height = ev.y + ev.h - top;
-    if (height >= besidePhoto) layout = { ...layout,
+    // ZEUS (02/12): 4 ícones com texto longo ao lado da foto quebravam a
+    // palavra no meio e passavam da faixa, cortando os círculos no alto. Só
+    // abre a foto quando o bloco cabe na faixa estreita; senão fica largo.
+    const narrowed = { ...ev, w: ev.w - photoWidth - gap, h: height };
+    if (height >= besidePhoto && blockFitsBesidePhoto(slide, narrowed, family, deckDesign)) layout = { ...layout,
       subtitle: { ...sub, h: Math.max(sub.h, support) },
       evidence: { ...ev, y: round2(top), h: round2(height), w: ev.w - photoWidth - gap },
       photo: { x: ev.x + ev.w - photoWidth, y: round2(top), w: photoWidth, h: round2(height) },
@@ -1507,6 +1511,43 @@ function comparisonReading({ zones, chrome, slide, titleSize, subSize, display, 
   const zone = { ...sub, y: subY,
     h: horizontalOverlap(ev, sub) ? Math.max(1, evidence.y - STACK_GAP - subY) : sub.h };
   return { titleZone, zone, evidence, chrome: chrome.filter(d => !crosses(d, evidence)) };
+}
+
+/**
+ * O bloco de ícones ou de etapas cabe na faixa estreitada pela foto ao lado?
+ * Mede como PresentationBlocks desenha em 1920 × 1080: colunas, selo do
+ * ícone, título e linha de cada item; a palavra mais longa do título precisa
+ * caber na coluna (senão o navegador a parte no meio). Folga de 4% na altura.
+ */
+function blockFitsBesidePhoto(slide, ev, family, deckDesign) {
+  const block = (Array.isArray(slide?.presentationBlocks) ? slide.presentationBlocks : [])[0];
+  if (!block || !['icons', 'steps'].includes(block.type)) return true;
+  const fonts = normalizeDeckDesign(deckDesign || slide.presentationDeckDesign).fonts;
+  const display = freeFontSpec(fonts.display, 'display');
+  const text = freeFontSpec(fonts.text, 'text');
+  const st = familyEvidenceStyle(family);
+  const items = Array.isArray(block.items) ? block.items : [];
+  if (!items.length) return true;
+  const widthPx = 1920 * ev.w / 100;
+  const heightPx = 1080 * ev.h / 100;
+  const longestWord = value => Math.max(0, ...String(value || '').replace(/\*\*/g, '').split(/\s+/).map(word => freeTextWidth(word, 1, text.family, 'text')));
+  if (block.type === 'steps') {
+    const cols = Math.max(1, Math.min(items.length, 4));
+    const col = (widthPx - (cols - 1) * 24) / cols - (st.panel ? 44 : 0);
+    if (items.some(item => longestWord(item.title) * 28 > col || longestWord(item.body) * Math.max(26, st.detailPx || 25) > col)) return false;
+    return evidenceContentPct(block, ev, { display, text, family }) * 1080 / 100 <= heightPx * 0.96;
+  }
+  const cols = heightPx > widthPx ? Math.min(items.length, 2) : items.length;
+  const pad = st.panel ? 52 : 0;
+  const col = (widthPx - (cols - 1) * 48) / cols - pad;
+  const titlePx = 38;
+  const bodyPx = Math.max(28, st.detailPx || 25);
+  if (items.some(item => longestWord(item.title) * titlePx > col || longestWord(item.body) * bodyPx > col)) return false;
+  const badge = Math.min(160, col * 0.6);
+  const lines = (value, px) => (value ? freeTextLines(String(value), col, px, text.family, 'text') : 0);
+  const itemH = item => pad + badge + 28 + lines(item.title, titlePx) * titlePx * 1.18 + (item.body ? 12 + lines(item.body, bodyPx) * bodyPx * 1.4 : 0);
+  const rows = Math.ceil(items.length / cols);
+  return rows * Math.max(...items.map(itemH)) + (rows - 1) * 48 <= heightPx * 0.96;
 }
 
 /**

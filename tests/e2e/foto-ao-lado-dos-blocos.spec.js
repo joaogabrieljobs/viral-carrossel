@@ -27,10 +27,13 @@ const ICONS_A = { type: 'icons', items: [
   { title: 'Paga caro', body: 'Modelo de ponta para tudo', icon: 'dollar-sign' },
   { title: 'Sem confiança', body: 'Ninguém delega dados sensíveis', icon: 'shield' },
 ] };
+// ZEUS (02/12): 4 ícones com texto longo ao lado da foto partiam a palavra
+// e cortavam os círculos no alto. Com a medida, a foto só abre se o bloco couber.
 const ICONS_B = { type: 'icons', items: [
-  { title: 'Créditos do plano', body: 'Cliente usa sem lidar com provedores', icon: 'dollar-sign' },
-  { title: 'Roteador de modelos', body: 'Cada tarefa vai ao mais barato capaz', icon: 'zap' },
-  { title: 'Chave própria', body: 'Quem quiser usa dentro da assinatura', icon: 'rocket' },
+  { title: 'Sem migração', body: 'Usa arquivos, logins e conversas que já estão na máquina.', icon: 'shield' },
+  { title: 'Modelos locais', body: 'Roda na própria máquina quando falta internet ou a tarefa não precisa sair.', icon: 'zap' },
+  { title: 'Ecossistema aberto', body: 'Conectores padrão MCP, habilidades e plugins ampliam capacidades.', icon: 'globe' },
+  { title: 'Dados sob controle', body: 'Memória e histórico ficam no computador do cliente.', icon: 'book-open' },
 ] };
 const STEPS_A = { type: 'steps', items: [
   { title: 'Gratuito e local', body: 'Modelos que rodam no próprio computador, sem custo por tarefa.' },
@@ -76,7 +79,7 @@ const TEXTOS = [
   ['ZEUS, o assistente que trabalha por você', 'Conversa, age, lembra e trabalha sozinho, no seu computador.'],
   ['A IA de hoje **conversa muito e faz pouco**', 'Ferramentas que não se falam: cada conversa começa do zero e nada é executado.'],
   ['Cada pedido vai para o **modelo mais barato capaz**', 'Do gratuito e local ao avançado, sobe só quando o anterior falha.'],
-  ['Assinatura com créditos e roteador', 'O cliente usa os créditos do plano sem lidar com provedores.'],
+  ['O que é difícil de copiar está na **combinação**', 'Arquivos, logins e conversas já moram no computador do dono do negócio, e os dados ficam com o cliente.'],
   ['Um assistente que **age de verdade**', 'Conversa, age, lembra e pede licença antes do que não dá para desfazer.'],
   ['Um funcionário digital de confiança', 'Conhece o negócio, faz o trabalho repetitivo e pede licença para o que importa.'],
 ];
@@ -146,7 +149,8 @@ test('"Na maioria dos slides": capa em foto de tela cheia e páginas de ícones 
   const withPhoto = pages.filter(p => p.photo !== 'none');
   // A foto pedida vem antes da família proposta: a página de bloco vai para
   // uma família que desenha a foto ao lado do bloco.
-  expect(blockPages.filter(p => p.photo === 'none'), 'nenhuma página de bloco sem foto').toEqual([]);
+  expect(blockPages.filter(p => p.photo === 'none').map(p => p.i), 'só o bloco longo fica sem foto, para não cortar').toEqual(blockPages.filter(p => p.photo === 'none' && p.i === 4).map(p => p.i));
+  expect(blockPages.filter(p => p.photo !== 'none').length).toBeGreaterThanOrEqual(3);
   expect(new Set(blockPages.map(p => p.family)).size, 'em mais de uma família').toBeGreaterThan(1);
   await expect.poll(() => images.filter(image => image.usageContext?.cardId !== 'deck-art').length, { timeout: 60_000 }).toBe(withPhoto.length);
 
@@ -175,12 +179,30 @@ test('"Na maioria dos slides": capa em foto de tela cheia e páginas de ícones 
         for (const r of range.getClientRects()) if (r.width > 1 && r.height > 1) texts.push({ text: node.textContent.trim().slice(0, 30), l: r.left, r: r.right, t: r.top, b: r.bottom });
       }
       const frame = card.getBoundingClientRect();
+      // Ícone ou item fora da faixa do bloco = cortado pelo overflow da faixa.
+      const zone = card.querySelector('[data-vc-quality-zone="evidence"]')?.getBoundingClientRect();
+      const clipped = zone ? [...card.querySelectorAll('[data-vc-icon], [data-vc-icons-title], [data-vc-icons-body]')]
+        .filter(node => { const r = node.getBoundingClientRect(); return r.top < zone.top - 1 || r.bottom > zone.bottom + 1; }).length : 0;
+      // Palavra partida em duas linhas no título dos ícones.
+      const broken = [...card.querySelectorAll('[data-vc-icons-title]')].flatMap((node) => {
+        const textNode = [...node.childNodes].find(child => child.nodeType === 3) || node.firstChild;
+        if (!textNode || textNode.nodeType !== 3) return [];
+        const out = []; let at = 0;
+        for (const word of textNode.textContent.split(/(\s+)/)) {
+          if (word.trim()) { const range = document.createRange(); range.setStart(textNode, at); range.setEnd(textNode, at + word.length);
+            const tops = new Set([...range.getClientRects()].map(r => Math.round(r.top))); if (tops.size > 1) out.push(word); }
+          at += word.length;
+        }
+        return out;
+      });
       const inside = texts.every(r => r.l >= frame.left - 1 && r.r <= frame.right + 1 && r.t >= frame.top - 1 && r.b <= frame.bottom + 1);
       const covered = photoZone ? texts.filter(r => r.l < photoZone.right - 1 && r.r > photoZone.left + 1 && r.t < photoZone.bottom - 1 && r.b > photoZone.top + 1).map(r => r.text) : [];
-      return { hasPhoto: !!photoZone && photoZone.width > 20, covered, inside, photoArea: photoZone ? (photoZone.width * photoZone.height) / (frame.width * frame.height) : 0 };
+      return { hasPhoto: !!photoZone && photoZone.width > 20, covered, inside, clipped, broken, photoArea: photoZone ? (photoZone.width * photoZone.height) / (frame.width * frame.height) : 0 };
     });
     await cards.nth(index).screenshot({ path: `${OUT}/${String(p.i).padStart(2, '0')}-${p.family}-${p.block}-${p.photo}.png` });
     expect(facts.inside, `página ${p.i} (${p.family}): texto dentro do slide`).toBe(true);
+    expect(facts.clipped, `página ${p.i} (${p.family}): ícones e textos dentro da faixa`).toBe(0);
+    expect(facts.broken, `página ${p.i} (${p.family}): nenhuma palavra partida`).toEqual([]);
     if (p.photo !== 'none') expect(facts.hasPhoto, `página ${p.i} (${p.family}): foto desenhada`).toBe(true);
     // Na capa o texto fica sobre a foto de propósito; nas páginas de bloco, nunca.
     if (p.photo === 'small') expect(facts.covered, `página ${p.i} (${p.family}): foto não cobre texto`).toEqual([]);
