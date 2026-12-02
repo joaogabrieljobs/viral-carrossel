@@ -3,7 +3,7 @@
 // primeiras cenas de pessoa e a de rede são as do projeto real.
 import { PRESENTATION_PLAN_FREE_PROMPT_VERSION, PRESENTATION_PLAN_FREE_SCHEMA_VERSION } from '../../../src/utils/presentation-plan.js';
 
-const design = (photo = 'half') => ({ family: 'editorial', ground: 'light', photo, block: 'none', emphasis: [], icons: [] });
+const design = (photo = 'half') => ({ family: 'editorial', ground: 'bg', photo, block: 'none', emphasis: [], icons: [] });
 const scene = fields => ({ subject: '', action: '', setting: '', shot: '', ...fields });
 
 export const ZEUS5_SCENES = [

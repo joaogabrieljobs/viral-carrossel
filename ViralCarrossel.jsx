@@ -6521,6 +6521,8 @@ ${jsonShapeLine}`;
           writing_interrupted: [2, `Redação interrompida · ${details.completedCount} de ${details.totalCount} slides preservados. ${presentationInterruptionMessage(details.interruptionReason)}`.trim()],
           reviewing: [3, 'Conferindo clareza, profundidade e fidelidade'],
           repairing: [3, 'Ajustando os textos que precisam de revisão'],
+          // Diretor criativo (02/12): depois da revisão, antes das imagens.
+          directing: [3, 'Dirigindo as cenas'],
         } : {
           writing: [1, 'Escrevendo o texto'],
           reviewing: [2, 'Conferindo fatos, clareza e tamanho do texto'],
@@ -7020,6 +7022,8 @@ ${jsonShapeLine}`;
           })(),
           // Reteste 0b1cb62 (D06): motivo de cada tentativa da revisão.
           reviewDiagnostics: generationReviewDiagnostics,
+          // Diretor criativo (02/12): aplicado, mantido o roteiro ou falha, com o motivo.
+          ...(generationPlan.creativeDirection ? { creativeDirection: generationPlan.creativeDirection } : {}),
           repairs: visualQuality?.repairs || [],
           issues: visualQuality?.issues || [],
           checkedAt: new Date().toISOString(),

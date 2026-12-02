@@ -4,7 +4,8 @@ import { isPersoHybridDensity, isTendenciaCulturaPreset } from './generation-pro
 import { normalizeInstagramCaption } from './editorial-strategy.js';
 import { isPitchPath, cleanPitchSlide, cleanPitchText } from './pitch-content.js';
 import { presentationAIOptions, buildPresentationReviewRules, getPresentationPath } from './presentation.js';
-import { buildPresentationPlanBlock, attachPresentationPlan } from './presentation-plan.js';
+import { buildPresentationPlanBlock, attachPresentationPlan, presentationPlanSchema } from './presentation-plan.js';
+import { applyCreativeDirectionToDraft, creativeDirectorSlides, runCreativeDirector } from './creative-director.js';
 import { planReviewSource } from './plan-review.js';
 import { generatePresentationPlan, parsePresentationPlanResponse, presentationResponseMetadata } from './presentation-planning.js';
 import { PRESENTATION_BLOCK_CAPACITY, buildPresentationBlocksPrompt, keepChart, describePresentationBlockProblem, fitComparisonRows, iconsToSteps, mapPresentationBlockStrings, normalizePresentationBlocks, presentationBlockTextForNotes } from './presentation-quality.js';
@@ -1862,7 +1863,46 @@ function approvedPlanResult(plan, onPlan, signal) {
 // Fonte extra no pedido da redação: o texto que a pessoa escreveu no roteiro.
 const planReviewSourceBlock = source => `FONTE ADICIONAL — ${source.title} (id ${source.id}): as frases abaixo foram escritas pela pessoa ao revisar o roteiro e valem como fonte para fatos e números.\n${source.text}`;
 
-export async function generatePlannedPresentation({ prompt, config, aiOptions, onStage, onReview, onDraft, onPlan }, callAI) {
+/**
+ * Diretor criativo (decisão do João em 02/12): depois da redação e da revisão,
+ * sobre o texto final das páginas, antes das imagens. Só no Livre de
+ * apresentação. Falha não para a geração: o plano leva o motivo em
+ * creativeDirection e as cenas do roteiro ficam. Cancelamento propaga.
+ */
+async function directPresentationScenes(output, { config, aiOptions }, onStage, callAI) {
+  const { plan, result } = output;
+  if (config.freeDesign !== true || presentationPlanSchema(plan) < 2 || !Array.isArray(result?.slides)) return output;
+  if (!creativeDirectorSlides(plan, result.slides).length) return output;
+  const record = diagnostics => [...(Array.isArray(output.planningDiagnostics) ? output.planningDiagnostics : []), {
+    stage: 'directing', outcome: diagnostics.status, attempts: diagnostics.attempts || 0,
+    ...(Number.isInteger(diagnostics.issuesBefore) ? { issuesBefore: diagnostics.issuesBefore } : {}),
+    ...(Number.isInteger(diagnostics.issuesAfter) ? { issuesAfter: diagnostics.issuesAfter } : {}),
+    ...(diagnostics.reason ? { reason: diagnostics.reason } : {}),
+  }];
+  // Redação interrompida por acesso (sessão, assinatura, cota, limite): outra
+  // chamada paga falharia igual. Fica registrado e as cenas do roteiro seguem.
+  if (output.incomplete && output.interruptionReason && output.interruptionReason !== 'writing_failed') {
+    const diagnostics = { status: 'failed', attempts: 0, reason: 'writing_interrupted' };
+    return { ...output, plan: { ...plan, creativeDirection: diagnostics }, planningDiagnostics: record(diagnostics) };
+  }
+  const planning = config.planningContext || {};
+  const { plan: directed, diagnostics } = await runCreativeDirector({
+    plan, slides: result.slides, brief: planning.brief || '', userInstructions: config.userInstructions || '',
+    language: aiOptions?.contentLanguage || '',
+    referenceVisualAnalysis: plan.referenceVisualAnalysis ?? planning.referenceVisualAnalysis ?? null,
+    aiOptions: { ...aiOptions, ...presentationAIOptions('apresentacao', config.presentationPath) }, onStage,
+  }, callAI);
+  if (!diagnostics) return output;
+  return { ...output, plan: directed, result: applyCreativeDirectionToDraft(result, directed), planningDiagnostics: record(diagnostics) };
+}
+
+export async function generatePlannedPresentation(input, callAI) {
+  const output = await writePlannedPresentation(input, callAI);
+  if (output.planOnly) return output;
+  return directPresentationScenes(output, input, input.onStage, callAI);
+}
+
+async function writePlannedPresentation({ prompt, config, aiOptions, onStage, onReview, onDraft, onPlan }, callAI) {
   const textOptions = { ...aiOptions, ...presentationAIOptions('apresentacao', config.presentationPath), json: true, jsonParser: parsePresentationPlanResponse, temperature: 0.2, thinking: 'disabled', maxTokens: 8192 };
   const planning = config.planningContext || {};
   // Roteiro editável: frases escritas pela pessoa na revisão do roteiro
