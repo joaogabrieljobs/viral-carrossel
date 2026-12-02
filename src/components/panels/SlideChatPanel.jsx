@@ -9,7 +9,7 @@ const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(
 const box = { border: '1px solid var(--border, rgba(0,0,0,0.14))', borderRadius: 10, padding: 12, backgroundColor: 'var(--bg-card, #FFFFFF)' };
 const button = { minHeight: 36, padding: '6px 12px', borderRadius: 8, border: '1px solid var(--border, rgba(0,0,0,0.16))', backgroundColor: 'transparent',
   color: 'var(--text-primary, #111111)', fontFamily: 'var(--font-ui, system-ui, sans-serif)', fontSize: 13, cursor: 'pointer' };
-const primary = { ...button, border: 0, backgroundColor: 'var(--accent, #4F46E5)', color: '#FFFFFF' };
+const primary = { ...button, border: 0, backgroundColor: 'var(--accent, #4F46E5)', color: 'var(--text-on-accent, #FFFFFF)' };
 
 function Message({ message, busy, onUndo, onApplyPending, onCancelPending, onConfirmRecompose }) {
   const mine = message.role === 'user';

@@ -524,10 +524,10 @@ function MobileDrawer({ open, onClose, children, renderPreview = null }) {
  *   - 'prominent': drop-zone com círculo accent + label + subtítulo, pro
  *                  uso na sidebar Refinar onde é o CTA principal da seção.
  */
-function RefineBtn({ onRefine, busy, variant = 'compact', label = 'Refinar com IA', subtitle = 'IA reescreve mantendo a voz do carrossel' }) {
+const REFINE_PRESETS = ['Mais direto','Mais curto','Adicione número','Tom técnico','Tom casual','Mais polêmico','Storytelling'];
+function RefineBtn({ onRefine, busy, variant = 'compact', label = 'Refinar com IA', subtitle = 'IA reescreve mantendo a voz do carrossel', presets = REFINE_PRESETS }) {
   const [open, setOpen] = useState(false);
   const [txt, setTxt] = useState('');
-  const presets = ['Mais direto','Mais curto','Adicione número','Tom técnico','Tom casual','Mais polêmico','Storytelling'];
 
   if (!open) {
     if (variant === 'prominent') {

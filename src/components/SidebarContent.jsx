@@ -43,6 +43,8 @@ import { OrganizeForPublish } from './panels/OrganizeForPublish.jsx';
 import { ObjectiveTemplateChips } from './panels/ObjectiveTemplateChips.jsx';
 import { ExportMoreFormats } from './panels/ExportMoreFormats.jsx';
 import { RefineBtn } from './ui/editor-chrome.jsx';
+import SlideChatPanel from './panels/SlideChatPanel.jsx';
+import { SLIDE_CHAT_SHORTCUTS } from '../utils/slide-chat.js';
 import { MOVABLE_ELEMENTS, hasElementOffset, resetElementOffsetsPatch, unlockGroupedElementsPatch } from '../utils/card-elements.js';
 import { suggestVisualPresetForCreative } from '../utils/slide-design-system.js';
 import { FontPairingPicker, FontPicker } from './ui/font-pickers.jsx';
@@ -260,6 +262,9 @@ function SidebarContent({
   setSlides = null,
   editDoc = null,
   addSlide, deleteSlide, duplicateSlide, moveSlide, refineSlide, refining,
+  // Editar por conversa (aba Texto, só apresentação).
+  chatMessages = [], chatScope = 'slide', setChatScope = () => {}, sendSlideChat = null, undoSlideChat = () => {}, applyChatPending = () => {}, cancelChatPending = () => {},
+  confirmChatRecompose = () => {}, cancelSlideChat = () => {}, chartsAvailable = false, chatBusy = false,
   handleCopyCaption, handleExportPackage,
   generateCaption, genCaption, caption, setCaption, setSetupOpen, setResearchOpen, fileInputRef,
   exportSlide, exportAll, exportPDF, exportPhotosOnly = () => {}, exporting, exportProgress, tab: requestedTab, setTab,
@@ -804,6 +809,16 @@ function SidebarContent({
             }}
             onMoreControl={() => { setAppMode?.('diretor'); setTab('visual'); }}
             editorFocus={editorFocus} toast={toast}
+          />
+        )}
+
+        {tab === 'texto' && isPresentationProject && sendSlideChat && (
+          <SlideChatPanel
+            messages={chatMessages} busy={chatBusy} scope={chatScope} onScopeChange={setChatScope}
+            onSend={sendSlideChat} onUndo={undoSlideChat} onApplyPending={applyChatPending} onCancelPending={cancelChatPending}
+            onConfirmRecompose={confirmChatRecompose} onCancel={cancelSlideChat}
+            hasTextAI={hasTextAI} freePlan={freePlan} onUpgrade={onUpgrade} chartsAvailable={chartsAvailable}
+            slideNumber={activeIdx + 1} slideCount={slides.length}
           />
         )}
 
@@ -1472,7 +1487,10 @@ function SidebarContent({
                 <Highlighter size={15} aria-hidden />
                 Marcar Destaque
               </button>
-              <RefineBtn onRefine={refineSlide} busy={refining} label="Refinar com IA"/>
+              {/* Em apresentação, o pedido vai para a conversa da aba Texto, com Desfazer. */}
+              {isPresentationProject && sendSlideChat
+                ? <RefineBtn onRefine={(value) => { setChatScope('slide'); sendSlideChat(value); }} busy={refining || chatBusy} label="Refinar com IA" presets={SLIDE_CHAT_SHORTCUTS.filter(item => chartsAvailable || item.id !== 'chart').map(item => item.label)}/>
+                : <RefineBtn onRefine={refineSlide} busy={refining} label="Refinar com IA"/>}
               {!isPresentationProject && <button
                 onClick={()=>setHookVarsOpen(true)}
                 disabled={refining}
