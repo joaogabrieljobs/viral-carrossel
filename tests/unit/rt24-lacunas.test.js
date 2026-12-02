@@ -97,12 +97,12 @@ describe('RT24 texto 3: título que é a pergunta de uma lacuna', () => {
     expect(output.violations).toBeUndefined();
   });
 
-  it('se o reparo falha, o título sai e o slide fica marcado', async () => {
+  // 02/12 (pedido do João): antes o título saía vazio e o slide ficava marcado.
+  it('se o reparo falha, o título lacuna sai e o slide ganha o rótulo da função dele, no idioma do deck', async () => {
     const ai = vi.fn().mockResolvedValueOnce(plan()).mockResolvedValueOnce(draft()).mockResolvedValueOnce({ edits: [] }).mockRejectedValueOnce(new Error('fora do ar'));
-    const output = await review.generateReviewedCarousel({ prompt: 'Material.', config: config() }, ai);
-    expect(output.result.slides[1].title).toBe('');
-    expect(output.reviewStatus).toBe('needs_attention');
-    expect(output.violations).toContainEqual(expect.objectContaining({ kind: 'missing_title', slideIndex: 1 }));
+    const output = await review.generateReviewedCarousel({ prompt: 'Material.', config: config(), aiOptions: { contentLanguage: 'en' } }, ai);
+    expect(output.result.slides[1].title).toBe('The proposal');
+    expect(output.violations?.some(item => item.kind === 'missing_title')).toBeFalsy();
     expect(output.materialGaps).toEqual(plan().gaps);
   });
 });

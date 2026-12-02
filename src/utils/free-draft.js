@@ -99,6 +99,12 @@ const PURPOSE_EYEBROWS = Object.freeze({
 });
 const LANG_INDEX = { 'pt-BR': 0, pt: 0, en: 1, es: 2 };
 
+/** Rótulo da função do slide no roteiro (purpose), no idioma do deck. */
+export function purposeLabel(purpose, lang = 'pt-BR') {
+  const labels = PURPOSE_EYEBROWS[purpose] || PURPOSE_EYEBROWS.other;
+  return labels[LANG_INDEX[lang] ?? LANG_INDEX[String(lang).slice(0, 2)] ?? 0];
+}
+
 // Tema que o próprio texto nomeia (português). A ordem decide o empate.
 const THEMES = Object.freeze([
   ['A PERSONALIDADE', /\bpersonalidade\b|(?:\bsem (?:ser|depender|recorrer)\b.*){2}/],

@@ -9,7 +9,7 @@ import { applyCreativeDirectionToDraft, creativeDirectorSlides, runCreativeDirec
 import { planReviewSource } from './plan-review.js';
 import { generatePresentationPlan, parsePresentationPlanResponse, presentationResponseMetadata } from './presentation-planning.js';
 import { PRESENTATION_BLOCK_CAPACITY, buildPresentationBlocksPrompt, keepChart, describePresentationBlockProblem, fitComparisonRows, iconsToSteps, mapPresentationBlockStrings, normalizePresentationBlocks, presentationBlockTextForNotes } from './presentation-quality.js';
-import { finishFreeDraft } from './free-draft.js';
+import { finishFreeDraft, purposeLabel } from './free-draft.js';
 import { generatedTableChart } from './chart-data.js';
 import { auditOwnScriptFidelity, buildOwnScriptWritingRule, composeOwnScriptSlide, ownScriptOnlyInNotes } from './own-script.js';
 import { requiresSocialTitles, recoverSocialTitle, recoverSocialTitleForEditing, missingSocialTitleIndexes, auditSocialTextDensity, buildSocialTextLimitsPrompt } from './social-generation.js';
@@ -829,6 +829,29 @@ export function repeatedSlidesNotice(repeated) {
  * deu à posição, escrita no idioma das lacunas. Vale só para título que é
  * pergunta, com três quartos dos radicais da pergunta dentro de uma lacuna.
  */
+/**
+ * Título que a limpeza de lacunas esvaziou e o reparo por IA não refez
+ * (pedido do João, 02/12: slide 6 do relatório saiu sem título). Em vez de
+ * deixar o slide em branco, usa um título curto do próprio deck, sem fato
+ * novo: o trecho antes de ":" na mensagem do roteiro, o rótulo do slide ou a
+ * função dele no roteiro. Roteiro próprio (texto literal) não ganha título.
+ */
+export function emptyTitleFallback(slide, planSlide, lang = 'pt-BR') {
+  const sentence = text => (text === text.toUpperCase() ? text.charAt(0) + text.slice(1).toLowerCase() : text);
+  const clean = text => {
+    const value = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!value || value.length > 60 || value.split(' ').length > 8 || /\?$/.test(value)) return '';
+    return splitBriefingNotes(value).text.trim() === value ? value : '';
+  };
+  const key = String(planSlide?.keyMessage || '');
+  const candidates = [
+    key.includes(':') ? key.slice(0, key.indexOf(':')) : '',
+    sentence(String(slide?.eyebrow || '').trim()),
+    sentence(purposeLabel(planSlide?.purpose, lang)),
+  ];
+  return candidates.map(clean).find(Boolean) || '';
+}
+
 export function gapQuestionSlides(slides, plan) {
   const gaps = (Array.isArray(plan?.gaps) ? plan.gaps : []).map(gap => contentStems(gap)).filter(gap => gap.size);
   if (!gaps.length) return [];
@@ -1983,8 +2006,14 @@ async function writePlannedPresentation({ prompt, config, aiOptions, onStage, on
     // material. Título que ficou vazio é marcado para revisão.
     const moved = moveGapNotesOutOfSlides(reviewed);
     const questions = gapQuestionSlides(moved.draft.slides, plan);
-    const result = questions.length ? { ...moved.draft, slides: moved.draft.slides.map((slide, index) => (questions.includes(index) ? { ...slide, title: '' } : slide)) } : moved.draft;
-    const facts = [...[...moved.emptiedTitles, ...questions].sort((a, b) => a - b).map(slideIndex => ({ kind: 'missing_title', slideIndex, field: 'title' })), ...factsOf(result)];
+    const emptied = [...new Set([...moved.emptiedTitles, ...questions])].sort((a, b) => a - b);
+    // Título esvaziado ganha um título curto do próprio deck (emptyTitleFallback);
+    // só fica vazio, e marcado, quando não há nenhum ou no roteiro próprio.
+    const fallbackTitles = new Map(isObject(config.ownScript) ? [] : emptied.map(index => [index,
+      emptyTitleFallback(moved.draft.slides[index], plan.slides?.[index], aiOptions?.contentLanguage || 'pt-BR')]).filter(([, title]) => title));
+    const result = emptied.length ? { ...moved.draft, slides: moved.draft.slides.map((slide, index) => (emptied.includes(index)
+      ? { ...slide, title: fallbackTitles.get(index) || '' } : slide)) } : moved.draft;
+    const facts = [...emptied.filter(index => !fallbackTitles.has(index)).map(slideIndex => ({ kind: 'missing_title', slideIndex, field: 'title' })), ...factsOf(result)];
     const materialGaps = [...(Array.isArray(plan.gaps) ? plan.gaps : []), ...moved.gaps];
     // RT24 1: slide que ainda diz o mesmo que outro não vira rascunho; é
     // avisado fora do slide, junto do aviso sobre o material.

@@ -125,7 +125,7 @@ describe('QA 24/11 texto 1: a geração manda a lacuna para o aviso de material'
     expect(JSON.stringify(output.result.slides)).not.toMatch(/documented|unspecified/i);
   });
 
-  it('slide cujo título é a lacuna vai para o reparo por IA que já existe; se o reparo falha, o slide fica marcado', async () => {
+  it('slide cujo título é a lacuna vai para o reparo por IA que já existe; se o reparo falha, ganha o rótulo da função dele', async () => {
     const draft = { caption: 'BLK FROGDAY.', slides: [
       slide('A website for $797', 'You only pay when you like it.'),
       slide('No prior results documented', 'Client outcomes cannot be evaluated.'),
@@ -141,9 +141,9 @@ describe('QA 24/11 texto 1: a geração manda a lacuna para o aviso de material'
 
     const failing = vi.fn().mockResolvedValueOnce(plan()).mockResolvedValueOnce(draft).mockResolvedValueOnce({ edits: [] }).mockRejectedValueOnce(new Error('fora do ar'));
     const kept = await generateReviewedCarousel({ prompt: 'Material.', config: config() }, failing);
-    expect(kept.result.slides[1].title).toBe('');
-    expect(kept.reviewStatus).toBe('needs_attention');
-    expect(kept.violations).toContainEqual(expect.objectContaining({ kind: 'missing_title', slideIndex: 1 }));
+    // 02/12: o título lacuna não fica vazio; o slide ganha o rótulo da função dele.
+    expect(kept.result.slides[1].title).toBe('O modelo');
+    expect(kept.violations?.some(item => item.kind === 'missing_title')).toBeFalsy();
     expect(kept.materialGaps).toEqual(['Hosting terms after delivery', 'No prior results documented', 'Client outcomes cannot be evaluated.']);
   });
 

@@ -662,6 +662,34 @@ const normalizeSlideImgMode = (m) => {
 };
 
 /** Filtro CSS dos ajustes gravados (`presentationImgAdjust`), ou undefined se neutro ou sem imagem. */
+/**
+ * Vídeo importado no lugar da foto (bug de 02/12: "ao importar vídeo fica
+ * tela preta"). O <video> só existia no layout sanduíche do Cultura; nos
+ * outros layouts a importação apagava a foto e nada era desenhado. Mesmo
+ * enquadramento da foto: cobrir/inteira, posição, zoom, espelho e filtro.
+ */
+function CardVideo({ slide, bgPos, bgFit, bgScale, filter, style }) {
+  const url = slide?.videoId ? getVideoUrl(slide.videoId) : null;
+  if (!url) return null;
+  const scale = bgFit === 'custom' ? (Number(slide.bgZoom) || 100) / 100 : bgScale;
+  return <video
+    src={url}
+    autoPlay loop muted playsInline
+    data-vc-card-video="1"
+    style={{
+      position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block',
+      objectFit: bgFit === 'contain' ? 'contain' : 'cover',
+      objectPosition: bgPos,
+      opacity: (slide.bgOpacity ?? 100) / 100,
+      transform: `${slide.bgMirror ? 'scaleX(-1) ' : ''}scale(${scale})`,
+      transformOrigin: bgPos,
+      pointerEvents: 'none',
+      ...(filter ? { filter } : {}),
+      ...style,
+    }}
+  />;
+}
+
 function slideStoredPresentationCssFilter(slide) {
   if (!slide?.bgImage) return undefined;
   const n = normalizePresentationImgAdjust(slide.presentationImgAdjust);
@@ -928,7 +956,7 @@ const ClassicCanvasInner = React.forwardRef(({
     slide.align === 'center' ? 'center' :
     slide.align === 'right' ? 'flex-end' :
     slide.align === 'justify' ? 'stretch' : 'flex-start';
-  const pendingPhotoZone = slideHasPendingPhotoIntent(slide) && !slide.bgImage && !slide.bgImageId;
+  const pendingPhotoZone = slideHasPendingPhotoIntent(slide) && !slide.bgImage && !slide.bgImageId && !slide.videoId;
   const photoFailed = slide.bgImageFailed === true || (!!slide.bgImage && imgReady && imgErr);
   const supportingText = showSupportingText ? String(slide.bodyAfterImage || '').trim() : '';
   const nativeEvidence = showSupportingText && normalizePresentationBlocks(slide.presentationBlocks).length > 0;
@@ -962,7 +990,8 @@ const ClassicCanvasInner = React.forwardRef(({
   const photoMovProps = movOu('photo', photoZoneBoxStyle);
   const photoZoneChildren = (
     <>
-        {slide.bgImage && imgReady && !imgErr && (
+        {slide.videoId ? <CardVideo slide={slide} bgPos={bgPos} bgFit={bgFit} bgScale={bgScale} filter={effectivePresentationFilter} /> : null}
+        {!slide.videoId && slide.bgImage && imgReady && !imgErr && (
           <div style={{ position:'absolute', inset:0, overflow:'hidden' }}>
             <div style={{
               position:'absolute', inset:0,
@@ -984,7 +1013,7 @@ const ClassicCanvasInner = React.forwardRef(({
             }}/>
           </div>
         )}
-        {slide.bgImage && imgReady && !imgErr && slide.overlay > 0 && (
+        {(slide.videoId ? !!getVideoUrl(slide.videoId) : slide.bgImage && imgReady && !imgErr) && slide.overlay > 0 && (
           <div style={{
             position:'absolute', inset:0, pointerEvents:'none',
             // Foto cheia com texto num lado (direção de arte, parte 3): proteção lateral.
@@ -1023,7 +1052,7 @@ const ClassicCanvasInner = React.forwardRef(({
             </span>
           </div>
         )}
-        {placeholderRect && (showCanvasChrome || pendingPhotoZone || photoFailed) && (!slide.bgImage || imgErr) && !imgLoading && !generateImageBusy && !forExport && (
+        {placeholderRect && !slide.videoId && (showCanvasChrome || pendingPhotoZone || photoFailed) && (!slide.bgImage || imgErr) && !imgLoading && !generateImageBusy && !forExport && (
           <div data-vc-photo-placeholder="1" style={{
             position:'absolute',
             left:`${(placeholderRect.x - pr.x) / pr.w * 100}%`,
@@ -1699,7 +1728,17 @@ const ClassicLegadoInsetPhotoColumn = React.forwardRef(({
         cursor: bandClickable ? 'pointer' : undefined,
       })}
     >
-      {slide.bgImage && imgReady && !imgErr ? (
+      {slide.videoId && getVideoUrl(slide.videoId) ? (
+        <>
+          <CardVideo slide={slide} bgPos={bgPos} bgFit={bgFit} bgScale={bgScale} filter={effectivePresentationFilter} />
+          {slide.overlay > 0 ? (
+            <div style={{
+              position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1,
+              background: `linear-gradient(175deg, rgba(0,0,0,${slide.overlay / 100 * 0.35}) 0%, rgba(0,0,0,${slide.overlay / 100 * 0.88}) 100%)`,
+            }}/>
+          ) : null}
+        </>
+      ) : slide.bgImage && imgReady && !imgErr ? (
         <>
           <div style={{
             position: 'absolute', inset: 0,
@@ -3635,8 +3674,14 @@ const SlideCardInner = React.forwardRef(({
       ref={ref}
       style={{ width:f.w, height:f.h, background:bg, position:'relative', overflow:'hidden', fontFamily: bodyFF }}
     >
+      {/* Vídeo importado ocupa o fundo como a foto (bug 02/12, tela preta). */}
+      {slide.videoId && getVideoUrl(slide.videoId) ? (
+        <div {...movArrasto('photo', { position:'absolute', inset:0, overflow:'hidden' })}>
+          <CardVideo slide={slide} bgPos={bgPos} bgFit={bgFit} bgScale={bgScale} filter={effectivePresentationFilter} />
+        </div>
+      ) : null}
       {/* BG Image — bgFit: cover (preenche) | contain (inteira) | custom (zoom % legado) */}
-      {slide.bgImage && imgReady && !imgErr && (
+      {!slide.videoId && slide.bgImage && imgReady && !imgErr && (
         <div {...movArrasto('photo', { position:'absolute', inset:0, overflow:'hidden' })}>
           <div style={{
             position:'absolute', inset:0,
@@ -3719,7 +3764,7 @@ const SlideCardInner = React.forwardRef(({
           ) : null}
         </div>
       )}
-      {slide.bgImage && imgReady && !imgErr && slide.overlay > 0 && (
+      {(slide.videoId ? !!getVideoUrl(slide.videoId) : slide.bgImage && imgReady && !imgErr) && slide.overlay > 0 && (
         <div style={{
           // Decorativo: sem `pointer-events:none` este gradiente cobre o card
           // inteiro e engole o ponteiro — era o motivo de o arrasto "so
