@@ -256,6 +256,27 @@ test('apagar os blocos desmarca o modo; marcado sem blocos, a Narrativa não con
   await expect(wizard.getByRole('textbox', { name: /^Texto de apoio/ })).toBeVisible();
 });
 
+test('desistir do roteiro próprio devolve o caminho e uma quantidade válida', async ({ page }) => {
+  const tres = [BLOCOS[0], BLOCOS[1], BLOCOS[5]];
+  const { wizard, continuar } = await setup(page, tres);
+  await toContent(wizard, continuar, 'Festival desistiu', material(tres));
+  await continuar();
+  await wizard.getByRole('radio', { name: /^Apresentar um negócio/ }).click();
+  await wizard.getByRole('radio', { name: /^Já tenho o roteiro/ }).click();
+  await continuar();
+  await expect(wizard.getByRole('spinbutton', { name: 'Quantidade de slides', exact: true })).toHaveValue('3');
+  await wizard.getByRole('button', { name: 'Voltar', exact: true }).click();
+  await wizard.getByRole('button', { name: 'Voltar', exact: true }).click();
+  await wizard.getByRole('button', { name: 'Não usar como roteiro', exact: true }).click();
+  await continuar();
+  await expect(wizard.getByRole('radio', { name: /^Apresentar um negócio/ })).toHaveAttribute('aria-checked', 'true');
+  await continuar();
+  const quantidade = wizard.getByRole('spinbutton', { name: 'Quantidade de slides', exact: true });
+  await expect(quantidade).toBeEnabled();
+  expect(Number(await quantidade.inputValue())).toBeGreaterThanOrEqual(5);
+  await expect(wizard.getByRole('button', { name: 'Continuar', exact: true })).toBeEnabled();
+});
+
 test('com o modo marcado, a escolha de revisar o roteiro some e volta ao desmarcar', async ({ page }) => {
   const { wizard, continuar } = await setup(page);
   await toContent(wizard, continuar, 'Festival sem pausa', material());

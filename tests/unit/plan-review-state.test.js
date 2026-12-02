@@ -114,6 +114,9 @@ describe('planReviewInvalidatedBy', () => {
     const fixed = planReviewRecord(input({ generation: { ...generation(), visualPreset: 'presentation_executive_minimal' } }));
     expect(planReviewInvalidatedBy(fixed, { ...generation(), visualPreset: 'presentation_editorial_dark' }, material, material)).toBe(false);
   });
+  it('true ao escolher Já tenho o roteiro: o modo não passa pela revisão do roteiro', () => {
+    expect(planReviewInvalidatedBy(rec(), { ...generation(), scriptMode: 'own' }, material, material)).toBe(true);
+  });
   it('true para outro caminho', () => {
     expect(planReviewInvalidatedBy(rec(), { ...generation(), presentationPath: 'investor' }, material, material)).toBe(true);
   });
