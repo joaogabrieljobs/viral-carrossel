@@ -2,6 +2,13 @@
 
 Data: 02/12/2026 · Projeto: Moont (apresentações) · Situação: abordagem B aprovada pelo João em 02/12/2026
 
+> **Revisão de 02/12 (decisão do João em 02/12: ideia central do deck + ideia
+> do texto de cada página; o diretor roda depois da redação).** O diretor
+> mapeia a ideia central do deck para não fugir do tema e, em cada página,
+> lê o texto final e cria a ilustração com a ideia central daquele texto. Por
+> isso roda depois da redação e da revisão, antes das imagens. As seções
+> abaixo já estão atualizadas.
+
 ## Intenção
 
 As imagens de uma apresentação precisam contar histórias diferentes: pessoas
@@ -9,10 +16,11 @@ diferentes, situações diferentes, lugares e objetos diferentes. Hoje saem
 parecidas. No ZEUS 5 (15 slides, projeto `4yzqli1`) a mesma mulher aparece em
 9 slides, quase sempre na mesma pose de notebook.
 
-Um passo novo, o **diretor criativo**, roda depois do roteiro e antes da
-redação. Ele cria um elenco e reescreve a cena de cada slide com foto: quem
-está na cena, o que está fazendo, onde, com que objeto central e com que
-enquadramento. O código confere a variedade e pede um reparo quando falta.
+Um passo novo, o **diretor criativo**, roda depois da redação e da revisão
+(texto final das páginas) e antes das imagens. Ele escreve a ideia central do
+deck, lê o texto de cada página com foto, escreve a ideia daquela página e a
+metáfora visual, cria um elenco e reescreve a cena: quem está na cena, o que
+está fazendo, onde, com que objeto central e com que enquadramento. O código confere a variedade e pede um reparo quando falta.
 
 ## Diagnóstico (medido)
 
@@ -40,9 +48,20 @@ no máximo 2 posições) não pega o problema: os sujeitos variam nas palavras
 
 ## Decisões
 
-1. **Passo separado (abordagem B).** Uma chamada de IA dedicada, depois do
-   roteiro validado e antes da redação. O roteiro continua decidindo
-   narrativa, mensagem e design; o diretor decide só a cena.
+1. **Passo separado (abordagem B).** Uma chamada de IA dedicada, depois da
+   redação e da revisão e antes das imagens (decisão do João em 02/12; a
+   versão anterior rodava entre roteiro e redação). O roteiro continua
+   decidindo narrativa, mensagem e design; a redação, o texto; o diretor
+   decide só a cena. A cena do roteiro serve de rascunho.
+4. **Ideia central e ideia da página (decisão do João em 02/12).** O diretor
+   escreve primeiro `centralIdea` (a ideia central do deck); cada `pageIdea`
+   sai do texto da página, e a cena ilustra a `pageIdea` sem sair da
+   `centralIdea`, com elementos do tema do deck (nada genérico que serviria
+   para qualquer apresentação).
+5. **Só no Livre de apresentação (escolha conservadora da implementação).**
+   O diretor roda quando a geração é do Livre de apresentação
+   (`freeDesign`, roteiro v2/v3). Estilos fixos de apresentação, carrossel e
+   Livre social ficam como estão.
 2. **Sem a foto anexada quando o estilo está escrito.** No Livre de
    apresentação, quando a leitura da referência está gravada
    (`referenceVisualAnalysis` com síntese) e o slide tem cena do diretor, a
@@ -58,36 +77,44 @@ no máximo 2 posições) não pega o problema: os sujeitos variam nas palavras
 
 ## O que o diretor recebe
 
-- tese, público e idioma do deck; para cada slide: posição, etapa narrativa,
-  pergunta, mensagem-chave, se tem foto (`design.photo !== 'none'`) e a cena
-  atual (como ponto de partida, não como regra);
+- do deck: tese, objetivo e público do roteiro, pedido e marca (brief),
+  idioma e instruções da pessoa;
+- para cada página com foto (`design.photo !== 'none'`, cena no roteiro e
+  `imageQuery` não vazia no texto escrito): posição, etapa narrativa,
+  pergunta e mensagem-chave do roteiro, **título, apoio, corpo e resumo dos
+  blocos** (só texto, curto) e a cena atual (como rascunho, não como regra);
 - da leitura da referência: `direction.variables`, `direction.invariants`,
   `direction.restrictions` e a descrição da pessoa da referência
   (`evidence.subjects`), marcada como **identidade a não repetir**;
-- marca, tom e instruções da pessoa (as mesmas do roteiro).
 
 ## O que o diretor devolve (JSON)
 
 ```json
 {
+  "centralIdea": "O ZEUS devolve tempo ao dono do pequeno negócio.",
   "cast": [
     { "id": "c1", "role": "dona de padaria", "age": "60s",
       "look": "bald, thick grey beard, round tortoiseshell glasses",
       "wardrobe": "flour-dusted white apron over navy t-shirt" }
   ],
   "scenes": [
-    { "index": 3, "cast": ["c1"], "subject": "...", "wardrobe": "...",
+    { "index": 3, "pageIdea": "...", "visualMetaphor": "...",
+      "cast": ["c1"], "subject": "...", "wardrobe": "...",
       "action": "...", "expression": "...", "setting": "...",
       "keyElement": "...", "light": "...", "graphics": "...", "shot": "..." }
   ]
 }
 ```
 
+- `centralIdea`: uma frase com a ideia central do deck, escrita primeiro.
+- `pageIdea`: uma frase com a ideia central do texto da página;
+  `visualMetaphor`: como a cena mostra essa ideia.
 - `cast`: 4 a 6 personagens. Idades, aparências, profissões e roupas
   diferentes entre si e diferentes da pessoa da referência.
 - `scenes`: uma por slide com foto, na ordem do roteiro. `cast` pode ser `[]`
   (cena só de objeto, mãos, lugar ou metáfora visual).
-- Campos de cena em inglês (o gerador de imagem recebe inglês, como hoje);
+- Campos de cena em inglês (o gerador de imagem recebe inglês, como hoje),
+  inclusive `visualMetaphor`; `centralIdea` e `pageIdea` no idioma do deck;
   textos curtos, sem letreiro, logo ou número dentro da imagem.
 
 ## Regras que o código confere
@@ -102,6 +129,8 @@ no máximo 2 posições) não pega o problema: os sujeitos variam nas palavras
 | Sujeito genérico ("person", "pessoa", "people", "someone") sem personagem do elenco | 0 |
 | Traços da pessoa da referência no elenco | 0 (palavras de `evidence.subjects` que descrevem cabelo, roupa e acessórios) |
 | Índices | um por slide com foto, sem sobra nem falta |
+| Ideia central (`centralIdea`) | obrigatória (`central_idea_missing`) |
+| Ideia da página e metáfora (`pageIdea`, `visualMetaphor`) | obrigatórias em toda cena (`page_idea_missing`) |
 
 Comparação de palavras: mesmo critério de `sceneWords` do roteiro (minúsculas,
 sem acento, sem palavras vazias). Mesa/notebook: lista fechada de termos em
@@ -112,7 +141,9 @@ Se houver problema, **um** reparo: o diretor recebe a própria resposta e a
 lista de problemas (código + slide), e devolve a resposta inteira corrigida.
 Fica a resposta com menos problemas. Se a melhor ainda tiver problemas, ela é
 usada quando tiver menos problemas que as cenas originais do roteiro medidas
-pelas mesmas regras; senão, ficam as cenas do roteiro.
+pelas mesmas regras; senão, ficam as cenas do roteiro. As cenas do roteiro
+não têm ideia central nem ideia da página: essas duas regras não contam do
+lado do roteiro.
 
 ## Como a cena entra no projeto
 
@@ -120,16 +151,26 @@ pelas mesmas regras; senão, ficam as cenas do roteiro.
   carregar a descrição do personagem ("Rosa, bakery owner in her 60s, bald,
   thick grey beard, round tortoiseshell glasses, ..."), então
   `presentationSceneQuery`, `presentationSceneBrief` e as variações entre
-  slides funcionam sem mudança. `keyElement` entra no fim de `action`
-  ("...; key element: <keyElement>") para o gerador tratar como parte da cena.
-  A cena recebe `director: true` (marca para o estágio de imagem).
+  slides funcionam sem mudança. `keyElement` e `visualMetaphor` entram no fim
+  de `action` ("...; key element: <keyElement>; visual metaphor: <...>") para
+  o gerador tratar como parte da cena. A cena recebe `director: true` (marca
+  para o estágio de imagem), `cast`, `pageIdea` e `visualMetaphor`
+  (`pageIdea` não vai ao gerador).
+- Os slides escritos recebem a mesma cena nos campos que a imagem usa:
+  `slide.presentationPlan.scene` e `slide.imageQuery` (montada da cena, como
+  na redação). Página escrita sem imagem continua sem imagem.
 - `plan.cast` guarda o elenco; `plan.creativeDirection` guarda o diagnóstico
   `{ status: 'applied' | 'kept_plan' | 'failed', attempts, issuesBefore,
-  issuesAfter, reason? }`. Vai para o projeto junto com o roteiro, como
-  `presentationPlan`.
-- Roteiro editável: o diretor roda na etapa "Escrever" (o roteiro aprovado
-  passa pelo mesmo caminho). Não roda de novo se o roteiro já tiver
-  `creativeDirection` aplicado.
+  issuesAfter, reason?, centralIdea }`. Vai para o projeto junto com o
+  roteiro, como `presentationPlan`, e também em
+  `presentationQuality.creativeDirection`.
+- Rascunho incompleto (redação interrompida): o diretor dirige só as páginas
+  escritas. Interrupção por acesso (sessão, assinatura, cota, limite) não
+  gasta outra chamada: fica `failed` com o motivo.
+- Roteiro editável: o diretor roda na etapa "Escrever", depois da redação
+  (o roteiro aprovado passa pelo mesmo caminho). Cada escrita nova roda o
+  diretor sobre o texto novo; o que não o chama de novo é o projeto pronto
+  (refazer imagens usa a cena gravada).
 - Refazer a imagem de um slide depois de pronto usa a cena gravada; não chama
   o diretor.
 
@@ -170,7 +211,9 @@ texto da apresentação. Nenhuma imagem a mais.
 
 - Testes de unidade: auditoria das regras, reparo, fusão no roteiro, escolha
   dos anexos, `referenceDirection` com paleta.
-- Teste de integração: geração planejada com IA simulada chama o diretor uma
-  vez entre roteiro e redação; falha do diretor mantém as cenas.
+- Teste de integração: geração planejada com IA simulada segue a ordem
+  roteiro → redação → revisão → diretor; o diretor recebe o texto final das
+  páginas; as cenas novas chegam a `presentationPlan.scene` e `imageQuery`;
+  falha do diretor mantém as cenas.
 - Teste real (com OK de créditos do João): ZEUS de novo, 15 slides, contar
   personagens repetidos, cenas de mesa e elementos copiados da referência.

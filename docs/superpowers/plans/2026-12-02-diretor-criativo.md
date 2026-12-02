@@ -3,6 +3,14 @@
 Desenho: [2026-12-02-diretor-criativo-design.md](../specs/2026-12-02-diretor-criativo-design.md)
 Branch: `claude/diretor-criativo` (worktree `_worktrees/moont-diretor-criativo`, base d351ff6)
 
+> **Revisão de 02/12 (decisão do João em 02/12: ideia central do deck +
+> ideia do texto de cada página; o diretor roda depois da redação).** Muda a
+> tarefa 1 (entrada com o texto das páginas; saída com `centralIdea`,
+> `pageIdea`, `visualMetaphor`; códigos `central_idea_missing` e
+> `page_idea_missing`) e a tarefa 2 (o passo roda sobre o resultado final,
+> depois da revisão, também no rascunho incompleto; as cenas novas vão para
+> `slide.presentationPlan.scene` e `slide.imageQuery`).
+
 Portões em toda tarefa: `npm test`, `node scripts/check-undefined.mjs`,
 `npm run check:a11y`, `npm run build`. Sem push. Commit por tarefa.
 
@@ -10,9 +18,11 @@ Portões em toda tarefa: `npm test`, `node scripts/check-undefined.mjs`,
 
 Funções exportadas, sem rede:
 
-- `creativeDirectorSlides(plan)`: slides com foto (`design?.photo !== 'none'`;
-  roteiro v2 sem `design` conta como com foto) com `{ index, stage, question,
-  keyMessage, scene }`.
+- `creativeDirectorSlides(plan, slides?)`: slides com foto (`design?.photo !==
+  'none'` e cena no roteiro; roteiro v2 sem `design` conta como com foto) com
+  `{ index, stage, question, keyMessage, scene }`; com os slides escritos, só
+  as páginas escritas com `imageQuery`, mais `title`, `subtitle`, `body` e
+  `blocks` (resumo só de texto).
 - `referenceIdentityToAvoid(referenceVisualAnalysis)`: texto de
   `evidence.subjects` (até 400 caracteres) e a lista de termos marcantes
   (cabelo, roupa, acessórios) para a auditoria. Sem leitura: `''` e `[]`.
@@ -23,20 +33,24 @@ Funções exportadas, sem rede:
 - `parseCreativeDirectorResponse(raw, plan)` → `{ cast, scenes }` ou lança
   erro com `code: 'creative_director_invalid'`. Aceita string JSON ou objeto;
   usa `parseJsonWithMissingClosers` (já existe) para JSON quebrado. Corta cada
-  campo em 240 caracteres; `cast` 1–8; ids `c1..`.
+  campo em 240 caracteres; `cast` 1–8; ids `c1..`; devolve também
+  `centralIdea` e, por cena, `pageIdea` e `visualMetaphor`.
 - `auditCreativeDirection({ cast, scenes }, plan, { avoidTerms })` → lista
   `{ code, index? , castId? }` com os códigos: `cast_overused`,
   `desk_overused`, `shot_overused`, `setting_overused`, `few_peopleless`,
   `generic_subject`, `reference_identity`, `scene_missing`, `scene_extra`,
-  `cast_unknown`. Reaproveitar `sceneWords`/normalização de
+  `cast_unknown`, `central_idea_missing`, `page_idea_missing`. Reaproveitar `sceneWords`/normalização de
   `presentation-plan.js` (exportar o que faltar, sem mudar comportamento).
 - `auditPlanScenes(plan, opts)`: mesma régua aplicada às cenas originais do
   roteiro (sem elenco: sujeito genérico conta, personagem não).
 - `mergeCreativeDirection(plan, { cast, scenes }, diagnostics)` → plano novo
   (imutável): cena de cada slide com foto substituída; `subject` = descrição
-  do personagem + sujeito da cena; `action` termina com `; key element: …`;
-  `scene.director = true`; `plan.cast`, `plan.creativeDirection`.
-  Slides sem foto intactos.
+  do personagem + sujeito da cena; `action` termina com `; key element: …;
+  visual metaphor: …`; `scene.director = true`, `scene.pageIdea`,
+  `scene.visualMetaphor`; `plan.cast`, `plan.creativeDirection` (com
+  `centralIdea`). Slides sem foto intactos.
+- `applyCreativeDirectionToDraft(draft, plan)`: leva a cena dirigida a
+  `slide.presentationPlan.scene` e `slide.imageQuery` dos slides escritos.
 
 Conferir se `scene.director`, `plan.cast` e `plan.creativeDirection`
 sobrevivem aos normalizadores que tocam `presentationPlan` (validador,
@@ -59,20 +73,22 @@ projeto 4yzqli1: pessoa+mesa+notebook) mostra `generic_subject` e
   `auditPlanScenes` do roteiro; devolve `{ plan, diagnostics }`. Qualquer
   erro (rede, parse, cancelamento não) vira `status: 'failed'` com o plano
   original. Cancelamento (`throwIfGenerationCancelled`) propaga.
-- `generatePlannedPresentation` (`src/utils/editorial-review.js`): depois do
-  `if (config.planOnly === true) return …`, antes da redação, chama o
-  diretor quando `presentationPlanSchema(plan) >= 2`, há slide com foto e
-  `plan.creativeDirection?.status !== 'applied'`. Usa o plano devolvido daí em
-  diante (redação, `finish`, `onPlan`). `onStage?.('directing')` antes; o
-  rótulo na tela "Dirigindo as cenas" onde os outros estágios têm rótulo.
+- `generatePlannedPresentation` (`src/utils/editorial-review.js`): depois da
+  redação e da revisão, sobre o resultado final (todos os caminhos de
+  `finish`, inclusive o rascunho incompleto), chama o diretor quando é Livre
+  de apresentação (`config.freeDesign`), `presentationPlanSchema(plan) >= 2`
+  e há página escrita com foto. `planOnly` não chama. Devolve o plano dirigido
+  e o resultado com as cenas novas. `onStage?.('directing')` depois de
+  'reviewing'; rótulo "Dirigindo as cenas".
 - `planningDiagnostics` ganha `creativeDirection` (vai para
   `presentationQuality` como os outros diagnósticos).
 
 Testes de integração (no padrão dos de `generatePlannedPresentation`): IA
-simulada recebe roteiro → diretor → redação nessa ordem; cenas do diretor no
-resultado; diretor com JSON inválido duas vezes mantém cenas e registra
-`failed`; roteiro aprovado com `creativeDirection.status === 'applied'` não
-chama o diretor; `planOnly` não chama o diretor.
+simulada recebe roteiro → redação → revisão → diretor nessa ordem; o diretor
+recebe o texto final das páginas; cenas do diretor em `plan`,
+`presentationPlan.scene` e `imageQuery`; diretor com JSON inválido duas vezes
+mantém cenas e registra `failed`; rascunho incompleto dirige só as páginas
+escritas; `planOnly` e estilos fixos não chamam o diretor.
 
 ## Tarefa 3 — anexos e estilo escrito no estágio de imagem
 
