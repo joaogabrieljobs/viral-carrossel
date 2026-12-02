@@ -90,6 +90,9 @@ async function renderedFacts(cards) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       if (!node.textContent.trim()) continue;
+      // Controles do editor sobre o slide selecionado (ex.: Tabela/Barras/Linha
+      // do quadro, desde 02/12) não são texto do slide.
+      if (node.parentElement?.closest('button, [role="toolbar"], [role="group"]')) continue;
       const range = document.createRange(); range.selectNodeContents(node);
       for (const r of range.getClientRects()) if (r.width > 1 && r.height > 1) textBoxes.push(box(r));
     }
