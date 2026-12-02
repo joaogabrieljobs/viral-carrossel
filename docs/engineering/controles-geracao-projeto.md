@@ -127,3 +127,15 @@ Desenho e plano: `docs/superpowers/specs/2026-12-01-graficos-nativos-design.md` 
 - **Controle de formato:** grupo `Formato do quadro` (Tabela, Barras, Linha, Rosca) irmão do quadro, fora da área com `overflow: hidden`; `chartOptionState` decide o que fica desligado e o motivo; `blockWithChart` grava ou remove `chart` sem mexer nas células.
 - **Testes:** `tests/unit/chart-*.test.js`; `tests/e2e/graficos-nativos.spec.js` (tela, PNG, PDF, alternar, valor não numérico, Livre); `tests/e2e/graficos-folha.spec.js` gera a folha visual das 10 famílias em `test-results/graficos-nativos/`; `tests/e2e/chart-svg-export-proof.spec.js` prova que a captura desenha linha e arco.
 
+## Editar por conversa (aba Texto)
+
+Desenho e plano: `docs/superpowers/specs/2026-12-01-editar-por-conversa-design.md` e `docs/superpowers/plans/2026-12-01-editar-por-conversa.md`.
+
+- **Validador compartilhado:** `shared/content-patch.js` (o `api/lib/content-patch.js` reexporta). Sem opções, o contrato do MCP público é o de antes. Com `{ app: true }`, cada `slideEdits` aceita também `eyebrow` (até 60) e `presentationBlocks` (normalizado; quadro fora do contrato é recusado inteiro).
+- **Histórico:** `store.set(updater, { step: true })` sempre empilha um passo próprio e fecha a janela de agrupamento; `getStepCount()` acompanha os passos (sobe ao gravar e refazer, desce ao desfazer; gravações silenciosas não contam). O Desfazer da mensagem só age quando o contador ainda é o guardado na mensagem.
+- **Pedido e resposta:** `src/utils/slide-chat.js`. `buildSlideChatPrompt` leva os slides alvo inteiros, só os títulos dos outros, o material, os limites das posições alvo e as últimas 3 trocas. A resposta é `{ reply, edits: [{ slideId, title?, eyebrow?, subtitle?, bodyAfterImage?, presentationBlocks?, speakerNotes? }], outOfScope }`; `parseSlideChatResponse` recusa slide ou campo fora do pedido (`slide_chat_invalid`).
+- **Fatos:** `applySlideChatEdits` confere cada slide alterado com `auditDraftFactuality` (apoio, textos do quadro e rótulo juntos; corpo; notas) e `groundPresentationBlocks`, contra o material, o slide de antes e o pedido. Apontamento recusa tudo (`slide_chat_ungrounded`, com o trecho). Texto que sai do slide ao virar quadro vai para as notas (`caption`).
+- **Recomposição:** `src/utils/slide-chat-layout.js`. Quando o quadro entra, sai ou muda de tipo, o slide é recomposto por `getPresentationCompositionOverrides` com o preset e o caminho do deck (no Livre, `presentationPlan.design.block` acompanha). Slide com posição manual pede confirmação (`needsConfirm`); `fitSlideToLimits` manda o excesso de apoio e corpo para as notas e recusa título longo (`slide_chat_limits`).
+- **Monólito:** `sendSlideChat` (escopo slide aplica com `{ step: true }`; escopo deck acumula lotes e só grava em Aplicar tudo), `undoSlideChat`, `applyChatPending`, `cancelChatPending`, `confirmChatRecompose`. Projeto trocado durante a chamada descarta o resultado; slide que sumiu dá "O slide mudou enquanto eu respondia".
+- **Testes:** `tests/unit/content-patch-app.test.js`, `history-store.test.js`, `slide-chat*.test.js`; `tests/e2e/editar-por-conversa.spec.js`.
+

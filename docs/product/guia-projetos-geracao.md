@@ -110,6 +110,20 @@ Uma tabela de números pode aparecer como gráfico de barras, linha ou rosca, de
 - **Trocar o formato:** com o ponteiro ou o foco no quadro, aparece o controle **Tabela, Barras, Linha, Rosca** logo acima dele. Formato sem sustentação fica desligado, com o motivo ao passar o ponteiro. As células não mudam ao trocar.
 - **Onde vale:** apresentações (estilos fixos e Livre). Carrossel e Livre social mostram a tabela. A tela, o PNG e o PDF desenham o mesmo gráfico.
 
+## Editar por conversa (apresentação)
+
+Na aba **Texto** do editor, a primeira seção é a **Conversa**: a pessoa pede uma mudança em uma frase e o Moont altera o texto ou o quadro do slide.
+
+- **Onde aparece:** aba Texto, antes das fontes do card, nos modos Diretor e Studio, só em apresentação. O botão **Refinar com IA** do painel do slide (aba Narrativa) manda o pedido para a mesma conversa.
+- **O que dá para pedir:** encurtar, deixar mais direto, transformar em tabela, passos ou gráfico, voltar para texto, ou qualquer pedido sobre título, rótulo, apoio, corpo, quadro e notas. Atalhos: Mais curto, Mais direto, Em tabela, Em passos, Em gráfico, Voltar para texto.
+- **Sobre:** "Este slide" aplica na hora. "Deck inteiro" prepara a alteração em lotes de 6 slides e mostra a lista antes; **Aplicar tudo** grava tudo de uma vez, e um lote que falhou aparece como "não alterados".
+- **O que não dá:** foto, cores, fontes, posição, criar, apagar ou reordenar slides. O Moont responde dizendo em que aba fica cada coisa.
+- **Sem dado inventado:** número, nome ou citação novos que não estejam no slide, no material ou no próprio pedido fazem a alteração ser recusada inteira, com o trecho apontado.
+- **Nada se perde:** quando o texto vira quadro, o que não coube no quadro vai para as notas do apresentador; o mesmo vale para o apoio que não cabe na página recomposta.
+- **Slide organizado à mão:** antes de transformar em quadro, a conversa pergunta, porque a página é reorganizada.
+- **Desfazer:** cada alteração é um passo próprio do histórico. O botão Desfazer da mensagem vale para a última alteração enquanto nada mais mudou depois; depois disso, use Ctrl+Z (⌘Z no Mac).
+- **Custo:** uma chamada de IA por pedido em "Este slide"; no deck inteiro, uma por lote de 6. Conta na cota de texto do plano. A conversa não fica salva no projeto.
+
 ## Trocar o estilo visual
 
 Em **Ajustes**, a troca de estilo vale para **Todos** os cards por padrão. **Este card** é a exceção: a escolha fica lembrada no projeto enquanto a aba está aberta e volta para Todos ao recarregar a página (`src/utils/style-scope-memory.js`).
