@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import LegacyPresentationBlocks from './LegacyPresentationBlocks.jsx';
 import PresentationChart from './PresentationChart.jsx';
-import { chartModel } from '../utils/chart-data.js';
+import { blockWithChart, chartModel, chartOptionState } from '../utils/chart-data.js';
 import { comparisonVariant, normalizePresentationBlocks } from '../utils/presentation-quality.js';
 import { evidenceDetailInk, familyEvidenceStyle, familyFont, normalizeFamilyKey } from '../utils/presentation-families.js';
 import { readTypedText } from '../utils/inline-edit-text.js';
@@ -219,6 +219,8 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
   // Mede de novo quando as fontes terminam de carregar (a exportação espera
   // por elas; a primeira medida pode usar a fonte de reserva).
   const [, setFontsReady] = useState(0);
+  // Gráficos nativos: o controle de formato aparece com o foco ou o ponteiro sobre o quadro.
+  const [formatVisible, setFormatVisible] = useState(false);
   const metricFont = (() => {
     const k = normalizeFamilyKey(family);
     return { family: numericTypography?.fontFamily || familyFont(k, 'numeric').css || fontFamily, weight: numericTypography?.weight || familyFont(k, 'numeric').weight || 600 };
@@ -304,7 +306,34 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
     attrs={attrs}
     onCommit={editable ? (text) => commitBlock(path, text) : undefined}
   />;
-  return <div
+  // Controle de formato (tabela, barras, linha, rosca): irmão do quadro, fora
+  // da área com overflow hidden, logo acima dela.
+  const formatOptions = editable && allowChart && block.type === 'comparison' && block.variant !== 'pairs' && comparisonVariant(block) !== 'pairs'
+    ? [['table', 'Tabela'], ['bar', 'Barras'], ['line', 'Linha'], ['donut', 'Rosca']] : null;
+  const drawn = chart?.ok ? chart.kind : 'table';
+  const formatHeight = 52 * unit;
+  const showFormat = () => setFormatVisible(true);
+  const hideFormat = (event) => { if (!event?.currentTarget?.contains?.(event.relatedTarget)) setFormatVisible(false); };
+  const formatControl = formatOptions && <div role="group" aria-label="Formato do quadro" data-vc-chart-format
+    onFocus={showFormat} onBlur={hideFormat} onPointerEnter={showFormat} onPointerLeave={hideFormat}
+    style={{ position: 'absolute', left: `${rect.x}%`, top: `max(0px, calc(${rect.y}% - ${formatHeight + 8 * unit}px))`, zIndex: 6,
+      display: 'flex', gap: 4, padding: 4, borderRadius: 10, backgroundColor: 'var(--bg-card, #FFFFFF)', border: '1px solid var(--border, rgba(0,0,0,0.16))',
+      fontFamily: 'var(--font-ui, system-ui, sans-serif)', fontSize: 13, lineHeight: 1, opacity: formatVisible ? 1 : 0, transition: 'opacity 120ms ease' }}>
+    {formatOptions.map(([kind, label]) => {
+      const state = chartOptionState(block, kind, { lang });
+      const pressed = drawn === kind;
+      return <button key={kind} type="button" aria-pressed={pressed} disabled={!state.enabled} title={state.enabled ? undefined : state.reason}
+        onClick={(event) => { event.stopPropagation(); if (!pressed) onChange([blockWithChart(block, kind)]); }}
+        style={{ minHeight: 32, padding: '6px 10px', borderRadius: 7, border: 0, cursor: state.enabled ? 'pointer' : 'not-allowed',
+          backgroundColor: pressed ? 'var(--accent, #4F46E5)' : 'transparent', color: pressed ? '#FFFFFF' : 'var(--text-primary, #111111)', opacity: state.enabled ? 1 : 0.45, font: 'inherit' }}>{label}</button>;
+    })}
+  </div>;
+  return <>{formatControl}<div
+    onFocus={formatOptions ? showFormat : undefined}
+    onBlur={formatOptions ? hideFormat : undefined}
+    onPointerEnter={formatOptions ? showFormat : undefined}
+    onPointerLeave={formatOptions ? hideFormat : undefined}
+    onPointerDown={formatOptions ? (event) => { if (event.pointerType === 'touch') showFormat(); } : undefined}
     data-vc-quality-zone="evidence"
     data-vc-presentation-block={block.type}
     data-vc-evidence-surface="true"
@@ -404,5 +433,5 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
         {item.body && cell(item.body, ['items', index, 'body'], `explicação da etapa ${index + 1}`, { display: 'block', fontSize: readable(Math.max(26, st.detailPx)), marginTop: 8 * unit, color: stepBody.color, opacity: stepBody.opacity })}
       </li>)}
     </ol>}
-  </div>;
+  </div></>;
 }
