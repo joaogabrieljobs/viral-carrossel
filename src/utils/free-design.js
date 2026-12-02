@@ -537,8 +537,15 @@ function freePresentationLayout(kind, slide, family, deckDesign) {
     const needed = sub && supportHeightPct(slide, sub.w, 32, font, familySpec(family).type.bodyLeading || 1.5) + 1.5;
     if (original.photo && sub && needed <= sub.h) layout = original;
   }
-  if (family === 'modular' && kind === 'data' && slideBlockTypes(slide).includes('icons')
-    && layout.evidence?.w >= 80 && layout.evidence.h >= 40) {
+  // Quantidade de imagens "na maioria dos slides" (02/12, depois do ZEUS 8):
+  // ícones e etapas de qualquer família dividem a faixa larga de evidência
+  // com a foto pequena, como o Modular já fazia com ícones. Fora dessa
+  // escolha, só o Modular, como antes.
+  const blocks = slideBlockTypes(slide);
+  const besidePhoto = family === 'modular' && blocks.includes('icons')
+    ? 40 : wantsMostImages(slide) && blocks.some(type => type === 'icons' || type === 'steps') ? 36 : null;
+  if (besidePhoto != null && kind === 'data'
+    && layout.evidence?.w >= 80 && layout.evidence.h >= besidePhoto) {
     const ev = layout.evidence;
     const photoWidth = 24;
     const gap = 6;
@@ -547,7 +554,7 @@ function freePresentationLayout(kind, slide, family, deckDesign) {
     const support = supportHeightPct(slide, sub.w, 32, font, familySpec(family).type.bodyLeading || 1.5) + 2;
     const top = Math.max(ev.y, sub.y + support + STACK_GAP);
     const height = ev.y + ev.h - top;
-    if (height >= 40) layout = { ...layout,
+    if (height >= besidePhoto) layout = { ...layout,
       subtitle: { ...sub, h: Math.max(sub.h, support) },
       evidence: { ...ev, y: round2(top), h: round2(height), w: ev.w - photoWidth - gap },
       photo: { x: ev.x + ev.w - photoWidth, y: round2(top), w: photoWidth, h: round2(height) },
@@ -555,6 +562,9 @@ function freePresentationLayout(kind, slide, family, deckDesign) {
   }
   return layout;
 }
+
+/** A apresentação pediu imagem na maioria dos slides (roteiro com imageDensity 'most'). */
+const wantsMostImages = slide => slide?.presentationPlan?.imageDensity === 'most';
 
 /** Função de página fixa (capa, fecho, bloco nativo) ou null quando o diretor pode alternar. */
 function fixedKind(slide, index, count) {
@@ -800,6 +810,12 @@ function directFreeSlide({ slide = {}, stage = {}, index = 0, count = 1, previou
   // isso, abrir o projeto restaurava a foto e recompunha a página.
   const withPhoto = visual ? allowed.filter(c => c.photo !== 'none') : allowed;
   if (withPhoto.length) allowed = withPhoto;
+  // Capa em foto de tela cheia com o texto por cima (02/12): vem antes da
+  // família proposta; só Cinematográfica e Fotográfica desenham essa capa.
+  if (visual && index === 0 && slide?.presentationPlan?.coverPhoto === 'full') {
+    const fullCover = allowed.filter(c => c.photo === 'full' && c.ground === 'photo');
+    if (fullCover.length) allowed = fullCover;
+  }
   // Teste 7: a família proposta é contrato, não apenas uma preferência no
   // score. O teto de variedade (6 famílias) a trocava silenciosamente na
   // página 8. Só as regras duras de ritmo podem excluir a família; dentro

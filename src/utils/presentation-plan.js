@@ -514,6 +514,10 @@ export function attachPresentationPlan(draft, plan) {
           // para valer também ao refazer uma imagem depois.
           ...(v2 && plan.visualDirection ? { visualDirection: { ...plan.visualDirection, palette: plan.visualDirection.palette.map(item => ({ ...item })) } } : {}),
           ...(v3 ? { design: entry.design ? { ...entry.design, emphasis: [...entry.design.emphasis], icons: [...entry.design.icons] } : null } : {}),
+          // Quantidade de imagens "na maioria dos slides": a composição abre espaço para a foto.
+          ...(plan.imageDensity?.density === 'most' ? { imageDensity: 'most' } : {}),
+          // Capa em foto de tela cheia (só na primeira posição).
+          ...(index === 0 && plan.coverPhoto === 'full' ? { coverPhoto: 'full' } : {}),
         },
       };
     }),

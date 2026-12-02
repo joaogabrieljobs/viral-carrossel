@@ -6425,6 +6425,8 @@ ${jsonShapeLine}`;
         freeDesign: isPresentationGeneration && !!effectiveVisualPresetDef?.isFree,
         // Só vale com imagens pedidas: sem imagens, o roteiro fica como era.
         imageDensity: isPresentationGeneration && fetchImagesNow ? normalizePresentationImageDensity(imageDensity) : 'auto',
+        // Com imagens, a capa do Livre é foto de tela cheia com o texto por cima.
+        withImages: isPresentationGeneration && !!fetchImagesNow,
         // QA 24/11 (texto 3): refazer mantém a quantidade; card repetido não sai.
         keepCardCount: !!remix,
         nativeBlocks: !effectiveVisualPresetDef?.isCustom,

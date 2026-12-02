@@ -69,6 +69,27 @@ export function applyPresentationImageDensity(plan, density) {
     }
     return next;
   });
-  if (!raised && !drafted) return plan;
+  // Sem mudança, o roteiro já marcado fica como está; o não marcado ganha a
+  // marca, que a composição lê para abrir espaço de foto ao lado dos blocos.
+  if (!raised && !drafted) return plan.imageDensity?.density === 'most' ? plan : { ...plan, imageDensity: { density: 'most', raised: 0, drafted: 0 } };
   return { ...plan, slides, imageDensity: { density: 'most', raised, drafted } };
+}
+
+/**
+ * Capa sempre em foto de tela cheia com o texto por cima (pedido do João em
+ * 02/12/2026, com a capa do ZEUS como exemplo). Vale para a apresentação Livre
+ * com imagens: a primeira posição pede `photo: full` e `ground: photo`, ganha
+ * cena de rascunho quando não tem, e o roteiro leva `coverPhoto: 'full'`, que
+ * a composição lê para escolher uma família que desenha essa capa.
+ */
+export function applyCoverFullPhoto(plan) {
+  if (!isObject(plan) || !Array.isArray(plan.slides) || !isObject(plan.slides[0])) return plan;
+  const cover = plan.slides[0];
+  const design = isObject(cover.design) ? cover.design : null;
+  const ready = plan.coverPhoto === 'full' && isObject(cover.scene) && (!design || (design.photo === 'full' && design.ground === 'photo'));
+  if (ready) return plan;
+  const next = { ...cover };
+  if (design) next.design = { ...design, photo: 'full', ground: 'photo' };
+  if (!isObject(cover.scene)) next.scene = draftScene(cover);
+  return { ...plan, coverPhoto: 'full', slides: [next, ...plan.slides.slice(1)] };
 }
