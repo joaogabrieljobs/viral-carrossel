@@ -518,10 +518,12 @@ export function attachPresentationPlan(draft, plan) {
   };
 }
 
-const plainText = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+// Diretor criativo (02/12): a mesma normalização e as mesmas palavras de cena
+// medem a variedade das cenas dirigidas; exportadas sem mudar o comportamento.
+export const plainText = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const SCENE_STOP = new Set('a an the of in on at with and or for from into over under by to its their his her de da do das dos e em no na nos nas um uma com para por ao aos sua seu'.split(' '));
 const NEGATION_STOP = new Set('como para pelo pela pelos pelas mais menos isso esta este essa esse aqui apenas mesmo muito sobre entre onde quando porque ainda that this with from like than them they have been only just more very'.split(' '));
-const sceneWords = text => (plainText(text).match(/[a-z0-9]+/g) || []).filter(word => word.length > 2 && !SCENE_STOP.has(word));
+export const sceneWords = text => (plainText(text).match(/[a-z0-9]+/g) || []).filter(word => word.length > 2 && !SCENE_STOP.has(word));
 // Radical de 5 letras: "fantasia" e "fantasy", "fantasias" e "fantasia".
 const stem5 = word => word.slice(0, 5);
 
