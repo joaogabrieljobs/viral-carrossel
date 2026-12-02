@@ -136,6 +136,38 @@ export function presentationSceneBrief(scene, { shotInComposition = false } = {}
 }
 
 /**
+ * Diretor criativo (02/12): anexos de estilo do kit numa imagem de
+ * apresentação. Teste real de 02/12: com a foto de estilo anexada o gerador
+ * copiava raio, retícula, seta e pose da referência; sem ela, só com a leitura
+ * escrita, o visual ficou fiel e os grafismos variaram. Por isso, no Livre de
+ * apresentação, com cena do diretor e leitura gravada com síntese, a foto de
+ * estilo do kit não vai: `[]`. Referência do próprio card (@rótulo, produto),
+ * estilos fixos, carrossel e quem não tem leitura gravada: `baseRefs`.
+ */
+export function presentationStyleAttachments({ slide = null, baseRefs = [], referenceVisualAnalysis = null, fmt = '' } = {}) {
+  const refs = Array.isArray(baseRefs) ? baseRefs : [];
+  if (fmt !== 'apresentacao' || slide?.presentationPresetId !== 'presentation_free') return refs;
+  if (slideReferenceDescriptors(slide).length) return refs;
+  if (slide.presentationPlan?.scene?.director !== true) return refs;
+  return normalizeReferenceVisualAnalysis(referenceVisualAnalysis)?.synthesis ? [] : refs;
+}
+
+// 150 por linha (o plano previa 300): com a cena dirigida, o pedido no pior
+// caso ainda cabe nos 4000 caracteres do núcleo da rota sjinn.
+const REFERENCE_EVIDENCE_CHARS = 150;
+const evidenceLine = (label, value) => {
+  const text = clean(value);
+  if (!text) return '';
+  const cut = text.length <= REFERENCE_EVIDENCE_CHARS ? text : text.slice(0, REFERENCE_EVIDENCE_CHARS + 1).replace(/\s+\S*$/, '');
+  return ` ${label}: ${cut}.`;
+};
+
+/** Sem a foto de estilo, o estilo vai em texto: síntese + paleta, acabamento e grafismos da leitura. */
+function writtenReferenceDirection(analysis) {
+  return `${analysis.synthesis}${evidenceLine('Palette', analysis.evidence.palette)}${evidenceLine('Finish', analysis.evidence.finish)}${evidenceLine('Graphics', analysis.evidence.graphics)}`;
+}
+
+/**
  * Anexos na ordem real de envio, como `resolveImageReferences` os entrega:
  * as referências do card substituem o moodboard do projeto; a âncora de
  * identidade, quando existe, vai por último.
@@ -226,7 +258,9 @@ export function composeImageDirection({
     ...(directed ? { directedPrompt: {
       version: 2, kind: livreSocial ? 'social_free' : 'presentation_free',
       visual, scene: plannedScene ? { ...plannedScene } : null,
-      ...(referenceAnalysis ? { referenceDirection: referenceAnalysis.synthesis,
+      // Diretor criativo (02/12): sem anexo de estilo no Livre de apresentação,
+      // a leitura escrita leva paleta, acabamento e grafismos. Com anexo, igual.
+      ...(referenceAnalysis ? { referenceDirection: livreApresentacao && baseReferenceCount === 0 ? writtenReferenceDirection(referenceAnalysis) : referenceAnalysis.synthesis,
         referenceRestrictions: referenceAnalysis.direction.restrictions } : {}),
       variation: directedSceneVariation(deckSlides, slideIndex, livreSocial),
       references, manualDirection: direcao,

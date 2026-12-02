@@ -106,7 +106,7 @@ import { socialFamilyFor } from './src/utils/social-families.js';
 import { propagateBrandTypography } from './src/utils/brand-typography.js';
 import { imageAspectRatioForSlide } from './shared/image-aspect.js';
 import { normalizeVisualBible, visualBibleHasPerson, planPersonAnchor, pickPersonAnchorSlide } from './src/utils/visual-bible.js';
-import { composeImageDirection } from './src/utils/image-direction.js';
+import { composeImageDirection, presentationStyleAttachments } from './src/utils/image-direction.js';
 import { kitVisualColors } from './src/utils/visual-direction.js';
 import { extractReferencePaletteFromSources, kitReferencePalette, referencePaletteKitField } from './src/utils/reference-palette.js';
 import { analyzeReferenceVisuals, resolveReferenceVisualRecordForKit } from './src/utils/reference-visual-client.js';
@@ -5551,7 +5551,11 @@ export default function App() {
     setSlideImgGenBusy(prev => ({ ...prev, [slideId]: true }));
     const job = startAIJob(parentSignal);
     try {
-      const baseRefs = await runAIJob(() => resolveImageReferences(styleKit, generationSnap.refImage, generationSnap.refImageId || generationSnap.refImageAssetId, generationSnap.imageReferences), job.signal);
+      const resolvedRefs = await runAIJob(() => resolveImageReferences(styleKit, generationSnap.refImage, generationSnap.refImageId || generationSnap.refImageAssetId, generationSnap.imageReferences), job.signal);
+      const savedReferenceVisual = referenceVisualAnalysisForSavedPlan(savedReferenceVisualPlan(doc, fmt), styleKit);
+      // Diretor criativo (02/12): no Livre de apresentação com cena dirigida e
+      // leitura gravada, a foto de estilo do kit não vai; o estilo vai escrito.
+      const baseRefs = presentationStyleAttachments({ slide: generationSnap, baseRefs: resolvedRefs, referenceVisualAnalysis: savedReferenceVisual, fmt });
       // MF-03: refazer uma imagem só também segura o rosto da pessoa da ficha,
       // usando a foto já gerada de um card em que ela aparece.
       // Reteste 0b1cb62 (E04): cena sem pessoa tira a pessoa da ficha e não
@@ -5570,7 +5574,7 @@ export default function App() {
         // separados por papel; a proporção acompanha a zona real da foto.
         imageDirection: composeImageDirection({
           styleKit, slide: generationSnap, fmt, formatViews: resolvedSocialView ? null : doc.formatViews, visualBible: doc.visualBible,
-          referenceVisualAnalysis: referenceVisualAnalysisForSavedPlan(savedReferenceVisualPlan(doc, fmt), styleKit),
+          referenceVisualAnalysis: savedReferenceVisual,
           slideDirection: imageState.extraPrompt, anchorPlan, baseReferenceCount: baseRefs.length,
           presentationPanel: fmt === 'apresentacao' && [2, 3].includes(generationSnap.presentationCompositionVersion),
           // Spec 1.1 (referência): a referência do kit vai em toda imagem; as
@@ -7121,7 +7125,12 @@ ${jsonShapeLine}`;
           });
           try {
             checkActive();
-            const baseRefs = await resolveImageReferences(styleKit, newSlides[i]?.refImage, newSlides[i]?.refImageId || newSlides[i]?.refImageAssetId, newSlides[i]?.imageReferences);
+            // Diretor criativo (02/12): sem a foto de estilo do kit quando a cena é
+            // dirigida e a leitura está gravada (Livre de apresentação).
+            const baseRefs = presentationStyleAttachments({
+              slide: newSlides[i], fmt: isPresentationGeneration ? 'apresentacao' : fmt, referenceVisualAnalysis: generationReferenceVisualAnalysis,
+              baseRefs: await resolveImageReferences(styleKit, newSlides[i]?.refImage, newSlides[i]?.refImageId || newSlides[i]?.refImageAssetId, newSlides[i]?.imageReferences),
+            });
             // Reteste T04: a âncora vai em toda imagem com pessoa na cena. Reteste
             // 0b1cb62 (E04): cena sem pessoa não recebe a âncora nem a pessoa da ficha.
             const anchorPlan = anchorPerson
@@ -8706,7 +8715,12 @@ Retorne APENAS JSON: ${refineAllWantsBody
           setSlideImgGenBusy(prev => ({ ...prev, [slideId]:true }));
           setGenProgress({ phase:'template_images', current:completed, total:targets.length, label:`Gerando imagem do card ${i + 1} (${completed + 1}/${targets.length})…` });
           try {
-            const baseRefs = await resolveImageReferences(styleKit, newSlides[i]?.refImage, newSlides[i]?.refImageId || newSlides[i]?.refImageAssetId, newSlides[i]?.imageReferences);
+            // Mesma função única dos anexos; o modelo pede imagem como carrossel e
+            // não tem cena dirigida, então os anexos seguem como antes.
+            const baseRefs = presentationStyleAttachments({
+              slide: newSlides[i], fmt: fmt === 'apresentacao' ? 'carrossel' : fmt,
+              baseRefs: await resolveImageReferences(styleKit, newSlides[i]?.refImage, newSlides[i]?.refImageId || newSlides[i]?.refImageAssetId, newSlides[i]?.imageReferences),
+            });
             const anchorPlan = fmt !== 'apresentacao'
               ? planPersonAnchor({ visualBible: null, imageQuery: q, anchorUrl: templateAnchor.url, refCount: baseRefs.length })
               : { refImages: [], direction: '', canBecomeAnchor: false, excludeEntityIds: [] };

@@ -69,8 +69,12 @@ describe('Spec 1.1 referência: a referência do kit vai em todas as imagens da 
     const source = readFileSync(new URL('../../ViralCarrossel.jsx', import.meta.url), 'utf8');
     expect(source).not.toContain('presentationStyleKitForSlide');
     expect(source).not.toContain('imageKit');
-    expect(source).toContain('const baseRefs = await runAIJob(() => resolveImageReferences(styleKit, generationSnap.refImage,');
-    expect(source).toContain('const baseRefs = await resolveImageReferences(styleKit, newSlides[i]?.refImage,');
+    // Diretor criativo (02/12): o kit inteiro continua resolvido e passa pela
+    // função única de anexos; só a cena dirigida do Livre com leitura gravada
+    // sai sem a foto de estilo (tests/unit/creative-director-image.test.js).
+    expect(source).toContain('const resolvedRefs = await runAIJob(() => resolveImageReferences(styleKit, generationSnap.refImage,');
+    expect(source).toContain('baseRefs: await resolveImageReferences(styleKit, newSlides[i]?.refImage,');
+    expect(source.match(/const baseRefs = presentationStyleAttachments\(/g)).toHaveLength(3);
     expect(source).toContain("deckSlides: fmt === 'apresentacao' || isFreeSocialSlide(generationSnap) ? liveSlides : null,");
     expect(source).toContain('deckSlides: isPresentationGeneration || isSocialFreeGeneration ? newSlides : null,');
   });
