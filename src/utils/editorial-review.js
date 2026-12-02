@@ -1825,15 +1825,14 @@ function finishOwnScriptPresentation({ written, plan, config, plannedConfig, pla
   };
   throwIfGenerationCancelled(aiOptions?.signal);
   onDraft?.(result, { phase: 'reviewing', plan, completedCount: slides.length, totalCount: plan.slides.length });
-  const materialGaps = Array.isArray(plan.gaps) ? plan.gaps : [];
+  // Sem aviso de lacuna: o texto é o da pessoa, nada do material ficou de fora.
   const incomplete = written.incomplete ? {
     incomplete: true, interruptionReason: written.interruptionReason, completedCount: written.completedCount, totalCount: written.totalCount,
     issues: [{ code: 'presentation_incomplete', slideIndex: null, interruptionReason: written.interruptionReason }],
     violations: [{ code: 'presentation_incomplete', slideIndex: null, kind: 'incomplete', completedCount: written.completedCount, totalCount: written.totalCount, interruptionReason: written.interruptionReason }],
   } : {};
   return { result, plan, planningDiagnostics, writingDiagnostics, reviewDiagnostics,
-    reviewStatus: written.incomplete ? 'needs_attention' : 'literal', ownScriptReport, ...incomplete,
-    ...(materialGaps.length ? { materialGaps } : {}) };
+    reviewStatus: written.incomplete ? 'needs_attention' : 'literal', ownScriptReport, ...incomplete };
 }
 
 /** Planning → validated batches → review. Repair is bounded at each stage,

@@ -470,7 +470,7 @@ export default function CreateProjectFlow({
     <header className="vc-create-header"><BrandLogo height={27}/><button type="button" className="vc-btn vc-btn-ghost" disabled={busy} onClick={onCancel}><X size={15} aria-hidden/> Sair da criação</button></header>
     <nav className="vc-create-progress" aria-label="Etapas da criação" hidden={freePlan} style={freePlan ? { display:'none' } : undefined}>{CREATION_STEPS.map((label, i) => <button type="button" key={label} aria-label={`${i + 1}. ${label}`} aria-current={step === i ? 'step' : undefined} disabled={i > furthest || busy || pending} onClick={() => go(i)}><span className="vc-create-step-number" aria-hidden>{i + 1}</span><span className="vc-create-step-label" aria-hidden>. {label}</span></button>)}</nav>
     <main className="vc-create-main" ref={mainRef} tabIndex={-1} aria-labelledby="vc-create-title">
-      <p className="vc-create-kicker">{freePlan ? 'Plano grátis · criação manual' : `Passo ${step + 1} de ${CREATION_STEPS.length} · ${CREATION_STEPS[step]}`}</p><h1 id="vc-create-title">{generating ? 'Criando seu projeto.' : step === 4 ? `Quantos ${item} vamos criar?` : TITLE[step]}</h1><p className="vc-create-intro">{generating ? 'Você pode acompanhar os textos enquanto o Moont revisa a sequência.' : showPlanEditor ? 'O roteiro está pronto. Confira a sequência antes de o Moont escrever os slides.' : INTRO[step]}</p>
+      <p className="vc-create-kicker">{freePlan ? 'Plano grátis · criação manual' : `Passo ${step + 1} de ${CREATION_STEPS.length} · ${CREATION_STEPS[step]}`}</p><h1 id="vc-create-title">{generating ? 'Criando seu projeto.' : step === 4 ? `Quantos ${item} vamos criar?` : TITLE[step]}</h1><p className="vc-create-intro">{generating ? (ownActive ? 'Você pode acompanhar os slides enquanto o Moont diagrama o seu texto.' : 'Você pode acompanhar os textos enquanto o Moont revisa a sequência.') : showPlanEditor ? 'O roteiro está pronto. Confira a sequência antes de o Moont escrever os slides.' : INTRO[step]}</p>
       {error && <div ref={errorRef} tabIndex={-1} role="alert" aria-live="assertive" className="vc-create-error vc-create-generation-error">
         <strong>{step === 6 ? 'Não foi possível concluir a geração.' : 'Revise esta etapa.'}</strong>
         {step === 6 && lastGenerationStageRef.current && <span className="vc-create-error-stage">{lastGenerationStageRef.current}</span>}
@@ -552,7 +552,7 @@ export default function CreateProjectFlow({
         {planFirst && !planAwaiting
           ? <p className="vc-create-generation-cost">Agora o Moont faz só o roteiro. O texto e as imagens vêm depois que você aprovar.</p>
           : <p className="vc-create-generation-cost"><strong>Antes de gerar:</strong> tempo estimado de {estimatedMinutes} · {imageConsumption}.</p>}
-        <p className="vc-create-note">O Moont organiza a sequência e revisa o texto. Depois, você pode editar cada detalhe no projeto.</p>
+        <p className="vc-create-note">{ownActive ? 'O Moont diagrama o seu texto na ordem dos blocos, sem reescrever. Depois, você pode editar cada detalhe no projeto.' : 'O Moont organiza a sequência e revisa o texto. Depois, você pode editar cada detalhe no projeto.'}</p>
         {!busy && hasDraft && onOpenDraft && <button type="button" className="vc-btn vc-btn-ghost" onClick={onOpenDraft}>Abrir rascunho no editor</button>}
       </>}
       </fieldset>

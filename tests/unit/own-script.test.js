@@ -64,6 +64,19 @@ describe('roteiro próprio: conferência literal', () => {
 });
 
 describe('roteiro próprio: montagem em código', () => {
+  it('número de lista no começo da linha fica no slide montado em código (teste real 02/12, ÉTER slide 14)', () => {
+    const inline = 'Título: O capital financia a próxima prova.\n1. Fechar oferta (escopo/preço). 2. Ativar primeiro grupo. 3. Demonstrar continuidade.';
+    const slide = composeOwnScriptSlide(inline, { subtitle: { maxChars: 220 } });
+    expect(slide.subtitle.startsWith('1. Fechar oferta')).toBe(true);
+    expect(auditOwnScriptFidelity(slide, inline).ok).toBe(true);
+    const lines = composeOwnScriptSlide('Título: Plano\n1. Primeiro\n2) Segundo\n- Terceiro');
+    expect(lines.subtitle).toBe('1. Primeiro\n2) Segundo\nTerceiro');
+    expect(auditOwnScriptFidelity(lines, 'Título: Plano\n1. Primeiro\n2) Segundo\n- Terceiro').ok).toBe(true);
+    // Sem o número (etapas em quadro) a conferência também passa; número a mais, não.
+    expect(auditOwnScriptFidelity({ title: 'Plano', subtitle: 'Primeiro\nSegundo\nTerceiro' }, 'Título: Plano\n1. Primeiro\n2) Segundo\n- Terceiro').ok).toBe(true);
+    expect(auditOwnScriptFidelity({ title: 'Plano', subtitle: '3. Primeiro' }, 'Título: Plano\nPrimeiro').ok).toBe(false);
+  });
+
   it('montagem em código nunca perde texto', () => {
     const long = `Título: Tese\n${'Frase de apoio número um. '.repeat(40)}`;
     const slide = composeOwnScriptSlide(long, { subtitle: { maxChars: 220 } });

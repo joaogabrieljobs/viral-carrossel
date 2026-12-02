@@ -53,6 +53,14 @@ describe('roteiro próprio: geração literal', () => {
     expect(output.ownScriptReport).toEqual({ movedToNotes: [], composedInCode: [] });
   });
 
+  it('lacuna do plano não vira aviso de texto fora: o texto é o da pessoa (teste real 02/12)', async () => {
+    const plan = { ...plan6(), gaps: ['Preço da oferta não definido'] };
+    const ai = vi.fn().mockResolvedValueOnce(plan).mockResolvedValueOnce(literalDraft(0)).mockResolvedValueOnce(literalDraft(3));
+    const output = await generateReviewedCarousel({ prompt: '', config: config({ ownScript: script6 }) }, ai);
+    expect(output.reviewStatus).toBe('literal');
+    expect(output.materialGaps).toBeUndefined();
+  });
+
   it('lote que reescreve ganha uma nova tentativa com as palavras e depois é montado em código', async () => {
     const rewritten = () => { const value = literalDraft(0); value.slides[1].subtitle = 'Texto reescrito pela IA.'; return value; };
     const ai = vi.fn().mockResolvedValueOnce(plan6()).mockResolvedValueOnce(rewritten()).mockResolvedValueOnce(rewritten()).mockResolvedValueOnce(literalDraft(3));

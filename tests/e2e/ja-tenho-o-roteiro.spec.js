@@ -144,6 +144,8 @@ test('roteiro próprio: o texto de cada bloco chega inteiro ao deck, sem revisã
   await continuar();
   await expect(wizard.getByRole('group', { name: 'Como você quer criar?' })).toHaveCount(0);
   await expect(wizard.getByText('Já tenho o roteiro · texto mantido')).toBeVisible();
+  await expect(wizard.getByText('O Moont diagrama o seu texto na ordem dos blocos, sem reescrever.', { exact: false })).toBeVisible();
+  await expect(wizard.getByText('revisa o texto', { exact: false })).toHaveCount(0);
   page.on('dialog', dialog => dialog.dismiss());
   await wizard.getByRole('button', { name: 'Criar e gerar 6 slides', exact: true }).click();
   await expect(wizard).toHaveCount(0, { timeout: 60_000 });

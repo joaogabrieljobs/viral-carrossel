@@ -22,8 +22,13 @@ const FIELD_RE = new RegExp(`^\\s*(${Object.values(OWN_SCRIPT_FIELD_LABELS).flat
 const fieldOf = label => Object.keys(OWN_SCRIPT_FIELD_LABELS).find(key => OWN_SCRIPT_FIELD_LABELS[key].includes(label.toLowerCase()));
 // Marcador de lista só com espaço depois: "2026. Foi" e "1.299,90" ficam.
 const LIST_MARKER_RE = /^\s*(?:[-•]|\d{1,2}[.)])\s+/u;
+const NUMBER_MARKER_RE = /^\s*(\d{1,2})[.)]\s+/u;
+const BULLET_RE = /^\s*[-•]\s+/u;
 const lines = text => String(text || '').replace(/\r\n?/g, '\n').split('\n');
 const unmark = line => line.replace(LIST_MARKER_RE, '').trim();
+// Montagem em código: o número de lista é texto da pessoa ("1. Fechar… 2. Ativar…")
+// e fica; só o marcador gráfico sai.
+const unbullet = line => line.replace(BULLET_RE, '').trim();
 
 /**
  * Roteiro da pessoa no material (ou, sem material, no tema). `null` quando não
@@ -105,6 +110,11 @@ export function auditOwnScriptFidelity(slide, blockText) {
     else missing.push(word);
   }
   const budget = new Map(ownCount);
+  // Número de lista no começo da linha pode aparecer ou não (etapas em quadro o dispensam).
+  for (const raw of lines(blockText)) {
+    const marker = (raw.match(FIELD_RE)?.[2] ?? raw).match(NUMBER_MARKER_RE)?.[1];
+    if (marker) budget.set(marker, (budget.get(marker) || 0) + 1);
+  }
   const added = visible.filter((word) => {
     const left = budget.get(word) || 0;
     if (left > 0) { budget.set(word, left - 1); return false; }
@@ -151,7 +161,7 @@ export function composeOwnScriptSlide(blockText, limits = {}) {
   // rótulo; o resto segue como apoio, sem reordenar.
   const entries = lines(blockText).map((raw) => {
     const match = raw.match(FIELD_RE);
-    return match ? { field: fieldOf(match[1]), text: match[2].trim() } : { field: 'rest', text: unmark(raw) };
+    return match ? { field: fieldOf(match[1]), text: match[2].trim() } : { field: 'rest', text: unbullet(raw) };
   }).filter(entry => entry.text);
   const titled = entries.find(entry => entry.field === 'title') || entries.find(entry => entry.field === 'rest');
   let title = titled?.text || '';
