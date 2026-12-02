@@ -47,17 +47,16 @@ const STEPS_B = { type: 'steps', items: [
   { title: 'Pede licença', body: 'Antes de qualquer coisa que não dá para desfazer.' },
 ] };
 const blockText = block => block.items.map(item => `${item.title}: ${item.body}.`).join(' ');
-const BLOCKS = [null, ICONS_A, STEPS_A, ICONS_B, STEPS_B, null];
+// Capa, meio (posição 4, sem bloco) e fecho em foto cheia; ícones e etapas entre eles.
+const BLOCKS = [null, ICONS_A, STEPS_A, null, ICONS_B, STEPS_B, null];
 const COUNT = BLOCKS.length;
 const TEMA = `Apresentar o assistente ZEUS para donos de pequenos negócios. ${[ICONS_A, STEPS_A, ICONS_B, STEPS_B].map(blockText).join(' ')}`;
 // Famílias propostas de propósito fora das três que desenham a foto ao lado do bloco.
 const PROPOSED = ['editorial', 'swiss', 'cultural', 'technical'];
-const DESIGN = [
-  { family: 'editorial', ground: 'bg', photo: 'half', block: 'none', emphasis: [], icons: [] },
-  ...PROPOSED.map((family, i) => ({ family, ground: 'bg', photo: 'small', block: BLOCKS[i + 1].type, emphasis: [],
-    icons: BLOCKS[i + 1].type === 'icons' ? BLOCKS[i + 1].items.map(item => item.icon) : [] })),
-  { family: 'executive', ground: 'bg', photo: 'half', block: 'none', emphasis: [], icons: [] },
-];
+const BLOCK_POSITIONS = BLOCKS.flatMap((block, i) => (block ? [i] : []));
+const DESIGN = BLOCKS.map((block, i) => (block
+  ? { family: PROPOSED[BLOCK_POSITIONS.indexOf(i)], ground: 'bg', photo: 'small', block: block.type, emphasis: [], icons: block.type === 'icons' ? block.items.map(item => item.icon) : [] }
+  : { family: i === 0 ? 'editorial' : 'executive', ground: 'bg', photo: 'half', block: 'none', emphasis: [], icons: [] }));
 const plano = () => ({
   schemaVersion: 3, promptVersion: PRESENTATION_PLAN_FREE_PROMPT_VERSION,
   objective: 'Apresentar o ZEUS.', audience: 'Donos de pequenos negócios.', thesis: 'Um assistente que age.',
@@ -79,6 +78,7 @@ const TEXTOS = [
   ['ZEUS, o assistente que trabalha por você', 'Conversa, age, lembra e trabalha sozinho, no seu computador.'],
   ['A IA de hoje **conversa muito e faz pouco**', 'Ferramentas que não se falam: cada conversa começa do zero e nada é executado.'],
   ['Cada pedido vai para o **modelo mais barato capaz**', 'Do gratuito e local ao avançado, sobe só quando o anterior falha.'],
+  ['O ZEUS trabalha enquanto você cuida do negócio', 'Um assistente no seu computador que conversa, age e pede licença.'],
   ['O que é difícil de copiar está na **combinação**', 'Arquivos, logins e conversas já moram no computador do dono do negócio, e os dados ficam com o cliente.'],
   ['Um assistente que **age de verdade**', 'Conversa, age, lembra e pede licença antes do que não dá para desfazer.'],
   ['Um funcionário digital de confiança', 'Conhece o negócio, faz o trabalho repetitivo e pede licença para o que importa.'],
@@ -92,7 +92,7 @@ const redacao = () => ({
   caption: 'ZEUS.',
 });
 
-test('"Na maioria dos slides": capa em foto de tela cheia e páginas de ícones e de etapas com foto pequena ao lado do bloco', async ({ page }) => {
+test('"Na maioria dos slides": capa, meio e fecho em foto de tela cheia e páginas de ícones e de etapas com foto pequena ao lado do bloco', async ({ page }) => {
   test.setTimeout(240_000);
   mkdirSync(OUT, { recursive: true });
   await page.setViewportSize({ width: 2560, height: 1540 });
@@ -149,7 +149,7 @@ test('"Na maioria dos slides": capa em foto de tela cheia e páginas de ícones 
   const withPhoto = pages.filter(p => p.photo !== 'none');
   // A foto pedida vem antes da família proposta: a página de bloco vai para
   // uma família que desenha a foto ao lado do bloco.
-  expect(blockPages.filter(p => p.photo === 'none').map(p => p.i), 'só o bloco longo fica sem foto, para não cortar').toEqual(blockPages.filter(p => p.photo === 'none' && p.i === 4).map(p => p.i));
+  expect(blockPages.filter(p => p.photo === 'none').map(p => p.i), 'só o bloco longo fica sem foto, para não cortar').toEqual(blockPages.filter(p => p.photo === 'none' && p.i === 5).map(p => p.i));
   expect(blockPages.filter(p => p.photo !== 'none').length).toBeGreaterThanOrEqual(3);
   expect(new Set(blockPages.map(p => p.family)).size, 'em mais de uma família').toBeGreaterThan(1);
   await expect.poll(() => images.filter(image => image.usageContext?.cardId !== 'deck-art').length, { timeout: 60_000 }).toBe(withPhoto.length);
@@ -158,11 +158,15 @@ test('"Na maioria dos slides": capa em foto de tela cheia e páginas de ícones 
   const cards = page.locator('main [data-vc-card-surface]');
   await expect(cards).toHaveCount(COUNT);
   const notices = page.getByRole('button', { name: 'Fechar notificação', exact: true });
-  // Capa (02/12): foto de tela cheia com o texto por cima, mesmo com outra família proposta.
-  expect(pages[0]).toMatchObject({ photo: 'full' });
-  expect(doc.slides[0].presentationFreeDesign.ground).toBe('photo');
-  expect(['cinematic', 'photo']).toContain(pages[0].family);
-  for (const p of [pages[0], ...blockPages]) {
+  // Capa, meio e fecho (02/12): foto de tela cheia com o texto por cima, mesmo com outra família proposta.
+  const fullPages = [pages[0], pages[3], pages[COUNT - 1]];
+  expect(doc.presentationPlan.fullPhotoPages).toEqual([0, 3, COUNT - 1]);
+  for (const p of fullPages) {
+    expect(p, `página ${p.i}: foto cheia`).toMatchObject({ photo: 'full' });
+    expect(doc.slides[p.i - 1].presentationFreeDesign.ground).toBe('photo');
+    expect(['cinematic', 'photo']).toContain(p.family);
+  }
+  for (const p of [...fullPages, ...blockPages]) {
     const index = p.i - 1;
     await page.getByLabel('Ir para o card', { exact: true }).selectOption(String(index));
     await cards.nth(index).scrollIntoViewIfNeeded();
@@ -206,6 +210,6 @@ test('"Na maioria dos slides": capa em foto de tela cheia e páginas de ícones 
     if (p.photo !== 'none') expect(facts.hasPhoto, `página ${p.i} (${p.family}): foto desenhada`).toBe(true);
     // Na capa o texto fica sobre a foto de propósito; nas páginas de bloco, nunca.
     if (p.photo === 'small') expect(facts.covered, `página ${p.i} (${p.family}): foto não cobre texto`).toEqual([]);
-    if (p.i === 1) expect(facts.photoArea, 'capa: foto ocupa o slide inteiro').toBeGreaterThan(0.95);
+    if (p.photo === 'full') expect(facts.photoArea, `página ${p.i}: foto ocupa o slide inteiro`).toBeGreaterThan(0.95);
   }
 });

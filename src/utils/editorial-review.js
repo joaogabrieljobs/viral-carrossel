@@ -1,4 +1,4 @@
-import { applyCoverFullPhoto, applyPresentationImageDensity } from './presentation-image-density.js';
+import { applyFullPhotoPages, applyPresentationImageDensity } from './presentation-image-density.js';
 import { normalizePresentationEyebrow } from './presentation-eyebrow.js';
 import { isGenerationCancelled, throwIfGenerationCancelled } from './generation-control.js';
 import { isPersoHybridDensity, isTendenciaCulturaPreset } from './generation-prompts.js';
@@ -1989,13 +1989,14 @@ async function writePlannedPresentation({ prompt, config, aiOptions, onStage, on
     // Já tenho o roteiro: as posições são os blocos da pessoa.
     ...(isObject(config.ownScript) ? { ownScript: config.ownScript } : {}),
     imageDensity: config.imageDensity,
+    fullPhotoPages: config.freeDesign === true && config.withImages === true,
     aiOptions: textOptions, onStage, onPlan,
   }, callAI);
   // Quantidade de imagens (02/12, depois do ZEUS 7): com "na maioria dos
   // slides", o código garante o piso no Livre, também no roteiro aprovado.
   const densityPlan = config.freeDesign === true ? applyPresentationImageDensity(plannedPlan, config.imageDensity) : plannedPlan;
-  // Capa sempre em foto de tela cheia com o texto por cima (02/12), no Livre com imagens.
-  const plan = config.freeDesign === true && config.withImages === true ? applyCoverFullPhoto(densityPlan) : densityPlan;
+  // Capa, página do meio e última em foto de tela cheia com o texto por cima (02/12), no Livre com imagens.
+  const plan = config.freeDesign === true && config.withImages === true ? applyFullPhotoPages(densityPlan) : densityPlan;
   // Roteiro editável, 1ª etapa: só o roteiro validado, sem redação nem revisão.
   if (config.planOnly === true) return { planOnly: true, plan, planningDiagnostics };
   let writingDiagnostics = [];

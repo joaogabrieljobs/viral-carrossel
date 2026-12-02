@@ -567,6 +567,10 @@ function freePresentationLayout(kind, slide, family, deckDesign) {
   return layout;
 }
 
+/** Página marcada no roteiro para foto de tela cheia com o texto por cima. */
+// Só página sem bloco: a geometria de foto cheia não tem lugar para tabela,
+// citação ou etapas (Teste 7: o fecho com citação perdia a citação na capa).
+const wantsFullPhoto = slide => slide?.presentationPlan?.fullPhoto === 'full' && !hasBlocks(slide);
 /** A apresentação pediu imagem na maioria dos slides (roteiro com imageDensity 'most'). */
 const wantsMostImages = slide => slide?.presentationPlan?.imageDensity === 'most';
 
@@ -650,6 +654,9 @@ function candidatesFor({ slide, stage, index, count, deckDesign }) {
       const layoutSlide = photo === 'none' ? withoutVisual(slide) : slide;
       tries.push([resolveFreeKind({ family, photo, slide: layoutSlide, stage, index, count, deckDesign }), layoutSlide]);
     }
+    // Página de foto cheia (capa, meio e fecho): a geometria da capa, foto
+    // inteira com o texto por cima, serve também ao meio e ao fecho.
+    if (visual && wantsFullPhoto(slide)) for (const kind of ['cover', 'demo']) tries.push([kind, slide]);
     if (visual && !fixedKind(slide, index, count)) {
       // Divisor tem caixa de apoio curta: só para página de texto curto.
       for (const kind of [role, ...ALTERNATIVE_KINDS]) if (kind !== 'divider' || shortCopy(slide)) tries.push([kind, slide]);
@@ -803,9 +810,16 @@ function directFreeSlide({ slide = {}, stage = {}, index = 0, count = 1, previou
   const before = prev.at(-2);
   const last = prev.at(-1);
   const role = resolvePresentationCompositionKind({ slide, stage, index, count });
-  const proposal = proposedSlideDesign(slide);
+  let proposal = proposedSlideDesign(slide);
   const visual = hasVisual(slide);
   const candidates = candidatesFor({ slide, stage, index, count, deckDesign });
+  const fullPhotoGeometry = c => c.photo === 'full' && c.ground === 'photo';
+  // Página de foto cheia cujo texto não cabe em nenhuma geometria de foto
+  // cheia: volta ao desenho que o roteiro tinha planejado antes da marca.
+  const fullPhotoFrom = slide?.presentationPlan?.design?.fullPhotoFrom;
+  if (proposal && visual && wantsFullPhoto(slide) && fullPhotoFrom && !candidates.some(fullPhotoGeometry)) {
+    proposal = { ...proposal, photo: fullPhotoFrom.photo || proposal.photo, ground: fullPhotoFrom.ground || proposal.ground };
+  }
   const rhythmic = candidates.filter(c => !(
     (last && before && last.geometry === c.geometry && before.geometry === c.geometry)
     || (last && last.family === c.family && last.kind === c.kind)));
@@ -814,11 +828,14 @@ function directFreeSlide({ slide = {}, stage = {}, index = 0, count = 1, previou
   // isso, abrir o projeto restaurava a foto e recompunha a página.
   const withPhoto = visual ? allowed.filter(c => c.photo !== 'none') : allowed;
   if (withPhoto.length) allowed = withPhoto;
-  // Capa em foto de tela cheia com o texto por cima (02/12): vem antes da
-  // família proposta; só Cinematográfica e Fotográfica desenham essa capa.
-  if (visual && index === 0 && slide?.presentationPlan?.coverPhoto === 'full') {
-    const fullCover = allowed.filter(c => c.photo === 'full' && c.ground === 'photo');
-    if (fullCover.length) allowed = fullCover;
+  // Capa, meio e fecho em foto de tela cheia com o texto por cima (02/12):
+  // vem antes da família proposta; só as geometrias de foto cheia com texto
+  // sobre ela (Cinematográfica e Fotográfica) servem.
+  if (visual && wantsFullPhoto(slide)) {
+    // A variedade forçada do fim do deck (fundo novo) não tira a foto cheia:
+    // primeiro dentro do ritmo, depois entre todos os candidatos.
+    const fullCover = [allowed, rhythmic, candidates].map(pool => pool.filter(fullPhotoGeometry)).find(pool => pool.length);
+    if (fullCover) allowed = fullCover;
   }
   // Teste 7: a família proposta é contrato, não apenas uma preferência no
   // score. O teto de variedade (6 famílias) a trocava silenciosamente na

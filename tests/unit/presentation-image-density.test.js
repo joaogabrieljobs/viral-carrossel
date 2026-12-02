@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  DEFAULT_PRESENTATION_IMAGE_DENSITY, applyCoverFullPhoto, applyPresentationImageDensity, normalizePresentationImageDensity, presentationImageDensityPrompt,
+  DEFAULT_PRESENTATION_IMAGE_DENSITY, applyFullPhotoPages, applyPresentationImageDensity, fullPhotoPagesPrompt, fullPhotoPositions, normalizePresentationImageDensity, presentationImageDensityPrompt,
 } from '../../src/utils/presentation-image-density.js';
 import { attachPresentationPlan, buildPresentationPlanPrompt, presentationPlanEntryImageQuery } from '../../src/utils/presentation-plan.js';
 import { creationStateFromPlanReview } from '../../src/utils/create-project-flow.js';
@@ -141,43 +141,70 @@ describe('quantidade de imagens: foto ao lado de ícones e etapas', () => {
   });
 });
 
-// Capa (pedido do João em 02/12, com a capa do ZEUS como exemplo): no Livre
-// com imagens, a primeira página é sempre foto de tela cheia com o texto por cima.
-describe('capa em foto de tela cheia', () => {
+// Pedido do João em 02/12 (capa do ZEUS como exemplo): no Livre com imagens,
+// a primeira página, a do meio e a última são foto de tela cheia com o texto por cima.
+describe('capa, meio e fecho em foto de tela cheia', () => {
   const FAMILIES = ['editorial', 'executive', 'swiss', 'cinematic', 'luxury', 'typographic', 'cultural', 'technical', 'photo', 'modular'];
-  const cover = (family, coverPhoto) => ({
+  const page = (family, { index, role, purpose, full }) => ({
     title: 'ZEUS, o assistente que trabalha por você', subtitle: 'Conversa, age, lembra e trabalha sozinho.', bodyAfterImage: '',
     imageQuery: 'smiling business owner', presentationBlocks: [],
-    presentationPlan: { purpose: 'introduction', visualRole: 'cover', ...(coverPhoto ? { coverPhoto: 'full' } : {}),
-      design: { family, ground: coverPhoto ? 'photo' : 'bg', photo: coverPhoto ? 'full' : 'half', block: 'none', emphasis: [], icons: [] } },
+    presentationPlan: { purpose, visualRole: role, ...(full ? { fullPhoto: 'full' } : {}),
+      design: { family, ground: full ? 'photo' : 'bg', photo: full ? 'full' : 'half', block: 'none', emphasis: [], icons: [] } },
+    _index: index,
+  });
+  const PAGES = { capa: { index: 0, role: 'cover', purpose: 'introduction' }, meio: { index: 7, role: 'content', purpose: 'vision' }, fecho: { index: 14, role: 'closing', purpose: 'decision' } };
+  const design = (family, which, full) => {
+    const { _index, ...slide } = page(family, { ...PAGES[which], full });
+    return directFreeSlideDesign({ slide, index: _index, count: 15, previous: [] });
+  };
+
+  it('posições: primeira, meio e última', () => {
+    expect(fullPhotoPositions(15)).toEqual([0, 7, 14]);
+    expect(fullPhotoPositions(10)).toEqual([0, 4, 9]);
+    expect(fullPhotoPositions(2)).toEqual([0, 1]);
+    expect(fullPhotoPagesPrompt(15)).toContain('as posições 1, 8, 15 levam photo full, ground photo, block none');
+    expect(fullPhotoPagesPrompt(15)).toContain('A posição 8, no meio do deck, é uma pausa visual sobre o produto');
   });
 
-  it('o roteiro pede foto cheia na capa, com cena de rascunho quando falta, e marca a capa', () => {
+  it('o roteiro marca as páginas sem bloco, com cena; o meio é a página sem bloco mais perto do meio', () => {
     const plan = planV3();
     plan.slides[0] = { ...plan.slides[0], scene: null, design: { ...plan.slides[0].design, family: 'editorial', photo: 'half', ground: 'bg' } };
-    const next = applyCoverFullPhoto(plan);
-    expect(next.coverPhoto).toBe('full');
-    expect(next.slides[0].design).toMatchObject({ family: 'editorial', photo: 'full', ground: 'photo' });
+    plan.slides[9] = { ...plan.slides[9], design: { ...plan.slides[9].design, block: 'none' } };
+    const next = applyFullPhotoPages(plan);
+    // 10 páginas: meio é a posição 4 (slide 5, sem bloco).
+    expect(next.fullPhotoPages).toEqual([0, 4, 9]);
+    for (const position of [0, 4, 9]) expect(next.slides[position].design).toMatchObject({ photo: 'full', ground: 'photo', block: 'none' });
     expect(next.slides[0].scene.subject).toMatch(/^Conceptual editorial image that expresses: /);
-    expect(next.slides.slice(1)).toEqual(plan.slides.slice(1));
-    expect(applyCoverFullPhoto(next)).toBe(next);
+    expect(next.slides[9].scene.subject).toMatch(/^Conceptual editorial image that expresses: /);
+    expect(next.slides[7]).toBe(plan.slides[7]);
+    expect(applyFullPhotoPages(next)).toBe(next);
     const draft = { slides: next.slides.map(() => ({ title: 'Título', subtitle: 'Apoio', imageQuery: '' })) };
     const attached = attachPresentationPlan(draft, next).slides;
-    expect(attached[0].presentationPlan.coverPhoto).toBe('full');
-    expect(attached.slice(1).some(slide => 'coverPhoto' in slide.presentationPlan)).toBe(false);
+    expect(attached.flatMap((slide, i) => (slide.presentationPlan.fullPhoto === 'full' ? [i] : []))).toEqual([0, 4, 9]);
+    for (const position of [0, 4, 9]) expect(attached[position].imageQuery).not.toBe('');
   });
 
-  it('com a marca, a capa de qualquer família proposta sai em foto cheia com o texto sobre ela', () => {
-    for (const family of FAMILIES) {
-      const design = directFreeSlideDesign({ slide: cover(family, true), index: 0, count: 12, previous: [] });
-      expect(design, family).toMatchObject({ photo: 'full', ground: 'photo' });
-      expect(['cinematic', 'photo']).toContain(design.family);
+  it('página com bloco não é forçada: o fecho com citação e o miolo só com blocos ficam como o roteiro planejou', () => {
+    const plan = planV3();
+    expect(plan.slides[9].design.block).toBe('quote');
+    const withQuote = applyFullPhotoPages(plan);
+    expect(withQuote.fullPhotoPages).toEqual([0, 4]);
+    expect(withQuote.slides[9]).toBe(plan.slides[9]);
+    const blocks = planV3();
+    blocks.slides = blocks.slides.map((entry, i) => (i > 0 && i < 9 ? { ...entry, design: { ...entry.design, block: 'steps' } } : entry));
+    expect(applyFullPhotoPages(blocks).fullPhotoPages).toEqual([0]);
+  });
+
+  it('com a marca, capa, meio e fecho de qualquer família proposta saem em foto cheia com o texto sobre ela', () => {
+    for (const which of Object.keys(PAGES)) for (const family of FAMILIES) {
+      const result = design(family, which, true);
+      expect(result, `${which} ${family}`).toMatchObject({ photo: 'full', ground: 'photo' });
+      expect(['cinematic', 'photo']).toContain(result.family);
     }
   });
 
   it('sem a marca (projetos de antes), a capa fica como era', () => {
-    const before = FAMILIES.map(family => directFreeSlideDesign({ slide: cover(family, false), index: 0, count: 12, previous: [] }));
-    expect(before.map(d => `${d.family}:${d.photo}`)).toEqual(['editorial:half', 'executive:half', 'swiss:small', 'cinematic:full', 'luxury:half',
+    expect(FAMILIES.map(family => `${design(family, 'capa', false).family}:${design(family, 'capa', false).photo}`)).toEqual(['editorial:half', 'executive:half', 'swiss:small', 'cinematic:full', 'luxury:half',
       'typographic:small', 'cultural:half', 'technical:half', 'photo:full', 'modular:half']);
   });
 });
