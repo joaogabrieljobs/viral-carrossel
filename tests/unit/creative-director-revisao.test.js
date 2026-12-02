@@ -255,3 +255,44 @@ describe('cortes legíveis no pedido dirigido', () => {
     expect(direction).toContain('Finish: Acabamento digital, com contornos brancos e amarelos definindo elementos gráficos; textura lisa.');
   });
 });
+
+describe('teste real de imagem (02/12): sem anexo, a referência não volta pelo texto', () => {
+  const card = scene => ({
+    id: 's1', presentationPresetId: 'presentation_free', presentationCompositionVersion: 3, presentationFreeDesign: { photo: 'half', ground: 'bg' },
+    presentationPlan: { scene }, imageQuery: presentationSceneQuery(scene),
+  });
+  const reference = { ...ZEUS5_REFERENCE, synthesis: 'Digital collage with vibrant blue background and white outlines. Central subject (person) with expressive gesture, surrounded by floating objects (laptop, calendar, shopping bag). High contrast, flat finish.' };
+
+  it('o estilo escrito leva só as frases de estilo da síntese', () => {
+    const scene = { subject: 'baker: kneading', action: 'kneading', setting: 'bakery', shot: 'close-up', director: true, cast: ['c1'] };
+    const direction = composeImageDirection({ styleKit: {}, slide: card(scene), fmt: 'apresentacao', referenceVisualAnalysis: reference, baseReferenceCount: 0 }).directedPrompt.referenceDirection;
+    expect(direction).toContain('Digital collage with vibrant blue background and white outlines. High contrast, flat finish.');
+    expect(direction).not.toMatch(/laptop|shopping bag|Central subject/);
+  });
+
+  it('com o anexo, a síntese inteira continua', () => {
+    const scene = { subject: 'baker: kneading', action: 'kneading', setting: 'bakery', shot: 'close-up', director: true, cast: ['c1'] };
+    const direction = composeImageDirection({ styleKit: {}, slide: card(scene), fmt: 'apresentacao', referenceVisualAnalysis: reference, baseReferenceCount: 1 }).directedPrompt.referenceDirection;
+    expect(direction).toBe(reference.synthesis);
+  });
+
+  it('cena sem elenco e sem gente avisa que não há pessoa; com gente no sujeito, não', () => {
+    const value = base();
+    const merged = mergeCreativeDirection(plan6(), parseCreativeDirectorResponse(value), {});
+    expect(merged.slides[2].scene.subject).toBe('a ring of keys on a padlock. Objects only, nobody in the frame');
+    value.scenes[2].subject = 'a crowd of people at a padlock';
+    const withPeople = mergeCreativeDirection(plan6(), parseCreativeDirectorResponse(value), {});
+    expect(withPeople.slides[2].scene.subject).toBe('a crowd of people at a padlock');
+  });
+});
+
+describe('estilo escrito mantém instruções de estilo do deck', () => {
+  it('"vary the people, gestures..." não é descrição da pessoa da referência', () => {
+    const scene = { subject: 'baker: kneading', action: 'kneading', setting: 'bakery', shot: 'close-up', director: true, cast: ['c1'] };
+    const synthesis = 'Duotone editorial photography on a deep indigo field. Leave a calm text region and vary the people, gestures, setting and framing.';
+    const slide = { id: 's1', presentationPresetId: 'presentation_free', presentationCompositionVersion: 3, presentationFreeDesign: { photo: 'half', ground: 'bg' },
+      presentationPlan: { scene }, imageQuery: presentationSceneQuery(scene) };
+    const direction = composeImageDirection({ styleKit: {}, slide, fmt: 'apresentacao', referenceVisualAnalysis: { ...ZEUS5_REFERENCE, synthesis }, baseReferenceCount: 0 }).directedPrompt.referenceDirection;
+    expect(direction.startsWith(synthesis)).toBe(true);
+  });
+});

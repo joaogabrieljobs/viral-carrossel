@@ -355,13 +355,20 @@ export function auditPlanScenes(plan, { slides = null } = {}) {
 }
 
 const describeCast = item => [item.role, item.age, item.look].filter(Boolean).join(', ');
+const NOBODY_NOTE = '. Objects only, nobody in the frame';
 const describeCastShort = item => [item.role, item.age].filter(Boolean).join(', ');
 
 // Ensaio real (02/12): com três personagens na cena, as descrições ocupavam o
 // teto do sujeito e a cena era cortada. A cena tem prioridade; o elenco encolhe
 // para papel e idade (o figurino segue no campo próprio) antes de ser cortado.
 function directedSubject(people, sceneSubject) {
-  if (!people.length) return sceneSubject;
+  // Teste real de imagem (02/12): a cena do relatório sem elenco ganhou uma
+  // pessoa e um notebook (a síntese da referência fala em "central subject
+  // (person)"). Cena sem elenco e sem gente no sujeito diz isso ao gerador.
+  if (!people.length) {
+    const nobody = !sceneWords(sceneSubject).some(word => UNCAST_PERSON.has(word) || HUMAN_WORDS.has(word));
+    return nobody ? `${clip(sceneSubject, MERGED_SUBJECT_LIMIT - NOBODY_NOTE.length)}${NOBODY_NOTE}` : sceneSubject;
+  }
   const scenePart = clip(sceneSubject, 160);
   const room = MERGED_SUBJECT_LIMIT - scenePart.length - 2;
   const full = people.map(describeCast).join(' and ');

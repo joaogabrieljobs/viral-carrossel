@@ -175,8 +175,21 @@ const evidenceLine = (label, value) => {
 };
 
 /** Sem a foto de estilo, o estilo vai em texto: síntese + paleta, acabamento e grafismos da leitura. */
+// Teste real de imagem (02/12): sem a foto, a síntese ainda descrevia a pessoa
+// e os objetos da referência ("Central subject (person)... floating objects
+// (laptop, calendar, shopping bag)") e eles voltaram em cenas que não pediam,
+// até numa cena sem elenco. Sem o anexo, só as frases de estilo da síntese vão;
+// sujeito, objetos e pose vêm da cena dirigida.
+// "people" fica fora: a síntese costuma pedir "vary the people, gestures..."
+// (instrução de estilo do deck, não descrição da pessoa da referência).
+const REFERENCE_SUBJECT_SENTENCE = /\b(subjects?|person|persons|woman|women|man|men|holding|surrounded|objects?|props?|pessoa|mulher(es)?|homem|homens|segurando|objetos?)\b/i;
+function styleSentences(synthesis) {
+  const sentences = synthesis.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const style = sentences.filter(sentence => !REFERENCE_SUBJECT_SENTENCE.test(sentence));
+  return style.length ? style.join(' ') : synthesis;
+}
 function writtenReferenceDirection(analysis) {
-  return `${analysis.synthesis}${evidenceLine('Palette', analysis.evidence.palette)}${evidenceLine('Finish', analysis.evidence.finish)}${evidenceLine('Graphics', analysis.evidence.graphics)}`;
+  return `${styleSentences(analysis.synthesis)}${evidenceLine('Palette', analysis.evidence.palette)}${evidenceLine('Finish', analysis.evidence.finish)}${evidenceLine('Graphics', analysis.evidence.graphics)}`;
 }
 
 /**

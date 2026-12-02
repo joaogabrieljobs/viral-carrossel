@@ -209,7 +209,8 @@ describe('mergeCreativeDirection', () => {
     expect(first.action).toBe('doing task 0; key element: key object 0; visual metaphor: metaphor 0');
     expect(first.pageIdea).toBe('Ideia da página 1');
     expect(first.visualMetaphor).toBe('metaphor 0');
-    expect(merged.slides[2].scene.subject).toBe('a stack of paper invoices 2');
+    // Cena sem elenco e sem gente no sujeito: o gerador é avisado (teste real de imagem, 02/12).
+    expect(merged.slides[2].scene.subject).toBe('a stack of paper invoices 2. Objects only, nobody in the frame');
     // Nada além da cena muda no slide.
     const { scene: _a, ...restMerged } = merged.slides[1];
     const { scene: _b, ...restBefore } = before.slides[1];
