@@ -1,0 +1,863 @@
+{
+  "_origem": "Reprodução do ZEUS 5 (01/12/2026): textos do projeto salvo, paleta do deck e designs por página lidos do documento; blocos reconstruídos a partir do texto e das notas, porque o MCP de leitura não devolve presentationBlocks.",
+  "_observacoes": "Casos: D1 superfície #7B664A (papel shadow na direção visual) nas páginas 4, 10 e 14; D2 grade técnica/suíça nas páginas 6, 10 e 14; D3 bloco translúcido do Cultural sobre a foto da capa; D4 páginas 5, 13 e 14 com o texto preso no alto. A página 3 vai sem o texto final (\"Sem confiança, a delegação nunca acontece.\"): com ele, a geometria do Fotográfico invertido já marcava text-below-floor na base d351ff6, fora dos quatro defeitos.",
+  "material": "ZEUS — assistente de IA para pequenos negócios\n\nO ZEUS é um assistente instalado no computador do cliente que conversa, age, lembra e trabalha sozinho, e pede licença antes de qualquer coisa que não dá para desfazer.\n\nO problema. O dono de uma pequena empresa já usa IA, mas espalhada em ferramentas que não se falam: cada conversa começa do zero, só responde sem agir e paga caro usando o mesmo modelo de ponta para tudo. Ninguém entrega a conta do banco, o WhatsApp e os arquivos da empresa a uma ferramenta que não pede licença nem explica o que fez. Sem confiança, a delegação nunca acontece.\n\nA solução. Instalado no computador do cliente, o ZEUS conversa, age nos arquivos e apps, lembra do negócio e trabalha sozinho em segundo plano.\n\nO roteador. O ZEUS classifica cada mensagem antes de chamar qualquer IA. Começa pelos modelos gratuitos e locais, sobe para um mais forte só quando o simples falha ou a resposta parece suspeita e, ao subir, refaz do zero, sem herdar o erro.\n\nVários provedores. O ZEUS trabalha com Anthropic, OpenAI, Google, modelos abertos e locais ao mesmo tempo. Se um provedor cai, fica sem crédito ou muda de preço, a tarefa é roteada para outro.\n\nMãos livres. O ZEUS lê planilhas e anotações e monta relatórios com gráficos, citando a fonte de cada número. Em pedidos de compra, registra o teto de preço, contata até cinco vendedores e compara pelo total com frete.\n\nTrabalho em segundo plano. O cliente fecha o app e o ZEUS continua. Tarefas agendadas rodam em horários definidos e gatilhos disparam quando chega um e-mail ou um compromisso se aproxima. Sem novidade, não gasta nada.\n\nMemória. Quanto mais usa, mais o ZEUS conhece o negócio: guarda fatos e preferências com um clique, lembra do que foi feito e aprende com correções. A memória fica no computador do cliente, que vê e controla tudo.\n\nSegurança. Enviar, comprar, apagar ou publicar sempre pede confirmação, mostrando o que vai acontecer de fato. CPF, endereço e telefone entram em formulários por marcador. A sentinela de saída barra credenciais e destinos suspeitos antes de qualquer envio.\n\nPrivacidade. O ZEUS usa o que existe, arquivos, logins e conversas, sem migração. Memória, histórico e dados pessoais não vão para um servidor nosso.\n\nPúblico. Donos de pequenas empresas e criadores que não programam. Em comum: muito trabalho repetitivo, nenhum time de tecnologia e pouco tempo.\n\nModelo de negócio. Assinatura com créditos mensais. Como cada tarefa vai para o modelo mais barato capaz, o custo de servir cai sem a qualidade cair.\n\nDiferencial. Cada peça isolada existe em outras ferramentas. O diferencial do ZEUS está em rotear modelos por custo, agir em arquivos e sistemas, manter memória com fonte, trabalhar sozinho e pedir licença, tudo junto.\n\nVisão. Todo pequeno negócio com um funcionário digital de confiança. Hoje a IA é uma ferramenta que você usa.",
+  "styleKit": {
+    "contextMd": "",
+    "stylePrompt": "Pitch do ZEUS. Fundo #1631FC, destaque #F4FB27. Use a imagem de referência para o estilo das fotos.",
+    "logoOnGenerate": false,
+    "referencePalette": {
+      "colors": [
+        {
+          "hex": "#1631FC",
+          "weight": 0.52
+        },
+        {
+          "hex": "#F4FB27",
+          "weight": 0.12
+        },
+        {
+          "hex": "#CDD268",
+          "weight": 0.08
+        },
+        {
+          "hex": "#7B664A",
+          "weight": 0.07
+        },
+        {
+          "hex": "#D9A27E",
+          "weight": 0.05
+        }
+      ]
+    }
+  },
+  "plan": {
+    "gaps": [
+      "Preço e planos ainda em definição",
+      "Dados de mercado e tração não informados"
+    ],
+    "rules": [
+      {
+        "id": "r1",
+        "level": "avoid",
+        "target": "image",
+        "instruction": "Sem logotipos nem texto legível nas telas"
+      }
+    ],
+    "slides": [
+      {
+        "avoid": "no logos, no readable text on screens",
+        "index": 1,
+        "scene": {
+          "shot": "medium wide, centered",
+          "light": "bright frontal light, saturated blue background",
+          "action": "pointing at the laptop screen with a confident smile",
+          "setting": "home office with blue background",
+          "subject": "adult person with curly hair at a desk pointing at a laptop",
+          "graphics": "yellow circles and arrows floating around the subject"
+        },
+        "design": {
+          "block": "none",
+          "icons": [],
+          "photo": "half",
+          "family": "cultural",
+          "ground": "bg",
+          "emphasis": [
+            "trabalha por você"
+          ]
+        },
+        "purpose": "introduction",
+        "question": "O que é o ZEUS?",
+        "keyMessage": "Capa: ZEUS, o assistente que trabalha por você no seu computador.",
+        "visualRole": "cover",
+        "evidenceIds": [
+          "e1"
+        ]
+      },
+      {
+        "avoid": "no logos, no readable text on screens",
+        "index": 2,
+        "scene": {
+          "shot": "medium wide, centered",
+          "light": "bright frontal light, saturated blue background",
+          "action": "hands raised in frustration",
+          "setting": "cluttered desk with several devices",
+          "subject": "frustrated person at a desk with many chat windows on a laptop",
+          "graphics": "yellow circles and arrows floating around the subject"
+        },
+        "design": {
+          "block": "none",
+          "icons": [],
+          "photo": "half",
+          "family": "editorial",
+          "ground": "bg",
+          "emphasis": [
+            "conversa muito e faz pouco"
+          ]
+        },
+        "purpose": "problem",
+        "question": "Qual é o problema?",
+        "keyMessage": "A IA de hoje conversa muito e faz pouco.",
+        "visualRole": "content",
+        "evidenceIds": [
+          "e2"
+        ]
+      },
+      {
+        "avoid": "no logos, no readable text on screens",
+        "index": 3,
+        "scene": {
+          "shot": "medium wide, centered",
+          "light": "bright frontal light, saturated blue background",
+          "action": "hesitating before tapping the screen",
+          "setting": "desk with phone and documents",
+          "subject": "person hesitating with a hand over a phone",
+          "graphics": "yellow circles and arrows floating around the subject"
+        },
+        "design": {
+          "block": "none",
+          "icons": [],
+          "photo": "half",
+          "family": "photo",
+          "ground": "bg",
+          "emphasis": [
+            "licença nem explicação"
+          ]
+        },
+        "purpose": "problem",
+        "question": "Por que não há confiança?",
+        "keyMessage": "Sem licença nem explicação, não há confiança.",
+        "visualRole": "content",
+        "evidenceIds": [
+          "e3"
+        ]
+      },
+      {
+        "avoid": "no logos, no readable text on screens",
+        "index": 4,
+        "scene": {
+          "shot": "medium wide, centered",
+          "light": "bright frontal light, saturated blue background",
+          "action": "gesturing outward to the icons",
+          "setting": "minimal blue workspace",
+          "subject": "person at the center surrounded by floating icons",
+          "graphics": "yellow circles and arrows floating around the subject"
+        },
+        "design": {
+          "block": "icons",
+          "icons": [
+            "message-circle",
+            "zap",
+            "book-open",
+            "clock"
+          ],
+          "photo": "small",
+          "family": "modular",
+          "ground": "surface",
+          "emphasis": [
+            "age de verdade"
+          ]
+        },
+        "purpose": "solution",
+        "question": "O que o ZEUS faz?",
+        "keyMessage": "Um assistente só, que age de verdade.",
+        "visualRole": "content",
+        "evidenceIds": [
+          "e4"
+        ]
+      },
+      {
+        "avoid": "",
+        "index": 5,
+        "scene": null,
+        "design": {
+          "block": "steps",
+          "icons": [],
+          "photo": "none",
+          "family": "technical",
+          "ground": "bg",
+          "emphasis": [
+            "modelo mais barato"
+          ]
+        },
+        "purpose": "process",
+        "question": "Como o roteador escolhe?",
+        "keyMessage": "Cada pedido vai para o modelo mais barato capaz.",
+        "visualRole": "data",
+        "evidenceIds": [
+          "e5",
+          "e6"
+        ]
+      },
+      {
+        "avoid": "",
+        "index": 6,
+        "scene": null,
+        "design": {
+          "block": "none",
+          "icons": [],
+          "photo": "none",
+          "family": "technical",
+          "ground": "inverse",
+          "emphasis": [
+            "Vários provedores"
+          ]
+        },
+        "purpose": "solution",
+        "question": "E se um provedor cair?",
+        "keyMessage": "Vários provedores: se um cai, segue com outro.",
+        "visualRole": "content",
+        "evidenceIds": [
+          "e7"
+        ]
+      },
+      {
+        "avoid": "no logos, no readable text on screens",
+        "index": 7,
+        "scene": {
+          "shot": "medium wide, centered",
+          "light": "bright frontal light, saturated blue background",
+          "action": "reviewing the report on screen",
+          "setting": "office desk with laptop and documents",
+          "subject": "person reviewing a spreadsheet report on a laptop",
+          "graphics": "yellow circles and arrows floating around the subject"
+        },
+        "design": {
+          "block": "none",
+          "icons": [],
+          "photo": "half",
+          "family": "photo",
+          "ground": "bg",
+          "emphasis": [
+            "mãos livres"
+          ]
+        },
+        "purpose": "solution",
+        "question": "O que ele entrega?",
+        "keyMessage": "Não é um chat: é um assistente com as mãos livres.",
+        "visualRole": "content",
+        "evidenceIds": [
+          "e8"
+        ]
+      },
+      {
+        "avoid": "no logos, no readable text on screens",
+        "index": 8,
+        "scene": {
+          "shot": "medium wide, centered",
+          "light": "bright frontal light, saturated blue background",
+          "action": "glancing at the phone",
+          "setting": "office with desk behind",
+          "subject": "person walking away from a desk while the phone shows a notification",
+          "graphics": "yellow circles and arrows floating around the subject"
+        },
+        "design": {
+          "block": "none",
+          "icons": [],
+          "photo": "half",
+          "family": "editorial",
+          "ground": "bg",
+          "emphasis": [
+            "Trabalha sozinho"
+          ]
+        },
+        "purpose": "solution",
+        "question": "Ele trabalha sozinho?",
+        "keyMessage": "Trabalha sozinho e avisa quando termina.",
+        "visualRole": "content",
+        "evidenceIds": [
+          "e9"
+        ]
+      },
+      {
+        "avoid": "no logos, no readable text on screens",
+        "index": 9,
+        "scene": {
+          "shot": "medium wide, centered",
+          "light": "bright frontal light, saturated blue background",
+          "action": "organizing digital folders",
+          "setting": "desk with laptop and blue background",
+          "subject": "person organizing files on a laptop",
+          "graphics": "yellow circles and arrows floating around the subject"
+        },
+        "design": {
+          "block": "none",
+          "icons": [],
+          "photo": "half",
+          "family": "photo",
+          "ground": "bg",
+          "emphasis": [
+            "vê e controla tudo"
+          ]
+        },
+        "purpose": "solution",
+        "question": "Onde fica a memória?",
+        "keyMessage": "A memória fica no computador do cliente.",
+        "visualRole": "content",
+        "evidenceIds": [
+          "e10"
+        ]
+      },
+      {
+        "avoid": "",
+        "index": 10,
+        "scene": null,
+        "design": {
+          "block": "icons",
+          "icons": [
+            "shield",
+            "check",
+            "target"
+          ],
+          "photo": "none",
+          "family": "technical",
+          "ground": "surface",
+          "emphasis": [
+            "Pede licença"
+          ]
+        },
+        "purpose": "solution",
+        "question": "Como protege o cliente?",
+        "keyMessage": "Pede licença antes do irreversível; dados sensíveis protegidos.",
+        "visualRole": "data",
+        "evidenceIds": [
+          "e11"
+        ]
+      },
+      {
+        "avoid": "no logos, no readable text on screens",
+        "index": 11,
+        "scene": {
+          "shot": "medium wide, centered",
+          "light": "bright frontal light, saturated blue background",
+          "action": "files converging into the laptop",
+          "setting": "desk with laptop, blue background",
+          "subject": "laptop on a desk with files and icons flowing into it",
+          "graphics": "yellow circles and arrows floating around the subject"
+        },
+        "design": {
+          "block": "none",
+          "icons": [],
+          "photo": "half",
+          "family": "luxury",
+          "ground": "bg",
+          "emphasis": [
+            "dados ficam com o cliente"
+          ]
+        },
+        "purpose": "solution",
+        "question": "Onde ficam os dados?",
+        "keyMessage": "Dados ficam com o cliente.",
+        "visualRole": "content",
+        "evidenceIds": [
+          "e12"
+        ]
+      },
+      {
+        "avoid": "no logos, no readable text on screens",
+        "index": 12,
+        "scene": {
+          "shot": "medium wide, centered",
+          "light": "bright frontal light, saturated blue background",
+          "action": "working on tasks at their desks",
+          "setting": "shop, office and studio",
+          "subject": "small business owners at work",
+          "graphics": "yellow circles and arrows floating around the subject"
+        },
+        "design": {
+          "block": "none",
+          "icons": [],
+          "photo": "small",
+          "family": "swiss",
+          "ground": "inverse",
+          "emphasis": [
+            "não programam"
+          ]
+        },
+        "purpose": "market",
+        "question": "Para quem é?",
+        "keyMessage": "Donos de pequenas empresas e criadores que não programam.",
+        "visualRole": "content",
+        "evidenceIds": [
+          "e13"
+        ]
+      },
+      {
+        "avoid": "",
+        "index": 13,
+        "scene": null,
+        "design": {
+          "block": "quote",
+          "icons": [],
+          "photo": "none",
+          "family": "technical",
+          "ground": "bg",
+          "emphasis": [
+            "roteador é a margem"
+          ]
+        },
+        "purpose": "business_model",
+        "question": "Como ganha dinheiro?",
+        "keyMessage": "Assinatura com créditos; o roteador é a margem.",
+        "visualRole": "data",
+        "evidenceIds": [
+          "e14"
+        ]
+      },
+      {
+        "avoid": "",
+        "index": 14,
+        "scene": null,
+        "design": {
+          "block": "comparison",
+          "icons": [],
+          "photo": "none",
+          "family": "swiss",
+          "ground": "surface",
+          "emphasis": [
+            "a combinação"
+          ]
+        },
+        "purpose": "comparison",
+        "question": "O que é difícil de copiar?",
+        "keyMessage": "O que é difícil de copiar é a combinação.",
+        "visualRole": "data",
+        "evidenceIds": [
+          "e15"
+        ]
+      },
+      {
+        "avoid": "no logos, no readable text on screens",
+        "index": 15,
+        "scene": {
+          "shot": "medium wide, centered",
+          "light": "bright frontal light, saturated blue background",
+          "action": "smiling while graphic elements show work happening",
+          "setting": "small shop or office",
+          "subject": "small business owner smiling at a laptop",
+          "graphics": "yellow circles and arrows floating around the subject"
+        },
+        "design": {
+          "block": "none",
+          "icons": [],
+          "photo": "half",
+          "family": "executive",
+          "ground": "accent",
+          "emphasis": [
+            "funcionário digital de confiança"
+          ]
+        },
+        "purpose": "vision",
+        "question": "Qual é a visão?",
+        "keyMessage": "Todo pequeno negócio com um funcionário digital de confiança.",
+        "visualRole": "closing",
+        "evidenceIds": [
+          "e16"
+        ]
+      }
+    ],
+    "thesis": "O ZEUS transforma a IA de ferramenta que conversa em funcionário digital que age, lembra e pede licença, pelo menor custo.",
+    "audience": "Investidores e parceiros interessados em IA aplicada a pequenos negócios.",
+    "evidence": [
+      {
+        "id": "e1",
+        "status": "fact",
+        "sourceId": "source-base",
+        "quote": "O ZEUS é um assistente instalado no computador do cliente que conversa, age, lembra e trabalha sozinho",
+        "claim": "Assistente local que age"
+      },
+      {
+        "id": "e2",
+        "status": "fact",
+        "sourceId": "source-base",
+        "quote": "cada conversa começa do zero, só responde sem agir e paga caro usando o mesmo modelo de ponta para tudo",
+        "claim": "IA atual dispersa e cara"
+      },
+      {
+        "id": "e3",
+        "status": "fact",
+        "sourceId": "source-base",
+        "quote": "Ninguém entrega a conta do banco, o WhatsApp e os arquivos da empresa a uma ferramenta que não pede licença nem explica o que fez.",
+        "claim": "Sem licença não há confiança"
+      },
+      {
+        "id": "e4",
+        "status": "fact",
+        "sourceId": "source-base",
+        "quote": "o ZEUS conversa, age nos arquivos e apps, lembra do negócio e trabalha sozinho em segundo plano",
+        "claim": "Assistente que age"
+      },
+      {
+        "id": "e5",
+        "status": "fact",
+        "sourceId": "source-base",
+        "quote": "O ZEUS classifica cada mensagem antes de chamar qualquer IA.",
+        "claim": "Roteador classifica"
+      },
+      {
+        "id": "e6",
+        "status": "fact",
+        "sourceId": "source-base",
+        "quote": "Começa pelos modelos gratuitos e locais, sobe para um mais forte só quando o simples falha",
+        "claim": "Começa pelo mais barato"
+      },
+      {
+        "id": "e7",
+        "status": "fact",
+        "sourceId": "source-base",
+        "quote": "Se um provedor cai, fica sem crédito ou muda de preço, a tarefa é roteada para outro.",
+        "claim": "Vários provedores"
+      },
+      {
+        "id": "e8",
+        "status": "fact",
+        "sourceId": "source-base",
+        "quote": "O ZEUS lê planilhas e anotações e monta relatórios com gráficos, citando a fonte de cada número.",
+        "claim": "Relatórios com fonte"
+      },
+      {
+        "id": "e9",
+        "status": "fact",
+        "sourceId": "source-base",
+        "quote": "O cliente fecha o app e o ZEUS continua.",
+        "claim": "Trabalho em segundo plano"
+      },
+      {
+        "id": "e10",
+        "status": "fact",
+        "sourceId": "source-base",
+        "quote": "A memória fica no computador do cliente, que vê e controla tudo.",
+        "claim": "Memória local"
+      },
+      {
+        "id": "e11",
+        "status": "fact",
+        "sourceId": "source-base",
+        "quote": "Enviar, comprar, apagar ou publicar sempre pede confirmação, mostrando o que vai acontecer de fato.",
+        "claim": "Pede licença"
+      },
+      {
+        "id": "e12",
+        "status": "fact",
+        "sourceId": "source-base",
+        "quote": "Memória, histórico e dados pessoais não vão para um servidor nosso.",
+        "claim": "Dados ficam com o cliente"
+      },
+      {
+        "id": "e13",
+        "status": "fact",
+        "sourceId": "source-base",
+        "quote": "Donos de pequenas empresas e criadores que não programam.",
+        "claim": "Público"
+      },
+      {
+        "id": "e14",
+        "status": "fact",
+        "sourceId": "source-base",
+        "quote": "Como cada tarefa vai para o modelo mais barato capaz, o custo de servir cai sem a qualidade cair.",
+        "claim": "Margem do roteador"
+      },
+      {
+        "id": "e15",
+        "status": "fact",
+        "sourceId": "source-base",
+        "quote": "O diferencial do ZEUS está em rotear modelos por custo, agir em arquivos e sistemas, manter memória com fonte, trabalhar sozinho e pedir licença, tudo junto.",
+        "claim": "A combinação"
+      },
+      {
+        "id": "e16",
+        "status": "fact",
+        "sourceId": "source-base",
+        "quote": "Todo pequeno negócio com um funcionário digital de confiança.",
+        "claim": "Visão"
+      }
+    ],
+    "objective": "Apresentar o ZEUS como assistente de IA local para pequenos negócios.",
+    "signature": "Todo pequeno negócio com um funcionário digital de confiança.",
+    "deckDesign": {
+      "mood": "Bright saturated blue studio, yellow graphic accents, frontal light, confident people at work.",
+      "fonts": {
+        "text": "Inter Tight",
+        "display": "Syne"
+      },
+      "palette": {
+        "bg": "#1631FC",
+        "ink": "#FFFFFF",
+        "muted": "#FFFFFF",
+        "accent": "#F4FB27",
+        "accent2": "#CDD268",
+        "inverse": "#F4FB27",
+        "surface": "#7B664A",
+        "inverseInk": "#1631FC"
+      }
+    },
+    "promptVersion": "presentation-plan-v3",
+    "schemaVersion": 3,
+    "visualDirection": {
+      "avoid": "No logos, no readable text, no dark moody lighting.",
+      "finish": "Clean digital finish, flat saturated colour, crisp edges.",
+      "palette": [
+        {
+          "hex": "#1631FC",
+          "role": "base"
+        },
+        {
+          "hex": "#D9A27E",
+          "role": "subject_light"
+        },
+        {
+          "hex": "#7B664A",
+          "role": "shadow"
+        },
+        {
+          "hex": "#CDD268",
+          "role": "graphic"
+        },
+        {
+          "hex": "#F4FB27",
+          "role": "accent"
+        }
+      ],
+      "graphics": "Yellow circles, stars and arrows floating around the subject.",
+      "atmosphere": "Optimistic, direct and confident small-business energy."
+    }
+  },
+  "draft": [
+    {
+      "title": "ZEUS, o assistente que **trabalha por você**, no seu computador",
+      "subtitle": "Conversa, age, lembra e trabalha sozinho, e pede licença antes de qualquer coisa que não dá para desfazer.",
+      "bodyAfterImage": "",
+      "eyebrow": "",
+      "presentationBlocks": [],
+      "speakerNotes": "",
+      "imageQuery": "person at a desk pointing at a laptop"
+    },
+    {
+      "title": "A IA de hoje **conversa muito e faz pouco**",
+      "subtitle": "O dono de uma pequena empresa já usa IA, mas espalhada em ferramentas que não se falam: cada conversa começa do zero, só responde sem agir e paga caro usando o mesmo modelo de ponta para tudo.",
+      "bodyAfterImage": "",
+      "eyebrow": "O PROBLEMA",
+      "presentationBlocks": [],
+      "speakerNotes": "",
+      "imageQuery": "frustrated person at a desk"
+    },
+    {
+      "title": "Sem **licença nem explicação**, não há confiança",
+      "subtitle": "Ninguém entrega a conta do banco, o WhatsApp e os arquivos da empresa a uma ferramenta que não pede licença nem explica o que fez.",
+      "bodyAfterImage": "",
+      "eyebrow": "A CONFIANÇA",
+      "presentationBlocks": [],
+      "speakerNotes": "",
+      "imageQuery": "person hesitating over a phone"
+    },
+    {
+      "title": "Um assistente só, que **age de verdade**",
+      "subtitle": "Instalado no computador do cliente, o ZEUS conversa, age nos arquivos e apps, lembra do negócio e trabalha sozinho em segundo plano.",
+      "bodyAfterImage": "",
+      "eyebrow": "A SOLUÇÃO",
+      "presentationBlocks": [
+        {
+          "type": "icons",
+          "items": [
+            {
+              "icon": "message-circle",
+              "title": "Conversa",
+              "body": "Entende pedidos em linguagem comum"
+            },
+            {
+              "icon": "zap",
+              "title": "Age",
+              "body": "Mexe em arquivos e apps"
+            },
+            {
+              "icon": "book-open",
+              "title": "Lembra",
+              "body": "Guarda o contexto do negócio"
+            },
+            {
+              "icon": "clock",
+              "title": "Trabalha sozinho",
+              "body": "Continua em segundo plano"
+            }
+          ]
+        }
+      ],
+      "speakerNotes": "",
+      "imageQuery": "person surrounded by floating icons"
+    },
+    {
+      "title": "Cada pedido vai para o **modelo mais barato** capaz",
+      "subtitle": "O ZEUS classifica cada mensagem antes de chamar qualquer IA.",
+      "bodyAfterImage": "",
+      "eyebrow": "O ROTEADOR",
+      "presentationBlocks": [
+        {
+          "type": "steps",
+          "items": [
+            {
+              "title": "Classifica",
+              "body": "Cada mensagem é classificada antes de chamar qualquer IA."
+            },
+            {
+              "title": "Começa barato",
+              "body": "Modelos gratuitos e locais primeiro."
+            },
+            {
+              "title": "Sobe se precisar",
+              "body": "Um modelo mais forte só quando o simples falha, refazendo do zero."
+            }
+          ]
+        }
+      ],
+      "speakerNotes": "",
+      "imageQuery": ""
+    },
+    {
+      "title": "**Vários provedores**, se um cai, **segue com outro**",
+      "subtitle": "O ZEUS trabalha com Anthropic, OpenAI, Google, modelos abertos e locais ao mesmo tempo. Se um provedor cai, fica sem crédito ou muda de preço, a tarefa é roteada para outro.",
+      "bodyAfterImage": "Independência de qualquer fornecedor de IA.",
+      "eyebrow": "OS PROVEDORES",
+      "presentationBlocks": [],
+      "speakerNotes": "",
+      "imageQuery": ""
+    },
+    {
+      "title": "Não é um chat: é um assistente com as **mãos livres**",
+      "subtitle": "Lê planilhas e anotações e monta relatórios com gráficos, citando a fonte de cada número.",
+      "bodyAfterImage": "Em pedidos de compra, contata até cinco vendedores e compara pelo total com frete.",
+      "eyebrow": "NA PRÁTICA",
+      "presentationBlocks": [],
+      "speakerNotes": "",
+      "imageQuery": "person reviewing a spreadsheet report"
+    },
+    {
+      "title": "**Trabalha sozinho** e **avisa quando termina**",
+      "subtitle": "O cliente fecha o app e o ZEUS continua. Tarefas agendadas rodam em horários definidos e gatilhos disparam quando chega um e-mail ou um compromisso se aproxima.",
+      "bodyAfterImage": "Sem novidade, não gasta nada.",
+      "eyebrow": "EM SEGUNDO PLANO",
+      "presentationBlocks": [],
+      "speakerNotes": "",
+      "imageQuery": "person walking away from a desk"
+    },
+    {
+      "title": "A memória fica no computador do cliente, que **vê e controla tudo**",
+      "subtitle": "Quanto mais usa, mais o ZEUS conhece o negócio: guarda fatos e preferências com um clique, lembra do que foi feito e aprende com correções.",
+      "bodyAfterImage": "",
+      "eyebrow": "A MEMÓRIA",
+      "presentationBlocks": [],
+      "speakerNotes": "",
+      "imageQuery": "person organizing files on a laptop"
+    },
+    {
+      "title": "**Pede licença** antes do irreversível, dados sensíveis protegidos",
+      "subtitle": "Enviar, comprar, apagar ou publicar sempre pede confirmação.",
+      "bodyAfterImage": "",
+      "eyebrow": "A SEGURANÇA",
+      "presentationBlocks": [
+        {
+          "type": "icons",
+          "items": [
+            {
+              "icon": "shield",
+              "title": "Confirma antes",
+              "body": "Mostra o que vai acontecer de fato"
+            },
+            {
+              "icon": "check",
+              "title": "Dados por marcador",
+              "body": "CPF, endereço e telefone protegidos"
+            },
+            {
+              "icon": "target",
+              "title": "Sentinela de saída",
+              "body": "Barra credenciais e destinos suspeitos"
+            }
+          ]
+        }
+      ],
+      "speakerNotes": "",
+      "imageQuery": ""
+    },
+    {
+      "title": "Arquivos e logins já estão no computador; **dados ficam com o cliente**",
+      "subtitle": "O ZEUS usa o que existe, arquivos, logins e conversas, sem migração. Memória, histórico e dados pessoais não vão para um servidor nosso.",
+      "bodyAfterImage": "",
+      "eyebrow": "A PRIVACIDADE",
+      "presentationBlocks": [],
+      "speakerNotes": "",
+      "imageQuery": "laptop with files flowing into it"
+    },
+    {
+      "title": "Donos de pequenas empresas e criadores que **não programam**",
+      "subtitle": "Em comum: muito trabalho repetitivo, nenhum time de tecnologia e pouco tempo.",
+      "bodyAfterImage": "",
+      "eyebrow": "O PÚBLICO",
+      "presentationBlocks": [],
+      "speakerNotes": "",
+      "imageQuery": "small business owners at work"
+    },
+    {
+      "title": "**Assinatura com créditos** mensais; roteador é a margem",
+      "subtitle": "Assinatura com créditos mensais.",
+      "bodyAfterImage": "",
+      "eyebrow": "O MODELO",
+      "presentationBlocks": [
+        {
+          "type": "quote",
+          "text": "Como cada tarefa vai para o modelo mais barato capaz, o custo de servir cai sem a qualidade cair.",
+          "author": ""
+        }
+      ],
+      "speakerNotes": "",
+      "imageQuery": ""
+    },
+    {
+      "title": "O que é difícil de copiar é **a combinação**",
+      "subtitle": "Cada peça isolada existe em outras ferramentas.",
+      "bodyAfterImage": "",
+      "eyebrow": "O DIFERENCIAL",
+      "presentationBlocks": [
+        {
+          "type": "comparison",
+          "headers": [
+            "Peça",
+            "ZEUS"
+          ],
+          "rows": [
+            [
+              "Roteador",
+              "Modelos por custo"
+            ],
+            [
+              "Agente",
+              "Age em arquivos e sistemas"
+            ],
+            [
+              "Memória",
+              "Com fonte"
+            ],
+            [
+              "Autonomia",
+              "Trabalha sozinho"
+            ],
+            [
+              "Segurança",
+              "Pede licença"
+            ]
+          ]
+        }
+      ],
+      "speakerNotes": "",
+      "imageQuery": ""
+    },
+    {
+      "title": "Todo pequeno negócio com um **funcionário digital de confiança**",
+      "subtitle": "Hoje a IA é uma ferramenta que você usa.",
+      "bodyAfterImage": "contato@elevessytech.com.br",
+      "eyebrow": "A VISÃO",
+      "presentationBlocks": [],
+      "speakerNotes": "",
+      "imageQuery": "small business owner smiling at a laptop"
+    }
+  ]
+}

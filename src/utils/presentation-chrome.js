@@ -97,6 +97,17 @@ export function chromeElements(layout, { frame, tokens = {}, overrides = {}, lan
       out.push({ key, z, style: { left: pct(d.x), top: pct(d.y), width: size, height: size, borderRadius: '50%', background: color(d.color), opacity: d.opacity ?? 1 } });
     } else if (d.t === 'frame') {
       out.push({ key, z, style: { left: pct(d.x), top: pct(d.y), width: pct(d.w), height: pct(d.h), border: `${Math.max(1, scale * 1.5)}px solid ${color(d.color)}` } });
+    } else if (d.t === 'grid' && Array.isArray(d.holes)) {
+      // Livre (ZEUS 5, D2): a grade é desenhada em trechos que param antes
+      // do texto. Cada trecho é um elemento; o html2canvas desenha igual.
+      const line = color(d.color);
+      const px = Math.max(1, scale);
+      gridSegments(d).forEach((seg, n) => {
+        const vertical = seg.axis === 'x';
+        out.push({ key: `${key}-${n}`, z: 0.5, style: vertical
+          ? { left: `calc(${seg.x}% - ${(seg.x / 100) * px}px)`, top: pct(seg.y), width: px, height: pct(seg.h), background: line, opacity: d.opacity ?? 0.5 }
+          : { left: pct(seg.x), top: `calc(${seg.y}% - ${(seg.y / 100) * px}px)`, width: pct(seg.w), height: px, background: line, opacity: d.opacity ?? 0.5 } });
+      });
     } else if (d.t === 'grid') {
       const m = d.margin ?? 4;
       const colW = (100 - m * 2) / d.cols;
@@ -147,6 +158,49 @@ export function chromeElements(layout, { frame, tokens = {}, overrides = {}, lan
       out.push({ key, z: d.z === 'over' ? 3 : 1, text, style });
     }
   });
+  return out;
+}
+
+/**
+ * Trechos da grade em % do quadro (ZEUS 5, D2). Mesmas linhas da camada
+ * inteira (colunas na margem e, com `rows`, sete linhas a cada sexto da
+ * altura), menos o que cai dentro de `holes`: as zonas de texto com folga.
+ * Espessura nominal de 1 px num quadro de 1920 × 1080, para conferência.
+ */
+const GRID_MIN_SEGMENT = 0.5;
+const GRID_LINE_W = 100 / 1920;
+const GRID_LINE_H = 100 / 1080;
+const round2 = value => Math.round(value * 100) / 100;
+function openSpans(at, holes, axis) {
+  const cuts = holes
+    .filter(h => (axis === 'x' ? at >= h.x && at <= h.x + h.w : at >= h.y && at <= h.y + h.h))
+    .map(h => (axis === 'x' ? [h.y, h.y + h.h] : [h.x, h.x + h.w]))
+    .sort((a, b) => a[0] - b[0]);
+  const spans = [];
+  let from = 0;
+  for (const [a, b] of cuts) {
+    if (a > from) spans.push([from, Math.min(a, 100)]);
+    from = Math.max(from, b);
+  }
+  if (from < 100) spans.push([from, 100]);
+  return spans.filter(([a, b]) => b - a >= GRID_MIN_SEGMENT);
+}
+export function gridSegments(d) {
+  if (!d || d.t !== 'grid' || !(d.cols > 0)) return [];
+  const holes = (Array.isArray(d.holes) ? d.holes : []).filter(h => h && h.w > 0 && h.h > 0);
+  const m = d.margin ?? 4;
+  const colW = (100 - m * 2) / d.cols;
+  const out = [];
+  for (let c = 0; c <= d.cols; c += 1) {
+    const x = round2(m + c * colW);
+    for (const [a, b] of openSpans(x, holes, 'x')) out.push({ axis: 'x', x, y: round2(a), w: GRID_LINE_W, h: round2(b - a) });
+  }
+  if (d.rows) {
+    for (let r = 0; r <= 6; r += 1) {
+      const y = round2((r / 6) * 100);
+      for (const [a, b] of openSpans(y, holes, 'y')) out.push({ axis: 'y', x: round2(a), y, w: round2(b - a), h: GRID_LINE_H });
+    }
+  }
   return out;
 }
 

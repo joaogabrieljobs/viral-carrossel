@@ -32,7 +32,7 @@ import { PRESENTATION_ICON_NAMES } from './presentation-icons.js';
 import { FREE_FONT_ADVANCES, FREE_FONT_CHARSET } from './free-font-metrics.js';
 import { inkOver, mirrorChrome, mirrorTextZones, sideScrim, textOverPhoto } from './image-composition.js';
 import { reservedAreaColour, resolveSlideVisualDirection } from './visual-direction.js';
-import { nearestPaletteHex, preferredReferenceBaseHex } from './reference-palette.js';
+import { nearestPaletteHex, preferredReferenceBaseHex, rgbToLab } from './reference-palette.js';
 import { comparisonVariant } from './presentation-quality.js';
 import { comparisonPairsHeight } from './comparison-pairs-layout.js';
 import { freeLogoCorner } from './free-logo-corner.js';
@@ -204,6 +204,41 @@ function readableSurface(bg, ink) {
     }
   }
   return bg;
+}
+
+/**
+ * ZEUS 5 (01/12/2026), D1: a superfície do deck saía #7B664A, o marrom que a
+ * referência tinha como sombra (papel `shadow`), sobre uma base #1631FC. A
+ * página de superfície ficava fora da marca e o cinza do texto perdia leitura.
+ * No Livre de apresentação a superfície é uma variação da base: mesma família
+ * de matiz (até 30° no LCh), mais clara ou mais escura. Base neutra pede
+ * superfície neutra. Cor que a direção visual marca como sombra ou luz no
+ * sujeito nunca vira superfície. Fora disso, a superfície volta a ser a base
+ * um passo rumo à tinta (readableSurface), com 1,18:1 e tinta a 4,5:1.
+ */
+const SURFACE_HUE_MAX = 30;
+const SURFACE_NEUTRAL_CHROMA = 12;
+const SURFACE_NEUTRAL_MAX_CHROMA = 24;
+const SURFACE_MIN_CHROMA = 8;
+const lchOf = (hex) => {
+  const [L, a, b] = rgbToLab(rgb(hex));
+  return { L, C: Math.hypot(a, b), H: (Math.atan2(b, a) * 180 / Math.PI + 360) % 360 };
+};
+function surfaceVariesBase(surface, bg) {
+  const s = lchOf(surface); const b = lchOf(bg);
+  if (b.C < SURFACE_NEUTRAL_CHROMA) return s.C < SURFACE_NEUTRAL_MAX_CHROMA;
+  if (s.C < SURFACE_MIN_CHROMA) return false;
+  const gap = Math.abs(s.H - b.H) % 360;
+  return Math.min(gap, 360 - gap) <= SURFACE_HUE_MAX;
+}
+export const FREE_SURFACE_FORBIDDEN_ROLES = Object.freeze(['shadow', 'subject_light']);
+export function freeSurfaceFromBase(deckDesign, { visualPalette = [] } = {}) {
+  if (!deckDesign || typeof deckDesign !== 'object') return deckDesign;
+  const { palette } = normalizeDeckDesign(deckDesign);
+  const forbidden = new Set((Array.isArray(visualPalette) ? visualPalette : [])
+    .filter(item => FREE_SURFACE_FORBIDDEN_ROLES.includes(item?.role)).map(item => normalizeHex(item.hex)).filter(Boolean));
+  if (!forbidden.has(palette.surface) && surfaceVariesBase(palette.surface, palette.bg)) return deckDesign;
+  return { ...deckDesign, palette: { ...(deckDesign.palette || {}), surface: readableSurface(palette.bg, palette.ink) } };
 }
 
 /** Corrige um deckDesign: hex inválido vira o padrão, fonte fora da biblioteca vira a mais próxima. */
@@ -850,6 +885,37 @@ const isLetterbox = d => d.t === 'block' && d.w >= 99 && d.h <= 12 && d.z === 'o
 const LARGE_CHROME_PX = 48;
 
 /**
+ * ZEUS 5 (01/12/2026), D3: na capa do Cultural, a faixa de cor multiplicada
+ * (opacidade 0,88) cobria o terço de baixo da foto e o rosto da pessoa. No
+ * Livre, bloco por cima da foto não fica sobre ela: o que está quase todo
+ * fora da foto (a fita do Cultural, que só encosta na borda) passa para
+ * baixo dela, como a moldura deslocada; o que está sobre a foto vira um fio
+ * opaco de 1,2% na borda mais próxima, na mesma cor, fora do miolo. A
+ * moldura atrás da foto continua. A faixa de cinema tem regra própria.
+ */
+const PHOTO_EDGE_STRIP = 1.2;
+function edgeStripOverPhoto(d, photo) {
+  if (d?.t !== 'block' || d.z !== 'over' || isLetterbox(d) || !photo || !(photo.w > 1 && photo.h > 1)) return d;
+  const x0 = Math.max(d.x, photo.x); const x1 = Math.min(d.x + d.w, photo.x + photo.w);
+  const y0 = Math.max(d.y, photo.y); const y1 = Math.min(d.y + d.h, photo.y + photo.h);
+  if (x1 <= x0 || y1 <= y0) return d;
+  const { blend, opacity, rotate, z, ...rest } = d;
+  if ((x1 - x0) * (y1 - y0) < d.w * d.h / 2) {
+    const under = { ...d };
+    delete under.z;
+    return under;
+  }
+  if (d.w >= d.h) {
+    const bottom = (y0 + y1) / 2 >= photo.y + photo.h / 2;
+    return { ...rest, z, x: round2(x0), w: round2(x1 - x0), h: PHOTO_EDGE_STRIP,
+      y: round2(bottom ? photo.y + photo.h - PHOTO_EDGE_STRIP : photo.y) };
+  }
+  const right = (x0 + x1) / 2 >= photo.x + photo.w / 2;
+  return { ...rest, z, y: round2(y0), h: round2(y1 - y0), w: PHOTO_EDGE_STRIP,
+    x: round2(right ? photo.x + photo.w - PHOTO_EDGE_STRIP : photo.x) };
+}
+
+/**
  * Chrome da família com as cores do deck resolvidas e lidas contra o que fica
  * atrás (conferência da fase 1): "CENA nn" em laranja sobre preto (3,5:1),
  * faixas do Cinemático creme com kit escuro e fio de destaque sumindo no
@@ -879,14 +945,24 @@ export function freeChromeDevices(chrome, { family, ground, palette, photoZone =
     const pick = nearestPaletteHex(hex, allowed);
     return pick === avoid ? null : pick;
   };
-  const resolved = (Array.isArray(chrome) ? chrome : []).flatMap((d) => {
+  const resolved = (Array.isArray(chrome) ? chrome : []).map(d => edgeStripOverPhoto(d, photoZone)).flatMap((d) => {
     if (isLetterbox(d) && fullPhoto) return [];
     if (d.t === 'block' || d.t === 'circle' || d.t === 'frame') {
       if (isLetterbox(d)) return [{ ...d, color: darkest }];
       const c = inDeck(color(d.color), d.z === 'over' && inside(photoZone, d.x + 0.1, d.y + 0.1) ? null : page);
       return c ? [{ ...d, color: c }] : [];
     }
-    if (d.t === 'grid') { const c = inDeck(color(d.color), page); return c ? [{ ...d, color: c }] : []; }
+    if (d.t === 'grid') {
+      // ZEUS 5, D2: a cor do deck mais próxima que ainda se vê sobre a página
+      // (≥ 1,5:1), como o fio. Sem isso, a grade da superfície azul ficava da
+      // cor da própria página e sumia; sem nenhuma cor visível, ela sai.
+      if (allowed) {
+        const seen = allowed.filter(hex => wcagContrast(hex, page) >= 1.5);
+        return seen.length ? [{ ...d, color: nearestPaletteHex(normalizeHex(color(d.color)) || seen[0], seen) }] : [];
+      }
+      const c = inDeck(color(d.color), page);
+      return c ? [{ ...d, color: c }] : [];
+    }
     return [d];
   });
   const behind = (x, y, self) => {
@@ -921,6 +997,51 @@ export function freeChromeDevices(chrome, { family, ground, palette, photoZone =
     } else out.push(d);
   }
   return out;
+}
+
+/**
+ * ZEUS 5 (01/12/2026), D2: a grade de blueprint (Técnico e Suíço) cobria a
+ * página inteira com opacidade 0,55 e cruzava as letras do título e do apoio.
+ * No Livre ela vira textura: some dentro das zonas de texto e de dados
+ * (título, apoio, bloco, rótulo e fólio), com folga, e a opacidade é a menor
+ * que deixa a linha a 1,3:1 da página (entre 0,08 e 0,3). Os valores do ZEUS
+ * 5 ficam em .superpowers/sdd/render-livre/report.md.
+ */
+export const FREE_GRID_LINE_CONTRAST = 1.3;
+export const FREE_GRID_OPACITY = Object.freeze({ min: 0.08, max: 0.3 });
+const GRID_HOLE_PAD = 2;
+export function freeGridOpacity(line, page) {
+  if (!normalizeHex(line) || !normalizeHex(page)) return FREE_GRID_OPACITY.max;
+  for (let a = FREE_GRID_OPACITY.min; a <= FREE_GRID_OPACITY.max + 1e-9; a = Math.round((a + 0.02) * 100) / 100) {
+    if (wcagContrast(mixHex(line, page, a), page) >= FREE_GRID_LINE_CONTRAST) return a;
+  }
+  return FREE_GRID_OPACITY.max;
+}
+/** Fólio do deck (SlideCardInner, quietFolio): 6% da borda, 2,6% do pé. */
+const folioRect = zones => ((zones?.title?.x || 0) > 40 ? { x: 86, y: 92, w: 9, h: 7 } : { x: 5, y: 92, w: 9, h: 7 });
+/**
+ * Furos da grade: as zonas de texto, com folga. Apoio e bloco usam a altura
+ * medida do conteúdo quando ela existe (o texto começa no alto da zona), para
+ * a grade não sumir de uma coluna inteira que só tem três linhas.
+ */
+function textHoles(zones, chrome, { supportH = null, evidenceH = null } = {}) {
+  const fit = (z, h) => (z && Number.isFinite(h) && h > 0 ? { ...z, h: Math.min(z.h, h) } : z);
+  const rects = [zones?.title, fit(zones?.subtitle, supportH), fit(zones?.evidence, evidenceH)].filter(z => z && z.w > 1 && z.h > 1);
+  for (const d of chrome) {
+    if (d.t !== 'text' && d.t !== 'pill') continue;
+    const h = ((d.size || 24) * (d.leading || 1.2)) / 10.8;
+    rects.push({ x: d.x, y: d.y, w: d.w || Math.max(8, String(d.text || '').length * (d.size || 24) * 0.7 / 19.2), h });
+  }
+  rects.push(folioRect(zones));
+  return rects.map(r => {
+    const x = Math.max(0, r.x - GRID_HOLE_PAD); const y = Math.max(0, r.y - GRID_HOLE_PAD);
+    return { x: round2(x), y: round2(y), w: round2(Math.min(100, r.x + r.w + GRID_HOLE_PAD) - x), h: round2(Math.min(100, r.y + r.h + GRID_HOLE_PAD) - y) };
+  });
+}
+function freeGridTexture(chrome, { zones, page, supportH, evidenceH }) {
+  if (!chrome.some(d => d.t === 'grid')) return chrome;
+  const holes = textHoles(zones, chrome, { supportH, evidenceH });
+  return chrome.map(d => (d.t === 'grid' ? { ...d, opacity: freeGridOpacity(d.color, page), holes } : d));
 }
 
 /* Tipografia e leitura no modo livre ---------------------------------------- */
@@ -1318,11 +1439,126 @@ function comparisonReading({ zones, chrome, slide, titleSize, subSize, display, 
   return { titleZone, zone, evidence, chrome: chrome.filter(d => !crosses(d, evidence)) };
 }
 
+/**
+ * Altura (% do slide) de etapas, métricas e quadro comum, como
+ * PresentationBlocks os desenha na largura da zona. Estimativa por cima: a
+ * zona do bloco continua até o pé da área de leitura (nada é cortado); a
+ * medida só posiciona o grupo.
+ */
+function evidenceContentPct(block, ev, { display, text, family }) {
+  const st = familyEvidenceStyle(family);
+  const widthPx = 1920 * ev.w / 100;
+  const lines = (value, w, px, role = 'text', font = text.family) => (value ? freeTextLines(String(value), w, px, font, role) : 0);
+  const items = Array.isArray(block.items) ? block.items : [];
+  const bodyPx = Math.max(26, st.detailPx || 25);
+  if (block.type === 'steps') {
+    const cols = Math.max(1, Math.min(items.length, 4));
+    const col = (widthPx - (cols - 1) * 24) / cols - (st.panel ? 44 : 0);
+    const marker = st.stepMarker === 'pill' ? 20 + 16 + 14 : 40 + 14;
+    const item = it => (st.panel ? 44 : 16) + (/^[A-Z][.)]?$/.test(it.title || '') ? 0 : marker)
+      + lines(it.title, col, 28) * 28 * 1.2 + (it.body ? 8 + lines(it.body, col, bodyPx) * bodyPx * 1.4 : 0);
+    const rows = Math.ceil(items.length / cols);
+    return (rows * Math.max(0, ...items.map(item)) + (rows - 1) * 24) / 1080 * 100;
+  }
+  if (block.type === 'metrics') {
+    const cols = Math.max(1, Math.min(items.length, 4));
+    const col = (widthPx - (cols - 1) * 28) / cols - (st.panel ? 52 : 0);
+    const value = (cols > 3 ? 72 : 96) * 1.18;
+    const item = it => (st.panel ? 52 : 22) + value + 18 + lines(it.label, col, 26) * 26 * 1.4
+      + (it.detail ? 8 + lines(it.detail, col, st.detailPx || 25) * (st.detailPx || 25) * 1.4 : 0);
+    return Math.max(0, ...items.map(item)) / 1080 * 100;
+  }
+  if (block.type === 'comparison') {
+    const headers = Array.isArray(block.headers) ? block.headers : [];
+    const rows = Array.isArray(block.rows) ? block.rows : [];
+    const col = widthPx / Math.max(1, headers.length) - 36;
+    const headerPx = st.headerRole === 'label' ? 19 : st.headerRole === 'display' ? 30 : 23;
+    const header = 28 + Math.max(1, ...headers.map(h => lines(h, col, headerPx, st.headerRole === 'display' ? 'display' : 'text',
+      st.headerRole === 'display' ? display.family : text.family))) * headerPx * 1.4 + (st.headerRule || 2);
+    const body = rows.reduce((sum, row) => sum + 28 + 1 + Math.max(1, ...row.map(cell => lines(cell, col, 26))) * 26 * 1.4, 0);
+    return (header + body) / 1080 * 100;
+  }
+  return 0;
+}
+
+/**
+ * ZEUS 5 (01/12/2026), D4: página de dados sem foto (etapas, métricas,
+ * quadro, citação ou número grande) com o título no alto e metade da página
+ * vazia embaixo. A zona do título reservava 50% da altura para 3 linhas e o
+ * bloco ficava preso abaixo dele. Regra única do Livre: título, apoio e bloco
+ * formam um grupo medido (zona do título do tamanho das linhas, apoio e bloco
+ * logo abaixo dele ou, na coluna do Suíço, ao lado) e o grupo fica no centro
+ * óptico da área de leitura da família: um terço do espaço livre acima, dois
+ * terços abaixo, a mesma proporção que os ícones e a citação já usam. O rótulo
+ * e os adornos que abrem o título descem junto. Sem folga (menos de 6%), nada
+ * muda. Ícones e a tabela de pares têm leitura própria e ficam fora.
+ */
+const BALANCED_DATA_BLOCKS = new Set(['steps', 'metrics', 'comparison', 'quote', 'bignumber']);
+const BALANCE_MIN_FREE = 6;
+function balancedDataReading({ zones, chrome, slide, titleSize, subSize, display, text, kind, leading, titleLeading, family }) {
+  const t = zones.title; const sub = zones.subtitle; const ev = zones.evidence;
+  const block = (Array.isArray(slide.presentationBlocks) ? slide.presentationBlocks : [])[0];
+  if (kind !== 'data' || !t || !sub || !ev || !BALANCED_DATA_BLOCKS.has(block?.type)) return null;
+  if (block.type === 'comparison' && comparisonVariant(block) === 'pairs') return null;
+  if (zones.photo && zones.photo.w > 1 && zones.photo.h > 1) return null;
+  // O apoio precisa estar sob o título (mesma coluna). Apoio ao lado do título
+  // (Tipográfico: título à esquerda, apoio à direita, fio e citação embaixo) é
+  // outra composição e fica como a família desenha.
+  if (!(sub.y > t.y) || Math.min(t.x + t.w, sub.x + sub.w) - Math.max(t.x, sub.x) <= 0) return null;
+  const right = ev.x >= sub.x + sub.w - 0.5;
+  const layout = right && ev.y > t.y + 1 && sub.y > t.y ? 'row'
+    : ev.x >= t.x + t.w - 0.5 && ev.y <= t.y + 1 ? 'column'
+      : ev.y >= sub.y + sub.h - 0.5 ? 'stack' : null;
+  if (!layout) return null;
+  const titleZone = measuredTitleZone(t, { slide, titleSize, display, titleLeading });
+  const hasCopy = !!supportCopy(slide);
+  const subH = hasCopy ? round2(supportHeightPct(slide, sub.w, subPxOf(subSize), text, leading) + 1.5) : 0;
+  const top = t.y;
+  const bottom = Math.min(91, Math.max(ev.y + ev.h, sub.y + sub.h));
+  const sized = ['quote', 'bignumber'].includes(block.type);
+  // Citação e número grande escolhem o corpo pela altura que recebem: mede com
+  // a altura que o bloco terá depois de posto (duas passadas, como antes).
+  const blockH = (available) => (sized ? blockHeightPct(block, ev, available, { display, text }) : evidenceContentPct(block, ev, { display, text, family }));
+  const gap = STACK_GAP;
+  const groupOf = (bh) => (layout === 'row' ? titleZone.h + gap + Math.max(subH, bh)
+    : layout === 'column' ? Math.max(titleZone.h + (subH ? gap + subH : 0), bh)
+      : titleZone.h + (subH ? gap + subH : 0) + gap + bh);
+  const evTopOf = y0 => (layout === 'row' ? y0 + titleZone.h + gap : layout === 'column' ? y0 : y0 + titleZone.h + (subH ? gap + subH : 0) + gap);
+  let y0 = top;
+  let bh = blockH(bottom - evTopOf(top));
+  for (let pass = 0; pass < 2; pass += 1) {
+    y0 = top + Math.max(0, (bottom - top - groupOf(bh)) / 3);
+    bh = blockH(bottom - evTopOf(y0));
+  }
+  if (bottom - top - groupOf(bh) < BALANCE_MIN_FREE) return null;
+  y0 = round2(y0);
+  const title = { ...titleZone, y: y0 };
+  const evY = round2(evTopOf(y0));
+  const evidence = { ...ev, y: evY, h: round2(bottom - evY) };
+  const subY = round2(layout === 'row' ? evY : y0 + titleZone.h + gap);
+  // O apoio cresce (fullerFreeReading) só dentro da altura do grupo.
+  const subRoom = layout === 'row' ? Math.max(subH, bh) : layout === 'column' ? Math.max(subH, bh - titleZone.h - gap) : subH;
+  const zone = { ...sub, y: subY, h: round2(Math.max(1, Math.min(bottom - subY, subRoom + 1.5))) };
+  const titleShift = y0 - t.y;
+  const subShift = subY - sub.y;
+  const moved = chrome
+    .map((d) => {
+      if (d.follow === 'subtitle' && layout === 'row' && d.h > d.w) return { ...d, y: evY, h: round2(Math.min(Math.max(subH, bh), bottom - evY)) };
+      if (d.follow === 'subtitle') return { ...d, y: round2(d.y + subShift) };
+      if (anchoredAbove(d, t)) return { ...d, y: round2(d.y + titleShift) };
+      return d;
+    })
+    .filter(d => !crosses(d, evidence));
+  return { titleZone: title, zone, evidence, chrome: moved, anchor: 'start', evidenceContentH: sized ? null : round2(bh + 2) };
+}
+
 function blockReading({ zones, chrome, slide, titleSize, subSize, display, text, kind, leading, titleLeading, family }) {
   const t = zones.title;
   const sub = zones.subtitle;
   const ev = zones.evidence;
   const block = (Array.isArray(slide.presentationBlocks) ? slide.presentationBlocks : [])[0];
+  const balanced = balancedDataReading({ zones, chrome, slide, titleSize, subSize, display, text, kind, leading, titleLeading, family });
+  if (balanced) return balanced;
   if (kind === 'data' && block?.type === 'comparison') return comparisonReading({
     zones, chrome, slide, titleSize, subSize, display, text, leading, titleLeading, family,
   });
@@ -1695,13 +1931,18 @@ export function freePresentationCompositionOverrides(base, {
   // Rótulo acima do título (eyebrow, parte 5): no modo livre toda página tem
   // lugar para ele, logo acima da primeira linha do título, na cor de destaque
   // que lê sobre o que fica atrás (4,5:1); sem rótulo no slide, nada aparece.
-  const chrome = devices.some(d => String(d.text || '').includes('{kicker'))
+  const chromeWithEyebrow = devices.some(d => String(d.text || '').includes('{kicker'))
     ? devices
     : [...devices, eyebrowDevice({
       title: reading?.titleZone || zones.title, anchor: layout.anchors?.title, surface: surfaceTitle,
       inks: [palette.accent, palette.accent2, titleInk], measure: { slide, titleSize, display, titleLeading: familySpec(family).type.titleLeading || 1.05 }, devices,
     })].filter(Boolean);
   const returnedZones = reading ? { ...zones, title: reading.titleZone, subtitle: reading.zone, ...(reading.evidence ? { evidence: reading.evidence } : {}) } : (composed.canvas?.zones || zones);
+  // Altura medida do apoio (com o corpo final) e, na leitura equilibrada, do bloco.
+  const supportH = supportCopy(layoutSlide) && returnedZones.subtitle
+    ? supportHeightPct(layoutSlide, returnedZones.subtitle.w, subPxOf(subSize), text, readingInput.leading) + 3 : null;
+  const chrome = freeGridTexture(chromeWithEyebrow, { zones: returnedZones, page: artProtection ? artProtection.surface : inks.bg,
+    supportH, evidenceH: reading?.evidenceContentH });
   // A logo é invariante da marca: fica no canto que não toca texto (ZEUS 5).
   const logoPosition = freeLogoCorner({ zones: returnedZones, devices: chrome,
     photoZone: photo !== 'none' ? photoZone : null, logoSize: composed.logoSize });

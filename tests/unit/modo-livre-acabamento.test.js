@@ -223,13 +223,17 @@ describe('acabamento: Modular com foto ao lado (kit, página 7)', () => {
 
 describe('acabamento: citação e número grande (v3, páginas 4 e 6)', () => {
   const deck = v3();
-  it('citação: apoio e citação começam na mesma linha, e a linha fica no meio da área abaixo do título', () => {
+  // ZEUS 5 (01/12/2026, D4): título, apoio e bloco formam um grupo no centro
+  // óptico da área de leitura. Antes, o título ficava no alto e a linha no
+  // meio da área abaixo dele, com um vão entre os dois.
+  it('citação: apoio e citação começam na mesma linha, logo abaixo do título, e o grupo desce do alto', () => {
     const s = deck[3];
     const { title, subtitle, evidence } = s.canvas.zones;
     expect(s.presentationFreeDesign.block).toBe('quote');
     expect(s.presentationBlockAnchor).toBe('start');
     expect(subtitle.y).toBe(evidence.y);
-    expect(evidence.y - fundo(title)).toBeGreaterThan(4);
+    expect(evidence.y - fundo(title)).toBeLessThanOrEqual(4);
+    expect(title.y).toBeGreaterThan(familyLayout(s.presentationFreeDesign.family, 'data').title.y);
     // O fio vertical do Editorial acompanha a linha.
     const fio = s.presentationChrome.chrome.find(d => d.t === 'rule' && d.h > d.w);
     expect(fio.y).toBe(evidence.y);
@@ -237,13 +241,13 @@ describe('acabamento: citação e número grande (v3, páginas 4 e 6)', () => {
     expect(auditPresentationLayout(s, { index: 3 }).issues).toEqual([]);
   });
 
-  it('número grande no Suíço: título no alto, número e apoio terminam na mesma linha de baixo', () => {
+  it('número grande no Suíço: título e número começam na mesma altura, o apoio logo abaixo do título', () => {
     const s = deck[5];
     const { title, subtitle, evidence } = s.canvas.zones;
     expect(s.presentationFreeDesign.block).toBe('bignumber');
-    expect(s.presentationBlockAnchor).toBe('end');
+    expect(s.presentationBlockAnchor).toBe('start');
     expect(evidence.y).toBe(title.y);
-    expect(Math.abs((subtitle.y + apoioPct(s)) - fundo(evidence))).toBeLessThanOrEqual(1.5);
+    expect(subtitle.y - fundo(title)).toBeLessThanOrEqual(4);
     expect(auditPresentationLayout(s, { index: 5 }).issues).toEqual([]);
   });
 

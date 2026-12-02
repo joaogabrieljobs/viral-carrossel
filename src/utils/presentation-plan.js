@@ -4,7 +4,7 @@ import { presentationPlanningForRoute } from './presentation-content.js';
 import { buildPresentationRoadmapPrompt } from './presentation-roadmap.js';
 import {
   FREE_ART_MAX_SLIDES, FREE_BLOCKS, FREE_DISPLAY_ONLY_FONTS, FREE_FAMILY_GUIDE, FREE_FONT_FAMILIES, FREE_GROUNDS, FREE_ICONS,
-  FREE_PALETTE_KEYS, FREE_PHOTO_SIZES, FREE_REFERENCE_SNAP_KEYS, normalizeDeckDesign, normalizeProposedDesign, snapDeckDesignToPalette,
+  FREE_PALETTE_KEYS, FREE_PHOTO_SIZES, FREE_REFERENCE_SNAP_KEYS, freeSurfaceFromBase, normalizeDeckDesign, normalizeProposedDesign, snapDeckDesignToPalette,
 } from './free-design.js';
 import { COMPARISON_PAIRS_MAX_ROWS, PRESENTATION_BLOCK_CAPACITY, fitBlockToItems, normalizePlanItems } from './presentation-quality.js';
 import { buildOwnScriptPlanBlock } from './own-script.js';
@@ -443,7 +443,8 @@ export function validatePresentationPlan(raw, { count, sources = [], freeDesign 
  */
 export function snapPlanColorsToReference(plan, { referenceColors = [], kitColors = [] } = {}) {
   const reference = normalizeReferencePalette(referenceColors);
-  if (!isObject(plan) || !reference.length) return plan;
+  if (!isObject(plan)) return plan;
+  if (!reference.length) return withBaseSurface(plan);
   const explicit = [...new Set((Array.isArray(kitColors) ? kitColors : []).map(c => String(c).toUpperCase()).filter(c => HEX6.test(c)))];
   // Os pesos são parte do contrato: descartá-los aqui fazia o preto da borda
   // ganhar da base índigo mesmo depois de extrair corretamente a referência.
@@ -451,11 +452,22 @@ export function snapPlanColorsToReference(plan, { referenceColors = [], kitColor
   const explicitDeckBase = explicit.includes(String(plan.deckDesign?.palette?.bg || '').toUpperCase()) ? plan.deckDesign.palette.bg : undefined;
   const imageBase = plan.visualDirection?.palette?.find(color => color.role === 'base')?.hex;
   const explicitImageBase = explicit.includes(String(imageBase || '').toUpperCase()) ? imageBase : undefined;
-  return {
+  return withBaseSurface({
     ...plan,
     ...(plan.visualDirection ? { visualDirection: snapVisualDirectionToPalette(plan.visualDirection, allowed, { explicitBase: explicitImageBase }) } : {}),
     ...(isObject(plan.deckDesign) ? { deckDesign: normalizeDeckDesign(snapDeckDesignToPalette(plan.deckDesign, allowed, { explicitBase: explicitDeckBase })) } : {}),
-  };
+  });
+}
+
+/**
+ * ZEUS 5, D1: depois de prender as cores à referência, a superfície do deck
+ * volta a ser uma variação da base quando a IA escolheu outra família de cor
+ * ou uma cor que a direção visual usa como sombra/luz (freeSurfaceFromBase).
+ */
+function withBaseSurface(plan) {
+  if (!isObject(plan.deckDesign)) return plan;
+  const deckDesign = freeSurfaceFromBase(plan.deckDesign, { visualPalette: plan.visualDirection?.palette });
+  return deckDesign === plan.deckDesign ? plan : { ...plan, deckDesign: normalizeDeckDesign(deckDesign) };
 }
 
 export function buildPresentationPlanBlock(plan) {
