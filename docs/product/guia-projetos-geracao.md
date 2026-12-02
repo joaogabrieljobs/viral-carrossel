@@ -88,6 +88,18 @@ Trocar o projeto para **carrossel** com o roteiro esperando pede outra confirma�
 - **Abrir rascunho no editor**, num projeto que já tem slides, abre esses slides e descarta o roteiro que estava esperando.
 - Escrever uma apresentação nova num projeto que já tem slides pede a confirmação de sempre, **Substituir os cards?**.
 
+## Já tenho o roteiro (apresentação)
+
+Para quem já escreveu a apresentação e quer só a diagramação. O Moont não muda nenhuma palavra.
+
+- **Como formatar:** no passo Conteúdo, campo Texto de apoio, um bloco por slide, cada um começando com "Slide 1", "Slide 2" e assim por diante. "Título:" na primeira linha do bloco indica o título; "Subtítulo:" e "Texto:" também valem. Os rótulos não aparecem no slide. Linhas que começam com "-", "•", "1." ou "1)" são lista.
+- **Como ligar:** com os blocos reconhecidos, o passo Conteúdo mostra **Roteiro reconhecido: N slides** e o botão **Usar como roteiro**. A opção **Já tenho o roteiro** também é a primeira do passo Narrativa; marcada sem blocos no texto, o passo avisa e não continua. Sem o clique, o texto é material, como antes.
+- **Quantidade:** de 2 a 24 slides, a dos blocos, travada no passo Quantidade. Texto antes do "Slide 1" é contexto do roteiro, não vira slide.
+- **O que o Moont decide:** o que é título, o que é apoio, se uma lista ou números viram quadro (ícones, passos, métricas, tabela), a foto e o visual de cada página. O caminho fica no automático e não há etapas de pitch, aula ou proposta.
+- **O que vai para as notas:** o texto que não cabe na página vai inteiro para as notas do apresentador. O aviso no fim cita os números desses slides. As notas não entram no PDF.
+- **O que não roda neste modo:** a revisão editorial e os reparos que reescrevem texto. Se a redação trocar uma palavra duas vezes, o slide é montado em código com o texto inteiro (título e apoio, sem quadro) e o aviso sobre o material cita o slide. A pausa para revisar o roteiro também não aparece: a geração vai direto.
+- No modo Livre, o rótulo acima do título e o negrito do roteiro continuam sendo do Moont.
+
 ## Trocar o estilo visual
 
 Em **Ajustes**, a troca de estilo vale para **Todos** os cards por padrão. **Este card** é a exceção: a escolha fica lembrada no projeto enquanto a aba está aberta e volta para Todos ao recarregar a página (`src/utils/style-scope-memory.js`).

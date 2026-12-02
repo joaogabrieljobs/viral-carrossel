@@ -269,6 +269,7 @@ import { socialFreeImageSlide } from './src/utils/social-free-prompt.js';
 import { preserveSocialFreeRemix } from './src/utils/social-free-remix.js';
 import { clearSocialFreeDocumentState } from './src/utils/social-free-state.js';
 import { finishFreeDraft } from './src/utils/free-draft.js';
+import { presentationOwnScript } from './src/utils/own-script.js';
 import { freeImageGenerationSlide, reconcileFreeImageFallback, reconcileFreeImageDocument } from './src/utils/free-image-fallback.js';
 import { applyFreeSlideImageToStoredProject } from './src/utils/free-image-persistence.js';
 import { DECK_ART_SCENE, applyDeckArt, composeDeckArtImageDirection, deckNeedsArt } from './src/utils/deck-art.js';
@@ -5974,6 +5975,8 @@ export default function App() {
     // a pessoa aprovou ({ plan, editedText, context }), sem planejar de novo.
     planFirst = false,
     approvedPlanReview = null,
+    // Já tenho o roteiro: 'own' só quando a pessoa escolheu no assistente.
+    scriptMode = null,
   }) => {
     if (accessSessionRef.current?.free) { openUpgradeRef.current?.('text'); return undefined; }
     const rawTopic = String(topic || '');
@@ -6036,6 +6039,21 @@ export default function App() {
       if (!validation.ok) throw new Error(validation.message);
       count = slides.length;
     }
+    // Já tenho o roteiro: um bloco por slide, texto literal. Sem blocos
+    // reconhecidos (ou recusados), a geração segue a comum, no caminho automático.
+    let ownScript = null;
+    if (scriptMode === 'own' && isApresentacaoPreset(requestedPresetId) && !remix && !Array.isArray(approvedPlanReview?.plan?.slides)) {
+      let candidate = presentationOwnScript(material, rawTopic);
+      if (candidate?.requiresConfirmation) {
+        const label = candidate.ambiguity?.labels?.join(', ') || 'Página/Post/Ideia';
+        const foundMessage = candidate.ambiguity?.reason === 'inline-marker'
+          ? `Encontrei ${candidate.count} blocos numerados, mas um marcador aparece colado ao texto anterior.`
+          : `Encontrei ${candidate.count} blocos numerados com o rótulo ${label}.`;
+        if (!window.confirm(`${foundMessage}\n\nConfira a divisão e use esses blocos como roteiro de ${candidate.count} slides?\n\nCancelar trata o texto apenas como referência.`)) candidate = null;
+      }
+      if (candidate) ownScript = candidate;
+      else toast('Não reconheci os blocos do roteiro. Gerei pelo caminho automático.', 'warning', 6500);
+    }
     const generationProjectId = activeProjectRef.current;
     const job = startAIJob();
     generationRef.current = job;
@@ -6053,7 +6071,8 @@ export default function App() {
     const requestedPresentationPath = normalizePresentationPath(
       presentationPathArg ?? presentationPath,
     );
-    if (isApresentacaoPreset(requestedPresetId)) {
+    if (ownScript) count = ownScript.count;
+    else if (isApresentacaoPreset(requestedPresetId)) {
       count = clampPresentationSlideCount(
         count,
         getPresentationPath(requestedPresentationPath).defaultSlideCount,
@@ -6161,7 +6180,7 @@ ${buildGenerationLanguageGuard(cp, effectiveMode)}`;
     const slideLayoutRules = buildGenerationSlideLayoutRules(effectiveMode, cp, td, count, presentationPathId);
     const tendenciaPackBlock = isTendenciaCulturaPreset(cp) ? buildTendenciaCulturaPackBlock(count, td) : '';
     const apresentacaoPackBlock = isPresentationGeneration
-      ? buildApresentacaoPackBlock(count, presentationPathId)
+      ? buildApresentacaoPackBlock(count, presentationPathId, { ownScript: !!ownScript })
       : '';
     const apresentacaoDesignBlock = isPresentationGeneration
       ? buildPresentationDesignSystemPromptBlock(effectiveVisualPresetDef, presentationPathId, { planned: !remix })
@@ -6336,6 +6355,7 @@ ${jsonShapeLine}`;
       `Tom: ${tone}`,
       material?.context ? `Recorte e instruções atuais do usuário: ${String(material.context).slice(0, 3000)}` : '',
       explicitCardScriptBlock,
+      ownScript?.preamble ? `Contexto do roteiro entregue pela pessoa: ${ownScript.preamble.slice(0, 3000)}` : '',
       brandBlock,
       styleKitTextHint,
     ].filter(Boolean).join('\n');
@@ -6402,6 +6422,7 @@ ${jsonShapeLine}`;
           ...(reviewContext ? { sources: Array.isArray(reviewContext.sources) ? reviewContext.sources : [] } : {}),
         },
         ...(planOnlyStep ? { planOnly: true } : {}),
+        ...(ownScript ? { ownScript } : {}),
         ...(reviewedPlan ? { approvedPlan: reviewedPlan.plan, planReviewText: String(reviewedPlan.editedText || '') } : {}),
         presentationLimitsForPlan: (plan, draftedSlides = []) => {
           if (effectiveVisualPresetDef?.isCustom) return null;
@@ -6562,7 +6583,7 @@ ${jsonShapeLine}`;
       unreviewedPlan = planned.plan;
       trackEvent('carousel_generate_start', generationStartProps);
     }
-    const { result: generatedResult, reviewStatus, plan: generationPlan, socialPlan: generationSocialPlan, incomplete: generationIncomplete = false, interruptionReason: generationInterruptionReason, writingDiagnostics: generationWritingDiagnostics = [], reviewDiagnostics: generationReviewDiagnostics = [], planningDiagnostics: generationPlanningDiagnostics = [], completedCount: generatedCount, totalCount: requestedCount, violations: editorialViolations = [], issues: editorialIssues = [], materialGaps = [], repetitionNotice = '', repetitionRemaining = [], closingCtaNotice = '' } = await generateReviewedCarousel(unreviewedPlan
+    const { result: generatedResult, reviewStatus, plan: generationPlan, socialPlan: generationSocialPlan, incomplete: generationIncomplete = false, interruptionReason: generationInterruptionReason, writingDiagnostics: generationWritingDiagnostics = [], reviewDiagnostics: generationReviewDiagnostics = [], planningDiagnostics: generationPlanningDiagnostics = [], ownScriptReport = null, completedCount: generatedCount, totalCount: requestedCount, violations: editorialViolations = [], issues: editorialIssues = [], materialGaps = [], repetitionNotice = '', repetitionRemaining = [], closingCtaNotice = '' } = await generateReviewedCarousel(unreviewedPlan
       ? { ...generationRequest, config: { ...generationRequest.config, planOnly: false, approvedPlan: unreviewedPlan } }
       : generationRequest, callAI);
     checkActive();
@@ -6570,7 +6591,7 @@ ${jsonShapeLine}`;
     // **…** no texto final, uma vez cada, depois da revisão.
     // Teste 6 (itens 5 e 6): no modo livre, pares de personalidade viram o
     // bloco comparison e o eyebrow vazio ganha rótulo, sem IA.
-    const result = isPresentationGeneration && effectiveVisualPresetDef?.isFree ? finishFreeDraft(generatedResult) : generatedResult;
+    const result = isPresentationGeneration && effectiveVisualPresetDef?.isFree ? (ownScript ? finishFreeDraft(generatedResult, { literal: true }) : finishFreeDraft(generatedResult)) : generatedResult;
     if (reviewStatus === 'unavailable') toast('Texto gerado. A revisão automática não foi concluída; mantive a primeira versão.', 'warning', 6500);
     if (reviewStatus === 'fitted') toast('Encurtei o texto que não cabia no layout da apresentação.', 'warning', 6500);
     // MF-11: Estudo de caso sem ponto de partida no material vira lista de
@@ -6676,8 +6697,9 @@ ${jsonShapeLine}`;
         styleKit?.contextMd,
         styleKit?.stylePrompt,
       );
-      const title = restoreSourceHosts(stripLeadingSlideCardLabel(String(s.title ?? '').trim()), sourceHosts);
-      const subtitle = restoreSourceHosts(stripLeadingSlideCardLabel(String(s.subtitle ?? '').trim()), sourceHosts);
+      // Já tenho o roteiro: o texto é o da pessoa; nenhuma limpeza de rótulo ou nota.
+      const title = restoreSourceHosts(ownScript ? String(s.title ?? '').trim() : stripLeadingSlideCardLabel(String(s.title ?? '').trim()), sourceHosts);
+      const subtitle = restoreSourceHosts(ownScript ? String(s.subtitle ?? '').trim() : stripLeadingSlideCardLabel(String(s.subtitle ?? '').trim()), sourceHosts);
       const stage = isPresentationGeneration ? generationStageAt(i, s) : {};
       // Resolve uma única vez a composição efetiva antes de decidir se o
       // slide precisa de imagem. Presets personalizados mantêm a composição
@@ -6728,7 +6750,7 @@ ${jsonShapeLine}`;
           : typeof s.body_after_image === 'string' ? s.body_after_image : '';
         return {
           ...base,
-          bodyAfterImage: restoreSourceHosts(stripLeadingSlideCardLabel(rawBody.trim()), sourceHosts),
+          bodyAfterImage: restoreSourceHosts((ownScript ? rawBody.trim() : stripLeadingSlideCardLabel(rawBody.trim())), sourceHosts),
           eyebrow: s.eyebrow || '',
           scene: s.scene || null,
           avoid: s.avoid || [],
@@ -6766,7 +6788,7 @@ ${jsonShapeLine}`;
           align: presetAlign,
           photoRegion: compositionOverrides.photoRegion || 'full',
           useCultureLayout: false,
-          bodyAfterImage: restoreSourceHosts(stripLeadingSlideCardLabel(rawBodyAfterImage.trim()), sourceHosts),
+          bodyAfterImage: restoreSourceHosts((ownScript ? rawBodyAfterImage.trim() : stripLeadingSlideCardLabel(rawBodyAfterImage.trim())), sourceHosts),
           eyebrow: s.eyebrow || '',
           presentationPlan: s.presentationPlan || null,
           ...(s.presentationPlan ? { presentationQualityVersion: 1, photoFraming: 'auto' } : {}),
@@ -6786,7 +6808,7 @@ ${jsonShapeLine}`;
           : typeof s.body_after_image === 'string'
             ? s.body_after_image
             : '';
-        let bodyAfterImage = restoreSourceHosts(stripLeadingSlideCardLabel(rawBody.trim()), sourceHosts);
+        let bodyAfterImage = restoreSourceHosts((ownScript ? rawBody.trim() : stripLeadingSlideCardLabel(rawBody.trim())), sourceHosts);
         const ct = coerceCultureTone(s.cultureTone ?? s.culture_tone);
 
         let overlay = 0;
@@ -6808,7 +6830,7 @@ ${jsonShapeLine}`;
           : typeof s.body_after_image === 'string'
             ? s.body_after_image
             : '';
-        let bodyAfterImage = restoreSourceHosts(stripLeadingSlideCardLabel(rawBody.trim()), sourceHosts);
+        let bodyAfterImage = restoreSourceHosts((ownScript ? rawBody.trim() : stripLeadingSlideCardLabel(rawBody.trim())), sourceHosts);
         const ct = coerceCultureTone(s.cultureTone ?? s.culture_tone);
         let overlay = 0;
         const fullBleedPair = i <= 1;
@@ -6958,7 +6980,10 @@ ${jsonShapeLine}`;
       // MF-11 / reteste 22/11: aviso de modo sem base no material, fixo no projeto.
       // QA 24/11 (texto 1): a lacuna do briefing fica aqui, fora do slide.
       // RT24 (texto 1): o slide que ainda repete outro é avisado no mesmo lugar.
-      materialNotice: [pathMaterialNotice, materialGapNotice(materialGaps), repetitionNotice, closingCtaNotice].filter(Boolean).join(' '), presentationMaterialNotice: undefined,
+      materialNotice: [pathMaterialNotice, materialGapNotice(materialGaps), repetitionNotice, closingCtaNotice].filter(Boolean).join(' '),
+      // Já tenho o roteiro: slides montados em código entram no mesmo aviso.
+      ...(ownScriptReport?.composedInCode?.length ? { materialNotice: [pathMaterialNotice, materialGapNotice(materialGaps), repetitionNotice, closingCtaNotice,
+        `${ownScriptReport.composedInCode.length === 1 ? 'Slide' : 'Slides'} ${ownScriptReport.composedInCode.map(index => index + 1).join(', ')}: o Moont manteve seu texto em título e apoio, sem quadro.`].filter(Boolean).join(' ') } : {}), presentationMaterialNotice: undefined,
       // Teste 4 (25/11): repetição que o reparo não resolveu entra no bloco de
       // revisão com os slides, sem mudar o status (não vira rascunho).
       editorialReviewIssues: [...(reviewStatus === 'needs_attention' ? (editorialViolations.length ? editorialViolations : editorialIssues) : []), ...repetitionRemaining].map(issue => ({
@@ -7282,7 +7307,9 @@ ${jsonShapeLine}`;
           checkActive();
           let rendered = auditRenderedPresentationLayout(roots);
           let renderRepairStatus = 'not_needed';
-          if (rendered.issues.some(issue => issue.code === 'render-overflow')) {
+          // Já tenho o roteiro: o reparo por IA reescreveria o texto da pessoa;
+          // o excesso vai direto para as notas, pelo passo sem IA abaixo.
+          if (!ownScript && rendered.issues.some(issue => issue.code === 'render-overflow')) {
             setGenProgress({ phase: 'text', current: 5, total: 5, label: 'Ajustando os slides que ainda não cabem…' });
             const repair = await repairRenderedPresentation({
               slides: newSlides, plan: generationPlan, issues: rendered.issues,
@@ -7311,7 +7338,8 @@ ${jsonShapeLine}`;
           // Lote B (21/11): capas que ainda não cabiam barravam o PDF quando o
           // reparo por IA não respondia. Passo final sem apagar nada: linha de
           // apoio e, se preciso, a última frase do subtítulo vão para as notas.
-          const movedToNotesIds = new Set();
+          // Já tenho o roteiro: o texto que a redação já pôs nas notas entra no mesmo aviso.
+          const movedToNotesIds = new Set((ownScriptReport?.movedToNotes || []).map(index => newSlides[index]?.id).filter(Boolean));
           for (let step = 0; step < 2 && rendered.issues.some(issue => issue.code === 'render-overflow'); step += 1) {
             const fallback = overflowFallbackPatches(slidesLiveRef.current, rendered.issues, step);
             if (!fallback.length) continue;
@@ -7582,8 +7610,10 @@ ${jsonShapeLine}`;
     }
     const isPresentation = draft.productKind === 'apresentacao';
     const count = Number(draft.generation?.count);
-    if (!Number.isInteger(count) || count < (isPresentation ? 5 : 1) || count > 24) {
-      throw new Error(`Escolha de ${isPresentation ? 5 : 1} a 24 ${isPresentation ? 'slides' : 'cards'}.`);
+    // Já tenho o roteiro: a quantidade é a de blocos, a partir de 2.
+    const minCount = isPresentation ? (draft.generation?.scriptMode === 'own' ? 2 : 5) : 1;
+    if (!Number.isInteger(count) || count < minCount || count > 24) {
+      throw new Error(`Escolha de ${minCount} a 24 ${isPresentation ? 'slides' : 'cards'}.`);
     }
     const target = creationTargetRef.current;
     if (target && activeProjectRef.current !== target.id) {

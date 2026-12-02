@@ -372,8 +372,13 @@ ${PRESENTATION_STAGE_EVIDENCE_RULE}
  * Pacote estratégico para decks 16:9.
  * O segundo argumento é opcional para preservar chamadas existentes.
  */
-export function buildApresentacaoPackBlock(slideCount, pathId = DEFAULT_PRESENTATION_PATH_ID) {
+export function buildApresentacaoPackBlock(slideCount, pathId = DEFAULT_PRESENTATION_PATH_ID, { ownScript = false } = {}) {
   const route = getPresentationPath(pathId);
+  // Já tenho o roteiro: a sequência é a dos blocos da pessoa, sem etapas de caminho.
+  if (ownScript) {
+    return `PACOTE ATIVO — APRESENTAÇÃO / DECK 16:9 (prioridade sobre fórmulas de carrossel Instagram):
+${presentationStrategyForRoute(route)}`;
+  }
   const n = clampPresentationSlideCount(slideCount, route.defaultSlideCount);
   if (route.id === 'pitch') {
     return `PACOTE ATIVO — APRESENTAÇÃO / PITCH 16:9 (prioridade sobre fórmulas de carrossel e síntese para palestra):\n${buildPresentationPathBlock(route.id, n)}\n${buildPitchStrategyBlock()}`;
