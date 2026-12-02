@@ -410,6 +410,32 @@ export function auditRenderedPresentationLayout(roots, { getStyle = globalThis.g
  * converte quando cada ícone é da lista e cada texto respeita os limites dos
  * ícones; em qualquer outro caso devolve null e o caminho de sempre decide.
  */
+/**
+ * Tabela com 6 ou 7 linhas que não é de pares (teste real 02/12, ZEUS slide
+ * 15): o contrato comum aceita 5, e a redação insistiu nas 6 até o quadro cair.
+ * As 5 primeiras ficam no quadro; as demais vão inteiras para as notas, sem
+ * nova chamada. Gráfico com categoria a menos enganaria: vira tabela.
+ */
+export function fitComparisonRows(raw) {
+  if (!Array.isArray(raw) || raw.length !== 1 || raw[0]?.type !== 'comparison' || raw[0].variant === 'pairs') return null;
+  const { headers, rows } = raw[0];
+  if (!Array.isArray(headers) || !Array.isArray(rows)) return null;
+  const max = CAPACITY.comparison.max;
+  if (rows.length <= max || rows.length > COMPARISON_PAIRS_MAX_ROWS) return null;
+  const { chart: _chart, ...table } = raw[0];
+  const blocks = [{ ...table, rows: rows.slice(0, max) }];
+  if (!normalizePresentationBlocks(blocks).length) return null;
+  const moved = rows.slice(max).map((row) => {
+    const cells = row.map(cell => String(cell ?? '').trim());
+    const rest = cells.slice(1).map((cell, index) => {
+      const header = String(headers[index + 1] ?? '').trim();
+      return header ? `${header}: ${cell}` : cell;
+    }).filter(Boolean);
+    return `• ${[cells[0], rest.join('; ')].filter(Boolean).join(' — ')}`;
+  });
+  return { blocks, moved };
+}
+
 export function iconsToSteps(raw) {
   if (!Array.isArray(raw) || raw.length !== 1 || raw[0]?.type !== 'icons' || !Array.isArray(raw[0].items)) return null;
   const items = raw[0].items;

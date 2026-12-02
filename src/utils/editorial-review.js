@@ -7,7 +7,7 @@ import { presentationAIOptions, buildPresentationReviewRules, getPresentationPat
 import { buildPresentationPlanBlock, attachPresentationPlan } from './presentation-plan.js';
 import { planReviewSource } from './plan-review.js';
 import { generatePresentationPlan, parsePresentationPlanResponse, presentationResponseMetadata } from './presentation-planning.js';
-import { PRESENTATION_BLOCK_CAPACITY, buildPresentationBlocksPrompt, describePresentationBlockProblem, iconsToSteps, mapPresentationBlockStrings, normalizePresentationBlocks, presentationBlockTextForNotes } from './presentation-quality.js';
+import { PRESENTATION_BLOCK_CAPACITY, buildPresentationBlocksPrompt, describePresentationBlockProblem, fitComparisonRows, iconsToSteps, mapPresentationBlockStrings, normalizePresentationBlocks, presentationBlockTextForNotes } from './presentation-quality.js';
 import { finishFreeDraft } from './free-draft.js';
 import { requiresSocialTitles, recoverSocialTitle, recoverSocialTitleForEditing, missingSocialTitleIndexes, auditSocialTextDensity, buildSocialTextLimitsPrompt } from './social-generation.js';
 import { auditDraftFactuality, auditUnsupportedCommercialClaims, buildFactualGroundingPrompt, buildReviewFactCheckPrompt, goalTitleAsFactSlides, groundPresentationBlocks, replaceEmDashes, splitBriefingNotes } from './factual-grounding.js';
@@ -1672,13 +1672,21 @@ ${attempt > 1 ? `A resposta anterior deste lote não pôde ser utilizada. Refaç
         throwIfGenerationCancelled(textOptions.signal);
         // Quadro pela quantidade de itens (01/12): no Livre, ícones com 5 itens
         // viram passos antes da validação, sem nova chamada e sem perder texto.
+        // Tabela com 6 ou 7 linhas (teste real 02/12): 5 no quadro, o resto nas notas.
         const blockConversions = [];
-        if (config.freeDesign === true && Array.isArray(raw?.slides)) {
+        if (Array.isArray(raw?.slides)) {
           const converted = raw.slides.map((slide, position) => {
-            const steps = isObject(slide) ? iconsToSteps(slide.presentationBlocks) : null;
-            if (!steps) return slide;
-            blockConversions.push({ slideIndex: offset + position, from: 'icons', to: 'steps', items: steps[0].items.length });
-            return { ...slide, presentationBlocks: steps };
+            if (!isObject(slide)) return slide;
+            const steps = config.freeDesign === true ? iconsToSteps(slide.presentationBlocks) : null;
+            if (steps) {
+              blockConversions.push({ slideIndex: offset + position, from: 'icons', to: 'steps', items: steps[0].items.length });
+              return { ...slide, presentationBlocks: steps };
+            }
+            const table = fitComparisonRows(slide.presentationBlocks);
+            if (!table) return slide;
+            blockConversions.push({ slideIndex: offset + position, from: 'comparison', to: 'comparison', items: slide.presentationBlocks[0].rows.length, kept: table.blocks[0].rows.length });
+            const notes = typeof slide.speakerNotes === 'string' ? slide.speakerNotes.trim() : '';
+            return { ...slide, presentationBlocks: table.blocks, speakerNotes: [notes, table.moved.join('\n')].filter(Boolean).join('\n\n') };
           });
           if (blockConversions.length) raw = { ...raw, slides: converted };
         }
