@@ -255,6 +255,9 @@ function vcFixHtml2CanvasTextClip(clonedDoc, clonedSlideRoot) {
   all.forEach((el) => {
     const cs = view.getComputedStyle(el);
     if (cs.display !== 'inline-flex' && cs.display !== 'flex') return;
+    // Gráficos nativos: as caixas do gráfico são transparentes e de medida
+    // exata; a folga extra empurrava a linha de base e os pontos no arquivo.
+    if (el.closest?.('[data-vc-chart]')) return;
     const bg = cs.backgroundColor || '';
     if (!/rgba?\(/i.test(bg)) return;
     // Só caixas semi-transparentes escuras (placa de texto)

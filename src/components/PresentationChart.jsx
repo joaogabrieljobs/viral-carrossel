@@ -44,7 +44,9 @@ export default function PresentationChart({ model, zonePx, unit, panelInk, stron
   const inner = { w: zonePx.w - padPx.w, h: zonePx.h - padPx.h };
   const groupW = (inner.w - (groups.length - 1) * gap) / groups.length;
   const lineH = 1.25;
-  const valueBox = valueFont * lineH + 10 * unit;
+  // Folga para a linha do valor: a métrica da fonte varia entre a tela e a
+  // captura da exportação, e o quadro corta o que passa da área.
+  const valueBox = valueFont * 1.5 + 18 * unit;
   const catBox = labelFont * lineH * 3 + 14 * unit;
   const legendBox = labelFont * 1.4 + 18 * unit;
   const valueCell = (s, i, style = {}) => cell(model.series[s].labels[i], ['rows', i, s + 1], `linha ${i + 1}, coluna ${s + 2}`,
@@ -89,15 +91,18 @@ export default function PresentationChart({ model, zonePx, unit, panelInk, stron
     const plotH = Math.max(0, inner.h - (hasLegend ? legendBox : 0) - catBox - valueBox * group.length);
     const max = Math.max(...group.flatMap(s => model.series[s].values));
     const columnW = groupW / model.categories.length;
-    const pad = 8;
+    const pad = 12 * unit;
     const x = i => columnW * i + columnW / 2;
     const y = v => (max > 0 ? plotH - (v / max) * plotH : plotH);
     const top = valueBox * group.length;
     return <div key={gi} data-vc-chart-group={String(gi)} style={{ width: groupW, height: '100%', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
       {hasLegend && legend(group)}
       <div style={{ position: 'relative', height: plotH + top, borderBottom: `${Math.max(1, 2 * unit)}px solid ${panelInk}` }}>
-        <svg aria-hidden width={groupW + pad * 2} height={plotH + pad * 2} viewBox={`${-pad} ${-pad} ${groupW + pad * 2} ${plotH + pad * 2}`}
-          style={{ position: 'absolute', left: -pad, top: top - pad, overflow: 'visible' }}>
+        {/* SVG em fluxo, sem deslocamento próprio: a captura da exportação
+            desenhava mais abaixo o SVG posicionado por top, margem ou div
+            absoluta. Um espaçador faz a altura dos valores. */}
+        <div aria-hidden style={{ height: top - pad }}/>
+        <svg aria-hidden width={groupW} height={plotH + pad * 2} viewBox={`0 ${-pad} ${groupW} ${plotH + pad * 2}`} style={{ display: 'block' }}>
           {group.map(s => <g key={s}>
             <polyline data-vc-chart-line={String(s)} points={model.series[s].values.map((v, i) => `${Math.round(x(i) * 100) / 100},${Math.round(y(v) * 100) / 100}`).join(' ')}
               fill="none" stroke={colors[s]} strokeWidth={6 * unit} strokeLinejoin="round" strokeLinecap="round"/>
