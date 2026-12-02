@@ -100,6 +100,16 @@ Para quem já escreveu a apresentação e quer só a diagramação. O Moont não
 - **O que não roda neste modo:** a revisão editorial e os reparos que reescrevem texto. Se a redação trocar uma palavra duas vezes, o slide é montado em código com o texto inteiro (título e apoio, sem quadro) e o aviso sobre o material cita o slide. A pausa para revisar o roteiro também não aparece: a geração vai direto.
 - No modo Livre, o rótulo acima do título e o negrito do roteiro continuam sendo do Moont.
 
+## Gráficos nas apresentações
+
+Uma tabela de números pode aparecer como gráfico de barras, linha ou rosca, desenhado pelo Moont com as próprias células da tabela.
+
+- **Quando a IA propõe:** se a primeira coluna são categorias e as outras trazem só números da mesma natureza, em 2 a 5 linhas, a redação pode marcar o formato: barras para comparar itens, linha para evolução no tempo (3 pontos ou mais), rosca para partes de um todo (uma coluna de valores).
+- **O que aparece:** os valores são o texto da célula, como está no material ("R$ 1,2 mi", "40%"). Barras e linha partem do zero. Sem eixo com marcações, sem tendência e sem total calculado. Colunas com unidades diferentes ficam em gráficos lado a lado, cada um com a sua escala e o nome da coluna.
+- **Na dúvida, tabela:** célula que não é número ("a definir"), unidade misturada na mesma coluna, valor negativo ou separador ambíguo ("1.299" ao lado de "1.5") fazem o quadro mostrar a tabela inteira. Quando o valor volta a ser número, o gráfico volta. Rosca em % que não soma 100 vira barras; linha com 2 pontos vira barras.
+- **Trocar o formato:** com o ponteiro ou o foco no quadro, aparece o controle **Tabela, Barras, Linha, Rosca** logo acima dele. Formato sem sustentação fica desligado, com o motivo ao passar o ponteiro. As células não mudam ao trocar.
+- **Onde vale:** apresentações (estilos fixos e Livre). Carrossel e Livre social mostram a tabela. A tela, o PNG e o PDF desenham o mesmo gráfico.
+
 ## Trocar o estilo visual
 
 Em **Ajustes**, a troca de estilo vale para **Todos** os cards por padrão. **Este card** é a exceção: a escolha fica lembrada no projeto enquanto a aba está aberta e volta para Todos ao recarregar a página (`src/utils/style-scope-memory.js`).

@@ -7,6 +7,8 @@ import JSZip from 'jszip';
 import { writeFileSync } from 'node:fs';
 import { mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
 import { enterEditorFromHome } from './helpers/project-entry.js';
+import { presentationBatch } from './helpers/presentation-batches.js';
+import { PRESENTATION_PLAN_FREE_PROMPT_VERSION } from '../../src/utils/presentation-plan.js';
 
 test.use({ viewport: { width: 1600, height: 1100 } });
 const read = async (download) => {
@@ -143,4 +145,74 @@ test('gráficos na tela, no PNG e no PDF; alternar e voltar à tabela', async ({
   await tableValue.fill('R$ 400 mil');
   await tableValue.press('Control+Enter');
   await expect(first.locator('[data-vc-chart="bar"]')).toBeVisible();
+});
+
+// Geração simulada no Livre: a redação devolve tabelas com chart e o deck
+// mostra os gráficos com a paleta do roteiro.
+test('Livre: a redação pede gráfico e o deck salvo mostra os gráficos na paleta do deck', async ({ page }) => {
+  test.setTimeout(120_000);
+  const NOME = 'Festival em números';
+  const TEMA = 'Apresentar o festival para patrocinadores: público de 30 mil em 2023, 40 mil em 2024 e 52 mil em 2025; 50% chegam por indicação, 30% por busca e 20% por eventos.';
+  const COUNT = 6;
+  const design = i => ({ family: ['editorial', 'swiss', 'executive', 'modular', 'typographic', 'editorial'][i], ground: 'bg', photo: 'none', block: [2, 3].includes(i) ? 'comparison' : 'none', emphasis: [], icons: [], items: [2, 3].includes(i) ? 3 : 0 });
+  const plano = {
+    schemaVersion: 3, promptVersion: PRESENTATION_PLAN_FREE_PROMPT_VERSION,
+    objective: 'Apresentar o festival.', audience: 'Patrocinadores.', thesis: 'O festival cresce.', rules: [], evidence: [], gaps: [],
+    deckDesign: { palette: { bg: '#F7F3EA', surface: '#E2D7C1', ink: '#1A1712', muted: '#4E4738', accent: '#1F4E5F', accent2: '#B4235A', inverse: '#1A1712', inverseInk: '#F7F3EA' },
+      fonts: { display: 'Space Grotesk', text: 'IBM Plex Sans' }, mood: 'Warm dusk light over crowded streets.' },
+    slides: Array.from({ length: COUNT }, (_, i) => ({ index: i + 1, visualRole: i === 0 ? 'cover' : i === COUNT - 1 ? 'closing' : 'content', purpose: i === 0 ? 'introduction' : i === COUNT - 1 ? 'decision' : 'context',
+      question: 'Qual é a contribuição?', keyMessage: `Mensagem ${i + 1}.`, evidenceIds: [], scene: null, avoid: '', design: design(i) })),
+  };
+  const TEXTO = [['Festival de verão', 'Música e encontro nas praças.'], ['Quem vem', 'Público de todos os bairros.'], ['Público por ano', 'O público cresce a cada edição.'],
+    ['De onde vêm', 'Indicação lidera a chegada.'], ['A cidade junta', 'Praças cheias toda noite.'], ['Patrocine', 'Escolha a sua cota.']];
+  const BLOCOS = { 2: { type: 'comparison', headers: ['Ano', 'Público'], rows: [['2023', '30 mil'], ['2024', '40 mil'], ['2025', '52 mil']], chart: 'line' },
+    3: { type: 'comparison', headers: ['Canal', 'Parte'], rows: [['Indicação', '50%'], ['Busca', '30%'], ['Eventos', '20%']], chart: 'donut' } };
+  const redacao = TEXTO.map(([title, subtitle], i) => ({ title, subtitle, bodyAfterImage: '', imageQuery: '', speakerNotes: '', presentationBlocks: BLOCOS[i] ? [BLOCOS[i]] : [] }));
+  const prompts = [];
+  await mockApi(page, { session: { ...SESSAO_ATIVA, tier: 'essential', imageQuota: { limit: 0, used: 0, remaining: 0 } }, extra: {
+    '/api/ai/compatible': route => {
+      const prompt = route.request().postDataJSON().payload.messages.find(m => m.role === 'user').content;
+      prompts.push(prompt);
+      const value = prompt.startsWith('PLANEJAMENTO ESTRUTURADO') ? plano
+        : prompt.startsWith('REVISÃO DE APRESENTAÇÃO') ? { edits: [] } : { slides: presentationBatch(prompt, redacao), caption: '' };
+      return route.fulfill({ json: { choices: [{ message: { content: JSON.stringify(value) } }] } });
+    },
+  } });
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('graficos-livre')) return;
+    sessionStorage.setItem('graficos-livre', '1');
+    localStorage.setItem('vc_library', '[]');
+    localStorage.setItem('vc_shell_view', JSON.stringify('project'));
+  });
+  await page.goto('/?app=1');
+  await page.getByRole('button', { name: 'Criar um projeto', exact: true }).click();
+  const wizard = page.getByRole('region', { name: 'Criar novo projeto', exact: true });
+  const continuar = () => wizard.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await wizard.getByRole('radio', { name: /^Apresentação/ }).click();
+  await wizard.getByLabel(/^Nome do projeto/).fill(NOME);
+  await continuar(); await continuar();
+  await wizard.getByLabel(/^Sobre o que vamos criar/).fill(TEMA);
+  await continuar();
+  await wizard.getByRole('radio', { name: /^Deixar o Moont organizar/ }).click();
+  await continuar();
+  await wizard.getByRole('spinbutton', { name: 'Quantidade de slides', exact: true }).fill(String(COUNT));
+  await continuar();
+  await wizard.getByRole('group', { name: 'Estilos para começar' }).getByRole('button').first().click();
+  await wizard.getByRole('radio', { name: /^Criar o texto primeiro/ }).click();
+  await continuar();
+  await wizard.getByRole('button', { name: `Criar e gerar ${COUNT} slides`, exact: true }).click();
+  await expect(wizard).toHaveCount(0, { timeout: 60_000 });
+  await expect.poll(async () => (await library(page)).find(p => p.name === NOME)?.doc?.presentationQuality?.renderCheckStatus, { timeout: 45_000 }).toMatch(/^(passed|needs_attention)$/);
+  expect(prompts.filter(p => p.includes('POSIÇÕES DESTA CHAMADA: ')).every(p => p.includes('"chart": "bar"'))).toBe(true);
+  const salvo = (await library(page)).find(p => p.name === NOME).doc;
+  expect(salvo.slides[2].presentationBlocks[0].chart).toBe('line');
+  expect(salvo.slides[3].presentationBlocks[0].chart).toBe('donut');
+  const cards = page.locator('main [data-vc-card-surface]');
+  await expect(cards.nth(2).locator('[data-vc-chart="line"]')).toBeVisible();
+  await expect(cards.nth(3).locator('[data-vc-chart="donut"]')).toBeVisible();
+  // A série usa o destaque do deck (ou a versão dele que lê sobre a superfície).
+  const stroke = await cards.nth(2).locator('[data-vc-chart] polyline').evaluate(node => getComputedStyle(node).stroke);
+  expect(stroke).not.toBe('none');
+  await cards.nth(2).screenshot({ path: test.info().outputPath('livre-linha.png') });
+  await cards.nth(3).screenshot({ path: test.info().outputPath('livre-rosca.png') });
 });

@@ -50,7 +50,7 @@ export default function PresentationChart({ model, zonePx, unit, panelInk, stron
   const catBox = labelFont * lineH * 3 + 14 * unit;
   const legendBox = labelFont * 1.4 + 18 * unit;
   const valueCell = (s, i, style = {}) => cell(model.series[s].labels[i], ['rows', i, s + 1], `linha ${i + 1}, coluna ${s + 2}`,
-    { display: 'block', fontFamily: numberFont, fontSize: valueFont, fontWeight: 600, lineHeight: lineH, color: strongInk, whiteSpace: 'nowrap', ...style });
+    { display: 'block', fontFamily: numberFont, fontSize: style.fontSize || valueFont, fontWeight: 600, lineHeight: lineH, color: strongInk, whiteSpace: 'nowrap', ...style });
   const categoryCell = (i, columnW) => cell(model.categories[i], ['rows', i, 0], `linha ${i + 1}, coluna 1`,
     { display: 'block', maxWidth: columnW, whiteSpace: 'normal', overflowWrap: 'break-word', fontSize: labelFont, lineHeight: lineH, color: panelInk, textAlign: 'center', margin: '0 auto' },
     { 'data-vc-chart-category': String(i) });
@@ -61,12 +61,18 @@ export default function PresentationChart({ model, zonePx, unit, panelInk, stron
     </span>)}
   </div>;
 
+  // Com mais de um gráfico lado a lado, cada um diz qual coluna mostra.
+  const legendFor = group => group.length > 1 || groups.length > 1;
   const barGroup = (group, gi) => {
-    const hasLegend = group.length > 1;
+    const hasLegend = legendFor(group);
     const plotH = Math.max(0, inner.h - (hasLegend ? legendBox : 0) - catBox - valueBox);
     const max = Math.max(...group.flatMap(s => model.series[s].values));
     const columnW = groupW / model.categories.length;
-    const barW = Math.min((columnW * 0.7) / group.length, 140 * unit);
+    const barW = Math.min((columnW * 0.8) / group.length, 180 * unit);
+    // Valor mais largo que a barra encosta no vizinho: o tamanho desce até o
+    // piso de leitura (estimativa de largura por caractere, monoespaçada na pior hipótese).
+    const longest = Math.max(...group.flatMap(s => model.series[s].labels.map(label => label.length)));
+    const groupValueFont = group.length > 1 ? Math.max(readable(26), Math.min(valueFont, (barW + 6 * unit) / (longest * 0.62))) : valueFont;
     return <div key={gi} data-vc-chart-group={String(gi)} style={{ width: groupW, height: '100%', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
       {hasLegend && legend(group)}
       <div style={{ display: 'flex', alignItems: 'flex-end', height: plotH + valueBox, borderBottom: `${Math.max(1, 2 * unit)}px solid ${panelInk}` }}>
@@ -74,7 +80,7 @@ export default function PresentationChart({ model, zonePx, unit, panelInk, stron
           {group.map(s => {
             const height = max > 0 ? (model.series[s].values[i] / max) * plotH : 0;
             return <div key={s} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', width: barW }}>
-              {valueCell(s, i, { textAlign: 'center', marginBottom: 10 * unit })}
+              {valueCell(s, i, { textAlign: 'center', marginBottom: 10 * unit, fontSize: groupValueFont })}
               <div data-vc-chart-bar="true" data-series={String(s)} data-index={String(i)} style={{ width: barW, height: Math.round(height * 100) / 100, backgroundColor: colors[s] }}/>
             </div>;
           })}
@@ -87,7 +93,7 @@ export default function PresentationChart({ model, zonePx, unit, panelInk, stron
   };
 
   const lineGroup = (group, gi) => {
-    const hasLegend = group.length > 1;
+    const hasLegend = legendFor(group);
     const plotH = Math.max(0, inner.h - (hasLegend ? legendBox : 0) - catBox - valueBox * group.length);
     const max = Math.max(...group.flatMap(s => model.series[s].values));
     const columnW = groupW / model.categories.length;
