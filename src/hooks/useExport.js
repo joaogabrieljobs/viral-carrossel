@@ -12,6 +12,7 @@ import { slideShowsDeckArt } from '../utils/deck-art.js';
 import JSZip from 'jszip';
 import { FORMATS } from '../utils/formats.js';
 import { videoGet } from '../utils/video-store.js';
+import { extensionForMime, matteFromPasses, pickRecorderMime, prepareVideoSource, readVideoPlacement, recordVideoCard } from '../utils/video-card-export.js';
 import { canvasToPngBlob } from '../utils/image-storage.js';
 import { downloadBlob, vcPrepareHtml2CanvasClone, downloadCanvasPng } from '../utils/export-helpers.js';
 import { trackEvent } from '../utils/telemetry.js';
@@ -412,7 +413,7 @@ export function useExport({
     toast('Cancelando após o arquivo atual…', 'info');
   }, [toast]);
 
-  const renderSlideToCanvas = async (slideObj, { scale = 3, backgroundColor = null } = {}) => {
+  const renderSlideToCanvas = async (slideObj, { scale = 3, backgroundColor = null, prepareClone = null, ignoreElements = null } = {}) => {
     const el = slideRefs.current[slideObj.id];
     if (!el) throw new Error('Elemento de export não encontrado');
     const f = FORMATS[fmt] || FORMATS.carrossel;
@@ -429,11 +430,74 @@ export function useExport({
       windowWidth: w,
       windowHeight: h,
       imageTimeout: 15000,
+      ...(ignoreElements ? { ignoreElements } : {}),
       onclone: async (clonedDoc, clonedEl) => {
         await waitForExportFonts([clonedEl], { doc: clonedDoc });
         await vcPrepareHtml2CanvasClone(clonedDoc, clonedEl);
+        if (prepareClone) prepareClone(clonedDoc, clonedEl);
       },
     });
+  };
+
+  // Card com vídeo vira vídeo: camada de baixo sem o vídeo, o vídeo no mesmo
+  // enquadramento do editor e, por cima, textos e camadas com transparência
+  // (ver src/utils/video-card-export.js). Devolve null quando o navegador não
+  // grava vídeo; aí vale o caminho antigo (vídeo bruto).
+  const renderVideoCard = async (slide, idx) => {
+    const Recorder = typeof window !== 'undefined' ? window.MediaRecorder : undefined;
+    const mime = pickRecorderMime(Recorder?.isTypeSupported?.bind(Recorder));
+    if (!mime || typeof HTMLCanvasElement === 'undefined' || !HTMLCanvasElement.prototype.captureStream) return null;
+    const entry = await videoGet(slide.videoId);
+    if (!entry?.blob) return null;
+    const source = await prepareVideoSource(entry.blob);
+    const cleanups = [];
+    try {
+      await waitForRender([idx]);
+      const el = slideRefs.current[slide.id];
+      const liveVideo = el?.querySelector('video');
+      if (!el || !liveVideo) return null;
+      const placement = readVideoPlacement(el, liveVideo);
+      // O html2canvas troca <video> por uma foto parada do quadro atual. Aqui o
+      // vídeo sai do clone e, nas duas passadas da camada de cima, entra no
+      // mesmo lugar (mesma ordem entre irmãos) uma caixa preta ou branca.
+      // Marcas temporárias no card real: atributos vão junto para o clone, e
+      // assim a caixa entra no pai certo, antes do irmão que vinha depois.
+      const host = liveVideo.parentElement;
+      const next = liveVideo.nextElementSibling;
+      host.setAttribute('data-vc-video-host', '');
+      next?.setAttribute('data-vc-video-next', '');
+      cleanups.push(() => { host.removeAttribute('data-vc-video-host'); next?.removeAttribute('data-vc-video-next'); });
+      const videoCss = liveVideo.getAttribute('style') || '';
+      const skipVideo = (node) => node.tagName === 'VIDEO';
+      const fillVideo = (fill) => (clonedDoc, clonedEl) => {
+        const parent = clonedEl.matches('[data-vc-video-host]') ? clonedEl : clonedEl.querySelector('[data-vc-video-host]');
+        if (!parent) return;
+        const d = clonedDoc.createElement('div');
+        d.style.cssText = videoCss;
+        d.style.background = fill; d.style.opacity = '1'; d.style.filter = 'none';
+        parent.insertBefore(d, parent.querySelector(':scope > [data-vc-video-next]'));
+      };
+      const base = await renderSlideToCanvas(slide, { scale: 1, ignoreElements: skipVideo });
+      throwIfExportCancelled();
+      const black = await renderSlideToCanvas(slide, { scale: 1, ignoreElements: skipVideo, prepareClone: fillVideo('#000') });
+      const white = await renderSlideToCanvas(slide, { scale: 1, ignoreElements: skipVideo, prepareClone: fillVideo('#fff') });
+      throwIfExportCancelled();
+      const overlay = document.createElement('canvas');
+      overlay.width = base.width; overlay.height = base.height;
+      const read = (c) => c.getContext('2d').getImageData(0, 0, base.width, base.height).data;
+      overlay.getContext('2d').putImageData(new globalThis.ImageData(matteFromPasses(read(black), read(white)), base.width, base.height), 0, 0);
+      black.width = 0; white.width = 0;
+      const scale = base.width / Math.max(1, el.offsetWidth);
+      const blob = await recordVideoCard({
+        source, base, overlay, placement, scale, mime,
+        isCancelled: () => cancelExportRef.current,
+      });
+      base.width = 0; overlay.width = 0;
+      return { blob, ext: extensionForMime(mime), withSound: source.withSound };
+    } finally {
+      for (const undo of cleanups) undo();
+      source.dispose();
+    }
   };
 
   const exportSlide = async (idx) => {
@@ -445,6 +509,17 @@ export function useExport({
       // Se card tem vídeo, baixa o vídeo bruto + uma cópia PNG do card sem o vídeo
       // (pra você sobrepor manualmente no CapCut/InShot)
       if (slide?.videoId) {
+        toast(`Gravando o ${itemLabel} ${idx+1} com o vídeo. Leva o tempo do vídeo.`, 'info', 5000);
+        let gravado = null;
+        try { gravado = await renderVideoCard(slide, idx); } catch (e) {
+          if (e?.code === 'export_cancelled') throw e;
+          console.warn('[exportar] card com vídeo:', e);
+        }
+        if (gravado?.blob?.size) {
+          assertDelivered(await downloadBlob(gravado.blob, `${isPresentation ? `${fileStem}-` : ''}slide-${String(idx+1).padStart(2,'0')}.${gravado.ext}`));
+          toast(`${isPresentation ? 'Slide' : 'Card'} ${idx+1} baixado em vídeo${gravado.withSound ? '' : ' (sem som)'}.`, 'success', 5000);
+          return true;
+        }
         const entry = await videoGet(slide.videoId);
         if (entry?.blob) {
           const ext = (entry.mime || 'video/mp4').split('/')[1].split(';')[0] || 'mp4';
@@ -479,8 +554,17 @@ export function useExport({
         setExportProgress({current:i+1,total:slides.length});
         const slide = slides[i];
         if (slide?.videoId) {
-          // Slide com vídeo: empacota o vídeo bruto + ainda gera o PNG do preview
-          // (o PNG ajuda a visualizar; o vídeo é o material editável no CapCut)
+          // Card com vídeo vira vídeo pronto. Se o navegador não gravar, cai no
+          // material antigo: vídeo bruto + PNG do preview + LEIA-ME.
+          let gravado = null;
+          try { gravado = await renderVideoCard(slide, i); } catch (e) {
+            if (e?.code === 'export_cancelled') throw e;
+            console.warn(`[exportar] card ${i+1} com vídeo:`, e);
+          }
+          if (gravado?.blob?.size) {
+            zip.file(`slide-${String(i+1).padStart(2,'0')}.${gravado.ext}`, gravado.blob);
+            continue;
+          }
           try {
             const entry = await videoGet(slide.videoId);
             if (entry?.blob) {
