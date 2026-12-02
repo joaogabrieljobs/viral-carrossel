@@ -1,3 +1,4 @@
+import { applyPresentationImageDensity } from './presentation-image-density.js';
 import { normalizePresentationEyebrow } from './presentation-eyebrow.js';
 import { isGenerationCancelled, throwIfGenerationCancelled } from './generation-control.js';
 import { isPersoHybridDensity, isTendenciaCulturaPreset } from './generation-prompts.js';
@@ -1977,7 +1978,7 @@ async function writePlannedPresentation({ prompt, config, aiOptions, onStage, on
     ].filter(text => typeof text === 'string').join('\n'),
   };
   // Roteiro aprovado pela pessoa já foi validado: não planeja de novo.
-  const { plan, diagnostics: planningDiagnostics } = isObject(config.approvedPlan) ? approvedPlanResult(config.approvedPlan, onPlan, aiOptions?.signal) : await generatePresentationPlan({
+  const { plan: plannedPlan, diagnostics: planningDiagnostics } = isObject(config.approvedPlan) ? approvedPlanResult(config.approvedPlan, onPlan, aiOptions?.signal) : await generatePresentationPlan({
     brief: planning.brief || '', userInstructions: config.userInstructions || '', sources, count: config.count, presentationPath: config.presentationPath,
     freeDesign: config.freeDesign === true,
     // Direção visual do deck: cores escritas no kit e referência que a IA não vê.
@@ -1987,8 +1988,12 @@ async function writePlannedPresentation({ prompt, config, aiOptions, onStage, on
     ...(config.freeDesign === true ? { referenceVisualAnalysis: planning.referenceVisualAnalysis } : {}),
     // Já tenho o roteiro: as posições são os blocos da pessoa.
     ...(isObject(config.ownScript) ? { ownScript: config.ownScript } : {}),
+    imageDensity: config.imageDensity,
     aiOptions: textOptions, onStage, onPlan,
   }, callAI);
+  // Quantidade de imagens (02/12, depois do ZEUS 7): com "na maioria dos
+  // slides", o código garante o piso no Livre, também no roteiro aprovado.
+  const plan = config.freeDesign === true ? applyPresentationImageDensity(plannedPlan, config.imageDensity) : plannedPlan;
   // Roteiro editável, 1ª etapa: só o roteiro validado, sem redação nem revisão.
   if (config.planOnly === true) return { planOnly: true, plan, planningDiagnostics };
   let writingDiagnostics = [];

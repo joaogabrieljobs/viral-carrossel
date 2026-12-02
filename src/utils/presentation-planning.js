@@ -82,7 +82,7 @@ export function planningBlockFits(diagnostics) {
     .map(({ slideIndex, from, to, items }) => ({ slideIndex, from, to, items }));
 }
 
-export async function generatePresentationPlan({ brief = '', userInstructions = '', sources = [], count = 12, presentationPath = 'auto', freeDesign = false, kitColors = [], kitReferenceWithoutText = false, referenceColors = [], referenceVisualAnalysis = null, ownScript = null, aiOptions = {}, onStage, onPlan }, callAI) {
+export async function generatePresentationPlan({ brief = '', userInstructions = '', sources = [], count = 12, presentationPath = 'auto', freeDesign = false, kitColors = [], kitReferenceWithoutText = false, referenceColors = [], referenceVisualAnalysis = null, ownScript = null, imageDensity = 'auto', aiOptions = {}, onStage, onPlan }, callAI) {
   if (!Number.isInteger(Number(count)) || Number(count) < 1 || Number(count) > 72) {
     throw Object.assign(new Error('Escolha uma quantidade válida de slides antes de gerar.'), { code: 'presentation_input_invalid' });
   }
@@ -107,7 +107,7 @@ export async function generatePresentationPlan({ brief = '', userInstructions = 
     throwIfGenerationCancelled(aiOptions.signal);
     onStage?.(attempt === 1 ? 'planning' : 'planning_repair', { attempt, diagnostics });
     throwIfGenerationCancelled(aiOptions.signal);
-    const prompt = buildPresentationPlanPrompt({ brief, userInstructions, sources, count, presentationPath, compactRepair: attempt > 1, freeDesign: freeDesign === true, kitColors, kitReferenceWithoutText, referenceColors, referenceVisualAnalysis: referenceAnalysis, ...(ownScript ? { ownScript } : {}) })
+    const prompt = buildPresentationPlanPrompt({ brief, userInstructions, sources, count, presentationPath, compactRepair: attempt > 1, freeDesign: freeDesign === true, kitColors, kitReferenceWithoutText, referenceColors, referenceVisualAnalysis: referenceAnalysis, ...(ownScript ? { ownScript } : {}), imageDensity })
       + (attempt > 1 ? repairBlock(previous, issues, sources) : '');
     let raw;
     let response;

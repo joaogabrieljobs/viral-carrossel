@@ -40,7 +40,7 @@ JSON puro, sincroniza com a nuvem pelo mesmo caminho de `presentationPlan` (`acc
 
 | Campo | Conteúdo |
 | --- | --- |
-| `generation` | Escolhas da geração: `topic`, `count`, `niche`, `tone`, `audience`, `imgMode`, `imgParams`, `mode`, `creativePreset`, `contentObjective`, `presentationPath`, `slideTextDensity`, `cardVisualStyle`, `visualPreset`, `preserveBrandIdentity`, `brandVisualOverrides`, `fetchImagesNow`. |
+| `generation` | Escolhas da geração: `topic`, `count`, `niche`, `tone`, `audience`, `imgMode`, `imgParams`, `mode`, `creativePreset`, `contentObjective`, `presentationPath`, `slideTextDensity`, `cardVisualStyle`, `visualPreset`, `preserveBrandIdentity`, `brandVisualOverrides`, `fetchImagesNow`, `imageDensity`. |
 | `sources` | Fontes do roteiro, só `{ id, title, text }` (sem `chunks`). Inclui a fonte `request` (marca, tom, kit, instruções) e o texto dos links, que são montados na hora da geração e não existem depois. |
 | `referenceVisualRecord` | Leitura da referência visual (`null` sem referência). |
 | `planningBrief` | Brief usado no roteiro. |
@@ -73,6 +73,15 @@ No monólito, `handleGenerate` aceita `planFirst` (vem de `draft.generation.plan
 5. **De volta a `awaiting`**: falha ou cancelamento antes de os slides serem gravados (`backToReview`), com as edições. Tentar de novo não refaz o roteiro. Se o cancelamento veio depois de um lote validado, o assistente mostra "Abrir rascunho no editor" acima do editor do roteiro (não só no resumo); abrir recupera o lote, remove o registro e grava a quantidade aprovada.
 
 Todas as gravações do registro usam `history.setSilent`: ficam fora da pilha de desfazer. O passo que Desfazer recupera é o projeto de antes da escrita, sem roteiro pendente, e nunca reabre o assistente. A confirmação "Fazer outro roteiro?" (`planReviewInvalidatedBy`) compara o tema (`generation.topic`, com `trim`), quantidade, `presentationPath`, Livre contra estilo fixo (`isFreePresentationPreset`) e os campos `content`, `sources` e `context` do material (com `trim`); tom, marca e cores não invalidam. Texto do diálogo: "Mudar o tema, a quantidade, o material ou o estilo descarta este roteiro. O Moont fará outro." Mantido o roteiro, só `context.generation` recebe as escolhas novas, sem chamada de IA. Quando a escolha nova é carrossel (o projeto deixa de ser apresentação), o diálogo é "Descartar o roteiro?", com "Trocar para carrossel descarta este roteiro." e os botões "Descartar e continuar" / "Manter este roteiro".
+
+### Quantidade de imagens da apresentação
+
+Pedido do João em 02/12/2026, depois do ZEUS 7 (15 slides, 6 imagens). No passo 6 (Visual), com "Gerar texto e imagens" marcado numa apresentação, a pergunta "Quantas imagens?" oferece:
+
+- **Só onde ajudam** (`imageDensity: 'auto'`, padrão): o comportamento de antes. A IA do roteiro decide, página por página, se há foto; não há mínimo.
+- **Na maioria dos slides** (`imageDensity: 'most'`): o pedido do roteiro ganha a linha "QUANTIDADE DE IMAGENS (escolha da pessoa)" (`presentationImageDensityPrompt`, `src/utils/presentation-image-density.js`). No Livre, `applyPresentationImageDensity` garante o piso logo depois do roteiro, também no roteiro aprovado: toda página com `photo: none` passa a `small` (com bloco nativo) ou `half` (sem bloco), menos tabela ou gráfico (`block: comparison`) e fundo de arte (`ground: art`); página sem `scene` ganha uma cena de rascunho a partir da mensagem, que o diretor criativo reescreve com o texto final. O roteiro gravado leva `imageDensity: { density, raised, drafted }`. A composição continua decidindo: se nenhuma família desenha a foto naquela página, ela sai sem foto e nenhuma imagem é pedida. Nos estilos fixos só a linha do pedido vale.
+
+A escolha é preferência do aparelho (`localStorage['vc_image_density']`), vai em `draft.generation.imageDensity` só com imagens, entra em `context.generation` do roteiro para revisar e volta na retomada (`creationStateFromPlanReview`). Sem imagens, a geração usa `'auto'`. A linha de custo do passo 7 continua "até N créditos de imagem": com "Na maioria dos slides" o gasto fica perto desse teto. A revisão mostra "Gerar texto e imagens · na maioria dos slides". Testes: `tests/unit/presentation-image-density.test.js` e o cenário "Na maioria dos slides" em `tests/e2e/roteiro-editavel.spec.js`.
 
 ### Passo 7 e andamento da etapa do roteiro
 

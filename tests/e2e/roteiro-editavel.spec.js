@@ -196,7 +196,7 @@ async function setup(page, { failWriting = () => false, planCount = () => 10, ho
 // Assistente até o passo 7 (Revisão). Estilo fixo recomendado, ou o Livre com a marca da referência.
 // `planFirst`: true marca "Revisar o roteiro antes" (a opção que a pessoa escolhe);
 // false deixa o passo 7 como abriu, para os cenários que conferem o padrão ou a escolha lembrada.
-async function toReviewStep(page, { images = false, brand = null, planFirst = true } = {}) {
+async function toReviewStep(page, { images = false, brand = null, planFirst = true, imagesOnMost = false } = {}) {
   await page.getByRole('button', { name: 'Criar um projeto', exact: true }).click();
   const wizard = page.getByRole('region', { name: 'Criar novo projeto', exact: true });
   const next = () => wizard.getByRole('button', { name: 'Continuar', exact: true }).click();
@@ -214,7 +214,12 @@ async function toReviewStep(page, { images = false, brand = null, planFirst = tr
   await wizard.getByRole('spinbutton', { name: 'Quantidade de slides', exact: true }).fill('10'); await next();
   if (brand) await wizard.getByRole('group', { name: 'Estilos para começar' }).getByRole('button', { name: /^Livre: o Moont decide/ }).click();
   else await wizard.getByRole('button', { name: /^Design recomendado pelo Moont/ }).click();
-  await wizard.getByRole('radio', { name: images ? /^Gerar texto e imagens/ : /^Criar o texto primeiro/ }).click(); await next();
+  await wizard.getByRole('radio', { name: images ? /^Gerar texto e imagens/ : /^Criar o texto primeiro/ }).click();
+  // Quantidade de imagens (02/12): só aparece com imagens; o padrão é "Só onde ajudam".
+  if (images) await expect(wizard.getByRole('radio', { name: /^Só onde ajudam/ })).toHaveAttribute('aria-checked', 'true');
+  else await expect(wizard.getByRole('radiogroup', { name: 'Quantidade de imagens' })).toHaveCount(0);
+  if (imagesOnMost) await wizard.getByRole('radio', { name: /^Na maioria dos slides/ }).click();
+  await next();
   await expect(wizard.getByRole('heading', { name: 'Tudo pronto para criar.' })).toBeVisible();
   if (planFirst) await wizard.getByRole('radio', { name: /^Revisar o roteiro antes/ }).check();
   return wizard;
@@ -629,6 +634,7 @@ test(`Livre com referência: a leitura da referência acontece uma vez, no rotei
   expect(visuals, 'uma leitura multimodal, antes do roteiro').toHaveLength(1);
   expect(kinds()).toEqual(['plan']);
   expect(calls[0].prompt).toContain('presentation-plan-v3');
+  expect(calls[0].prompt, 'padrão: o pedido do roteiro fica como era').not.toContain('QUANTIDADE DE IMAGENS');
   // O roteiro guarda a leitura e a direção de arte; o kit guarda a mesma leitura.
   await expect.poll(async () => (await entry(page))?.doc?.presentationPlanReview?.status).toBe('awaiting');
   const planned = (await entry(page)).doc;
@@ -701,6 +707,42 @@ test(`Livre com referência: a leitura da referência acontece uma vez, no rotei
     expect(image.imageList || [], `foto ${image.usageContext?.cardNumber}: sem a foto de estilo`).toEqual([]);
     expect(image.prompt, `foto ${image.usageContext?.cardNumber}: cena dirigida`).toContain('visual metaphor:');
   }
+});
+
+// Quantidade de imagens (02/12, depois do ZEUS 7): "Na maioria dos slides"
+// pede imagem ao roteiro e o código garante o piso. No roteiro de teste, as
+// 7 páginas com foto viram 9; só a tabela (block comparison) fica sem foto.
+test('Livre com "Na maioria dos slides": o roteiro pede imagem e o piso dá foto a todas as páginas menos a tabela', async ({ page }) => {
+  test.setTimeout(180_000);
+  const { calls, kinds, images } = await setup(page, { brand: referenceBrand });
+  const wizard = await toReviewStep(page, { brand: referenceBrand, images: true, imagesOnMost: true });
+  await expect(wizard.getByText('Gerar texto e imagens · na maioria dos slides')).toBeVisible();
+  await wizard.getByRole('button', { name: 'Criar roteiro de 10 slides', exact: true }).click();
+  await expect(wizard.getByRole('heading', { name: 'Roteiro para revisar' })).toBeVisible({ timeout: 30_000 });
+  expect(kinds()).toEqual(['plan']);
+  expect(calls[0].prompt).toContain('QUANTIDADE DE IMAGENS (escolha da pessoa): imagem na maioria dos slides.');
+  // A escolha vai com a geração gravada no roteiro, para valer na escrita.
+  await expect.poll(async () => (await entry(page))?.doc?.presentationPlanReview?.context?.generation?.imageDensity).toBe('most');
+  expect(await page.evaluate(() => localStorage.getItem('vc_image_density')), 'preferência do aparelho').toBe('most');
+
+  await writeInList(wizard, 10).click();
+  await expect(wizard).toHaveCount(0, { timeout: 90_000 });
+  await expect.poll(async () => (await entry(page))?.doc?.slides?.length).toBe(10);
+  await expect.poll(async () => (await entry(page))?.doc?.presentationQuality?.renderCheckStatus, { timeout: 30_000 }).toMatch(/^(passed|needs_attention)$/);
+  const done = (await entry(page)).doc;
+  expect(done.presentationPlan.imageDensity).toEqual({ density: 'most', raised: 2, drafted: 2 });
+  const planned = done.presentationPlan.slides.filter(slide => slide.scene && slide.design?.photo !== 'none').map(slide => slide.index);
+  expect(planned).toEqual([1, 2, 3, 4, 5, 6, 7, 9, 10]);
+  // O diretor recebe as 9 páginas, inclusive as 2 com cena de rascunho.
+  const directorPrompt = calls.find(call => call.kind === 'director').prompt;
+  expect(directorPrompt).toContain(`exatamente estes index: ${JSON.stringify(planned)}`);
+  // O layout decide: cada página que ficou com foto pede uma imagem, nenhuma a mais.
+  const drawn = done.slides.flatMap((slide, index) => (slide.presentationFreeDesign?.photo !== 'none' ? [index + 1] : []));
+  expect(drawn.length, 'mais páginas com foto do que as 7 de antes').toBeGreaterThan(7);
+  expect(drawn).not.toContain(8);
+  await expect.poll(() => images.filter(image => image.usageContext?.cardId !== 'deck-art').length, { timeout: 60_000 }).toBe(drawn.length);
+  const photoCards = images.filter(image => image.usageContext?.cardId !== 'deck-art').map(image => image.usageContext?.cardNumber).sort((a, b) => a - b);
+  expect(photoCards).toEqual(drawn);
 });
 
 // Rodada de correção 1.

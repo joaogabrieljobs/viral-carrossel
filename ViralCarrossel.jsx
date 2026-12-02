@@ -113,6 +113,7 @@ import { analyzeReferenceVisuals, resolveReferenceVisualRecordForKit } from './s
 import { referenceVisualRecordForKit, referenceVisualAnalysisForSavedPlan, normalizeReferenceVisualRecord, recordMatchesKit } from './src/utils/reference-visual-cache.js';
 import { readsReferenceVisuals, referenceVisualApplication, savedReferenceVisualPlan } from './src/utils/reference-visual-scope.js';
 import { presentationPlanEntryImageQuery } from './src/utils/presentation-plan.js';
+import { normalizePresentationImageDensity } from './src/utils/presentation-image-density.js';
 import {
   PRESENTATION_VISUAL_PRESETS,
   PRESENTATION_VISUAL_PRESET_CATALOG,
@@ -5972,6 +5973,8 @@ export default function App() {
     visualPreset: visualPresetArg,
     presentationPath: presentationPathArg,
     fetchImagesNow = true,
+    // Quantidade de imagens da apresentação ('auto' | 'most'), escolhida no assistente.
+    imageDensity = 'auto',
     preserveBrandIdentity = false,
     brandVisualOverrides = null,
     announcement = false,
@@ -6420,6 +6423,8 @@ ${jsonShapeLine}`;
         presentationPlanning: isPresentationGeneration && !remix,
         // Modo livre: o roteiro v3 traz a direção de arte (deckDesign e design).
         freeDesign: isPresentationGeneration && !!effectiveVisualPresetDef?.isFree,
+        // Só vale com imagens pedidas: sem imagens, o roteiro fica como era.
+        imageDensity: isPresentationGeneration && fetchImagesNow ? normalizePresentationImageDensity(imageDensity) : 'auto',
         // QA 24/11 (texto 3): refazer mantém a quantidade; card repetido não sai.
         keepCardCount: !!remix,
         nativeBlocks: !effectiveVisualPresetDef?.isCustom,
@@ -6558,6 +6563,8 @@ ${jsonShapeLine}`;
           mode: chosenNarrativeMode, creativePreset: cp, contentObjective: objectiveArg, presentationPath: presentationPathArg ?? presentationPathId,
           slideTextDensity: densityArg ?? td, cardVisualStyle: cardStyleArg, visualPreset: visualPresetArg === undefined ? effectiveVisualPreset : visualPresetArg,
           preserveBrandIdentity, brandVisualOverrides, fetchImagesNow,
+          // A escrita a partir do roteiro aprovado usa a mesma quantidade de imagens.
+          imageDensity: generationRequest.config.imageDensity,
         },
         sources: planning.sources,
         referenceVisualRecord: referenceVisual?.record || null,

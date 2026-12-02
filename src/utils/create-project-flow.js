@@ -1,3 +1,4 @@
+import { normalizePresentationImageDensity } from './presentation-image-density.js';
 import { sanitizeCustomVisualPresetBrand } from './custom-visual-presets.js';
 import { normalizeBrandTone } from './brand-tone.js';
 import { normalizeStyleKit } from './style-kit.js';
@@ -224,6 +225,7 @@ export function creationStateFromPlanReview({ name = '', doc = {}, generation = 
     // A escolha gravada já é o estilo resolvido: volta como escolha explícita.
     visualPreset: choices.visualPreset ?? null,
     wantImages: choices.fetchImagesNow === true,
+    imageDensity: normalizePresentationImageDensity(choices.imageDensity),
     params: { fidelity: 50, creativity: 50, irreverence: 50, objectivity: 50, ...(choices.imgParams || {}) },
     identityVisualEdited: choices.preserveBrandIdentity === true,
     brandVisualOverrides: { ...(choices.brandVisualOverrides || {}) },
