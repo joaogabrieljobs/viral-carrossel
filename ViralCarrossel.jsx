@@ -8125,14 +8125,27 @@ Retorne exatamente: ${singleJson}`,
       for (const batch of batches) {
         const indexes = batch.map(id => base.findIndex(item => item.id === id));
         try {
-          const raw = await callAI(buildSlideChatPrompt({
+          const chatPrompt = buildSlideChatPrompt({
             slides: working, targetIds: batch, instruction, turns,
             materialBlock: [materialBlock, materialPriorityBlock].filter(Boolean).join('\n'),
             limitsBlock: buildPresentationLimitsBlock({ presentationTextLimits: limits }, base.length, indexes),
             free: !!doc.presentationDeckDesign, charts: chartsAvailable,
-          }), { json: true, openaiKey, signal: job.signal, ...presentationAIOptions(creativePreset, presentationPath) });
-          throwIfGenerationCancelled(job.signal);
-          const parsed = parseSlideChatResponse(raw, { targetIds: batch });
+          });
+          // Teste real 02/12: com o raciocínio ligado, a resposta saía cortada
+          // (finish_reason length). Mesmo teto da geração e uma nova tentativa
+          // quando a resposta vem cortada ou fora do formato.
+          let parsed = null;
+          for (let attempt = 1; !parsed; attempt += 1) {
+            try {
+              const raw = await callAI(chatPrompt, { json: true, openaiKey, signal: job.signal, ...presentationAIOptions(creativePreset, presentationPath), thinking: 'disabled', maxTokens: 8192 });
+              throwIfGenerationCancelled(job.signal);
+              parsed = parseSlideChatResponse(raw, { targetIds: batch });
+            } catch (attemptError) {
+              const retry = attempt === 1 && !isGenerationCancelled(attemptError) && !job.signal.aborted
+                && (['slide_chat_invalid', 'ai_output_truncated', 'ai_invalid_json'].includes(attemptError?.code) || attemptError?.name === 'SyntaxError');
+              if (!retry) throw attemptError;
+            }
+          }
           if (parsed.outOfScope && scope !== 'deck') {
             pushChat({ role: 'moont', text: [parsed.reply, CHAT_OUT_OF_SCOPE[parsed.outOfScope]].filter(Boolean).join(' ') || 'Esse pedido não muda o texto nem o quadro.' });
             return;

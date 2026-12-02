@@ -33,11 +33,14 @@ const DOC = (count = 8, overrides = {}) => ({
 
 async function open(page, { doc = DOC(), replies = [], delayMs = 0, mode = 'studio' } = {}) {
   const prompts = [];
+  const payloads = [];
   const queue = [...replies];
   await mockApi(page, { session: { ...SESSAO_ATIVA, tier: 'essential' }, extra: {
     '/api/ai/compatible': async route => {
-      const prompt = route.request().postDataJSON().payload.messages.find(m => m.role === 'user').content;
+      const { payload } = route.request().postDataJSON();
+      const prompt = payload.messages.find(m => m.role === 'user').content;
       prompts.push(prompt);
+      payloads.push(payload);
       const next = queue.length ? queue.shift() : { reply: 'Nada a fazer.', edits: [], outOfScope: 'other' };
       if (delayMs) await new Promise(resolve => setTimeout(resolve, delayMs));
       return route.fulfill({ json: completion(typeof next === 'function' ? next(prompt) : next) });
@@ -53,7 +56,7 @@ async function open(page, { doc = DOC(), replies = [], delayMs = 0, mode = 'stud
   }, { seed: doc, appMode: mode });
   await page.goto('/?app=1');
   await enterEditorFromHome(page);
-  return { prompts, queue };
+  return { prompts, queue, payloads };
 }
 const goTo = async (page, index) => {
   await page.getByLabel('Ir para o card', { exact: true }).selectOption(String(index));
@@ -131,6 +134,19 @@ test('mais curto, em tabela, desfazer e edição manual depois', async ({ page }
   expect((await docOf(page)).slides[1]).toEqual(beforeTable);
 });
 
+test('resposta cortada ou fora do formato ganha uma nova tentativa (teste real 02/12)', async ({ page }) => {
+  const shorter = { reply: 'Encurtei o apoio.', edits: [{ slideId: 's2', subtitle: 'Em 2026, 310 clientes.' }], outOfScope: '' };
+  const { prompts, payloads } = await open(page, { replies: ['{"reply":"Encurtei', shorter] });
+  await goTo(page, 1);
+  const chat = await openTexto(page);
+  await chat.getByRole('button', { name: 'Mais curto', exact: true }).click();
+  await expect(chat.getByText('Encurtei o apoio.')).toBeVisible();
+  expect(chatPrompts(prompts)).toHaveLength(2);
+  // Mesmo teto da geração: o raciocínio do modelo não come a resposta.
+  expect(payloads.filter(p => p.messages.some(m => m.role === 'user' && m.content.startsWith('EDIÇÃO POR CONVERSA'))).every(p => p.max_tokens === 8192)).toBe(true);
+  await expect.poll(async () => (await docOf(page)).slides[1].subtitle).toBe('Em 2026, 310 clientes.');
+});
+
 test('edição manual depois da conversa: o Desfazer da mensagem fica inativo', async ({ page }) => {
   const shorter = { reply: 'Encurtei.', edits: [{ slideId: 's2', subtitle: 'Em 2026, 310 clientes.' }], outOfScope: '' };
   await open(page, { replies: [shorter] });
@@ -155,13 +171,14 @@ test('deck inteiro: dois lotes, um falha, aplicar tudo e desfazer tudo', async (
     const ids = [...prompt.matchAll(/"slideId":"(s\d+)"/g)].map(m => m[1]);
     return { reply: 'Deixei mais direto.', edits: ids.map(id => ({ slideId: id, subtitle: `Texto direto do ${id}.` })).filter(edit => edit.slideId !== 's2'), outOfScope: '' };
   };
-  const { prompts } = await open(page, { replies: [okBatch, 'resposta inválida'] });
+  // O lote que falha ganha uma nova tentativa e falha de novo.
+  const { prompts } = await open(page, { replies: [okBatch, 'resposta inválida', 'resposta inválida'] });
   const chat = await openTexto(page);
   await chat.getByRole('combobox').selectOption('deck');
   const before = await docOf(page);
   await chat.getByRole('button', { name: 'Mais direto', exact: true }).click();
   await expect(chat.getByRole('button', { name: 'Aplicar tudo', exact: true })).toBeVisible();
-  expect(chatPrompts(prompts)).toHaveLength(2);
+  expect(chatPrompts(prompts)).toHaveLength(3);
   await expect(chat.getByText('Slides 7 a 8: não alterados (resposta inválida).')).toBeVisible();
   expect(await docOf(page)).toEqual(before);
   await chat.getByRole('button', { name: 'Aplicar tudo', exact: true }).click();

@@ -17,10 +17,10 @@ export const SLIDE_CHAT_SHORTCUTS = Object.freeze([
   { id: 'table', label: 'Em tabela', instruction: 'Transforme o conteúdo deste slide em uma tabela.' },
   { id: 'steps', label: 'Em passos', instruction: 'Transforme o conteúdo deste slide em passos numerados.' },
   { id: 'chart', label: 'Em gráfico', instruction: 'Mostre os números deste slide em um gráfico.' },
-  { id: 'text', label: 'Voltar para texto', instruction: 'Tire o quadro e escreva o conteúdo em texto corrido.' },
+  { id: 'text', label: 'Voltar para texto', instruction: 'Tire o quadro e escreva o conteúdo dele em texto corrido, sem repetir o que o apoio já diz.' },
 ].map(Object.freeze));
 
-const CONTRACT = `Responda APENAS com JSON: {"reply":"uma frase curta sobre o que você fez","edits":[{"slideId":"id exato do slide","title":"…","eyebrow":"…","subtitle":"…","bodyAfterImage":"…","presentationBlocks":[],"speakerNotes":"…"}],"outOfScope":""}
+const CONTRACT = `Responda APENAS com JSON: {"reply":"uma frase curta, em português simples e sem nomes de campos, sobre o que você fez","edits":[{"slideId":"id exato do slide","title":"…","eyebrow":"…","subtitle":"…","bodyAfterImage":"…","presentationBlocks":[],"speakerNotes":"…"}],"outOfScope":""}
 - Inclua em cada edit só os campos que mudam. Edite apenas os slides listados em SLIDES DESTE PEDIDO.
 - Use somente fatos, números, nomes e citações que já estão no slide, no material ou no pedido. Não invente.
 - Ao transformar texto em quadro, todo o conteúdo continua no slide: o que não couber no quadro vai para speakerNotes, e bodyAfterImage fica "".
@@ -50,6 +50,10 @@ ${CONTRACT}`;
 }
 
 /** Lê e valida a resposta da IA; qualquer coisa fora do contrato é recusada inteira. */
+// Teste real 02/12: a resposta mostrou "bodyAfterImage" para a pessoa.
+const FIELD_WORDS = Object.freeze([['bodyAfterImage', 'texto abaixo'], ['speakerNotes', 'notas'], ['presentationBlocks', 'quadro'], ['subtitle', 'apoio'], ['eyebrow', 'rótulo'], ['caption', 'notas']]);
+const plainReply = value => FIELD_WORDS.reduce((reply, [field, word]) => reply.replace(new RegExp(`\\b${field}\\b`, 'gu'), word), text(value).trim()).slice(0, 240);
+
 export function parseSlideChatResponse(raw, { targetIds = [] } = {}) {
   let value = raw;
   if (typeof raw === 'string') {
@@ -67,7 +71,7 @@ export function parseSlideChatResponse(raw, { targetIds = [] } = {}) {
     }
     seen.add(edit.slideId);
   }
-  return { reply: text(value.reply).trim().slice(0, 240), edits: outOfScope ? [] : edits, outOfScope };
+  return { reply: plainReply(value.reply), edits: outOfScope ? [] : edits, outOfScope };
 }
 
 const blockKind = (blocks) => {
@@ -81,6 +85,19 @@ const sentences = value => text(value).split(/(?<=[.!?…])\s+|\n+/u).map(part =
 const fold = value => text(value).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const numbersOf = value => fold(value).match(/\d+(?:[.,]\d+)*/gu) || [];
 const wordsOf = value => fold(value).match(/\p{L}{4,}/gu) || [];
+
+const strip = value => text(value).trim().replace(/[.;:,]+$/u, '');
+/** Um texto por item do quadro: linha da tabela, etapa, ícone, métrica, citação. */
+function blockUnits(blocks) {
+  return (Array.isArray(blocks) ? blocks : []).flatMap((block) => {
+    if (!block || typeof block !== 'object') return [];
+    if (block.type === 'comparison') return (block.rows || []).map(row => (Array.isArray(row) ? row.map(strip).filter(Boolean).join(' — ') : ''));
+    if (block.type === 'quote') return [[block.text, block.author].map(strip).filter(Boolean).join(' — ')];
+    if (block.type === 'bignumber') return [[block.value, block.label, block.detail].map(strip).filter(Boolean).join(' — ')];
+    return (Array.isArray(block.items) ? block.items : []).map(item => (block.type === 'metrics'
+      ? [item?.value, item?.label, item?.detail] : [item?.title, item?.body]).map(strip).filter(Boolean).join(' — '));
+  }).filter(Boolean).map(unit => (/[.!?…]$/u.test(unit) ? unit : `${unit}.`)).map(unit => unit.replace(/\.\.$/u, '.'));
+}
 
 /** A frase continua no slide quando seus números (ou, sem número, a maior parte das palavras) estão no conteúdo novo. */
 function sentenceKept(sentence, haystack) {
@@ -127,10 +144,12 @@ export function applySlideChatEdits({ slides = [], edits = [], factualSource = '
     if (blockRemoved) {
       const now = [patch.title ?? before.title, patch.subtitle ?? before.subtitle, patch.bodyAfterImage ?? before.bodyAfterImage, patch.eyebrow ?? before.eyebrow].map(text).join('\n');
       const notes = text(patch.caption ?? before.caption);
-      const lost = before.presentationBlocks.flatMap(presentationBlockStrings)
-        .filter(item => !fold(now).includes(fold(item)) && !fold(notes).includes(fold(item)));
+      // Por item (linha, etapa, métrica), com a mesma régua das frases: o item
+      // reescrito no corpo conta como mantido e não se repete nas notas.
+      const lost = blockUnits(before.presentationBlocks)
+        .filter(unit => !sentenceKept(unit, `${now}\n${notes}`));
       if (lost.length) {
-        patch.caption = [notes.trim(), lost.join('; ')].filter(Boolean).join('\n\n');
+        patch.caption = [notes.trim(), lost.map(unit => `• ${unit}`).join('\n')].filter(Boolean).join('\n\n');
         movedToNotes.push(edit.slideId);
       }
     }

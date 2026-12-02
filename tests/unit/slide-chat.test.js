@@ -87,6 +87,23 @@ describe('conversa de edição: aplicar', () => {
     expect(out.movedToNotes).toEqual(['s2']);
   });
 
+  it('quadro que sai reescrito no corpo não se repete nas notas; o que sumiu vai como item (teste real 02/12)', () => {
+    const steps = [{ type: 'steps', items: [
+      { title: 'Ofertar arranjo de seis lugares na Araucária', body: 'Disponibilizar segunda configuração dentro da sala por duas semanas, sem obra.' },
+      { title: 'Registrar tamanho dos grupos e pedidos não atendidos', body: 'Anotar tamanho real dos grupos e procura recusada ao longo do teste.' },
+    ] }];
+    const base = [{ id: 'p', title: 'Testar rearranjo', subtitle: 'Proposta de teste.', bodyAfterImage: '', presentationBlocks: steps, caption: '' }];
+    const out = applySlideChatEdits({ slides: base, edits: [{ slideId: 'p', presentationBlocks: [],
+      bodyAfterImage: 'Ofertar um segundo arranjo de seis lugares na Araucária por duas semanas, sem obra, disponibilizando a configuração dentro da sala.' }], instruction: 'Voltar para texto' });
+    expect(out.slides[0].caption).toBe('• Registrar tamanho dos grupos e pedidos não atendidos — Anotar tamanho real dos grupos e procura recusada ao longo do teste.');
+    expect(out.slides[0].caption).not.toContain('.;');
+  });
+
+  it('a resposta não mostra nome de campo interno', () => {
+    const parsed = parseSlideChatResponse({ reply: 'Encurtei o subtitle e o bodyAfterImage; speakerNotes e presentationBlocks ficaram.', edits: [], outOfScope: '' }, { targetIds: [] });
+    expect(parsed.reply).toBe('Encurtei o apoio e o texto abaixo; notas e quadro ficaram.');
+  });
+
   it('resumo marca gráfico e troca de rótulo', () => {
     const before = [{ id: 'a', title: 'T', eyebrow: '', subtitle: '', presentationBlocks: [{ type: 'comparison', headers: ['A', 'B'], rows: [['x', '1'], ['y', '2']] }] }];
     const after = [{ ...before[0], eyebrow: 'DADOS', presentationBlocks: [{ ...before[0].presentationBlocks[0], chart: 'bar' }] }];
