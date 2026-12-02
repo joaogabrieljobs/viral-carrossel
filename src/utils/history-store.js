@@ -12,6 +12,8 @@ export function createHistoryStore(initialState, { limit = 100, coalesceMs = 600
   let past = [];
   let future = [];
   let lastPushAt = -Infinity;
+  // Passos empilhados (sobe em set que empilha e em redo; desce em undo).
+  let stepCount = 0;
   const listeners = new Set();
   const notify = () => { for (const listener of listeners) listener(); };
 
@@ -23,17 +25,23 @@ export function createHistoryStore(initialState, { limit = 100, coalesceMs = 600
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    /** Grava um passo. Gravações muito próximas (digitar) ficam no mesmo passo. */
-    set(updater) {
+    getStepCount: () => stepCount,
+    /**
+     * Grava um passo. Gravações muito próximas (digitar) ficam no mesmo passo.
+     * `{ step: true }` sempre empilha um passo novo e fecha a janela, para que a
+     * próxima gravação também não se junte a ele (alteração da conversa).
+     */
+    set(updater, { step = false } = {}) {
       const prev = state;
       const next = typeof updater === 'function' ? updater(prev) : updater;
       if (next === prev) return;
       const at = now();
-      const coalesce = (at - lastPushAt) < coalesceMs;
-      lastPushAt = at;
+      const coalesce = !step && (at - lastPushAt) < coalesceMs;
+      lastPushAt = step ? -Infinity : at;
       if (!coalesce) {
         past.push(prev);
         if (past.length > limit) past.shift();
+        stepCount += 1;
       }
       future = [];
       state = next;
@@ -50,6 +58,7 @@ export function createHistoryStore(initialState, { limit = 100, coalesceMs = 600
       if (!past.length) return;
       future.push(state);
       state = past.pop();
+      stepCount -= 1;
       // Depois de voltar, a próxima edição é sempre um passo novo.
       lastPushAt = -Infinity;
       notify();
@@ -58,12 +67,14 @@ export function createHistoryStore(initialState, { limit = 100, coalesceMs = 600
       if (!future.length) return;
       past.push(state);
       state = future.pop();
+      stepCount += 1;
       lastPushAt = -Infinity;
       notify();
     },
     reset(next) {
       past = [];
       future = [];
+      stepCount = 0;
       lastPushAt = -Infinity;
       state = next;
       notify();

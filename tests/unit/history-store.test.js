@@ -124,4 +124,33 @@ describe('histórico do editor (desfazer/refazer)', () => {
     store.undo();
     expect(calls).toBe(2);
   });
+
+  it('passo próprio: { step: true } não se junta ao anterior nem ao seguinte; o contador acompanha', () => {
+    const { store, tick } = storeAt('0');
+    store.set('A');
+    expect(store.getStepCount()).toBe(1);
+    tick(100);
+    store.set('B', { step: true });
+    expect(store.getStepCount()).toBe(2);
+    tick(100);
+    store.set('C');
+    expect(store.getStepCount()).toBe(3);
+    store.setSilent('C2');
+    expect(store.getStepCount()).toBe(3);
+    store.undo();
+    expect(store.getState()).toBe('B');
+    expect(store.getStepCount()).toBe(2);
+    store.undo();
+    expect(store.getState()).toBe('A');
+    store.redo();
+    expect(store.getStepCount()).toBe(2);
+  });
+
+  it('sem a opção, gravações próximas continuam no mesmo passo', () => {
+    const { store, tick } = storeAt('0');
+    store.set('A');
+    tick(100);
+    store.set('B');
+    expect(store.getStepCount()).toBe(1);
+  });
 });

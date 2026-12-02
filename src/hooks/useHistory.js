@@ -57,7 +57,9 @@ function useHistory(initialState, { limit = 100, coalesceMs = 600 } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store]);
 
-  const set = React.useCallback((updater) => store.set(updater), [store]);
+  // `{ step: true }` grava um passo próprio (alteração feita pela conversa).
+  const set = React.useCallback((updater, options) => store.set(updater, options), [store]);
+  const getStepCount = React.useCallback(() => store.getStepCount(), [store]);
   // setState que NÃO grava no histórico (uso interno)
   const setSilent = React.useCallback((updater) => store.setSilent(updater), [store]);
   const undo = React.useCallback(() => store.undo(), [store]);
@@ -66,7 +68,7 @@ function useHistory(initialState, { limit = 100, coalesceMs = 600 } = {}) {
   // Estado atual sem esperar o render (operações assíncronas conferem o alvo).
   const getState = React.useCallback(() => store.getState(), [store]);
 
-  return { state: view.state, getState, set, setSilent, undo, redo, reset, canUndo: view.canUndo, canRedo: view.canRedo };
+  return { state: view.state, getState, set, setSilent, undo, redo, reset, getStepCount, canUndo: view.canUndo, canRedo: view.canRedo };
 }
 
 export {
