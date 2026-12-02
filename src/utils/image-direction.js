@@ -165,8 +165,13 @@ const REFERENCE_EVIDENCE_CHARS = 100;
 const evidenceLine = (label, value) => {
   const text = clean(value);
   if (!text) return '';
-  const cut = text.length <= REFERENCE_EVIDENCE_CHARS ? text : text.slice(0, REFERENCE_EVIDENCE_CHARS + 1).replace(/\s+\S*$/, '');
-  return ` ${label}: ${cut}.`;
+  if (text.length <= REFERENCE_EVIDENCE_CHARS) return ` ${label}: ${text}.`;
+  // Ensaio real (02/12): o corte por palavra deixava "...; tons." e "...lisa, sem.".
+  // Corta no fim da última cláusula inteira (; ou ,); sem cláusula, na palavra.
+  const head = text.slice(0, REFERENCE_EVIDENCE_CHARS + 1);
+  const clause = Math.max(head.lastIndexOf(';'), head.lastIndexOf(','));
+  const cut = clause > REFERENCE_EVIDENCE_CHARS * 0.5 ? head.slice(0, clause) : head.replace(/\s+\S*$/, '');
+  return ` ${label}: ${cut.replace(/[\s,;:]+$/, '')}.`;
 };
 
 /** Sem a foto de estilo, o estilo vai em texto: síntese + paleta, acabamento e grafismos da leitura. */

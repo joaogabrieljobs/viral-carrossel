@@ -43,8 +43,11 @@ function clip(value, limit = FIELD_LIMIT) {
   if (text.length <= limit) return text;
   const cut = text.slice(0, limit);
   const space = cut.lastIndexOf(' ');
-  return (space > limit * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:]+$/, '');
+  // Ensaio real (02/12): o corte deixava "...keeps working in the". Palavra de
+  // ligação solta no fim sai junto.
+  return (space > limit * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:]+$/, '').replace(DANGLING_TAIL, '');
 }
+const DANGLING_TAIL = /(?:[\s,;:]+(?:a|an|the|and|or|but|of|in|on|at|to|from|with|while|for|by|as|into|onto|that|which))+$/i;
 
 function blockText(value) {
   if (typeof value === 'string') return [value];
@@ -352,6 +355,19 @@ export function auditPlanScenes(plan, { slides = null } = {}) {
 }
 
 const describeCast = item => [item.role, item.age, item.look].filter(Boolean).join(', ');
+const describeCastShort = item => [item.role, item.age].filter(Boolean).join(', ');
+
+// Ensaio real (02/12): com três personagens na cena, as descrições ocupavam o
+// teto do sujeito e a cena era cortada. A cena tem prioridade; o elenco encolhe
+// para papel e idade (o figurino segue no campo próprio) antes de ser cortado.
+function directedSubject(people, sceneSubject) {
+  if (!people.length) return sceneSubject;
+  const scenePart = clip(sceneSubject, 160);
+  const room = MERGED_SUBJECT_LIMIT - scenePart.length - 2;
+  const full = people.map(describeCast).join(' and ');
+  const cast = full.length <= room ? full : clip(people.map(describeCastShort).join(' and '), Math.max(room, 40));
+  return `${cast}: ${scenePart}`;
+}
 
 // Ensaio real glm-4.7 (02/12): o modelo escreve o id do elenco na cena ("c1
 // standing beside..."). O gerador não conhece o id: vira "the <papel>"; id
@@ -378,7 +394,7 @@ export function mergeCreativeDirection(plan, direction, diagnostics = {}, { slid
       const scene = { ...raw, ...Object.fromEntries(['subject', 'action', 'visualMetaphor', 'keyElement', 'setting', 'expression', 'wardrobe']
         .map(key => [key, withoutCastIds(raw[key], castById)])) };
       const people = scene.cast.map(id => castById.get(id)).filter(Boolean);
-      const subject = people.length ? `${people.map(describeCast).join(' and ')}: ${scene.subject}` : scene.subject;
+      const subject = directedSubject(people, scene.subject);
       const action = [clip(scene.action, ACTION_PART_LIMIT), scene.keyElement ? `key element: ${clip(scene.keyElement, KEY_ELEMENT_LIMIT)}` : '',
         scene.visualMetaphor ? `visual metaphor: ${clip(scene.visualMetaphor, METAPHOR_LIMIT)}` : ''].filter(Boolean).join('; ');
       const wardrobe = scene.wardrobe || people.map(item => item.wardrobe).filter(Boolean).join('; ');

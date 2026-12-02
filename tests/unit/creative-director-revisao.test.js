@@ -216,3 +216,42 @@ describe('campos novos sobrevivem a gravar, reabrir e à cópia local', () => {
     }
   });
 });
+
+// Teste real de imagem (02/12): cortes no meio da frase e cena com três
+// personagens sem a própria cena.
+describe('cortes legíveis no pedido dirigido', () => {
+  it('metáfora longa não termina em palavra de ligação solta', () => {
+    const value = base();
+    value.scenes[0].visualMetaphor = 'A phone notification arriving while the assistant keeps working in the background of the shop';
+    const scene = mergeCreativeDirection(plan6(), parseCreativeDirectorResponse(value), {}).slides[0].scene;
+    const metaphor = scene.action.split('visual metaphor: ')[1];
+    expect(metaphor.length).toBeLessThanOrEqual(80);
+    expect(metaphor).not.toMatch(/\b(in|the|a|an|of|to|while)$/i);
+  });
+
+  it('cena com três personagens: a cena fica, o elenco encolhe para papel e idade', () => {
+    const value = base();
+    const long = 'woman with straight shoulder-length brown hair, glasses, slim build and a calm posture';
+    value.cast.forEach(item => { item.look = long; });
+    value.scenes[0].cast = ['c1', 'c2', 'c3'];
+    value.scenes[0].subject = 'each one buried under piles of repetitive paperwork in their own corner';
+    const scene = mergeCreativeDirection(plan6(), parseCreativeDirectorResponse(value), {}).slides[0].scene;
+    expect(scene.subject).toContain('each one buried under piles of repetitive paperwork in their own corner');
+    expect(scene.subject).toContain('baker, 60s and mechanic, 30s and florist, 20s');
+    expect(scene.subject.length).toBeLessThanOrEqual(300);
+  });
+
+  it('estilo escrito corta na última cláusula inteira', () => {
+    const card = {
+      id: 's1', presentationPresetId: 'presentation_free', presentationCompositionVersion: 3, presentationFreeDesign: { photo: 'half', ground: 'bg' },
+      presentationPlan: { scene: { subject: 'baker: kneading', action: 'kneading', setting: 'bakery', shot: 'close-up', director: true, cast: ['c1'] } },
+      imageQuery: 'baker kneading',
+    };
+    const reference = { ...ZEUS5_REFERENCE, evidence: { ...ZEUS5_REFERENCE.evidence,
+      palette: 'Fundo azul vibrante (#1631FC) dominante; elementos gráficos e highlights em amarelo (#F4FB27); tons terrosa (#DD9B69)',
+      finish: 'Acabamento digital, com contornos brancos e amarelos definindo elementos gráficos; textura lisa, sem grão' } };
+    const direction = composeImageDirection({ styleKit: {}, slide: card, fmt: 'apresentacao', referenceVisualAnalysis: reference, baseReferenceCount: 0 }).directedPrompt.referenceDirection;
+    expect(direction).toContain('Palette: Fundo azul vibrante (#1631FC) dominante; elementos gráficos e highlights em amarelo (#F4FB27).');
+    expect(direction).toContain('Finish: Acabamento digital, com contornos brancos e amarelos definindo elementos gráficos; textura lisa.');
+  });
+});
