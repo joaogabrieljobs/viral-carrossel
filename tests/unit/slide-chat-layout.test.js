@@ -74,6 +74,11 @@ describe('recompor quando o quadro muda', () => {
     expect(`${out.slide.subtitle} ${out.slide.caption}`).toContain('Frase de apoio número 12');
   });
 
+  it('frase única acima do limite que não dá para dividir é recusada', () => {
+    const slide = { ...textSlide(), subtitle: 'palavra '.repeat(80).trim(), presentationTextLimits: { subtitle: { maxChars: 120 } } };
+    expect(() => fitSlideToLimits(slide)).toThrow(expect.objectContaining({ code: 'slide_chat_limits', field: 'subtitle' }));
+  });
+
   it('título acima do limite é recusado', () => {
     const slide = { ...textSlide(), title: 'x'.repeat(400) };
     const limited = { ...slide, presentationTextLimits: { ...(slide.presentationTextLimits || {}), title: { maxChars: 90 } } };

@@ -8052,11 +8052,11 @@ Retorne exatamente: ${singleJson}`,
   };
   const chatErrorText = (error) => {
     if (error?.code === 'slide_chat_ungrounded') return `Não apliquei: "${error.claim || 'um dado novo'}" não está no slide, no material nem no pedido.`;
-    if (error?.code === 'slide_chat_limits') return 'O título ficou longo demais para este slide. Peça um título mais curto.';
+    if (error?.code === 'slide_chat_limits') return error.field ? 'O texto ficou longo demais para este slide. Peça um texto mais curto.' : 'O título ficou longo demais para este slide. Peça um título mais curto.';
     if (error?.code === 'text_quota_exhausted') return 'Você chegou ao limite de pedidos de texto de hoje.';
     return 'Não consegui montar essa alteração. Tente pedir de outro jeito.';
   };
-  const chatReasonShort = (error) => (error?.code === 'slide_chat_ungrounded' ? 'dado sem fonte' : error?.code === 'slide_chat_limits' ? 'título longo' : 'resposta inválida');
+  const chatReasonShort = (error) => (error?.code === 'slide_chat_ungrounded' ? 'dado sem fonte' : error?.code === 'slide_chat_limits' ? 'texto longo' : error?.code === 'slide_chat_out_of_scope' ? 'pedido fora do texto' : 'resposta inválida');
   // Aplica um lote já validado: recompõe o slide quando o quadro muda e confere os limites.
   const settleChatSlides = (base, applied) => {
     const out = []; const confirms = []; let moved = false;
@@ -8080,14 +8080,24 @@ Retorne exatamente: ${singleJson}`,
     });
     return turns.slice(-SLIDE_CHAT_TURNS);
   };
-  const commitChatSlides = (projectId, nextById) => {
-    if (activeProjectRef.current !== projectId) return false;
+  // Grava só slides que continuam iguais ao que a IA leu: edição feita pela
+  // pessoa durante a chamada (ou depois da prévia) nunca é sobrescrita.
+  // Devolve os ids gravados e os que ficaram de fora por terem mudado.
+  const commitChatSlides = (projectId, nextById, baseById) => {
+    if (activeProjectRef.current !== projectId) return { applied: [], skipped: [...nextById.keys()] };
     const present = history.getState().slides || [];
-    if ([...nextById.keys()].some(id => !present.some(item => item.id === id))) return false;
-    history.set(d => ({ ...d, slides: d.slides.map(item => nextById.get(item.id) || item) }), { step: true });
-    return true;
+    const applied = []; const skipped = [];
+    for (const id of nextById.keys()) {
+      const current = present.find(item => item.id === id);
+      if (current && current === baseById.get(id)) applied.push(id); else skipped.push(id);
+    }
+    if (applied.length) {
+      const writes = new Map(applied.map(id => [id, nextById.get(id)]));
+      history.set(d => ({ ...d, slides: d.slides.map(item => writes.get(item.id) || item) }), { step: true });
+    }
+    return { applied, skipped };
   };
-  const sendSlideChat = async (rawInstruction) => {
+  const sendSlideChat = async (rawInstruction, { scope: requestedScope } = {}) => {
     if (accessFree) { openUpgrade('text'); return; }
     const typed = String(rawInstruction || '').trim();
     if (!typed || chatBusy) return;
@@ -8096,7 +8106,8 @@ Retorne exatamente: ${singleJson}`,
     if (getAIGenerationCount() > 0) { pushChat({ role: 'moont', text: 'Há outra operação de IA em andamento.', tone: 'error' }); return; }
     const projectId = activeProjectRef.current;
     const base = (history.getState().slides || slides).map(item => item);
-    const scope = chatScope;
+    // O escopo vem de quem chama (Refinar com IA é sempre este slide).
+    const scope = requestedScope || chatScope;
     const targetIds = scope === 'deck' ? base.map(item => item.id) : [base[activeIdx]?.id].filter(Boolean);
     if (!targetIds.length) return;
     setChatBusy(true);
@@ -8122,10 +8133,11 @@ Retorne exatamente: ${singleJson}`,
           }), { json: true, openaiKey, signal: job.signal, ...presentationAIOptions(creativePreset, presentationPath) });
           throwIfGenerationCancelled(job.signal);
           const parsed = parseSlideChatResponse(raw, { targetIds: batch });
-          if (parsed.outOfScope) {
+          if (parsed.outOfScope && scope !== 'deck') {
             pushChat({ role: 'moont', text: [parsed.reply, CHAT_OUT_OF_SCOPE[parsed.outOfScope]].filter(Boolean).join(' ') || 'Esse pedido não muda o texto nem o quadro.' });
             return;
           }
+          if (parsed.outOfScope) throw Object.assign(new Error('Fora do escopo.'), { code: 'slide_chat_out_of_scope' });
           reply = reply || parsed.reply;
           const applied = applySlideChatEdits({ slides: working, edits: parsed.edits, factualSource: factual, instruction });
           const settled = settleChatSlides(working, applied);
@@ -8138,22 +8150,23 @@ Retorne exatamente: ${singleJson}`,
         }
       }
       if (activeProjectRef.current !== projectId) return;
+      const baseById = new Map(base.map(item => [item.id, item]));
       const changed = new Map(working.filter((item, index) => item !== base[index]).map(item => [item.id, item]));
       const summary = [...summarizeSlideChatChanges(base, working), ...lines,
         ...(scope === 'deck' ? confirms.map(item => `Slide ${item.index + 1}: organizado à mão, não alterado.`) : []),
         ...(moved ? ['Parte do texto foi para as notas do apresentador.'] : [])];
       if (scope !== 'deck' && confirms.length) {
-        pushChat({ role: 'moont', text: reply, confirm: { text: 'Este slide foi organizado à mão. Transformar em quadro reorganiza a página.' }, confirmData: { projectId, ...confirms[0] } });
+        pushChat({ role: 'moont', text: reply, confirm: { text: 'Este slide foi organizado à mão. Transformar em quadro reorganiza a página.' }, confirmData: { projectId, baseById, ...confirms[0] } });
         return;
       }
       if (scope === 'deck') {
         if (!changed.size) { pushChat({ role: 'moont', text: reply || 'Nada foi alterado.', lines: summary }); return; }
-        pushChat({ role: 'moont', text: reply || 'Revise antes de aplicar.', pending: { lines: summary }, pendingData: { projectId, slides: changed, lines: summary } });
+        pushChat({ role: 'moont', text: reply || 'Revise antes de aplicar.', pending: { lines: summary }, pendingData: { projectId, slides: changed, baseById, lines: summary } });
         return;
       }
       if (!changed.size) { pushChat({ role: 'moont', text: reply || 'Nada mudou neste slide.' }); return; }
-      if (!commitChatSlides(projectId, changed)) { pushChat({ role: 'moont', text: 'O slide mudou enquanto eu respondia. Nada foi alterado.', tone: 'error' }); return; }
-      pushChat({ role: 'moont', text: reply || 'Pronto.', lines: summary, applied: true, stepCount: history.getStepCount() });
+      if (!commitChatSlides(projectId, changed, baseById).applied.length) { pushChat({ role: 'moont', text: 'O slide mudou enquanto eu respondia. Nada foi alterado.', tone: 'error' }); return; }
+      pushChat({ role: 'moont', text: reply || 'Pronto.', lines: summary, applied: true, stateRef: history.getState() });
     } catch (error) {
       if (!isGenerationCancelled(error)) pushChat({ role: 'moont', text: chatErrorText(error), tone: 'error' });
     } finally {
@@ -8163,34 +8176,39 @@ Retorne exatamente: ${singleJson}`,
     }
   };
   const lastAppliedChatId = [...chatMessages].reverse().find(message => message.applied && !message.undone)?.id;
+  // O Desfazer da mensagem só age se o estado ainda é exatamente o que a
+  // alteração deixou (nenhum passo novo, nenhum desfazer depois).
+  const chatUndoable = message => message.id === lastAppliedChatId && history.getState() === message.stateRef && history.canUndo;
   const undoSlideChat = (messageId) => {
     const message = chatMessages.find(item => item.id === messageId);
-    if (!message || message.id !== lastAppliedChatId || history.getStepCount() !== message.stepCount) return;
+    if (!message || !chatUndoable(message)) return;
     history.undo();
     updateChat(messageId, { undone: true });
   };
   const applyChatPending = (messageId) => {
     const message = chatMessages.find(item => item.id === messageId);
     if (!message?.pendingData) return;
-    if (!commitChatSlides(message.pendingData.projectId, message.pendingData.slides)) {
-      updateChat(messageId, { pending: null, pendingData: null, text: 'O deck mudou enquanto eu respondia. Nada foi alterado.', tone: 'error' });
+    const { applied, skipped } = commitChatSlides(message.pendingData.projectId, message.pendingData.slides, message.pendingData.baseById);
+    const skippedLines = skipped.map(id => `Slide ${(history.getState().slides || []).findIndex(item => item.id === id) + 1}: mudou depois da prévia, não alterado.`).filter(line => !line.startsWith('Slide 0:'));
+    if (!applied.length) {
+      updateChat(messageId, { pending: null, pendingData: null, text: 'O deck mudou depois da prévia. Nada foi alterado.', tone: 'error', lines: skippedLines });
       return;
     }
-    updateChat(messageId, { pending: null, pendingData: null, text: 'Apliquei as alterações.', lines: message.pendingData.lines, applied: true, stepCount: history.getStepCount() });
+    updateChat(messageId, { pending: null, pendingData: null, text: 'Apliquei as alterações.', lines: [...message.pendingData.lines, ...skippedLines], applied: true, stateRef: history.getState() });
   };
   const cancelChatPending = (messageId) => updateChat(messageId, { pending: null, pendingData: null, text: 'Cancelado. Nada foi alterado.' });
   const confirmChatRecompose = (messageId, accepted) => {
     const message = chatMessages.find(item => item.id === messageId);
     if (!message?.confirmData) return;
-    const { projectId, before, after, ctx } = message.confirmData;
+    const { projectId, before, after, ctx, baseById } = message.confirmData;
     if (!accepted) { updateChat(messageId, { confirm: null, confirmData: null, text: 'Mantive o slide como estava.' }); return; }
     try {
       const fitted = fitSlideToLimits(forceRecompose(before, after, ctx).slide);
-      if (!commitChatSlides(projectId, new Map([[after.id, fitted.slide]]))) {
+      if (!commitChatSlides(projectId, new Map([[after.id, fitted.slide]]), baseById).applied.length) {
         updateChat(messageId, { confirm: null, confirmData: null, text: 'O slide mudou enquanto eu respondia. Nada foi alterado.', tone: 'error' });
         return;
       }
-      updateChat(messageId, { confirm: null, confirmData: null, text: message.text || 'Pronto.', applied: true, stepCount: history.getStepCount(),
+      updateChat(messageId, { confirm: null, confirmData: null, text: message.text || 'Pronto.', applied: true, stateRef: history.getState(),
         lines: [...summarizeSlideChatChanges([before], [fitted.slide]).map(line => line.replace(/^Slide 1:/, `Slide ${ctx.index + 1}:`)), ...(fitted.moved ? ['Parte do texto foi para as notas do apresentador.'] : [])] });
     } catch (error) {
       updateChat(messageId, { confirm: null, confirmData: null, text: chatErrorText(error), tone: 'error' });
@@ -8198,9 +8216,9 @@ Retorne exatamente: ${singleJson}`,
   };
   const cancelSlideChat = () => chatJobRef.current?.cancel?.();
   // O que o painel desenha: o Desfazer só vale na última alteração e sem passo novo depois.
-  const chatMessagesView = chatMessages.map(({ confirmData: _c, pendingData: _p, stepCount, applied, undone, ...message }) => ({
+  const chatMessagesView = chatMessages.map(({ confirmData: _c, pendingData: _p, stateRef, applied, undone, ...message }) => ({
     ...message,
-    ...(applied ? { undoable: undone ? undefined : message.id === lastAppliedChatId && history.getStepCount() === stepCount } : {}),
+    ...(applied ? { undoable: undone ? undefined : chatUndoable({ ...message, stateRef }) } : {}),
     ...(undone ? { text: `${message.text} (desfeito)` } : {}),
   }));
 

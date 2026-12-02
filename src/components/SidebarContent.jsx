@@ -1489,7 +1489,7 @@ function SidebarContent({
               </button>
               {/* Em apresentação, o pedido vai para a conversa da aba Texto, com Desfazer. */}
               {isPresentationProject && sendSlideChat
-                ? <RefineBtn onRefine={(value) => { setChatScope('slide'); sendSlideChat(value); }} busy={refining || chatBusy} label="Refinar com IA" presets={SLIDE_CHAT_SHORTCUTS.filter(item => chartsAvailable || item.id !== 'chart').map(item => item.label)}/>
+                ? <RefineBtn onRefine={(value) => sendSlideChat(value, { scope: 'slide' })} busy={refining || chatBusy} label="Refinar com IA" presets={SLIDE_CHAT_SHORTCUTS.filter(item => chartsAvailable || item.id !== 'chart').map(item => item.label)}/>
                 : <RefineBtn onRefine={refineSlide} busy={refining} label="Refinar com IA"/>}
               {!isPresentationProject && <button
                 onClick={()=>setHookVarsOpen(true)}

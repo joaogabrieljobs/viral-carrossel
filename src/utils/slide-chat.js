@@ -122,6 +122,18 @@ export function applySlideChatEdits({ slides = [], edits = [], factualSource = '
         movedToNotes.push(edit.slideId);
       }
     }
+    // Quadro que sai: os textos dele que não voltaram para o slide vão para as notas.
+    const blockRemoved = nextBlocks && !nextBlocks.length && Array.isArray(before.presentationBlocks) && before.presentationBlocks.length;
+    if (blockRemoved) {
+      const now = [patch.title ?? before.title, patch.subtitle ?? before.subtitle, patch.bodyAfterImage ?? before.bodyAfterImage, patch.eyebrow ?? before.eyebrow].map(text).join('\n');
+      const notes = text(patch.caption ?? before.caption);
+      const lost = before.presentationBlocks.flatMap(presentationBlockStrings)
+        .filter(item => !fold(now).includes(fold(item)) && !fold(notes).includes(fold(item)));
+      if (lost.length) {
+        patch.caption = [notes.trim(), lost.join('; ')].filter(Boolean).join('\n\n');
+        movedToNotes.push(edit.slideId);
+      }
+    }
     return patch;
   });
   let applied;

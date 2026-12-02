@@ -79,6 +79,14 @@ describe('conversa de edição: aplicar', () => {
     expect(() => applySlideChatEdits({ slides: slides(), edits: [bad], factualSource: '', instruction: 'Em passos' })).toThrow(expect.objectContaining({ code: 'slide_chat_invalid' }));
   });
 
+  it('quadro que sai: os textos dele que não voltaram para o slide vão para as notas', () => {
+    const withTable = slides().map(item => (item.id === 's2' ? { ...item, subtitle: 'Clientes por ano.', presentationBlocks: tableEdit.presentationBlocks } : item));
+    const out = applySlideChatEdits({ slides: withTable, edits: [{ slideId: 's2', presentationBlocks: [], subtitle: 'Clientes por ano: 120 em 2025.' }], factualSource: '', instruction: 'Voltar para texto' });
+    expect(out.slides[1].presentationBlocks).toEqual([]);
+    expect(out.slides[1].caption).toContain('310');
+    expect(out.movedToNotes).toEqual(['s2']);
+  });
+
   it('resumo marca gráfico e troca de rótulo', () => {
     const before = [{ id: 'a', title: 'T', eyebrow: '', subtitle: '', presentationBlocks: [{ type: 'comparison', headers: ['A', 'B'], rows: [['x', '1'], ['y', '2']] }] }];
     const after = [{ ...before[0], eyebrow: 'DADOS', presentationBlocks: [{ ...before[0].presentationBlocks[0], chart: 'bar' }] }];

@@ -55,7 +55,15 @@ export function fitSlideToLimits(slide) {
   }
   const working = { ...slide, speakerNotes: String(slide.caption || '') };
   const moved = moveOverflowToSpeakerNotes([working], [limits]);
-  if (!moved.fits.length) return { slide, moved: false };
   const { speakerNotes, ...rest } = moved.slides[0];
+  // Frase única que não dá para dividir e passa do limite (com a mesma folga
+  // de 10% da geração): recusada, como o título.
+  for (const field of ['subtitle', 'bodyAfterImage']) {
+    const max = limits[field]?.maxChars;
+    if (max > 0 && String(rest[field] || '').trim().length > max * 1.1) {
+      throw Object.assign(new Error('Texto longo demais para o slide.'), { code: 'slide_chat_limits', field });
+    }
+  }
+  if (!moved.fits.length) return { slide, moved: false };
   return { slide: { ...rest, caption: speakerNotes }, moved: true };
 }
