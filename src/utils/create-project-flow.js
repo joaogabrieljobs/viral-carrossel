@@ -106,9 +106,21 @@ export function cloneCreationBrand(profile = {}) {
   const copy = JSON.parse(JSON.stringify(profile || {}));
   return { brand: copy, styleKit: normalizeStyleKit(copy.styleKit) };
 }
-export function validCreationCount(value, productKind) {
+/**
+ * Mínimo de páginas no assistente. Apresentação pede 5, menos no "Já tenho o
+ * roteiro", em que a quantidade é a de blocos da pessoa (a partir de 2).
+ */
+export function creationMinCount(productKind, { ownScript = false } = {}) {
+  if (productKind !== 'apresentacao') return 1;
+  return ownScript ? 2 : 5;
+}
+export function validCreationCount(value, productKind, { ownScript = false } = {}) {
   const n = Number(value);
-  return Number.isInteger(n) && n >= (productKind === 'apresentacao' ? 5 : 1) && n <= 24;
+  return Number.isInteger(n) && n >= creationMinCount(productKind, { ownScript }) && n <= 24;
+}
+/** Escolhas da geração no "Já tenho o roteiro": sem caminho e com a quantidade dos blocos. */
+export function ownScriptGeneration(generation, script) {
+  return { ...generation, scriptMode: 'own', presentationPath: 'auto', count: script.count };
 }
 export function creationMaterialHasContent(material) {
   return ['content', 'sources', 'context'].some(key => String(material?.[key] || '').trim());

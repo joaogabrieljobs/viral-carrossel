@@ -19,7 +19,9 @@ import { normalizeStyleKit, MAX_REF_IMAGES, CONTEXT_MD_MAX, STYLE_PROMPT_MAX } f
 import { storeProjectReference } from '../utils/style-kit-storage.js';
 import { projectLogoFromStored, storeSlideLogo } from '../utils/slide-logo.js';
 import { canAutoApplyExplicitCardScript, parseExplicitCardScript } from '../utils/structured-card-script.js';
-import { CREATION_STEPS, NARRATIVE_CHOICES, CREATION_DENSITIES, creationImageConsumptionLabel, cloneCreationBrand, validCreationCount, creationMaterialHasContent, readCreationTextFile, neutralCreationIdentity, creationIdentitySummary, captureCreationVisualIdentity, applyCreationVisualChoice, creationMaterialForSubmission, creationMaterialLimits, creationMaterialOverageMessage, CREATION_FALLBACK_TOPIC } from '../utils/create-project-flow.js';
+import { presentationOwnScript } from '../utils/own-script.js';
+import { OWN_SCRIPT_OPTION, OWN_SCRIPT_REVIEW_LABEL, OwnScriptCountNote, OwnScriptGuide, OwnScriptNotice } from './OwnScriptParts.jsx';
+import { CREATION_STEPS, NARRATIVE_CHOICES, CREATION_DENSITIES, creationImageConsumptionLabel, cloneCreationBrand, validCreationCount, creationMinCount, ownScriptGeneration, creationMaterialHasContent, readCreationTextFile, neutralCreationIdentity, creationIdentitySummary, captureCreationVisualIdentity, applyCreationVisualChoice, creationMaterialForSubmission, creationMaterialLimits, creationMaterialOverageMessage, CREATION_FALLBACK_TOPIC } from '../utils/create-project-flow.js';
 import { resolveCreationVisualSelection } from '../utils/generation-visual-choice.js';
 import '../styles/create-project-flow.css';
 
@@ -128,7 +130,6 @@ export default function CreateProjectFlow({
   const lastGenerationStageRef = useRef('');
   const isPresentation = productKind === 'apresentacao';
   const offersPlanFirst = isPresentation && !freePlan;
-  const planFirst = offersPlanFirst && planFirstChoice;
   const planAwaiting = isPresentation && planReview?.status === 'awaiting';
   const showPlanEditor = step === 6 && planAwaiting && !generating && !planEditorClosed;
   const explicitCardScript = useMemo(() => {
@@ -137,14 +138,21 @@ export default function CreateProjectFlow({
     return canAutoApplyExplicitCardScript(candidate) ? candidate : null;
   }, [isPresentation, material.content, topic]);
   const explicitCardCount = explicitCardScript?.count || 0;
+  // Já tenho o roteiro: só apresentação; o modo liga só com o clique da pessoa.
+  const [ownScriptMode, setOwnScriptMode] = useState(false);
+  const ownScript = useMemo(() => (isPresentation ? presentationOwnScript(material, topic) : null), [isPresentation, material, topic]);
+  const ownActive = isPresentation && ownScriptMode && !!ownScript;
+  const countLocked = explicitCardCount > 0 || ownActive;
+  // Roteiro próprio gera direto, sem a pausa de revisão do roteiro.
+  const planFirst = offersPlanFirst && planFirstChoice && !ownActive;
   const materialLimits = creationMaterialLimits(productKind);
   const materialOverageMessage = creationMaterialOverageMessage(material, productKind);
   const hasMaterialOverage = Boolean(materialOverageMessage);
   const item = isPresentation ? 'slides' : 'cards';
   const quantityUnit = !isPresentation && Number(count) === 1 ? 'card' : item;
-  const minCount = isPresentation ? 5 : 1;
+  const minCount = creationMinCount(productKind, { ownScript: ownActive });
   const hasTextAI = hasOpenAI || hasAnthropic;
-  const countValid = validCreationCount(count, productKind);
+  const countValid = validCreationCount(count, productKind, { ownScript: ownActive });
   const sourceReady = !!topic.trim() || creationMaterialHasContent(material) || !!styleKit.contextMd.trim();
   const specialPacks = CREATIVE_PRESETS.filter(p => p.id !== 'livre' && p.id !== 'apresentacao');
   const isSpecial = specialPacks.some(p => p.id === narrative);
@@ -171,7 +179,7 @@ export default function CreateProjectFlow({
     .filter((p, i, all) => p && all.findIndex(item => item?.id === p.id) === i).slice(0, presets.some(p => p.isFree) ? 4 : 3);
   const identitySummary = creationIdentitySummary(brand, styleKit);
   const identityLabel = identityPath === 'moont' ? 'Padrão do Moont' : identityPath === 'saved' ? (brandRoster.find(b => b.id === brandId)?.name || (visualPreset ? presets.find(p => p.id === visualPreset)?.label : 'Preset salvo')) : 'Identidade personalizada';
-  const canContinue = step === 0 ? !!name.trim() : step === 1 ? brandId !== '__new__' || !!brand.name?.trim() : step === 2 ? sourceReady && !hasMaterialOverage : step === 4 ? countValid : true;
+  const canContinue = step === 0 ? !!name.trim() : step === 1 ? brandId !== '__new__' || !!brand.name?.trim() : step === 2 ? sourceReady && !hasMaterialOverage : step === 3 ? !(isPresentation && ownScriptMode && !ownScript) : step === 4 ? countValid : true;
   // Roteiro esperando com a mesma quantidade escolhida: tempo e imagens são os do roteiro revisado.
   const costCount = planAwaiting && Number(count) === Number(planReview.context?.generation?.count) ? planReview.draft.slides.length : count;
   const estimatedMinutes = wantImages
@@ -207,6 +215,16 @@ export default function CreateProjectFlow({
     setVisualPreset(freePresetId);
     setBrand(current => applyCreationVisualChoice(current, identityVisualBase.current, preset));
   }, [visualTouched, visualPreset, freePresetId, presets]);
+  // Roteiro próprio: a quantidade é a de blocos. Apagados os blocos com o
+  // modo ligado, o modo desliga e o caminho volta para o automático.
+  const hadOwnScript = useRef(false);
+  useEffect(() => {
+    if (ownActive) setCount(current => String(current) === String(ownScript.count) ? current : String(ownScript.count));
+  }, [ownActive, ownScript]);
+  useEffect(() => {
+    if (hadOwnScript.current && !ownScript && ownScriptMode) { setOwnScriptMode(false); setPath('auto'); }
+    hadOwnScript.current = !!ownScript;
+  }, [ownScript, ownScriptMode]);
   useEffect(() => {
     if (!explicitCardCount || isPresentation) return;
     setCount(current => String(current) === String(explicitCardCount) ? current : String(explicitCardCount));
@@ -336,10 +354,12 @@ export default function CreateProjectFlow({
     // O rascunho nasce com a mesma identidade que será usada no resultado.
     const creationBrand = visualSelection.automatic && !visualSelection.preserveBrandIdentity
       ? applyVisualPreset(brand, visualSelection.presetId, presets) : brand;
-    return {
+    const draft = {
         name:name.trim(), productKind, formatId, brandId, brand:JSON.parse(JSON.stringify(creationBrand)), styleKit:JSON.parse(JSON.stringify(styleKit)), material:creationMaterialForSubmission(material, productKind),
         generation:{ topic:resolvedTopic, count:Number(count), niche:brand.niche || '', tone:generationToneOrDefault(brand.defaultTone), audience:brand.defaultAudience || '', imgMode:'dalle', imgParams:{ ...params }, mode:isPresentation ? 'editorial' : isSpecial ? (quickModes[quickTemplateIdFromPreset(narrative)] || 'editorial') : narrative, creativePreset:isPresentation ? 'apresentacao' : isSpecial ? narrative : 'livre', contentObjective:isPresentation ? 'auto' : objective, presentationPath:isPresentation ? path : undefined, slideTextDensity:density, cardVisualStyle:isPresentation ? 'full' : cardStyle, planFirst, visualPreset:visualSelection.presetId, preserveBrandIdentity:visualSelection.preserveBrandIdentity || identityVisualEdited, brandVisualOverrides:{ ...brandVisualOverrides }, fetchImagesNow:hasOpenAI && wantImages },
     };
+    // Roteiro próprio: gera direto, sem a pausa de revisão do roteiro.
+    return ownActive ? { ...draft, generation: { ...ownScriptGeneration(draft.generation, ownScript), planFirst: false } } : draft;
   };
   // Escolhas com que o roteiro em revisão foi feito (ou atualizado). "Revisar o
   // roteiro" sem nenhuma escolha nova reabre o editor na hora, sem passar pela criação.
@@ -476,17 +496,18 @@ export default function CreateProjectFlow({
         <Field label="Sobre o que vamos criar?" hint={`${topic.length.toLocaleString('pt-BR')} de ${GENERATION_TOPIC_MAX_CHARS.toLocaleString('pt-BR')} caracteres. Diga o tema, a mensagem principal e o resultado que espera.`}><textarea className="vc-input" rows={4} value={topic} onChange={e => updateTopic(e.target.value)} placeholder={isPresentation ? 'Ex.: um pitch para explicar nosso negócio a investidores.' : 'Ex.: apresentar nossa campanha de Halloween e convidar o público a conhecer a oferta.'}/></Field>
         <Field label="Texto de apoio" hint={`${material.content.length.toLocaleString('pt-BR')} de ${materialLimits.content.toLocaleString('pt-BR')} caracteres usados pela geração.`}><textarea className="vc-input" rows={7} value={material.content} onChange={e => updateMaterial('content', e.target.value)}/></Field>
         {explicitCardCount > 0 && <p role="status" className="vc-create-note"><strong>Roteiro reconhecido: {explicitCardCount} cards.</strong> A quantidade e a ordem serão mantidas na geração.</p>}
+        {ownScript && <OwnScriptNotice count={ownScript.count} active={ownScriptMode} onUse={() => { setOwnScriptMode(true); setPath('auto'); }} onDrop={() => setOwnScriptMode(false)}/>}
         <label className="vc-create-upload">Adicionar arquivo de texto (.txt ou .md)<input type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" aria-label="Importar texto de apoio" disabled={pending} onChange={importText}/><span className="vc-create-note">O texto é acrescentado ao apoio. Para PDF ou Word, cole o conteúdo no campo acima.</span>{importedNames.length > 0 && <span>{importedNames.join(' · ')}</span>}</label>
         <Field label="Links e fontes" hint={`${material.sources.length.toLocaleString('pt-BR')} de ${materialLimits.sources.toLocaleString('pt-BR')} caracteres. Cole referências que sustentam o conteúdo.`}><textarea className="vc-input" rows={3} value={material.sources} onChange={e => updateMaterial('sources', e.target.value)} placeholder="https://…"/></Field>
         <Field label="Instruções adicionais" hint={`${material.context.length.toLocaleString('pt-BR')} de ${materialLimits.context.toLocaleString('pt-BR')} caracteres. Idioma, palavras a evitar, informações obrigatórias ou convite final.`}><textarea className="vc-input" rows={3} value={material.context} onChange={e => updateMaterial('context', e.target.value)}/></Field>
       </>}
-      {step === 3 && <>{isPresentation ? <div className="vc-create-grid" role="radiogroup" aria-label="Objetivo da apresentação">{PRESENTATION_PATHS.map(route => <Option key={route.id} label={PATH_LABELS[route.id] || route.label} desc={route.description} example={PATH_EXAMPLES[route.id]} selected={path === route.id} onClick={() => { setPath(route.id); if (!countEdited) setCount(String(route.defaultSlideCount)); }}/>)}</div> : <>
+      {step === 3 && <>{isPresentation ? <><div className="vc-create-grid" role="radiogroup" aria-label="Objetivo da apresentação"><Option {...OWN_SCRIPT_OPTION} selected={ownScriptMode} onClick={() => { setOwnScriptMode(true); setPath('auto'); }}/>{PRESENTATION_PATHS.map(route => <Option key={route.id} label={PATH_LABELS[route.id] || route.label} desc={route.description} example={PATH_EXAMPLES[route.id]} selected={!ownScriptMode && path === route.id} onClick={() => { setOwnScriptMode(false); setPath(route.id); if (!countEdited) setCount(String(route.defaultSlideCount)); }}/>)}</div>{ownScriptMode && <OwnScriptGuide found={!!ownScript} onGoToContent={() => go(2)}/>}</> : <>
         <div className="vc-create-grid" role="radiogroup" aria-label="Como contar sua ideia">{NARRATIVE_CHOICES.map(choice => <Option key={choice.id} {...choice} selected={narrative === choice.id} onClick={() => setNarrative(choice.id)}/>)}</div>
         <details className="vc-create-details" open={isSpecial || undefined}><summary>Outras estruturas prontas</summary><p className="vc-create-note">Escolher uma destas opções substitui a narrativa selecionada acima.</p><div className="vc-create-grid" role="radiogroup" aria-label="Estruturas prontas">{specialPacks.map(p => <Option key={p.id} label={PACK_LABELS[p.id] || p.label} desc={PACK_DESCS[p.id] || p.desc} selected={narrative === p.id} onClick={() => setNarrative(p.id)}/>)}</div></details>
         <details className="vc-create-details"><summary>Qual ação você quer incentivar? — opcional</summary><Field label="Objetivo do conteúdo"><select className="vc-input" value={objective} onChange={e => setObjective(e.target.value)}>{CONTENT_OBJECTIVES.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}</select></Field><p className="vc-create-note">{CONTENT_OBJECTIVES.find(o => o.id === objective)?.desc}</p></details>
       </>}</>}
       {step === 4 && <>
-        <div><label className="vc-create-field" htmlFor="creation-count">Quantidade de {item}</label><div className="vc-create-count" style={{ marginTop:12 }}><button type="button" aria-label={`Diminuir quantidade de ${item}`} disabled={explicitCardCount > 0 || !countValid || Number(count) <= minCount} onClick={() => changeCount(Number(count) - 1)}>−</button><input id="creation-count" type="number" inputMode="numeric" min={minCount} max={24} step={1} value={count} disabled={explicitCardCount > 0} onChange={e => changeCount(e.target.value)} aria-invalid={!countValid}/><button type="button" aria-label={`Aumentar quantidade de ${item}`} disabled={explicitCardCount > 0 || !countValid || Number(count) >= 24} onClick={() => changeCount(Number(count) + 1)}>+</button></div><div className="vc-create-shortcuts">{(isPresentation ? [8,10,12,16] : [5,6,8,10]).map(n => <button type="button" key={n} aria-pressed={Number(count) === n} disabled={explicitCardCount > 0} onClick={() => changeCount(n)}>{n}</button>)}</div>{explicitCardCount > 0 ? <p role="status" className="vc-create-note"><strong>Roteiro reconhecido: {explicitCardCount} cards.</strong> Para mudar a quantidade, adicione ou remova blocos “Card” no conteúdo.</p> : <p className="vc-create-note">Escolha de {minCount} a 24 {item}. A quantidade inclui a abertura e o encerramento.</p>}{!countValid && <p role="alert" className="vc-create-note">Digite um número inteiro de {minCount} a 24.</p>}</div>
+        <div><label className="vc-create-field" htmlFor="creation-count">Quantidade de {item}</label><div className="vc-create-count" style={{ marginTop:12 }}><button type="button" aria-label={`Diminuir quantidade de ${item}`} disabled={countLocked || !countValid || Number(count) <= minCount} onClick={() => changeCount(Number(count) - 1)}>−</button><input id="creation-count" type="number" inputMode="numeric" min={minCount} max={24} step={1} value={count} disabled={countLocked} onChange={e => changeCount(e.target.value)} aria-invalid={!countValid}/><button type="button" aria-label={`Aumentar quantidade de ${item}`} disabled={countLocked || !countValid || Number(count) >= 24} onClick={() => changeCount(Number(count) + 1)}>+</button></div><div className="vc-create-shortcuts">{(isPresentation ? [8,10,12,16] : [5,6,8,10]).map(n => <button type="button" key={n} aria-pressed={Number(count) === n} disabled={countLocked} onClick={() => changeCount(n)}>{n}</button>)}</div>{ownActive ? <OwnScriptCountNote count={ownScript.count}/> : explicitCardCount > 0 ? <p role="status" className="vc-create-note"><strong>Roteiro reconhecido: {explicitCardCount} cards.</strong> Para mudar a quantidade, adicione ou remova blocos “Card” no conteúdo.</p> : <p className="vc-create-note">Escolha de {minCount} a 24 {item}. A quantidade inclui a abertura e o encerramento.</p>}{!countValid && <p role="alert" className="vc-create-note">Digite um número inteiro de {minCount} a 24.</p>}</div>
         <fieldset className="vc-create-group"><legend>Formato do projeto</legend>{isPresentation ? <p className="vc-create-note">Apresentação horizontal 16:9 — pronta para tela e PDF.</p> : <div className="vc-create-grid" role="radiogroup" aria-label="Formato do projeto">{['carrossel','quadrado','stories'].map(id => <Option key={id} label={FORMAT_LABELS[id]} desc={id === 'carrossel' ? 'Vertical · 1080 × 1350' : id === 'quadrado' ? 'Quadrado · 1080 × 1080' : 'Vertical · 1080 × 1920'} selected={formatId === id} onClick={() => setFormatId(id)}/>)}</div>}</fieldset>
         <fieldset className="vc-create-group"><legend>Quanto texto por {isPresentation ? 'slide' : 'card'}?</legend><div className="vc-create-grid" role="radiogroup" aria-label="Quantidade de texto">{CREATION_DENSITIES.map(d => <Option key={d.id} {...d} selected={density === d.id} onClick={() => setDensity(d.id)}/>)}</div></fieldset>
       </>}
@@ -506,12 +527,12 @@ export default function CreateProjectFlow({
       {step === 6 && <>
         {hasMaterialOverage && <div role="alert" className="vc-create-error">{materialOverageMessage}</div>}
         {explicitCardCount > 0 && <p role="status" className="vc-create-note"><strong>Roteiro reconhecido: {explicitCardCount} cards.</strong> Cada bloco será usado no card correspondente, na ordem informada.</p>}
-        {offersPlanFirst && !planAwaiting && <fieldset className="vc-create-group"><legend>Como você quer criar?</legend><div className="vc-create-grid">
+        {offersPlanFirst && !planAwaiting && !ownActive && <fieldset className="vc-create-group"><legend>Como você quer criar?</legend><div className="vc-create-grid">
           <label className="vc-plan-choice"><input type="radio" name="vc-plan-first" checked={!planFirstChoice} onChange={() => choosePlanFirst(false)}/><span><strong>Gerar a apresentação completa</strong><span>Roteiro, texto e imagens de uma vez. Você edita depois, no projeto.</span></span></label>
           <label className="vc-plan-choice"><input type="radio" name="vc-plan-first" checked={planFirstChoice} onChange={() => choosePlanFirst(true)}/><span><strong>Revisar o roteiro antes</strong><span>O Moont organiza a sequência e para. Você confere, ajusta e manda escrever.</span></span></label>
         </div></fieldset>}
-        <dl className="vc-create-review">{reviewRow('Projeto', name, 0)}{reviewRow('Identidade', identityLabel, 1)}{reviewRow('Logo e referências', `${identitySummary.logo} · ${identitySummary.references} referências`, 1)}{reviewRow('Tom de voz', identitySummary.tone || 'Sem orientação adicional', 1)}{reviewRow('Tema', topic || 'Usar o material e o briefing fornecidos', 2)}{reviewRow('Material', `${material.content.length.toLocaleString('pt-BR')} caracteres de apoio${material.sources.trim() ? ' · fontes incluídas' : ''}${material.context.trim() ? ' · instruções incluídas' : ''}`, 2)}{reviewRow('Narrativa', selectedNarrative, 3)}{reviewRow('Quantidade', `${count} ${quantityUnit} · ${FORMAT_LABELS[formatId]}`, 4)}{reviewRow('Texto', CREATION_DENSITIES.find(d => d.id === density)?.label, 4)}{reviewRow('Visual', `${visualSummary}${identityVisualEdited ? ' · ajustado neste projeto' : ''}`, 5)}{reviewRow('Imagens', wantImages && hasOpenAI ? 'Gerar texto e imagens' : 'Criar o texto primeiro', 5)}</dl>
-        {isPresentation && <PresentationStructureSummary presentationPath={path} count={count}/>}
+        <dl className="vc-create-review">{reviewRow('Projeto', name, 0)}{reviewRow('Identidade', identityLabel, 1)}{reviewRow('Logo e referências', `${identitySummary.logo} · ${identitySummary.references} referências`, 1)}{reviewRow('Tom de voz', identitySummary.tone || 'Sem orientação adicional', 1)}{reviewRow('Tema', topic || 'Usar o material e o briefing fornecidos', 2)}{reviewRow('Material', `${material.content.length.toLocaleString('pt-BR')} caracteres de apoio${material.sources.trim() ? ' · fontes incluídas' : ''}${material.context.trim() ? ' · instruções incluídas' : ''}`, 2)}{reviewRow('Narrativa', ownActive ? OWN_SCRIPT_REVIEW_LABEL : selectedNarrative, 3)}{reviewRow('Quantidade', `${count} ${quantityUnit} · ${FORMAT_LABELS[formatId]}`, 4)}{reviewRow('Texto', CREATION_DENSITIES.find(d => d.id === density)?.label, 4)}{reviewRow('Visual', `${visualSummary}${identityVisualEdited ? ' · ajustado neste projeto' : ''}`, 5)}{reviewRow('Imagens', wantImages && hasOpenAI ? 'Gerar texto e imagens' : 'Criar o texto primeiro', 5)}</dl>
+        {isPresentation && !ownActive && <PresentationStructureSummary presentationPath={path} count={count}/>}
         {!hasTextAI && <div className="vc-create-details"><p>Configure o acesso à IA para gerar. Suas escolhas ficam mantidas nesta tela.</p>{onOpenKeys && <button type="button" className="vc-btn vc-btn-ghost" onClick={onOpenKeys}>Configurar acesso à IA</button>}</div>}
         {planFirst && !planAwaiting
           ? <p className="vc-create-generation-cost">Agora o Moont faz só o roteiro. O texto e as imagens vêm depois que você aprovar.</p>
