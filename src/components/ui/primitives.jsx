@@ -13,9 +13,9 @@ const Slider = ({ label, value, min, max, onChange }) => {
   };
   return (
     <div>
-      <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:6 }}>
-        <span style={{ fontSize:13, color:'var(--text-secondary)', fontFamily:'var(--font-ui)', fontWeight:400, letterSpacing:'-0.011em' }}>{label}</span>
-        <span style={{ fontSize:13, color:'var(--text-primary)', fontFamily:'var(--font-ui)', fontWeight:600, fontVariantNumeric:'tabular-nums', letterSpacing:'-0.011em' }}>{value}</span>
+      <div className="vc-slider-head">
+        <span className="vc-slider-head__label">{label}</span>
+        <span className="vc-slider-head__value">{value}</span>
       </div>
       <input
         type="range" min={min} max={max} value={value}
@@ -36,40 +36,20 @@ const Toggle = ({ label, value, onChange }) => (
     role="switch"
     aria-checked={!!value}
     onClick={()=>onChange(!value)}
-    style={{
-      width:'100%', display:'flex', alignItems:'center', justifyContent:'space-between',
-      background:'var(--bg-card)', border:'1px solid var(--border)',
-      borderRadius:8, padding:'8px 12px', cursor:'pointer',
-    }}
+    className="vc-switch-row"
   >
-    <span style={{ fontSize:12, color:'var(--text-secondary)', fontFamily:'var(--font-ui)', fontWeight:500 }}>{label}</span>
-    <div style={{
-      width:34, height:18, borderRadius:99, position:'relative',
-      background: value ? 'var(--accent)' : 'var(--border)',
-      transition:'background 0.2s',
-      flexShrink:0,
-    }}>
-      <div style={{
-        width:12, height:12, borderRadius:'50%', background:'#fff',
-        position:'absolute', top:3,
-        left: value ? 19 : 3,
-        transition:'left 0.2s var(--ease-bounce)',
-        boxShadow:'0 1px 3px rgba(0,0,0,0.3)',
-      }}/>
-    </div>
+    <span>{label}</span>
+    <span className="vc-switch-row__track" aria-hidden="true">
+      <span className="vc-switch-row__thumb"/>
+    </span>
   </button>
 );
 
 const ColorRow = ({ label, value, onChange, contrastBg, contrastKind }) => (
   <div style={{ display:'flex', alignItems:'center', gap:8 }}>
     <div style={{ position:'relative', flexShrink:0 }}>
-      <div style={{
-        width:28, height:28, borderRadius:6, background:value,
-        border:'1px solid var(--border)', cursor:'pointer', overflow:'hidden',
-      }}>
-        <input type="color" value={value} onChange={e=>onChange(e.target.value)}
-          style={{ opacity:0, position:'absolute', inset:0, cursor:'pointer', width:'100%', height:'100%' }}
-        />
+      <div className="vc-swatch" style={{ background:value }}>
+        <input type="color" value={value} onChange={e=>onChange(e.target.value)} />
       </div>
     </div>
     <input
@@ -77,7 +57,7 @@ const ColorRow = ({ label, value, onChange, contrastBg, contrastKind }) => (
       className="vc-input" style={{ fontSize:13, fontFamily:'var(--font-mono)', flex:1 }}
     />
     {contrastBg ? <WcagBadge fg={value} bg={contrastBg} kind={contrastKind || 'body'} /> : null}
-    <span style={{ fontSize:12, color:'var(--text-muted)', fontFamily:'var(--font-ui)', flexShrink:0, width:60, textAlign:'right', letterSpacing:'-0.011em', fontWeight:600 }}>
+    <span className="vc-hint" style={{ flexShrink:0, width:60, textAlign:'right', fontWeight:600 }}>
       {label}
     </span>
   </div>

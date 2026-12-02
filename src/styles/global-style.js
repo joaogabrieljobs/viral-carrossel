@@ -1228,6 +1228,172 @@ export const GLOBAL_STYLE = `
     display: none;
   }
 
+  /* Painéis do editor (02/12/2026): vocabulário único para o acabamento.
+     Layout (flex, grid, gap, margem) continua no componente; aqui fica só a
+     aparência: superfície, borda, raio, tipo e estados. Raio 12 em cartões e
+     controles, 8 em peças pequenas, pílula em chips. */
+  .vc-panel-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    color: var(--text-primary);
+    min-width: 0;
+  }
+  .vc-panel-card--quiet {
+    background: var(--bg-pearl);
+    border-color: var(--hairline);
+  }
+  .vc-panel-card--flush { padding: 0; }
+  .vc-panel-card--accent {
+    background: var(--accent-surface);
+    border-color: rgba(var(--accent-rgb), 0.45);
+  }
+  button.vc-panel-card {
+    font: inherit; text-align: left; cursor: pointer;
+    transition: border-color 0.16s var(--ease-smooth), background 0.16s var(--ease-smooth), transform 0.1s var(--ease-smooth);
+  }
+  button.vc-panel-card:hover:not(:disabled):not([aria-pressed="true"]):not(.is-selected) {
+    border-color: rgba(255, 255, 255, 0.32);
+    background: var(--bg-tile-2);
+  }
+  button.vc-panel-card:active:not(:disabled) { transform: translateY(1px); }
+  button.vc-panel-card:disabled { opacity: 0.45; cursor: not-allowed; }
+  .vc-panel-card[aria-pressed="true"],
+  .vc-panel-card[aria-checked="true"],
+  .vc-panel-card.is-selected {
+    background: var(--accent-surface);
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+
+  .vc-chip {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 32px; padding: 0 12px;
+    border-radius: 9999px;
+    border: 1px solid var(--border);
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-family: var(--font-ui); font-size: 12px; font-weight: 600; line-height: 1.2;
+    cursor: pointer; white-space: nowrap;
+    transition: background 0.15s var(--ease-smooth), border-color 0.15s, color 0.15s, transform 0.1s;
+  }
+  .vc-chip:hover:not(:disabled):not([aria-pressed="true"]):not(.is-active) {
+    background: var(--bg-tile-2);
+    border-color: rgba(255, 255, 255, 0.32);
+    color: var(--text-primary);
+  }
+  .vc-chip:active:not(:disabled) { transform: translateY(1px); }
+  .vc-chip:disabled { opacity: 0.45; cursor: not-allowed; }
+  .vc-chip[aria-pressed="true"],
+  .vc-chip[aria-checked="true"],
+  .vc-chip.is-active {
+    background: var(--accent-surface-strong);
+    border-color: var(--accent);
+    color: var(--text-primary);
+  }
+  span.vc-chip, div.vc-chip { cursor: default; }
+
+  .vc-caps {
+    font-family: var(--font-ui);
+    font-size: 11px; font-weight: 700; line-height: 1.3;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .vc-title-sm {
+    font-family: var(--font-ui);
+    font-size: 13px; font-weight: 600; line-height: 1.3;
+    letter-spacing: -0.005em;
+    color: var(--text-primary);
+  }
+  .vc-hint {
+    margin: 0;
+    font-family: var(--font-ui);
+    font-size: 12px; font-weight: 500; line-height: 1.45;
+    color: var(--text-muted);
+  }
+  .vc-hint--sm { font-size: 11px; }
+  .vc-note {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--hairline);
+    background: var(--bg-pearl);
+    font-family: var(--font-ui);
+    font-size: 12px; line-height: 1.45;
+    color: var(--text-secondary);
+  }
+  .vc-note--accent {
+    border-color: rgba(var(--accent-rgb), 0.45);
+    background: var(--accent-surface);
+    color: var(--text-primary);
+  }
+  .vc-note--danger {
+    border-color: rgba(255, 59, 48, 0.5);
+    background: rgba(255, 59, 48, 0.08);
+    color: var(--text-primary);
+  }
+  .vc-btn-danger {
+    background: transparent;
+    color: var(--danger-text);
+    border: 1px solid rgba(255, 59, 48, 0.5);
+  }
+  .vc-btn-danger:hover:not(:disabled) {
+    background: rgba(255, 59, 48, 0.10) !important;
+    border-color: rgba(255, 59, 48, 0.75) !important;
+    color: var(--danger-text) !important;
+  }
+  .vc-btn-sm { min-height: 36px; height: auto; padding: 0 12px; font-size: 12px; border-radius: 10px; }
+  .vc-spin { animation: spin 0.8s linear infinite; }
+
+  /* Interruptor (Toggle) e linha do controle deslizante (Slider). */
+  .vc-switch-row {
+    width: 100%;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    min-height: 44px; padding: 8px 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    cursor: pointer; text-align: left;
+    font-family: var(--font-ui); font-size: 13px; font-weight: 500;
+    color: var(--text-secondary);
+    transition: border-color 0.16s var(--ease-smooth), background 0.16s var(--ease-smooth);
+  }
+  .vc-switch-row:hover { border-color: rgba(255, 255, 255, 0.32); color: var(--text-primary); }
+  .vc-switch-row__track {
+    position: relative; flex-shrink: 0;
+    width: 36px; height: 20px; border-radius: 9999px;
+    background: var(--control-border);
+    transition: background 0.2s var(--ease-smooth);
+  }
+  .vc-switch-row__thumb {
+    position: absolute; top: 3px; left: 3px;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    transition: transform 0.2s var(--ease-smooth);
+  }
+  .vc-switch-row[aria-checked="true"] .vc-switch-row__track { background: var(--accent); }
+  .vc-switch-row[aria-checked="true"] .vc-switch-row__thumb { transform: translateX(16px); }
+  .vc-slider-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    margin-bottom: 6px;
+    font-family: var(--font-ui); font-size: 13px;
+  }
+  .vc-slider-head__label { color: var(--text-secondary); font-weight: 500; }
+  .vc-slider-head__value { color: var(--text-primary); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .vc-swatch {
+    position: relative; overflow: hidden; flex-shrink: 0;
+    width: 32px; height: 32px; border-radius: 8px;
+    border: 1px solid var(--border);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+    cursor: pointer;
+  }
+  .vc-swatch > input[type="color"] {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    opacity: 0; cursor: pointer;
+  }
+
   .vc-fold {
     border: 1px solid var(--hairline);
     border-radius: 12px;
