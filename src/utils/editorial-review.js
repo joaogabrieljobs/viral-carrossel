@@ -7,7 +7,7 @@ import { presentationAIOptions, buildPresentationReviewRules, getPresentationPat
 import { buildPresentationPlanBlock, attachPresentationPlan } from './presentation-plan.js';
 import { planReviewSource } from './plan-review.js';
 import { generatePresentationPlan, parsePresentationPlanResponse, presentationResponseMetadata } from './presentation-planning.js';
-import { PRESENTATION_BLOCK_CAPACITY, buildPresentationBlocksPrompt, describePresentationBlockProblem, fitComparisonRows, iconsToSteps, mapPresentationBlockStrings, normalizePresentationBlocks, presentationBlockTextForNotes } from './presentation-quality.js';
+import { PRESENTATION_BLOCK_CAPACITY, buildPresentationBlocksPrompt, keepChart, describePresentationBlockProblem, fitComparisonRows, iconsToSteps, mapPresentationBlockStrings, normalizePresentationBlocks, presentationBlockTextForNotes } from './presentation-quality.js';
 import { finishFreeDraft } from './free-draft.js';
 import { auditOwnScriptFidelity, buildOwnScriptWritingRule, composeOwnScriptSlide, ownScriptOnlyInNotes } from './own-script.js';
 import { requiresSocialTitles, recoverSocialTitle, recoverSocialTitleForEditing, missingSocialTitleIndexes, auditSocialTextDensity, buildSocialTextLimitsPrompt } from './social-generation.js';
@@ -37,7 +37,7 @@ export function presentationReviewBlockContract(nativeBlocks, free = false) {
 - bignumber: type, value (até 16, com o número do material), label até 90 e detail opcional até 160.
 - icons: type, items (${range('icons')} objetos com icon da lista fechada, title até 60 e body opcional até 140).` : '';
   return `CONTRATO DE PATCH PARA BLOCOS: só inclua presentationBlocks na edição se esse campo precisar mudar. O valor substitui o array existente: [] ou exatamente um bloco de um destes tipos:
-- comparison: type, headers (2–4 strings até 80 caracteres), rows (${range('comparison')} linhas com o mesmo número de células dos cabeçalhos; cada célula até 240).
+- comparison: type, headers (2–4 strings até 80 caracteres), rows (${range('comparison')} linhas com o mesmo número de células dos cabeçalhos; cada célula até 240); preserve "chart" quando existir.
 - metrics: type, items (${range('metrics')} objetos com label até 100, value até 48 e detail opcional até 180 caracteres).
 - steps: type, items (${range('steps')} objetos com title até 100 e body opcional até 260 caracteres).${freeTypes}
 Preserve o tipo e a ordem do bloco. Os valores devem vir das fontes originais; não preencha ausências com zero, nomes, datas, exemplos ou comparações inventadas. Não gere um objeto de slide ou configurações visuais dentro do patch.`;
@@ -549,8 +549,9 @@ export function repeatedTitleIndexes(slides) {
  * antecedência") aparecia em 5 a 9 slides. Número com unidade presente no
  * texto visível de 3 ou mais slides.
  */
+// O pedido de gráfico ("bar", "line") não é texto do slide.
 const blockText = value => typeof value === 'string' ? value : Array.isArray(value)
-  ? value.map(blockText).join(' ') : isObject(value) ? Object.values(value).map(blockText).join(' ') : '';
+  ? value.map(blockText).join(' ') : isObject(value) ? Object.entries(value).filter(([key]) => key !== 'chart').map(([, item]) => blockText(item)).join(' ') : '';
 const NUMBER_WORDS = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, 'três': 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10 };
 
 export function repeatedFactSlides(slides) {
@@ -1028,7 +1029,8 @@ export function applyEditorialReview(draft, review, config, { deferQualityChecks
     if ((planned || socialFree) && hasOwn(edit, 'presentationBlocks')) {
       const normalized = normalizePresentationBlocks(edit.presentationBlocks);
       if (!Array.isArray(edit.presentationBlocks) || (edit.presentationBlocks.length && !normalized.length)) throw new Error('Bloco de revisão inválido');
-      slides[edit.slideIndex].presentationBlocks = normalized;
+      const previousBlocks = Array.isArray(slides[edit.slideIndex].presentationBlocks) ? slides[edit.slideIndex].presentationBlocks : [];
+      slides[edit.slideIndex].presentationBlocks = normalized.map((block, index) => keepChart(previousBlocks[index], block));
     }
   }
   if (hasOwn(review, 'caption') && typeof review.caption !== 'string') throw new Error('Legenda de revisão inválida');

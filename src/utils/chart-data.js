@@ -5,9 +5,9 @@
  * que não converte, unidade misturada, valor negativo ou separador ambíguo
  * devolvem `ok: false` e o quadro inteiro desenha a tabela. Funções puras.
  */
-import { PRESENTATION_BLOCK_CAPACITY } from './presentation-quality.js';
+import { PRESENTATION_BLOCK_CAPACITY, PRESENTATION_CHART_KINDS } from './presentation-quality.js';
 
-export const CHART_KINDS = Object.freeze(['bar', 'line', 'donut']);
+export const CHART_KINDS = PRESENTATION_CHART_KINDS;
 export const CHART_LIMITS = Object.freeze({ minRows: 2, maxRows: PRESENTATION_BLOCK_CAPACITY.comparison.max, maxSeries: 3, lineMinRows: 3 });
 
 const CURRENCY_RE = /^(R\$|US\$|\$|€|£)\s*/u;

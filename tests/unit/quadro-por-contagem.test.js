@@ -24,12 +24,14 @@ describe('capacidade dos quadros', () => {
 
   it('os textos dos pedidos e do contrato de revisão saem idênticos aos de antes da tabela', () => {
     // Resumos medidos em 01/12, antes de os intervalos passarem a vir da tabela.
-    expect(digest(presentationReviewBlockContract(true, false))).toBe('7eda420ac136ba21');
-    expect(digest(presentationReviewBlockContract(true, true))).toBe('4031ce9860c950a3');
+    // Depois, a frente gráficos nativos acrescentou o campo chart: contrato
+    // 7eda420ac136ba21 e 4031ce9860c950a3, pedidos dcbe58805e94baab e e4063e698adcaa31.
+    expect(digest(presentationReviewBlockContract(true, false))).toBe('8c3adb10fde33e2b');
+    expect(digest(presentationReviewBlockContract(true, true))).toBe('dfb95155b0f175ea');
     expect(digest(presentationReviewBlockContract(false))).toBe('24bf79832d54839b');
-    expect(digest(buildPresentationBlocksPrompt())).toBe('dcbe58805e94baab');
+    expect(digest(buildPresentationBlocksPrompt())).toBe('ec97c32e1d06510f');
     // Pedido do Livre: 53960d7af08adea3 antes da frase da contagem (Task 3 do plano).
-    expect(digest(buildPresentationBlocksPrompt({ free: true }))).toBe('e4063e698adcaa31');
+    expect(digest(buildPresentationBlocksPrompt({ free: true }))).toBe('d6e0eebfb5ba1de3');
   });
 
   it('contagem declarada: só inteiro de 1 a 7 vale', () => {

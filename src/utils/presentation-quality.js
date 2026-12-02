@@ -25,6 +25,12 @@ export const PRESENTATION_BLOCK_CAPACITY = Object.freeze({
   comparison: Object.freeze({ min: 1, max: 5 }),
 });
 const CAPACITY = PRESENTATION_BLOCK_CAPACITY;
+/**
+ * Gráficos nativos (01/12): formatos em que uma tabela numérica pode ser
+ * desenhada. O campo `chart` do bloco comparison guarda o pedido; as células
+ * não mudam. `chart-data.js` reexporta como CHART_KINDS.
+ */
+export const PRESENTATION_CHART_KINDS = Object.freeze(['bar', 'line', 'donut']);
 /** Maior contagem que o roteiro pode declarar (a dos pares). */
 export const PLAN_ITEMS_MAX = COMPARISON_PAIRS_MAX_ROWS;
 const range = type => `${CAPACITY[type].min}–${CAPACITY[type].max}`;
@@ -74,7 +80,9 @@ export function normalizePresentationBlocks(raw) {
       ? row.map((value) => stringValue(value, 240)) : null);
     if (headers.includes(null) || rows.some((row) => !row || row.includes(null))) return [];
     if (pairs && (headers.length !== 2 || rows.some(row => !/^sem\s/i.test(row[1])))) return [];
-    return [{ type: 'comparison', headers, rows, ...(pairs ? { variant: 'pairs' } : {}) }];
+    // O gráfico é um pedido de desenho: valor fora da lista cai e o quadro segue como tabela.
+    const chart = !pairs && PRESENTATION_CHART_KINDS.includes(block.chart) ? block.chart : null;
+    return [{ type: 'comparison', headers, rows, ...(pairs ? { variant: 'pairs' } : {}), ...(chart ? { chart } : {}) }];
   }
   if (block.type === 'metrics') {
     if (!Array.isArray(block.items) || outside('metrics', block.items.length)) return [];
@@ -170,7 +178,7 @@ export function presentationBlockTextForNotes(raw, max = 1200) {
     if (lines.join('\n').length >= max) return;
     if (typeof value === 'string') {
       const clean = value.trim();
-      if (clean && !['type', 'icon', 'variant'].includes(key)) lines.push(clean);
+      if (clean && !['type', 'icon', 'variant', 'chart'].includes(key)) lines.push(clean);
       return;
     }
     if (Array.isArray(value)) { value.forEach(item => walk(item, key)); return; }
@@ -216,7 +224,7 @@ export function mapPresentationBlockStrings(block, fn) {
 
 export function buildPresentationBlocksPrompt({ free = false } = {}) {
   const base = `BLOCOS NATIVOS EDITÁVEIS — em cada slide inclua presentationBlocks: []. Use no máximo um bloco apenas quando os dados fornecidos sustentarem sua função no roteiro. Formatos permitidos:
-- comparação: [{"type":"comparison","headers":["Critério","Opção A","Opção B"],"rows":[["Critério real","Condição real A","Condição real B"]]}]. 2–4 colunas, ${range('comparison')} linhas; cada célula até 240 caracteres e cabeçalho até 80.
+- comparação: [{"type":"comparison","headers":["Critério","Opção A","Opção B"],"rows":[["Critério real","Condição real A","Condição real B"]]}]. 2–4 colunas, ${range('comparison')} linhas; cada célula até 240 caracteres e cabeçalho até 80. Quando a primeira coluna são categorias e as outras trazem só números da mesma natureza, em 2 a 5 linhas, acrescente "chart": "bar" (comparação entre itens), "line" (evolução no tempo, 3 ou mais pontos) ou "donut" (partes de um todo, uma coluna de valores). Os números ficam nas células como estão no material. Sem "chart", é tabela.
 - métricas: [{"type":"metrics","items":[{"label":"Indicador real","value":"Valor com unidade","detail":"Período, condição ou ressalva"}]}]. ${range('metrics')} itens; label até 100, value até 48, detail até 180 caracteres.
 - sequência: [{"type":"steps","items":[{"title":"Etapa real","body":"Explicação concreta"},{"title":"Próxima etapa","body":"Responsável ou critério informado"}]}]. ${range('steps')} itens; título até 100, corpo até 260 caracteres.
 Os limites são máximos de segurança, não uma meta de preenchimento: prefira 2–3 colunas, até 4 linhas, células de até 80 caracteres, detalhes de métricas até 90 e corpos de etapas até 110. Divida argumentos extensos entre slides ou notas; nunca corte palavras para caber.
@@ -444,4 +452,14 @@ export function iconsToSteps(raw) {
   const fits = items.every(item => item && typeof item === 'object' && isPresentationIcon(item.icon)
     && stringValue(item.title, text.title) !== null && stringValue(item.body, text.body, true) !== null);
   return fits ? [{ type: 'steps', items: items.map(item => ({ title: item.title, body: item.body ?? '' })) }] : null;
+}
+
+/**
+ * Quando a IA devolve a mesma tabela sem o campo `chart` (revisão ou reparo
+ * de render), o gráfico que existia volta. Um `chart` novo vale como veio.
+ */
+export function keepChart(before, after) {
+  const table = block => block?.type === 'comparison' && block.variant !== 'pairs';
+  if (!table(before) || !table(after) || !before.chart || after.chart) return after;
+  return { ...after, chart: before.chart };
 }
