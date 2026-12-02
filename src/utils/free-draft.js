@@ -161,8 +161,12 @@ export function fillFreeEyebrows(draft, { lang } = {}) {
 }
 
 /** Acabamento do modo livre: pares em comparação, negrito do roteiro e eyebrow. */
-export function finishFreeDraft(draft) {
+export function finishFreeDraft(draft, { literal = false } = {}) {
   if (!Array.isArray(draft?.slides)) return draft;
+  // Já tenho o roteiro: a tabela de pares criaria cabeçalhos ("Traço", "Sem
+  // ser") e moveria o apoio para as notas. No texto literal ficam só o
+  // negrito e o rótulo.
+  if (literal) return fillFreeEyebrows(applyPlanEmphasisToDraft(draft));
   let slides = draft.slides.map(personalityComparison);
   const compared = slides.some((slide, index) => slide !== draft.slides[index]) ? { ...draft, slides } : draft;
   const emphasized = applyPlanEmphasisToDraft(compared);

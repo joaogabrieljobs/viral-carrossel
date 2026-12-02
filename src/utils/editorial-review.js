@@ -9,6 +9,7 @@ import { planReviewSource } from './plan-review.js';
 import { generatePresentationPlan, parsePresentationPlanResponse, presentationResponseMetadata } from './presentation-planning.js';
 import { PRESENTATION_BLOCK_CAPACITY, buildPresentationBlocksPrompt, describePresentationBlockProblem, fitComparisonRows, iconsToSteps, mapPresentationBlockStrings, normalizePresentationBlocks, presentationBlockTextForNotes } from './presentation-quality.js';
 import { finishFreeDraft } from './free-draft.js';
+import { auditOwnScriptFidelity, buildOwnScriptWritingRule, composeOwnScriptSlide, ownScriptOnlyInNotes } from './own-script.js';
 import { requiresSocialTitles, recoverSocialTitle, recoverSocialTitleForEditing, missingSocialTitleIndexes, auditSocialTextDensity, buildSocialTextLimitsPrompt } from './social-generation.js';
 import { auditDraftFactuality, auditUnsupportedCommercialClaims, buildFactualGroundingPrompt, buildReviewFactCheckPrompt, goalTitleAsFactSlides, groundPresentationBlocks, replaceEmDashes, splitBriefingNotes } from './factual-grounding.js';
 import { buildSocialFreePrompt, buildSocialFreeReviewRules } from './social-free-prompt.js';
@@ -1618,6 +1619,13 @@ function retainGroundedFields(proposed, previous, config) {
  * the preview; incomplete JSON never becomes a slide. One retry per batch is
  * bounded, and an outage cannot discard already completed work. */
 async function writePresentationBatches({ prompt, plan, config, textOptions, onStage, onDraft }, callAI) {
+  // Já tenho o roteiro: cada posição tem o bloco de texto da pessoa (texto literal).
+  const own = isObject(config.ownScript) && Array.isArray(config.ownScript.blocks) ? config.ownScript : null;
+  const ownText = slideIndex => own?.blocks[slideIndex]?.text || '';
+  const ownLimits = slideIndex => normalizePresentationTextLimits(config.presentationTextLimits, plan.slides.length)[slideIndex] || {};
+  // Slide reprovado na conferência vira o texto inteiro do bloco, montado em
+  // código; presentationPlan e imageQuery vindos do roteiro ficam.
+  const composeOwn = (slide, slideIndex) => ({ ...slide, ...composeOwnScriptSlide(ownText(slideIndex), ownLimits(slideIndex)) });
   const slides = [];
   const diagnostics = [];
   const batchSize = 3;
@@ -1650,8 +1658,8 @@ async function writePresentationBatches({ prompt, plan, config, textOptions, onS
 O projeto completo tem ${plan.slides.length} slides. Nesta chamada, devolva EXATAMENTE ${entries.length} objetos em slides, apenas as posições ${entries.map(entry => entry.index).join(', ')} do plano, na ordem. Não devolva posições anteriores nem posteriores, não reinicie a narrativa ou crie outra capa/fecho. O plano completo é contexto; as posições abaixo são a tarefa atual.
 POSIÇÕES DESTA CHAMADA: ${JSON.stringify(entries)}
 TÍTULOS JÁ ESCRITOS (continuidade, nunca novas evidências): ${JSON.stringify(slides.map(slide => slide.title))}
-${lessonContinuity.length ? `ATIVIDADES JÁ REDIGIDAS — CONTINUIDADE, NÃO FONTE FACTUAL:\n${JSON.stringify(lessonContinuity)}\nSe esta chamada inclui a correção, responda à mesma tarefa e ao critério anunciados acima. Confira o conteúdo nas fontes originais; não legitime um cenário que o lote anterior inventou. Não troque a entrega do caso por uma pergunta pessoal ou por outro conceito.\n` : ''}Todo slide exige título específico, curto e não vazio. Respeite os limites de cada posição. speakerNotes é opcional, até 600 caracteres; não copie o briefing nem repita o slide nas notas. Limites são tetos, não metas de preenchimento. Não gere configuração visual, plano ou evidências no JSON de redação. Escreva apenas title, eyebrow (rótulo acima do título, 1 a 3 palavras em caixa alta, ou ""), subtitle, bodyAfterImage, imageQuery, presentationBlocks e speakerNotes em cada slide, mais caption (resumo breve ou vazio).
-${attempt > 1 ? `A resposta anterior deste lote não pôde ser utilizada. Refaça somente estas posições com JSON completo e conciso; preserve fatos e condições essenciais, sem adicionar detalhes para preencher espaço. Diagnóstico estrutural (sem conteúdo): ${JSON.stringify(previousIssue)}. O caminho refere-se ao array deste lote; slideIndex identifica a posição no deck completo, começando em zero. Corrija o campo indicado conforme o contrato; todos os valores textuais de blocos devem ser strings e o array aceita no máximo um bloco.` : ''}`;
+${lessonContinuity.length ? `ATIVIDADES JÁ REDIGIDAS — CONTINUIDADE, NÃO FONTE FACTUAL:\n${JSON.stringify(lessonContinuity)}\nSe esta chamada inclui a correção, responda à mesma tarefa e ao critério anunciados acima. Confira o conteúdo nas fontes originais; não legitime um cenário que o lote anterior inventou. Não troque a entrega do caso por uma pergunta pessoal ou por outro conceito.\n` : ''}Todo slide exige título específico, curto e não vazio. Respeite os limites de cada posição. ${own ? 'speakerNotes guarda o texto do bloco que não couber, até 6000 caracteres.' : 'speakerNotes é opcional, até 600 caracteres; não copie o briefing nem repita o slide nas notas.'} Limites são tetos, não metas de preenchimento. Não gere configuração visual, plano ou evidências no JSON de redação. Escreva apenas title, eyebrow (rótulo acima do título, 1 a 3 palavras em caixa alta, ou ""), subtitle, bodyAfterImage, imageQuery, presentationBlocks e speakerNotes em cada slide, mais caption (resumo breve ou vazio).
+${attempt > 1 ? `A resposta anterior deste lote não pôde ser utilizada. Refaça somente estas posições com JSON completo e conciso; preserve fatos e condições essenciais, sem adicionar detalhes para preencher espaço. Diagnóstico estrutural (sem conteúdo): ${JSON.stringify(previousIssue)}. O caminho refere-se ao array deste lote; slideIndex identifica a posição no deck completo, começando em zero. Corrija o campo indicado conforme o contrato; todos os valores textuais de blocos devem ser strings e o array aceita no máximo um bloco.` : ''}${own ? `\n${buildOwnScriptWritingRule(own, entries.map(entry => entry.index))}` : ''}`;
       let raw;
       const acceptRaw = value => {
         if (!Array.isArray(value?.slides) || value.slides.length !== entries.length) {
@@ -1691,6 +1699,23 @@ ${attempt > 1 ? `A resposta anterior deste lote não pôde ser utilizada. Refaç
           if (blockConversions.length) raw = { ...raw, slides: converted };
         }
         batch = acceptRaw(raw);
+        if (own) {
+          // Conferência literal: nada trocado, cortado nem acrescentado.
+          const failures = batch.slides.map((slide, position) => ({ slideIndex: offset + position, ...auditOwnScriptFidelity(slide, ownText(offset + position)) }))
+            .filter(item => !item.ok);
+          if (failures.length && attempt === 1) {
+            const first = failures[0];
+            previousIssue = { code: 'own_script_changed', slideIndex: first.slideIndex, missing: first.missing.slice(0, 20), added: first.added.slice(0, 20) };
+            diagnostics.push({ stage: 'writing', from: offset + 1, to: offset + entries.length, attempt, outcome: 'own_script_changed', issue: previousIssue, ...(response ? { response } : {}) });
+            batch = null;
+            continue;
+          }
+          if (failures.length) {
+            const composed = new Set(failures.map(item => item.slideIndex));
+            batch = { ...batch, slides: batch.slides.map((slide, position) => (composed.has(offset + position) ? composeOwn(slide, offset + position) : slide)) };
+            diagnostics.push({ stage: 'writing', from: offset + 1, to: offset + entries.length, attempt, outcome: 'own_script_composed', slideIndexes: [...composed] });
+          }
+        }
         diagnostics.push({ stage: 'writing', from: offset + 1, to: offset + entries.length, attempt, outcome: 'validated', ...(blockConversions.length ? { blockConversions } : {}), ...(response ? { response } : {}) });
         break;
       } catch (error) {
@@ -1748,6 +1773,13 @@ ${attempt > 1 ? `A resposta anterior deste lote não pôde ser utilizada. Refaç
           batch = null;
           break;
         }
+        // Já tenho o roteiro: posição isolada que falhou duas vezes por resposta
+        // (não por acesso) é montada em código com o texto do bloco; o deck segue.
+        if (own && attempt === 2 && !accessError && entries.length === 1) {
+          batch = attachPresentationPlan({ slides: [composeOwn({}, offset)], presentationPlan: batchPlan }, batchPlan);
+          diagnostics.push({ stage: 'writing', from: offset + 1, to: offset + entries.length, attempt, outcome: 'own_script_composed', slideIndexes: [offset] });
+          break;
+        }
         if (attempt === 2 || accessError) {
           if (!slides.length) throw Object.assign(new Error('O roteiro está pronto, mas não foi possível escrever os primeiros slides. Tente novamente com as mesmas escolhas.'), { code: 'presentation_writing_failed', stage: 'writing', writingDiagnostics: diagnostics });
           onStage?.('writing_interrupted', { completedCount: slides.length, totalCount: plan.slides.length, interruptionReason, diagnostics });
@@ -1763,6 +1795,45 @@ ${attempt > 1 ? `A resposta anterior deste lote não pôde ser utilizada. Refaç
     throwIfGenerationCancelled(textOptions.signal);
   }
   return { draft: { slides, caption, presentationPlan: plan }, incomplete: false, completedCount: slides.length, totalCount: plan.slides.length, diagnostics };
+}
+
+/**
+ * Já tenho o roteiro, depois da redação: nada reescreve o texto da pessoa.
+ * Sem revisão, sem reparos de repetição, sem limpezas de lacuna ou eco e sem
+ * queda de citação ou número (o texto é a fonte). Só o excesso de apoio vai
+ * para as notas e, no Livre, entram negrito e rótulo. Uma conferência final
+ * monta em código o slide que ainda não traz o bloco inteiro.
+ */
+function finishOwnScriptPresentation({ written, plan, config, plannedConfig, planningDiagnostics, writingDiagnostics, reviewDiagnostics, aiOptions, onDraft }) {
+  const own = config.ownScript;
+  const finished = config.freeDesign === true ? finishFreeDraft(written.draft, { literal: true }) : written.draft;
+  const limitsFor = slides => (typeof config.presentationLimitsForPlan === 'function'
+    ? config.presentationLimitsForPlan(plan, slides) : plannedConfig.presentationTextLimits);
+  const fitted = moveOverflowToSpeakerNotes(finished.slides, limitsFor(finished.slides)).slides;
+  const limits = normalizePresentationTextLimits(limitsFor(fitted), fitted.length);
+  const composedInCode = writingDiagnostics.filter(item => item?.outcome === 'own_script_composed').flatMap(item => item.slideIndexes || []);
+  const slides = fitted.map((slide, index) => {
+    const text = own.blocks[index]?.text || '';
+    if (auditOwnScriptFidelity(slide, text).ok) return slide;
+    composedInCode.push(index);
+    return { ...slide, ...composeOwnScriptSlide(text, limits[index] || {}) };
+  });
+  const result = { ...finished, slides };
+  const ownScriptReport = {
+    movedToNotes: slides.flatMap((slide, index) => (ownScriptOnlyInNotes(slide, own.blocks[index]?.text || '') ? [index] : [])),
+    composedInCode: [...new Set(composedInCode)].sort((a, b) => a - b),
+  };
+  throwIfGenerationCancelled(aiOptions?.signal);
+  onDraft?.(result, { phase: 'reviewing', plan, completedCount: slides.length, totalCount: plan.slides.length });
+  const materialGaps = Array.isArray(plan.gaps) ? plan.gaps : [];
+  const incomplete = written.incomplete ? {
+    incomplete: true, interruptionReason: written.interruptionReason, completedCount: written.completedCount, totalCount: written.totalCount,
+    issues: [{ code: 'presentation_incomplete', slideIndex: null, interruptionReason: written.interruptionReason }],
+    violations: [{ code: 'presentation_incomplete', slideIndex: null, kind: 'incomplete', completedCount: written.completedCount, totalCount: written.totalCount, interruptionReason: written.interruptionReason }],
+  } : {};
+  return { result, plan, planningDiagnostics, writingDiagnostics, reviewDiagnostics,
+    reviewStatus: written.incomplete ? 'needs_attention' : 'literal', ownScriptReport, ...incomplete,
+    ...(materialGaps.length ? { materialGaps } : {}) };
 }
 
 /** Planning → validated batches → review. Repair is bounded at each stage,
@@ -1822,6 +1893,8 @@ export async function generatePlannedPresentation({ prompt, config, aiOptions, o
     // Teste 6, item 1: cores extraídas da imagem de referência do kit.
     referenceColors: Array.isArray(planning.referenceColors) ? planning.referenceColors : [],
     ...(config.freeDesign === true ? { referenceVisualAnalysis: planning.referenceVisualAnalysis } : {}),
+    // Já tenho o roteiro: as posições são os blocos da pessoa.
+    ...(isObject(config.ownScript) ? { ownScript: config.ownScript } : {}),
     aiOptions: textOptions, onStage, onPlan,
   }, callAI);
   // Roteiro editável, 1ª etapa: só o roteiro validado, sem redação nem revisão.
@@ -1878,9 +1951,12 @@ export async function generatePlannedPresentation({ prompt, config, aiOptions, o
   };
   const blockRules = config.nativeBlocks === false ? 'Neste padrão personalizado presentationBlocks deve ser []. Preserve a composição livre do usuário.' : buildPresentationBlocksPrompt({ free: config.freeDesign === true });
   const writingPrompt = reviewSource ? `${prompt}\n${planReviewSourceBlock(reviewSource)}` : prompt;
-  const generationPrompt = `${writingPrompt}\nINSTRUÇÕES ATUAIS DO USUÁRIO — restrições também válidas para cada lote de redação:\n${config.userInstructions || ''}\n${buildPresentationPlanBlock(plan)}\n${blockRules}\nCONTRATO COMPLEMENTAR: em cada slide inclua presentationBlocks (ou [] quando não houver bloco), speakerNotes (complemento opcional no idioma definido, até 600 caracteres, ou "") e eyebrow (rótulo acima do título, 1 a 3 palavras em caixa alta no idioma definido, ou "").${config.freeDesign === true ? ` ${FREE_EYEBROW_RULE}` : ''} O texto visível deve ser autossuficiente. Não coloque nomes de arquivos, rótulos de extração nem instruções ao designer no texto final. Dados, exemplos e condições permanecem fiéis às evidências. Em slides com bloco, subtitle contextualiza sem repetir suas células; bodyAfterImage fica vazio e apenas aprofundamento vai para speakerNotes.${buildPresentationLimitsBlock(plannedConfig, config.count)}`;
+  const generationPrompt = `${writingPrompt}\nINSTRUÇÕES ATUAIS DO USUÁRIO — restrições também válidas para cada lote de redação:\n${config.userInstructions || ''}\n${buildPresentationPlanBlock(plan)}\n${blockRules}\nCONTRATO COMPLEMENTAR: em cada slide inclua presentationBlocks (ou [] quando não houver bloco), speakerNotes (complemento opcional no idioma definido, até 600 caracteres, ou "") e eyebrow (rótulo acima do título, 1 a 3 palavras em caixa alta no idioma definido, ou "").${config.freeDesign === true && !isObject(config.ownScript) ? ` ${FREE_EYEBROW_RULE}` : ''} O texto visível deve ser autossuficiente. Não coloque nomes de arquivos, rótulos de extração nem instruções ao designer no texto final. Dados, exemplos e condições permanecem fiéis às evidências. Em slides com bloco, subtitle contextualiza sem repetir suas células; bodyAfterImage fica vazio e apenas aprofundamento vai para speakerNotes.${buildPresentationLimitsBlock(plannedConfig, config.count)}`;
   const written = await writePresentationBatches({ prompt: generationPrompt, plan, config: plannedConfig, textOptions, onStage, onDraft }, callAI);
   writingDiagnostics = written.diagnostics;
+  if (isObject(config.ownScript)) {
+    return finishOwnScriptPresentation({ written, plan, config, plannedConfig, planningDiagnostics, writingDiagnostics, reviewDiagnostics, aiOptions, onDraft });
+  }
   // Teste 7: a personalidade em pares vira tabela antes de medir os campos
   // e pedir revisão. Auditar primeiro o parágrafo de origem deixava um erro
   // de subtitle obsoleto bloquear as fotos mesmo com a tabela final válida.
