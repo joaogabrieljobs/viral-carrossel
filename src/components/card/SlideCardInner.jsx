@@ -849,6 +849,8 @@ const ClassicCanvasInner = React.forwardRef(({
   /** Foto selecionada e editável: `{ onPatch, scale }` liga moldura e recorte. */
   photoFrameEditor = null,
 }, ref) => {
+  // Gráficos nativos: idioma do conteúdo decide o separador decimal na leitura dos números.
+  const chartLang = React.useContext(ContentLabelLanguageContext);
   void imgModeNorm;
   const logoFallback = fallbackLogo && fallbackLogo !== brand?.logo ? fallbackLogo : '';
   const freeChromeGeometry = slide.socialFreeDesign ? socialFreeChromeGeometry(brand, f, fmt, slide) : null;
@@ -1340,6 +1342,10 @@ const ClassicCanvasInner = React.forwardRef(({
         paletteOverrides={slidePaletteOverrides(slide, slide.presentationDesignFamily, brand)}
         numericTypography={slide.presentationNumericTypography}
         anchor={slide.presentationBlockAnchor}
+        // Gráficos nativos: só no formato de apresentação (não no carrossel
+        // adaptado nem no Livre social).
+        allowChart={fmt === 'apresentacao' && !slide.socialFreeDesign}
+        lang={chartLang}
         forExport={forExport}
         onChange={(blocks) => onInlineTextChange?.('presentationBlocks', blocks)}
       />}

@@ -4,6 +4,8 @@ import {
   Lightbulb, MapPin, MessageCircle, Music, Rocket, Shield, Sparkles, Star, Target, TrendingDown, TrendingUp, User, Users, Zap,
 } from 'lucide-react';
 import LegacyPresentationBlocks from './LegacyPresentationBlocks.jsx';
+import PresentationChart from './PresentationChart.jsx';
+import { chartModel } from '../utils/chart-data.js';
 import { comparisonVariant, normalizePresentationBlocks } from '../utils/presentation-quality.js';
 import { evidenceDetailInk, familyEvidenceStyle, familyFont, normalizeFamilyKey } from '../utils/presentation-families.js';
 import { readTypedText } from '../utils/inline-edit-text.js';
@@ -213,7 +215,7 @@ export function iconBadgeSize({ zoneWidthPx, columns, gapPx, unit, panelPadPx = 
   return { badge, glyph: Math.round(badge * 0.54) };
 }
 
-export default function PresentationBlocks({ blocks: raw, rect, frame, ink, strongInk, background, fontFamily, family = 'executive', accent, numericTypography, onChange, forExport = false, artDirectionVersion = 2, paletteOverrides = {}, anchor, minFontPx = 0, minimumTextContrast = 3 }) {
+export default function PresentationBlocks({ blocks: raw, rect, frame, ink, strongInk, background, fontFamily, family = 'executive', accent, numericTypography, onChange, forExport = false, artDirectionVersion = 2, paletteOverrides = {}, anchor, minFontPx = 0, minimumTextContrast = 3, allowChart = false, lang = 'pt-BR' }) {
   // Mede de novo quando as fontes terminam de carregar (a exportação espera
   // por elas; a primeira medida pode usar a fonte de reserva).
   const [, setFontsReady] = useState(0);
@@ -291,6 +293,9 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
   const badgeInk = accentInkOnSurface(st.accent, badgeColor, 3);
   const panelBox = panel ? { backgroundColor: st.panelColor, borderRadius: st.radius * unit, padding: `${36 * unit}px ${40 * unit}px`, boxSizing: 'border-box' } : {};
   const inner = { w: zonePx.w - (panel ? 80 * unit : 0), h: zonePx.h - (panel ? 72 * unit : 0) };
+  // Gráficos nativos: só apresentação com direção v2 (allowChart). Qualquer
+  // dúvida na leitura das células desenha a tabela de sempre.
+  const chart = allowChart && block.type === 'comparison' ? chartModel(block, { lang }) : null;
   const cell = (value, path, label, style, attrs) => <EditableCell
     key={path.join('.')}
     value={value}
@@ -308,7 +313,10 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
       boxSizing: 'border-box', overflow: 'hidden', zIndex: 5, color: ink, backgroundColor: panel ? 'transparent' : background,
       fontFamily, fontSize, lineHeight: 1.4, textAlign: 'left', textShadow: 'none' }}
   >
-    {block.type === 'comparison' && strongInk && comparisonVariant(block) === 'pairs' ? (() => {
+    {chart?.ok ? <PresentationChart model={chart} zonePx={zonePx} unit={unit} panelInk={panelInk} strongInk={strongInk ? strong : panelInk} accentInk={accentInk}
+      surface={detailSurface} fontFamily={fontFamily} numberFont={numberFont} readable={readable} cell={cell}
+      panelBox={panelBox} padPx={panel ? { w: 80 * unit, h: 72 * unit } : { w: 0, h: 0 }}/>
+    : block.type === 'comparison' && strongInk && comparisonVariant(block) === 'pairs' ? (() => {
       // Direção de arte, parte 5 (modo livre): personalidade em duas colunas,
       // "traço / sem ser…". Traço na cor de destaque (4,5:1 sobre a superfície),
       // negação na tinta do texto, sem zebra nem fios; cabeçalho como rótulo.
