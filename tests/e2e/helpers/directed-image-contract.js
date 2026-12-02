@@ -159,7 +159,10 @@ export async function assertDirectedImageRequests({
     expect.soft(record.referenceMap.assignments, `${label}: mapa explícito da identidade preservado`)
       .toEqual(record.referenceMap.expectedAssignments);
     expect.soft(record.compositionPresent, `${label}: composição do card continua no transporte`).toBe(true);
-    assertReferencePolicyFacts(record.referencePolicy, label);
+    // Diretor criativo (02/12): foto dirigida do Livre sai sem a foto de
+    // estilo; sem anexo não há política de referência a conferir.
+    if (record.expectedAttachments.length) assertReferencePolicyFacts(record.referencePolicy, label);
+    else expect.soft(record.referencePolicy.policyCount, `${label}: sem anexo, nenhuma política de referência`).toBe(0);
     expect.soft(record.literalSubjects, `${label}: ficha visual literal`).toBe(true);
     if (subjects.length && record.expectedAttachments.length > 1) {
       expect.soft(record.literalAnchor, `${label}: papel da âncora literal e completo`).toBe(true);

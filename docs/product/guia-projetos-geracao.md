@@ -11,7 +11,7 @@ Na aba **Marca**, abra **Deste projeto**. Esse painel pertence ao projeto aberto
 | Nome do contexto | Identifica a direção em uso, como `MUSA — Contexto ON`. |
 | Brief do projeto | Conhecimento do produto, público, fatos, voz e restrições. Aceita Markdown de até 48 mil caracteres. |
 | Estilo visual | Composição, tipografia, paleta, luz e atmosfera desejadas. |
-| Referências de imagem | Até quatro imagens de moodboard; enviadas aos geradores compatíveis. Na apresentação, vão em todas as imagens e guiam só o visual (meio, paleta, luz, contraste e textura): pessoas, objetos, enquadramento e composição da referência não são copiados, e cada slide pede uma cena nova, diferente das cenas planejadas para os outros slides. Referência com @rótulo e referência do próprio card não mudam. |
+| Referências de imagem | Até quatro imagens de moodboard; enviadas aos geradores compatíveis. Na apresentação, vão em todas as imagens e guiam só o visual (meio, paleta, luz, contraste e textura): pessoas, objetos, enquadramento e composição da referência não são copiados, e cada slide pede uma cena nova, diferente das cenas planejadas para os outros slides. Referência com @rótulo e referência do próprio card não mudam. **Exceção desde 02/12/2026 (diretor criativo):** no estilo **Livre** de apresentação, quando o Moont já leu a referência e o diretor criativo escreveu a cena do slide, a foto de estilo do kit não vai anexada; o estilo vai escrito (síntese, paleta, acabamento e grafismos da leitura). No teste de 02/12, com a foto anexada o gerador copiava raio, retícula, seta e pose da referência; sem ela, o visual ficou fiel e os grafismos variaram. |
 | Logo do projeto | PNG de até 2 MB; mantém a transparência e fica disponível para aplicar nos cards. |
 
 **Contexto ON** aparece quando existe brief, estilo ou referência. Salvar só um nome ou uma logo não ativa esse aviso. Nome, logo e kit acompanham o projeto; um projeto novo começa com kit vazio.
@@ -36,6 +36,12 @@ Depois de gerar, **Gerar imagens** abre a seleção de cards. Escolha todos ou s
 A opção de modo narrativo é salva no projeto. O rascunho do prompt permanece ao mudar a orientação/tamanho da tela, mas é limpo ao trocar de projeto e não é um arquivo salvo para reutilização após recarregar.
 
 Os modos de interface **Criar rápido, Controle profissional e Studio** (internamente criador/diretor/studio) controlam ferramentas visíveis; não são modos narrativos nem o plano comercial «Criador».
+
+## Diretor criativo das imagens (apresentação Livre)
+
+Desde 02/12/2026, no estilo **Livre** de apresentação, depois que o texto fica pronto (redação e revisão) e antes das imagens, o Moont dirige as cenas. Na tela, o andamento mostra **Dirigindo as cenas**. O diretor lê o texto final de cada página com foto, escreve a **ideia central do deck** e, para cada página, a ideia daquele texto e a metáfora visual que a mostra. Ele cria um elenco de 4 a 6 personagens diferentes entre si e diferentes da pessoa da foto de referência, e reescreve a cena de cada foto: quem, fazendo o quê, onde, com que objeto e com que enquadramento.
+
+O Moont confere a variedade: o mesmo personagem em no máximo 3 slides (2 em decks com até 8 fotos), no máximo 2 cenas de mesa ou notebook, o mesmo enquadramento em no máximo um terço das fotos, o mesmo lugar em no máximo 2 slides e pelo menos uma cena sem pessoa a cada 4 fotos. Se faltar, pede um ajuste uma vez. Se o diretor falhar ou não melhorar, as imagens seguem com as cenas do roteiro e o motivo fica no diagnóstico do projeto. Custa uma chamada de texto a mais por apresentação (duas com o ajuste) e nenhum crédito de imagem a mais. Refazer a imagem de um slide depois usa a cena gravada, sem chamar o diretor. Estilos fixos de apresentação, carrossel e Livre social não mudam.
 
 ## Revisar o roteiro antes de escrever
 
@@ -71,7 +77,7 @@ O padrão é **Gerar a apresentação completa**: quem não mexe na escolha cria
 **O que custa em chamadas de IA.**
 
 - **Criar roteiro**: a leitura da referência visual, quando o projeto tem referência, mais uma chamada de roteiro. Não escreve texto de slide nem gera imagem.
-- **Escrever a apresentação**: a redação em lotes, a revisão e as imagens, como na geração completa. A escrita nunca monta o roteiro de novo. Os créditos de imagem e o tempo estimado usam o número de slides do roteiro que você aprovou.
+- **Escrever a apresentação**: a redação em lotes, a revisão, o diretor criativo (no Livre) e as imagens, como na geração completa. A escrita nunca monta o roteiro de novo. Os créditos de imagem e o tempo estimado usam o número de slides do roteiro que você aprovou.
 - Escolher **Gerar a apresentação completa** não muda nada: o mesmo caminho e o mesmo custo de antes.
 
 **O roteiro fica no projeto.** Ele e as suas edições são gravados no projeto e sobrevivem a recarregar a página, fechar a aba e trocar de aparelho (na conta com sincronização, a última gravação vence, como no resto do projeto). Na biblioteca, o projeto que tem roteiro esperando e ainda não tem slides aparece com o selo **Roteiro para revisar** (não é um projeto vazio: apagá-lo apaga o roteiro). Abrir esse projeto leva direto ao editor do roteiro, no passo 7, com as edições feitas. Projeto que já tem slides abre no editor de sempre e não leva o selo.

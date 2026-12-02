@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
 import { mockOutfitFont } from './helpers/outfit-font.js';
 import { presentationBatch } from './helpers/presentation-batches.js';
+import { creativeDirectorReply, isCreativeDirectorPrompt } from './helpers/creative-director.js';
 import { enterEditorFromHome } from './helpers/project-entry.js';
 import { socialFreeCloud, localSocialAssets, contrastRatio } from './helpers/social-free-harness.js';
 import { teste8, teste8Plan, teste8Draft, teste8Pairs, teste8Provenance, captureTeste8Deck } from './helpers/apoteose-teste8-harness.js';
@@ -200,6 +201,7 @@ test('Teste 8: geração inteira conserva música com foto, público amplo e set
       }
       const value = prompt.startsWith('PLANEJAMENTO ESTRUTURADO') ? structuredClone(teste8Plan)
         : /^(REVISÃO|REPARO)/.test(prompt) ? { edits: [] }
+          : isCreativeDirectorPrompt(prompt) ? creativeDirectorReply(prompt)
           : { slides: presentationBatch(prompt, structuredClone(teste8Draft)), caption: teste8Plan.signature };
       return route.fulfill({ json: completion(value) });
     },
@@ -398,6 +400,7 @@ test('Teste 8: cancelar após primeiro lote, abrir rascunho e reabrir conserva a
       prompts.push(prompt);
       if (prompt.startsWith('PLANEJAMENTO ESTRUTURADO')) return route.fulfill({ json: completion(structuredClone(teste8Plan)) });
       if (/^(REVISÃO|REPARO)/.test(prompt)) return route.fulfill({ json: completion({ edits: [] }) });
+      if (isCreativeDirectorPrompt(prompt)) return route.fulfill({ json: completion(creativeDirectorReply(prompt)) });
       draftCalls++;
       if (draftCalls === 2) { secondBatchWaiting = true; await secondBatch; }
       // A resposta atrasada do segundo lote não pode reaparecer após cancelar.
@@ -496,6 +499,7 @@ test('Teste 8: recortar a foto da capa (duplo clique) reenquadra a imagem sem mo
       if (body.purpose === 'reference_visual_analysis') return route.fulfill({ json: completion(referenceVisualAnalysisReply()) });
       const value = prompt.startsWith('PLANEJAMENTO ESTRUTURADO') ? structuredClone(teste8Plan)
         : /^(REVISÃO|REPARO)/.test(prompt) ? { edits: [] }
+          : isCreativeDirectorPrompt(prompt) ? creativeDirectorReply(prompt)
           : { slides: presentationBatch(prompt, structuredClone(teste8Draft)), caption: teste8Plan.signature };
       return route.fulfill({ json: completion(value) });
     },

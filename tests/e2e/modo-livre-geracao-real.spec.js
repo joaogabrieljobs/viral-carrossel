@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
 import { presentationBatch } from './helpers/presentation-batches.js';
+import { creativeDirectorReply, isCreativeDirectorPrompt } from './helpers/creative-director.js';
 import { enterEditorFromHome } from './helpers/project-entry.js';
 import { assertDirectedImageRequests } from './helpers/directed-image-contract.js';
 import { APOTEOSE_REFERENCE_VISUAL_ANALYSIS, APOTEOSE_CLEAN_BACKGROUND_REQUEST,
@@ -246,6 +247,7 @@ test(`Teste 7: geração inteira do Livre, timeout, persistência e recuperaçã
       }
       const value = prompt.startsWith('PLANEJAMENTO ESTRUTURADO') ? structuredClone(fixture.presentationPlan)
         : prompt.startsWith('REVISÃO') ? { edits: [] }
+          : isCreativeDirectorPrompt(prompt) ? creativeDirectorReply(prompt)
           : { slides: presentationBatch(prompt, structuredClone(draft)), caption: fixture.signature };
       if (cleanArt && prompt.startsWith('PLANEJAMENTO ESTRUTURADO')) value.visualDirection = {
         ...value.visualDirection, graphics: 'none', finish: 'Smooth flat color, no grain or print texture.',
@@ -323,10 +325,14 @@ test(`Teste 7: geração inteira do Livre, timeout, persistência e recuperaçã
 
   await assertDirectedImageRequests({ page, testInfo,
     tag: `apresentacao-${recovery.toLowerCase()}${cleanArt ? '-sem-grafismos' : ''}-${V2 ? 'v2' : 'legado'}`,
-    requests: images, plans: fixture.presentationPlan.slides,
-    expectedReferences: Object.fromEntries(fixture.presentationPlan.slides.map((_, index) =>
-      [index + 1, [`data:image/png;base64,${flyer}`]])),
+    // Diretor criativo (02/12): as cenas que valem são as dirigidas, gravadas
+    // no roteiro do projeto (vindas da resposta simulada do diretor), e a foto
+    // de estilo não vai anexada porque a leitura do flyer está gravada.
+    requests: images, plans: saved.presentationPlan.slides,
+    expectedReferences: {},
   });
+  const photoScenes = saved.presentationPlan.slides.filter(slide => slide.scene && slide.design?.photo !== 'none').map(slide => slide.scene);
+  expect.soft(photoScenes.every(scene => scene.director === true && /visual metaphor: /.test(scene.action)), 'cenas com foto dirigidas').toBe(true);
 
   expect.soft(prompts[0]).toContain('presentation-plan-v3');
   expect.soft(visualRequests, 'uma leitura multimodal por geração').toHaveLength(1);
@@ -341,6 +347,15 @@ test(`Teste 7: geração inteira do Livre, timeout, persistência e recuperaçã
   if (cleanArt) expect.soft(visualRequests[0]?.text, 'o pedido liso/sem grafismos vem do usuário').toContain(APOTEOSE_CLEAN_BACKGROUND_REQUEST);
   for (const image of images.filter(item => item.usageContext?.cardId !== 'deck-art')) {
     expect.soft(image.prompt, 'a síntese visual chega à foto ' + image.usageContext?.cardNumber).toContain(APOTEOSE_REFERENCE_VISUAL_ANALYSIS.synthesis);
+  }
+  // Diretor criativo (02/12): depois da revisão, cenas dirigidas e foto sem o
+  // flyer anexado; o estilo vai escrito (paleta da leitura no pedido).
+  const directorAt = prompts.findIndex(prompt => prompt.startsWith('TAREFA: dirigir as imagens'));
+  expect.soft(directorAt, 'o diretor roda depois da revisão').toBeGreaterThan(prompts.findIndex(prompt => prompt.startsWith('REVISÃO')));
+  expect.soft(saved.presentationPlan?.creativeDirection?.status).toBe('applied');
+  for (const image of images.filter(item => item.usageContext?.cardId !== 'deck-art')) {
+    expect.soft(image.imageList || [], 'foto dirigida sem a foto de estilo ' + image.usageContext?.cardNumber).toEqual([]);
+    expect.soft(image.prompt, 'cena dirigida no pedido ' + image.usageContext?.cardNumber).toContain('visual metaphor:');
   }
   expect.soft(prompts.some(prompt => prompt.includes('PLANO EDITORIAL VALIDADO'))).toBe(true);
   expect.soft(saved.visualPreset).toBe('presentation_free');

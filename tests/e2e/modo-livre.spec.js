@@ -5,6 +5,7 @@
 import { test, expect } from '@playwright/test';
 import { mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
 import { presentationBatch } from './helpers/presentation-batches.js';
+import { creativeDirectorReply, isCreativeDirectorPrompt } from './helpers/creative-director.js';
 import { enterEditorFromHome } from './helpers/project-entry.js';
 import { PRESENTATION_PLAN_FREE_PROMPT_VERSION } from '../../src/utils/presentation-plan.js';
 import { freeDeckViolations } from '../../src/utils/free-design.js';
@@ -71,6 +72,7 @@ test('Livre no assistente: roteiro v3, páginas variadas, salva e reabre igual',
       prompts.push(prompt);
       const value = prompt.startsWith('PLANEJAMENTO ESTRUTURADO') ? plano()
         : prompt.startsWith('REVISÃO DE APRESENTAÇÃO') ? { edits: [] }
+          : isCreativeDirectorPrompt(prompt) ? creativeDirectorReply(prompt)
           : { ...redacao(), slides: presentationBatch(prompt, redacao().slides) };
       return route.fulfill({ json: completion(value) });
     },
@@ -186,6 +188,7 @@ test('Livre, fase 3: citação, número grande e ícones do material; citação 
       prompts.push(prompt);
       const value = prompt.startsWith('PLANEJAMENTO ESTRUTURADO') ? plano(DESIGN_F3)
         : prompt.startsWith('REVISÃO DE APRESENTAÇÃO') ? { edits: [] }
+          : isCreativeDirectorPrompt(prompt) ? creativeDirectorReply(prompt)
           : { ...redacao(BLOCOS_F3), slides: presentationBatch(prompt, redacao(BLOCOS_F3).slides) };
       return route.fulfill({ json: completion(value) });
     },
