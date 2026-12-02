@@ -17,6 +17,7 @@ import { enterEditorFromHome } from './helpers/project-entry.js';
 import { socialFreeCloud, localSocialAssets } from './helpers/social-free-harness.js';
 import { captureTeste8Deck } from './helpers/apoteose-teste8-harness.js';
 import { referenceVisualAnalysisReply } from './helpers/reference-visual-analysis.js';
+import { creativeDirectorReply, isCreativeDirectorPrompt } from './helpers/creative-director.js';
 
 const V2 = process.env.VITE_PROJECTS_V2 === 'true';
 const NAME = 'ZEUS 5 — reprodução do render Livre';
@@ -121,7 +122,9 @@ test('ZEUS 5: Livre de 15 páginas sem superfície marrom, grade sobre texto, fa
       if (body.purpose === 'reference_visual_analysis') return route.fulfill({ json: completion(referenceVisualAnalysisReply()) });
       const content = body.payload.messages.find(message => message.role === 'user')?.content;
       const prompt = Array.isArray(content) ? content.filter(part => part.type === 'text').map(part => part.text).join('\n') : String(content || '');
+      // Diretor criativo (02/12): roda depois da revisão no Livre com foto.
       const value = prompt.startsWith('PLANEJAMENTO ESTRUTURADO') ? structuredClone(zeus.plan)
+        : isCreativeDirectorPrompt(prompt) ? creativeDirectorReply(prompt)
         : /^(REVISÃO|REPARO)/.test(prompt) ? { edits: [] }
           : { slides: presentationBatch(prompt, structuredClone(zeus.draft)), caption: zeus.plan.signature };
       return route.fulfill({ json: completion(value) });
