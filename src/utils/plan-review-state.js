@@ -145,5 +145,7 @@ export function planReviewInvalidatedBy(record, nextGeneration, nextMaterial, pr
   if (same(next.topic) !== same(prev.topic)) return true;
   if (same(next.presentationPath) !== same(prev.presentationPath)) return true;
   if (isFreePresentationPreset(next.visualPreset) !== isFreePresentationPreset(prev.visualPreset)) return true;
+  // Já tenho o roteiro não passa pela revisão do roteiro: escolhê-lo descarta o que esperava.
+  if ((next.scriptMode === 'own') !== (prev.scriptMode === 'own')) return true;
   return ['content', 'sources', 'context'].some(field => same(nextMaterial?.[field]) !== same(prevMaterial?.[field]));
 }

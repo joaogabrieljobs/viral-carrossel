@@ -6042,6 +6042,7 @@ export default function App() {
     // Já tenho o roteiro: um bloco por slide, texto literal. Sem blocos
     // reconhecidos (ou recusados), a geração segue a comum, no caminho automático.
     let ownScript = null;
+    let ownScriptDeclined = '';
     if (scriptMode === 'own' && isApresentacaoPreset(requestedPresetId) && !remix && !Array.isArray(approvedPlanReview?.plan?.slides)) {
       let candidate = presentationOwnScript(material, rawTopic);
       if (candidate?.requiresConfirmation) {
@@ -6052,7 +6053,7 @@ export default function App() {
         if (!window.confirm(`${foundMessage}\n\nConfira a divisão e use esses blocos como roteiro de ${candidate.count} slides?\n\nCancelar trata o texto apenas como referência.`)) candidate = null;
       }
       if (candidate) ownScript = candidate;
-      else toast('Não reconheci os blocos do roteiro. Gerei pelo caminho automático.', 'warning', 6500);
+      else ownScriptDeclined = candidate === null && !!presentationOwnScript(material, rawTopic) ? 'declined' : 'missing';
     }
     const generationProjectId = activeProjectRef.current;
     const job = startAIJob();
@@ -6073,10 +6074,17 @@ export default function App() {
     );
     if (ownScript) count = ownScript.count;
     else if (isApresentacaoPreset(requestedPresetId)) {
+      const askedCount = Number(count);
       count = clampPresentationSlideCount(
         count,
         getPresentationPath(requestedPresentationPath).defaultSlideCount,
       );
+      // Pediu o roteiro próprio e ele não seguiu: diz por quê e se a quantidade mudou.
+      if (ownScriptDeclined) {
+        const why = ownScriptDeclined === 'declined' ? 'Os blocos ficaram como material' : 'Não reconheci os blocos do roteiro';
+        const resized = Number(count) !== askedCount ? ` A apresentação terá ${count} slides, o mínimo sem o roteiro.` : '';
+        toast(`${why}. Gerei pelo caminho automático.${resized}`, 'warning', 7500);
+      }
     }
     const sourceSlides = slides;
     creationValidatedDraftRef.current = null;
@@ -7718,7 +7726,8 @@ ${jsonShapeLine}`;
       creationRequestRef.current = {
         projectId: targetId, readySlideId, owner: creationSession.owner,
         // Roteiro descartado pela pessoa: o novo também para na revisão.
-        sessionId: creationSession.id, generation: awaitingReview && isPresentation ? { ...draft.generation, planFirst: true } : draft.generation,
+        // Já tenho o roteiro gera direto, mesmo com um roteiro descartado.
+        sessionId: creationSession.id, generation: awaitingReview && isPresentation && draft.generation?.scriptMode !== 'own' ? { ...draft.generation, planFirst: true } : draft.generation,
         resolve, reject, started: false,
       };
       setCreationRequestVersion(value => value + 1);

@@ -84,24 +84,33 @@ const visibleText = slide => [
 ].filter(value => typeof value === 'string').join('\n');
 const notesText = slide => (typeof slide?.speakerNotes === 'string' ? slide.speakerNotes : typeof slide?.caption === 'string' ? slide.caption : '');
 
+const counts = list => list.reduce((map, word) => map.set(word, (map.get(word) || 0) + 1), new Map());
+
 /**
  * Confere o slide contra o bloco: cada palavra do bloco (com repetição) está
- * no texto visível ou nas notas, e o visível não traz palavra fora do bloco.
- * Eyebrow e nomes de ícone não entram.
+ * no texto visível ou nas notas; o visível não traz palavra fora do bloco nem
+ * mais cópias de uma palavra do que o bloco tem; as notas só repetem palavras
+ * do bloco. Eyebrow e nomes de ícone não entram.
  */
 export function auditOwnScriptFidelity(slide, blockText) {
   const own = words(ownScriptBody(blockText));
-  const ownSet = new Set(own);
+  const ownCount = counts(own);
   const visible = words(visibleText(slide));
-  const available = new Map();
-  for (const word of [...visible, ...words(notesText(slide))]) available.set(word, (available.get(word) || 0) + 1);
+  const notes = words(notesText(slide));
+  const available = counts([...visible, ...notes]);
   const missing = [];
   for (const word of own) {
     const left = available.get(word) || 0;
     if (left > 0) available.set(word, left - 1);
     else missing.push(word);
   }
-  const added = visible.filter(word => !ownSet.has(word));
+  const budget = new Map(ownCount);
+  const added = visible.filter((word) => {
+    const left = budget.get(word) || 0;
+    if (left > 0) { budget.set(word, left - 1); return false; }
+    return true;
+  });
+  added.push(...notes.filter(word => !ownCount.has(word)));
   return { ok: !missing.length && !added.length, missing, added };
 }
 
@@ -138,10 +147,15 @@ function cutAt(text, max, { sentence = true } = {}) {
  * criada nem perdida.
  */
 export function composeOwnScriptSlide(blockText, limits = {}) {
-  const fields = ownScriptFields(blockText);
-  const restLines = fields.rest ? fields.rest.split('\n') : [];
-  let title = fields.title || restLines.shift() || '';
-  const support = [fields.subtitle, fields.body, ...restLines].filter(Boolean);
+  // Na ordem do bloco: o título é o campo "Título:" ou a primeira linha sem
+  // rótulo; o resto segue como apoio, sem reordenar.
+  const entries = lines(blockText).map((raw) => {
+    const match = raw.match(FIELD_RE);
+    return match ? { field: fieldOf(match[1]), text: match[2].trim() } : { field: 'rest', text: unmark(raw) };
+  }).filter(entry => entry.text);
+  const titled = entries.find(entry => entry.field === 'title') || entries.find(entry => entry.field === 'rest');
+  let title = titled?.text || '';
+  const support = entries.filter(entry => entry !== titled).map(entry => entry.text);
   const [fitTitle, titleOverflow] = cutAt(title, limits.title?.maxChars, { sentence: false });
   title = fitTitle;
   if (titleOverflow) support.unshift(titleOverflow);

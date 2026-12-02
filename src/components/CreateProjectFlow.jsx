@@ -140,6 +140,8 @@ export default function CreateProjectFlow({
   const explicitCardCount = explicitCardScript?.count || 0;
   // Já tenho o roteiro: só apresentação; o modo liga só com o clique da pessoa.
   const [ownScriptMode, setOwnScriptMode] = useState(false);
+  // Caminho escolhido antes do modo: volta quando a pessoa desiste dele.
+  const pathBeforeOwn = useRef(null);
   const ownScript = useMemo(() => (isPresentation ? presentationOwnScript(material, topic) : null), [isPresentation, material, topic]);
   const ownActive = isPresentation && ownScriptMode && !!ownScript;
   const countLocked = explicitCardCount > 0 || ownActive;
@@ -218,11 +220,24 @@ export default function CreateProjectFlow({
   // Roteiro próprio: a quantidade é a de blocos. Apagados os blocos com o
   // modo ligado, o modo desliga e o caminho volta para o automático.
   const hadOwnScript = useRef(false);
+  const useOwnScript = () => {
+    if (!ownScriptMode) pathBeforeOwn.current = path;
+    setOwnScriptMode(true);
+    setPath('auto');
+  };
+  // Sem o modo, o caminho anterior volta e a quantidade travada nos blocos
+  // volta ao padrão do caminho quando ficou abaixo do mínimo.
+  const dropOwnScript = (nextPath = pathBeforeOwn.current || 'auto') => {
+    setOwnScriptMode(false);
+    setPath(nextPath);
+    pathBeforeOwn.current = null;
+    if (!validCreationCount(count, productKind)) setCount(String(getPresentationPath(nextPath).defaultSlideCount));
+  };
   useEffect(() => {
     if (ownActive) setCount(current => String(current) === String(ownScript.count) ? current : String(ownScript.count));
   }, [ownActive, ownScript]);
   useEffect(() => {
-    if (hadOwnScript.current && !ownScript && ownScriptMode) { setOwnScriptMode(false); setPath('auto'); }
+    if (hadOwnScript.current && !ownScript && ownScriptMode) dropOwnScript();
     hadOwnScript.current = !!ownScript;
   }, [ownScript, ownScriptMode]);
   useEffect(() => {
@@ -496,12 +511,12 @@ export default function CreateProjectFlow({
         <Field label="Sobre o que vamos criar?" hint={`${topic.length.toLocaleString('pt-BR')} de ${GENERATION_TOPIC_MAX_CHARS.toLocaleString('pt-BR')} caracteres. Diga o tema, a mensagem principal e o resultado que espera.`}><textarea className="vc-input" rows={4} value={topic} onChange={e => updateTopic(e.target.value)} placeholder={isPresentation ? 'Ex.: um pitch para explicar nosso negócio a investidores.' : 'Ex.: apresentar nossa campanha de Halloween e convidar o público a conhecer a oferta.'}/></Field>
         <Field label="Texto de apoio" hint={`${material.content.length.toLocaleString('pt-BR')} de ${materialLimits.content.toLocaleString('pt-BR')} caracteres usados pela geração.`}><textarea className="vc-input" rows={7} value={material.content} onChange={e => updateMaterial('content', e.target.value)}/></Field>
         {explicitCardCount > 0 && <p role="status" className="vc-create-note"><strong>Roteiro reconhecido: {explicitCardCount} cards.</strong> A quantidade e a ordem serão mantidas na geração.</p>}
-        {ownScript && <OwnScriptNotice count={ownScript.count} active={ownScriptMode} onUse={() => { setOwnScriptMode(true); setPath('auto'); }} onDrop={() => setOwnScriptMode(false)}/>}
+        {ownScript && <OwnScriptNotice count={ownScript.count} active={ownScriptMode} onUse={useOwnScript} onDrop={() => dropOwnScript()}/>}
         <label className="vc-create-upload">Adicionar arquivo de texto (.txt ou .md)<input type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" aria-label="Importar texto de apoio" disabled={pending} onChange={importText}/><span className="vc-create-note">O texto é acrescentado ao apoio. Para PDF ou Word, cole o conteúdo no campo acima.</span>{importedNames.length > 0 && <span>{importedNames.join(' · ')}</span>}</label>
         <Field label="Links e fontes" hint={`${material.sources.length.toLocaleString('pt-BR')} de ${materialLimits.sources.toLocaleString('pt-BR')} caracteres. Cole referências que sustentam o conteúdo.`}><textarea className="vc-input" rows={3} value={material.sources} onChange={e => updateMaterial('sources', e.target.value)} placeholder="https://…"/></Field>
         <Field label="Instruções adicionais" hint={`${material.context.length.toLocaleString('pt-BR')} de ${materialLimits.context.toLocaleString('pt-BR')} caracteres. Idioma, palavras a evitar, informações obrigatórias ou convite final.`}><textarea className="vc-input" rows={3} value={material.context} onChange={e => updateMaterial('context', e.target.value)}/></Field>
       </>}
-      {step === 3 && <>{isPresentation ? <><div className="vc-create-grid" role="radiogroup" aria-label="Objetivo da apresentação"><Option {...OWN_SCRIPT_OPTION} selected={ownScriptMode} onClick={() => { setOwnScriptMode(true); setPath('auto'); }}/>{PRESENTATION_PATHS.map(route => <Option key={route.id} label={PATH_LABELS[route.id] || route.label} desc={route.description} example={PATH_EXAMPLES[route.id]} selected={!ownScriptMode && path === route.id} onClick={() => { setOwnScriptMode(false); setPath(route.id); if (!countEdited) setCount(String(route.defaultSlideCount)); }}/>)}</div>{ownScriptMode && <OwnScriptGuide found={!!ownScript} onGoToContent={() => go(2)}/>}</> : <>
+      {step === 3 && <>{isPresentation ? <><div className="vc-create-grid" role="radiogroup" aria-label="Objetivo da apresentação"><Option {...OWN_SCRIPT_OPTION} selected={ownScriptMode} onClick={useOwnScript}/>{PRESENTATION_PATHS.map(route => <Option key={route.id} label={PATH_LABELS[route.id] || route.label} desc={route.description} example={PATH_EXAMPLES[route.id]} selected={!ownScriptMode && path === route.id} onClick={() => { if (ownScriptMode) dropOwnScript(route.id); setPath(route.id); if (!countEdited) setCount(String(route.defaultSlideCount)); }}/>)}</div>{ownScriptMode && <OwnScriptGuide found={!!ownScript} onGoToContent={() => go(2)}/>}</> : <>
         <div className="vc-create-grid" role="radiogroup" aria-label="Como contar sua ideia">{NARRATIVE_CHOICES.map(choice => <Option key={choice.id} {...choice} selected={narrative === choice.id} onClick={() => setNarrative(choice.id)}/>)}</div>
         <details className="vc-create-details" open={isSpecial || undefined}><summary>Outras estruturas prontas</summary><p className="vc-create-note">Escolher uma destas opções substitui a narrativa selecionada acima.</p><div className="vc-create-grid" role="radiogroup" aria-label="Estruturas prontas">{specialPacks.map(p => <Option key={p.id} label={PACK_LABELS[p.id] || p.label} desc={PACK_DESCS[p.id] || p.desc} selected={narrative === p.id} onClick={() => setNarrative(p.id)}/>)}</div></details>
         <details className="vc-create-details"><summary>Qual ação você quer incentivar? — opcional</summary><Field label="Objetivo do conteúdo"><select className="vc-input" value={objective} onChange={e => setObjective(e.target.value)}>{CONTENT_OBJECTIVES.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}</select></Field><p className="vc-create-note">{CONTENT_OBJECTIVES.find(o => o.id === objective)?.desc}</p></details>

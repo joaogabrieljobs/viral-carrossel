@@ -49,6 +49,14 @@ describe('roteiro próprio: conferência literal', () => {
     expect(auditOwnScriptFidelity(table, block).added).toEqual(['comportamento', 'sinal']);
   });
 
+  it('cópia a mais no slide e palavra inventada nas notas também reprovam', () => {
+    const own = 'Título: Vendas\nVendas cresceram 10% em 2026.';
+    expect(auditOwnScriptFidelity({ title: 'Vendas', subtitle: 'Vendas cresceram cresceram 10% em 2026.', speakerNotes: '' }, own)).toMatchObject({ ok: false, added: ['cresceram'] });
+    expect(auditOwnScriptFidelity({ title: 'Vendas', subtitle: 'Vendas cresceram 10% em 2026.', speakerNotes: 'Texto inventado pelo modelo.' }, own).added)
+      .toEqual(['texto', 'inventado', 'pelo', 'modelo']);
+    expect(auditOwnScriptFidelity({ title: 'Vendas', subtitle: 'Vendas cresceram 10% em 2026.', speakerNotes: 'Vendas cresceram 10% em 2026.' }, own).ok).toBe(true);
+  });
+
   it('número com separador é uma palavra só', () => {
     const own = 'Título: Preço\nCusta 1.299,90 por mês.';
     expect(auditOwnScriptFidelity({ title: 'Preço', subtitle: 'Custa 1.299 por mês.', speakerNotes: '' }, own)).toMatchObject({ ok: false, missing: ['1.299,90'], added: ['1.299'] });
@@ -65,6 +73,7 @@ describe('roteiro próprio: montagem em código', () => {
     expect(auditOwnScriptFidelity(slide, long).ok).toBe(true);
     expect(ownScriptOnlyInNotes(slide, long)).toBe(true);
     expect(composeOwnScriptSlide('Primeira linha\nSegunda linha.').title).toBe('Primeira linha');
+    expect(composeOwnScriptSlide('Linha A\nLinha B\nTexto: X')).toMatchObject({ title: 'Linha A', subtitle: 'Linha B\nX' });
     const longTitle = composeOwnScriptSlide(`${'palavra '.repeat(30)}\nApoio.`, { title: { maxChars: 90 } });
     expect(longTitle.title.length).toBeLessThanOrEqual(90);
     expect(auditOwnScriptFidelity(longTitle, `${'palavra '.repeat(30)}\nApoio.`).ok).toBe(true);
