@@ -140,11 +140,21 @@ test('gráficos na tela, no PNG e no PDF; alternar e voltar à tabela', async ({
   await value.press('Control+Enter');
   await expect(first.getByRole('table', { name: 'Comparação' })).toBeVisible();
   await expect.poll(async () => (await library(page)).find(p => p.id === 'graficos').doc.slides[0].presentationBlocks[0]).toMatchObject({ chart: 'bar', rows: [['2023', 'a definir'], ['2024', 'R$ 800 mil'], ['2025', 'R$ 1,2 mi']] });
+  // Tabela, com o quadro já em tabela, limpa o pedido de gráfico gravado.
+  await first.getByRole('table', { name: 'Comparação' }).hover();
+  await format.getByRole('button', { name: 'Tabela', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await library(page)).find(p => p.id === 'graficos').doc.slides[0].presentationBlocks[0].chart).toBeUndefined();
   const tableValue = first.getByLabel('Editar linha 1, coluna 2', { exact: true });
   await tableValue.dblclick();
   await tableValue.fill('R$ 400 mil');
   await tableValue.press('Control+Enter');
+  // Sem pedido de gráfico, o valor de volta mantém a tabela; Barras traz o gráfico.
+  await expect(first.getByRole('table', { name: 'Comparação' })).toBeVisible();
+  await format.getByRole('button', { name: 'Barras', exact: true }).focus();
+  await page.keyboard.press('Enter');
   await expect(first.locator('[data-vc-chart="bar"]')).toBeVisible();
+  await expect.poll(async () => (await library(page)).find(p => p.id === 'graficos').doc.slides[0].presentationBlocks[0]).toEqual(BLOCKS[0]);
 });
 
 // Geração simulada no Livre: a redação devolve tabelas com chart e o deck

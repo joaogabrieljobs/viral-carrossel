@@ -37,7 +37,8 @@ function parseDigits(raw, decimal) {
   const hasComma = raw.includes(','), hasDot = raw.includes('.');
   const grouped = (text, sep) => {
     const parts = text.split(sep);
-    return /^\d{1,3}$/.test(parts[0]) && parts.slice(1).every(part => /^\d{3}$/.test(part)) ? parts.join('') : null;
+    // Milhar exige o primeiro grupo de 1 a 3 dígitos sem zero à esquerda: "0.875" nunca é 875.
+    return /^[1-9]\d{0,2}$/.test(parts[0]) && parts.slice(1).every(part => /^\d{3}$/.test(part)) ? parts.join('') : null;
   };
   if (hasComma && hasDot) {
     const dec = raw.lastIndexOf(',') > raw.lastIndexOf('.') ? ',' : '.';
@@ -53,7 +54,9 @@ function parseDigits(raw, decimal) {
   if (count > 1) { const digits = grouped(raw, sep); return digits === null ? null : Number(digits); }
   const [intPart, fraction] = raw.split(sep);
   if (/^\d{1,2}$/.test(fraction)) return Number(`${intPart}.${fraction}`);
-  if (/^\d{3}$/.test(fraction) && sep !== decimal) return Number(`${intPart}${fraction}`);
+  // "0.875" só pode ser decimal: vale quando o separador é o decimal da coluna.
+  if (/^\d{3}$/.test(fraction) && /^0+$/.test(intPart)) return sep === decimal ? Number(`0.${fraction}`) : null;
+  if (/^\d{3}$/.test(fraction) && sep !== decimal && /^[1-9]\d{0,2}$/.test(intPart)) return Number(`${intPart}${fraction}`);
   return null;
 }
 
@@ -110,7 +113,7 @@ export function chartDecimalMark(cells, lang = 'pt-BR') {
     if (!sep) continue;
     const parts = token.split(sep);
     if (parts.length > 2) { if (parts.slice(1).every(part => /^\d{3}$/.test(part))) votes.add(sep === ',' ? '.' : ','); continue; }
-    if (/^\d{1,2}$/.test(parts[1])) votes.add(sep);
+    if (/^\d{1,2}$/.test(parts[1]) || /^0+$/.test(parts[0])) votes.add(sep);
   }
   if (votes.size > 1) return null;
   if (votes.size === 1) return [...votes][0];

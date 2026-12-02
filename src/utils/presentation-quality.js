@@ -461,5 +461,8 @@ export function iconsToSteps(raw) {
 export function keepChart(before, after) {
   const table = block => block?.type === 'comparison' && block.variant !== 'pairs';
   if (!table(before) || !table(after) || !before.chart || after.chart) return after;
+  // Só a mesma tabela herda o gráfico: mesmas colunas e as mesmas categorias, na ordem.
+  const categories = block => (block.rows || []).map(row => String(row?.[0] ?? '').trim().toLowerCase());
+  if (before.headers?.length !== after.headers?.length || JSON.stringify(categories(before)) !== JSON.stringify(categories(after))) return after;
   return { ...after, chart: before.chart };
 }

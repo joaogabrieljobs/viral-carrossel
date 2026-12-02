@@ -72,7 +72,9 @@ export default function PresentationChart({ model, zonePx, unit, panelInk, stron
     // Valor mais largo que a barra encosta no vizinho: o tamanho desce até o
     // piso de leitura (estimativa de largura por caractere, monoespaçada na pior hipótese).
     const longest = Math.max(...group.flatMap(s => model.series[s].labels.map(label => label.length)));
-    const groupValueFont = group.length > 1 ? Math.max(readable(26), Math.min(valueFont, (barW + 6 * unit) / (longest * 0.62))) : valueFont;
+    // Uma série: o valor cabe na coluna inteira; várias: cabe na barra.
+    const room = group.length > 1 ? barW + 6 * unit : columnW - 12 * unit;
+    const groupValueFont = Math.max(readable(26), Math.min(valueFont, room / (longest * 0.62)));
     return <div key={gi} data-vc-chart-group={String(gi)} style={{ width: groupW, height: '100%', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
       {hasLegend && legend(group)}
       <div style={{ display: 'flex', alignItems: 'flex-end', height: plotH + valueBox, borderBottom: `${Math.max(1, 2 * unit)}px solid ${panelInk}` }}>

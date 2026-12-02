@@ -323,7 +323,8 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
       const state = chartOptionState(block, kind, { lang });
       const pressed = drawn === kind;
       return <button key={kind} type="button" aria-pressed={pressed} disabled={!state.enabled} title={state.enabled ? undefined : state.reason}
-        onClick={(event) => { event.stopPropagation(); if (!pressed) onChange([blockWithChart(block, kind)]); }}
+        // Tabela também limpa um chart gravado que não está sendo desenhado (célula não numérica).
+        onClick={(event) => { event.stopPropagation(); if (!pressed || (kind === 'table' && block.chart)) onChange([blockWithChart(block, kind), ...blocks.slice(1)]); }}
         style={{ minHeight: 32, padding: '6px 10px', borderRadius: 7, border: 0, cursor: state.enabled ? 'pointer' : 'not-allowed',
           backgroundColor: pressed ? 'var(--accent, #4F46E5)' : 'transparent', color: pressed ? '#FFFFFF' : 'var(--text-primary, #111111)', opacity: state.enabled ? 1 : 0.45, font: 'inherit' }}>{label}</button>;
     })}

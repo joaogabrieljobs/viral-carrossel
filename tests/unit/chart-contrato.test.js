@@ -21,6 +21,8 @@ describe('campo chart no contrato', () => {
     expect(keepChart({ ...base, chart: 'bar' }, { ...base, rows: [['2024', 'R$ 3 mi'], ['2025', 'R$ 2 mi']] }).chart).toBe('bar');
     expect(keepChart({ ...base, chart: 'bar' }, { ...base, chart: 'line' }).chart).toBe('line');
     expect(keepChart(base, base)).toEqual(base);
+    // Outra tabela no lugar (categorias diferentes): o gráfico não vai junto.
+    expect(keepChart({ ...base, chart: 'line' }, { ...base, rows: [['Plano A', 'R$ 1 mi'], ['Plano B', 'R$ 2 mi']] }).chart).toBeUndefined();
     expect(keepChart({ ...base, chart: 'bar' }, { type: 'metrics', items: [] })).toEqual({ type: 'metrics', items: [] });
   });
 

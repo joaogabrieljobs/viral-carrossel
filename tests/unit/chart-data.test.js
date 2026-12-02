@@ -31,6 +31,14 @@ describe('leitura de número de célula', () => {
     expect(parseChartNumber('(5)')).toEqual({ value: -5, unit: '' });
   });
 
+  it('zero à esquerda ou grupo inicial longo nunca vira milhar', () => {
+    expect(parseChartNumber('0.875', { decimal: ',' })).toBeNull();
+    expect(parseChartNumber('12345.678', { decimal: ',' })).toBeNull();
+    expect(parseChartNumber('0,875', { decimal: '.', lang: 'en' })).toBeNull();
+    expect(parseChartNumber('0.875', { decimal: '.' })).toEqual({ value: 0.875, unit: '' });
+    expect(chartModel({ type: 'comparison', headers: ['Item', 'Taxa'], rows: [['A', '0.875'], ['B', '1,2']], chart: 'bar' })).toEqual({ ok: false, reason: 'ambiguous' });
+  });
+
   it('separador igual ao decimal seguido de 3 dígitos é ambíguo', () => {
     expect(parseChartNumber('1.299', { decimal: '.' })).toBeNull();
     expect(parseChartNumber('1,299', { decimal: ',' })).toBeNull();
