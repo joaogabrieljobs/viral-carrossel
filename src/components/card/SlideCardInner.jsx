@@ -668,7 +668,7 @@ const normalizeSlideImgMode = (m) => {
  * outros layouts a importação apagava a foto e nada era desenhado. Mesmo
  * enquadramento da foto: cobrir/inteira, posição, zoom, espelho e filtro.
  */
-function CardVideo({ slide, bgPos, bgFit, bgScale, filter, style }) {
+function CardVideo({ slide, bgPos, bgFit, bgScale, filter }) {
   const url = slide?.videoId ? getVideoUrl(slide.videoId) : null;
   if (!url) return null;
   const scale = bgFit === 'custom' ? (Number(slide.bgZoom) || 100) / 100 : bgScale;
@@ -685,7 +685,6 @@ function CardVideo({ slide, bgPos, bgFit, bgScale, filter, style }) {
       transformOrigin: bgPos,
       pointerEvents: 'none',
       ...(filter ? { filter } : {}),
-      ...style,
     }}
   />;
 }
