@@ -81,7 +81,7 @@ describe('auditoria bilíngue (campos de cena em português)', () => {
     expect(audit(verbo, { avoidTerms })).toEqual([]);
     const figurino = base();
     figurino.scenes[1].wardrobe = 'olive blazer over a white tee';
-    expect(audit(figurino, { avoidTerms })).toEqual([{ code: 'reference_identity', index: 2 }]);
+    expect(audit(figurino, { avoidTerms })).toEqual([{ code: 'reference_identity', index: 2, term: 'olive' }]);
   });
 });
 
@@ -106,6 +106,26 @@ describe('reparo', () => {
     const { diagnostics } = await runCreativeDirector({ plan: plan6() }, ai);
     expect(diagnostics.status).toBe('applied');
     expect(prompts[1]).toMatch(/slide 1 \(mesa\); slide 2 \(notebook\); slide 4 \(escrivaninha\)/);
+  });
+  // Ensaio real (02/12): só com o código shot_overused o reparo trocou mesa e
+  // roupa, mas deixou 5 "medium shot" em 10. O reparo diz quantos e quais.
+  it('lista os enquadramentos repetidos com os slides', async () => {
+    const bad = base();
+    bad.scenes[0].shot = 'Medium shot, frontal';
+    bad.scenes[2].shot = 'medium shot';
+    bad.scenes[4].shot = 'Medium shot, levemente baixo';
+    const prompts = [];
+    const ai = vi.fn(async prompt => { prompts.push(prompt); return prompts.length === 1 ? bad : base(); });
+    await runCreativeDirector({ plan: plan6() }, ai);
+    expect(prompts[1]).toMatch(/ENQUADRAMENTOS REPETIDOS \(máximo 2 por tipo\): medium em 4 slides \(1, 2, 3, 5\)/);
+  });
+  it('diz qual traço da referência apareceu no elenco', async () => {
+    const bad = base();
+    bad.cast[1].wardrobe = 'charcoal blazer over blue blouse';
+    const prompts = [];
+    const ai = vi.fn(async prompt => { prompts.push(prompt); return prompts.length === 1 ? bad : base(); });
+    await runCreativeDirector({ plan: plan6(), referenceVisualAnalysis: ZEUS5_REFERENCE }, ai);
+    expect(prompts[1]).toMatch(/TRAÇOS DA REFERÊNCIA NO ELENCO: c2 \(blazer\)/);
   });
 });
 

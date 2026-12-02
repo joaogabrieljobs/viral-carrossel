@@ -169,7 +169,7 @@ describe('auditCreativeDirection', () => {
   it('reference_identity: traço da pessoa da referência no elenco', () => {
     const value = goodDirection(); value.cast[2].look = 'curly hair, gold earrings';
     const avoidTerms = referenceIdentityToAvoid(ZEUS5_REFERENCE).terms;
-    expect(audit(value, { avoidTerms })).toEqual([{ code: 'reference_identity', castId: 'c3' }]);
+    expect(audit(value, { avoidTerms })).toEqual([{ code: 'reference_identity', castId: 'c3', term: 'curly' }]);
     expect(audit(value)).toEqual([]);
   });
   it('scene_missing, scene_extra e cast_unknown', () => {
@@ -216,6 +216,23 @@ describe('mergeCreativeDirection', () => {
     expect(restMerged).toEqual(restBefore);
     expect(merged.cast).toHaveLength(5);
     expect(merged.creativeDirection).toMatchObject({ status: 'applied', centralIdea: 'O ZEUS devolve horas ao dono do pequeno negócio.' });
+  });
+  // Ensaio real glm-4.7 (02/12): o modelo escreve o id do elenco no texto da
+  // cena ("c1 standing beside..."); o id não pode chegar ao gerador de imagem.
+  it('troca o id do elenco escrito na cena pelo papel do personagem', () => {
+    const plan = zeus5Plan();
+    const direction = parseCreativeDirectorResponse(goodDirection());
+    const first = direction.scenes[0];
+    const id = first.cast[0];
+    const role = direction.cast.find(item => item.id === id).role;
+    first.subject = `${id} standing beside the oven, ${id.toUpperCase()} smiling`;
+    first.action = `${id} hands a loaf to c99`;
+    first.visualMetaphor = `${id} freed from the counter`;
+    const merged = mergeCreativeDirection(plan, direction, { status: 'applied' });
+    const scene = merged.slides[0].scene;
+    for (const text of [scene.subject, scene.action, scene.visualMetaphor]) expect(text).not.toMatch(/\bc\d+\b/i);
+    expect(scene.subject).toContain(`the ${role} standing beside the oven`);
+    expect(scene.action).toContain(`the ${role} hands a loaf to`);
   });
   it('a cena nova chega aos campos que a imagem usa (presentationPlan.scene e imageQuery)', () => {
     const plan = zeus5Plan();
