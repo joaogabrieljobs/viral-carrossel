@@ -6,6 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
+import { isCreativeDirectorPrompt } from './helpers/creative-director.js';
 import { mockOutfitFont } from './helpers/outfit-font.js';
 import { enterEditorFromHome, selectEditorMode } from './helpers/project-entry.js';
 import { socialFreeCloud, localSocialAssets, socialRenderGeometry, socialRenderedMedia, contrastRatio, captureSocialDeck } from './helpers/social-free-harness.js';
@@ -85,7 +86,7 @@ async function createSocialProject(page, { name, format, draftForPrompt = () => 
       referencePalette: { ...fixture.styleKit.referencePalette, refIds: ['social-apoteose-flyer'] },
       refImages: [{ id: 'social-apoteose-flyer', assetId: 'social-apoteose-flyer', name: 'Flyer Apoteose', dataUrl: `data:image/png;base64,${flyer}` }] } };
   const { cloud, routes } = socialFreeCloud({ brand, session, useV2: V2 });
-  const prompts = [], requests = [], visualRequests = [], runtimeErrors = [];
+  const prompts = [], requests = [], visualRequests = [], runtimeErrors = [], directorPrompts = [];
   page.on('pageerror', error => runtimeErrors.push(error.message));
   page.on('dialog', dialog => dialog.accept());
   const wizard = await openEmptyAccount(page, { brand, extra: {
@@ -99,6 +100,14 @@ async function createSocialProject(page, { name, format, draftForPrompt = () => 
         return route.fulfill({ json: completion(visualReply()) });
       }
       const prompt = body.payload.messages.find(message => message.role === 'user').content;
+      // Diretor criativo do carrossel (03/12): este teste fixa o contrato da
+      // imagem com as cenas da redação, então o diretor simulado falha e a
+      // geração segue com elas. O diretor com resposta está em
+      // tests/e2e/diretor-criativo-carrossel.spec.js.
+      if (isCreativeDirectorPrompt(prompt)) {
+        directorPrompts.push(prompt);
+        return route.fulfill({ status: 500, json: { error: { message: 'Diretor simulado fora do ar.' } } });
+      }
       prompts.push(prompt);
       // A primeira resposta contém texto + plano. Revisão é somente textual;
       // nenhum resultado do diretor nem geometria final entra nesta simulação.
@@ -129,11 +138,11 @@ async function createSocialProject(page, { name, format, draftForPrompt = () => 
   await wizard.getByRole('group', { name: 'Estilos para começar' }).getByRole('button', { name: /^Livre: o Moont decide/ }).click();
   await wizard.getByRole('radio', { name: /^Gerar texto e imagens/ }).click(); await next();
   await wizard.getByRole('button', { name: 'Criar e gerar 8 cards', exact: true }).click();
-  if (!expectDone) return { assets, cloud, prompts, requests, visualRequests, runtimeErrors, wizard };
+  if (!expectDone) return { assets, cloud, prompts, requests, visualRequests, runtimeErrors, directorPrompts, wizard };
   await expect(wizard).toHaveCount(0, { timeout: 70_000 });
   await expect(page.getByRole('region', { name: 'Geração em andamento' })).toHaveCount(0);
   await expect.poll(async () => (await savedEntry(page, name))?.doc?.slides?.length).toBe(8);
-  return { assets, cloud, prompts, requests, visualRequests, runtimeErrors };
+  return { assets, cloud, prompts, requests, visualRequests, runtimeErrors, directorPrompts };
 }
 
 test('Livre social está disponível no seletor do assistente', async ({ page }) => {
@@ -167,7 +176,7 @@ test('Criar rápido continua sem a opção Livre social', async ({ page }) => {
 for (const format of FORMATS) test(`Livre social: geração completa de oito cards em ${format.id}, gravação e reabertura (${V2 ? 'V2' : 'legado'})`, async ({ page }, testInfo) => {
   test.setTimeout(150_000);
   const name = `Apoteose — Livre social — ${format.label}`;
-  const { assets, cloud, prompts, requests, visualRequests, runtimeErrors } = await createSocialProject(page, { name, format });
+  const { assets, cloud, prompts, requests, visualRequests, runtimeErrors, directorPrompts } = await createSocialProject(page, { name, format });
   await testInfo.attach('estado-apos-assistente', { body: JSON.stringify({
     project: snapshot((await savedEntry(page, name)).doc), prompts,
     requests: requests.map(request => ({ usageContext: request.usageContext, prompt: request.prompt, aspectRatio: request.aspectRatio })),
@@ -225,6 +234,10 @@ for (const format of FORMATS) test(`Livre social: geração completa de oito car
 
   const writing = prompts.filter(prompt => !/^(REVISÃO|REPARO)/.test(prompt));
   expect.soft(writing, 'texto e roteiro juntos, sem planner separado').toHaveLength(1);
+  // Diretor fora do ar: ele foi chamado depois da revisão, a geração seguiu com
+  // as cenas da redação e o motivo ficou no projeto.
+  expect.soft(directorPrompts.length, 'o diretor do carrossel foi chamado').toBeGreaterThan(0);
+  expect.soft(saved.carouselCreativeDirection?.status).toBe('failed');
   expect.soft(writing[0]).toContain('MODO LIVRE SOCIAL');
   expect.soft(writing[0]).toContain(`1080 × ${format.height}`);
   expect.soft(writing[0]).toContain(fixture.material.content);

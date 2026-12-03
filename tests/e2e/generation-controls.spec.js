@@ -1,4 +1,5 @@
 import { selectEditorMode } from './helpers/project-entry.js';
+import { creativeDirectorReply, isCreativeDirectorPrompt } from './helpers/creative-director.js';
 import { test, expect } from '@playwright/test';
 import { mockEditorApi as mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
 
@@ -388,11 +389,13 @@ test('roteiro por card mantém blocos que ultrapassam o limite do tema curto', a
 // Somente APIs mockadas: nenhum crédito real e nenhuma conta de produção.
 test('remix exige escolha, mantém visual e usa contexto/referências atuais nas imagens', async ({ page }) => {
   test.setTimeout(90_000);
-  const prompts = [], imageRequests = [];
+  const prompts = [], imageRequests = [], directorPrompts = [];
   let version = 0;
   await openEditor(page, {
     '/api/ai/compatible': route => {
       const p = route.request().postDataJSON().payload.messages.find(m => m.role === 'user').content;
+      // Diretor criativo do carrossel (03/12): só na geração nova com imagens.
+      if (isCreativeDirectorPrompt(p)) { directorPrompts.push(p); return route.fulfill({ json: completion(creativeDirectorReply(p)) }); }
       prompts.push(p);
       return route.fulfill({ json: completion(p.startsWith('REVISÃO EDITORIAL') ? { edits: [] } : draft(`Versão ${++version}`)) });
     },
@@ -424,6 +427,7 @@ test('remix exige escolha, mantém visual e usa contexto/referências atuais nas
   await expect(tones.getByRole('button')).toHaveCount(8);
   await tones.getByRole('button', { name: 'Leve', exact: true }).click();
   expect(prompts).toHaveLength(2);
+  expect(directorPrompts, 'geração nova com imagens: uma chamada do diretor').toHaveLength(1);
   await expect(page.getByRole('complementary').getByRole('radio', { name: 'Só texto', exact: true })).toBeChecked();
   await page.getByRole('button', { name: 'Refazer só texto', exact: true }).click();
   await expect.poll(async () => (await doc(page))?.slides[0].title).toBe('Versão 2 1');
@@ -453,6 +457,7 @@ test('remix exige escolha, mantém visual e usa contexto/referências atuais nas
     expect(request.prompt).toContain('Colagem de papel laranja');
   }
   expect((await doc(page)).slides.map(s => s.canvas)).toEqual(before.slides.map(s => s.canvas));
+  expect(directorPrompts, 'refazer não chama o diretor').toHaveLength(1);
 });
 
 test('prompt tem modos persistidos, Nenhum não impõe método e só texto não pede imagens', async ({ page }) => {

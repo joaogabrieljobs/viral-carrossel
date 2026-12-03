@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
 import { openProjectLibrary } from './helpers/project-entry.js';
+import { creativeDirectorReply, isCreativeDirectorPrompt } from './helpers/creative-director.js';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 const session = { ...SESSAO_ATIVA, tier: 'creator', imageQuota: { limit: 50, used: 0, remaining: 50 } };
@@ -78,10 +79,11 @@ async function setup(page) {
       const body = route.request().postDataJSON();
       const system = body.payload.messages.find(message => message.role === 'system')?.content || '';
       const prompt = body.payload.messages.find(message => message.role === 'user').content;
-      const kind = system.includes('roteirista de carrossel') ? 'plan' : /^(REVISÃO|REPARO)/.test(prompt) ? 'review'
+      // Diretor criativo do carrossel (03/12): depois da revisão, antes das imagens.
+      const kind = system.includes('roteirista de carrossel') ? 'plan' : isCreativeDirectorPrompt(prompt) ? 'director' : /^(REVISÃO|REPARO)/.test(prompt) ? 'review'
         : prompt.includes('CARDS DO ROTEIRO APROVADO: ') ? 'write' : 'write-direct';
       calls.push({ kind, prompt, maxTokens: body.payload.max_tokens });
-      const value = kind === 'plan' ? roteiro() : kind === 'review' ? { edits: [] } : kind === 'write' ? writeFromPlan(prompt) : draft(CARDS);
+      const value = kind === 'plan' ? roteiro() : kind === 'director' ? creativeDirectorReply(prompt) : kind === 'review' ? { edits: [] } : kind === 'write' ? writeFromPlan(prompt) : draft(CARDS);
       return route.fulfill({ json: completion(value) });
     },
     '/api/ai/sjinn-image': route => {
@@ -223,6 +225,12 @@ test('carrossel: revisar o roteiro, reordenar, excluir, escrever um fato, recarr
   await expect.poll(async () => (await entry(page, NAME))?.doc?.slides?.length).toBe(5);
   expect(kinds().filter(kind => kind === 'plan'), 'escrever nunca refaz o roteiro').toHaveLength(1);
   expect(kinds()).not.toContain('write-direct');
+  // Diretor criativo: uma chamada, a última, com o papel e a ideia aprovados de cada card.
+  expect(kinds().filter(kind => kind === 'director')).toHaveLength(1);
+  expect(kinds().at(-1)).toBe('director');
+  const directorCall = calls.find(call => call.kind === 'director');
+  expect(directorCall.prompt).toContain('Ideia central do roteiro: Reservar com antecedência libera os horários parados da sede.');
+  expect(directorCall.prompt).toContain(FATO);
   const write = calls.find(call => call.kind === 'write');
   expect(write.prompt).toContain('Gere exatamente 5 cards, nesta ordem.');
   expect(write.prompt).toContain('Crie um carrossel de 5 slides');
