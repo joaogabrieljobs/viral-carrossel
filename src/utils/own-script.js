@@ -30,17 +30,55 @@ const unmark = line => line.replace(LIST_MARKER_RE, '').trim();
 // e fica; só o marcador gráfico sai.
 const unbullet = line => line.replace(BULLET_RE, '').trim();
 
+// Formatos sem rótulo (03/12, carrossel): só quando não há "Card 1", "Slide 1"…
+// Linha só de traços, asteriscos, sublinhados ou iguais separa blocos.
+const SEPARATOR_LINE_RE = /^[ \t]*(?:-{3,}|\*{3,}|_{3,}|={3,})[ \t]*$/u;
+// "1. Título" ou "1) Título" no começo de um parágrafo (primeira linha do texto
+// ou depois de linha em branco). Lista dentro do bloco, sem linha em branco
+// antes, não abre bloco; "2026. Foi" e "1.299,90" também não.
+const PARAGRAPH_NUMBER_RE = /^[ \t]*(\d{1,2})[.)][ \t]+(?=\S)/u;
+
+/** Blocos separados por linha "---"; trechos vazios (moldura de markdown) não contam. */
+function separatedScript(source) {
+  const all = lines(source);
+  if (!all.some(line => SEPARATOR_LINE_RE.test(line))) return null;
+  const blocks = [];
+  let current = [];
+  for (const line of all) {
+    if (SEPARATOR_LINE_RE.test(line)) { blocks.push(current.join('\n').trim()); current = []; } else current.push(line);
+  }
+  blocks.push(current.join('\n').trim());
+  const texts = blocks.filter(Boolean);
+  return texts.length >= 2 ? { blocks: texts, preamble: '' } : null;
+}
+
+/** Parágrafos numerados 1, 2, 3… em sequência; numeração quebrada não vale como roteiro. */
+function numberedScript(source) {
+  const all = lines(source);
+  const starts = [];
+  all.forEach((line, index) => {
+    const match = line.match(PARAGRAPH_NUMBER_RE);
+    if (match && (index === 0 || !all[index - 1].trim() || all.slice(0, index).every(prev => !prev.trim()))) starts.push({ index, number: Number(match[1]), marker: match[0].length });
+  });
+  if (starts.length < 2 || starts.some((start, position) => start.number !== position + 1)) return null;
+  const blocks = starts.map((start, position) => {
+    const end = position + 1 < starts.length ? starts[position + 1].index : all.length;
+    return [all[start.index].slice(start.marker), ...all.slice(start.index + 1, end)].join('\n').trim();
+  });
+  if (blocks.some(text => !text)) return null;
+  return { blocks, preamble: all.slice(0, starts[0].index).join('\n').trim() };
+}
+
 /**
  * Roteiro da pessoa no material (ou, sem material, no tema). `null` quando não
- * há de 2 a 24 blocos. O texto antes do "Slide 1" (preamble) é contexto do
- * briefing, nunca texto de slide.
+ * há de 2 a 24 blocos. O texto antes do primeiro bloco (preamble) é contexto do
+ * briefing, nunca texto de página. Regra única para apresentação e carrossel
+ * (03/12): primeiro os rótulos ("Slide 1", "Card 1"…); sem rótulo, blocos
+ * separados por "---" ou parágrafos numerados "1.", "2."…
  */
-export function presentationOwnScript(material, topic = '') {
+export function ownScriptFromText(material, topic = '') {
   const candidates = [material?.content, topic].filter(value => typeof value === 'string' && value.trim());
-  for (const text of candidates) {
-    // Teto alto na leitura para que o bloco 25 não seja engolido pelo 24.
-    const script = parseExplicitCardScript(text, { maxCards: 72 });
-    if (!script) continue;
+  const shaped = (script, format) => {
     if (script.count < OWN_SCRIPT_LIMITS.minSlides || script.count > OWN_SCRIPT_LIMITS.maxSlides) return null;
     return {
       count: script.count,
@@ -48,9 +86,28 @@ export function presentationOwnScript(material, topic = '') {
       preamble: script.preamble || '',
       requiresConfirmation: script.requiresConfirmation === true,
       ambiguity: script.ambiguity || null,
+      format,
     };
+  };
+  for (const text of candidates) {
+    // Teto alto na leitura para que o bloco 25 não seja engolido pelo 24.
+    const script = parseExplicitCardScript(text, { maxCards: 72 });
+    if (script) return shaped(script, 'labels');
+  }
+  for (const text of candidates) {
+    const source = String(text).replace(/\r\n?/g, '\n').trim();
+    for (const [format, parse] of [['separator', separatedScript], ['numbered', numberedScript]]) {
+      const found = parse(source);
+      if (!found) continue;
+      return shaped({ count: found.blocks.length, blocks: found.blocks.map((blockText, index) => ({ number: index + 1, text: blockText })), preamble: found.preamble }, format);
+    }
   }
   return null;
+}
+
+/** Nome mantido para a apresentação: a regra é a mesma de `ownScriptFromText`. */
+export function presentationOwnScript(material, topic = '') {
+  return ownScriptFromText(material, topic);
 }
 
 /** Campos rotulados no começo de linha ("Título:", "Subtítulo:", "Texto:"); o resto, na ordem. */

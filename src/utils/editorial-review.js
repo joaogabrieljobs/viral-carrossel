@@ -14,6 +14,7 @@ import { finishFreeDraft, purposeLabel } from './free-draft.js';
 import { generatedTableChart, withGeneratedTableCharts } from './chart-data.js';
 import { applyCarouselImageDensity, carouselImageDensityPrompt, normalizeCarouselImageDensity } from './carousel-image-density.js';
 import { auditOwnScriptFidelity, buildOwnScriptWritingRule, composeOwnScriptSlide, ownScriptOnlyInNotes } from './own-script.js';
+import { buildOwnScriptCarouselRule, composeOwnScriptCard, fitOwnScriptCard, ownScriptPostCaption } from './own-script-carousel.js';
 import { requiresSocialTitles, recoverSocialTitle, recoverSocialTitleForEditing, missingSocialTitleIndexes, auditSocialTextDensity, buildSocialTextLimitsPrompt } from './social-generation.js';
 import { auditDraftFactuality, auditUnsupportedCommercialClaims, buildFactualGroundingPrompt, buildReviewFactCheckPrompt, goalTitleAsFactSlides, groundPresentationBlocks, replaceEmDashes, splitBriefingNotes } from './factual-grounding.js';
 import { buildSocialFreePrompt, buildSocialFreeReviewRules } from './social-free-prompt.js';
@@ -1174,6 +1175,10 @@ export async function generateReviewedCarousel({ prompt, config, aiOptions, onRe
   const generationPrompt = isPresentation
     ? `${prompt}${buildPresentationLimitsBlock(config, config?.count || 0)}`
     : `${prompt}\n${buildSocialTextLimitsPrompt(config)}\n${buildFactualGroundingPrompt(config)}${freeOptions ? `\n${buildSocialFreePrompt(freeOptions)}` : ''}${carouselDensityLine ? `\n${carouselDensityLine}` : ''}`;
+  // Já tenho o roteiro (carrossel, 03/12): texto literal da pessoa, sem revisão.
+  if (!isPresentation && isObject(config?.ownScript) && Array.isArray(config.ownScript.blocks) && config.ownScript.blocks.length) {
+    return generateOwnScriptCarousel({ generationPrompt, config, textOptions, aiOptions, freeOptions, carouselDensity, onDraft, onReview }, callAI);
+  }
   // Recover complete opening sentences without losing copy, then send missing
   // titles and excessive text through the same editorial review.
   throwIfGenerationCancelled(aiOptions?.signal);
@@ -1185,9 +1190,7 @@ export async function generateReviewedCarousel({ prompt, config, aiOptions, onRe
   // Quem fica com imagem é decidido aqui, antes da composição: card sem foto
   // nasce com o desenho sem foto, nunca com um espaço vazio esperando imagem.
   // Posições cujo desenho do estilo não existe sem foto ficam com imagem.
-  const lastCard = (draft.slides?.length || 0) - 1;
-  const requiredImages = freeOptions ? [] : isTendenciaCulturaPreset(config?.presetId) ? [0, lastCard]
-    : isPersoHybridDensity(config?.presetId, config?.densityId) ? [0, 1] : [];
+  const requiredImages = carouselRequiredImages(config, draft.slides?.length || 0, !!freeOptions);
   const density = applyCarouselImageDensity(draft, carouselDensity, { socialFree: !!freeOptions, required: requiredImages });
   draft = density.draft;
   const withDensity = output => (density.summary ? { ...output, imageDensity: density.summary } : output);
@@ -1259,6 +1262,146 @@ export async function generateReviewedCarousel({ prompt, config, aiOptions, onRe
     }
     return { result: draft, reviewStatus: 'unavailable' };
   }
+}
+
+/** Posições cujo desenho do estilo não existe sem foto ficam com imagem. */
+function carouselRequiredImages(config, count, socialFree) {
+  if (socialFree) return [];
+  if (isTendenciaCulturaPreset(config?.presetId)) return [0, count - 1];
+  return isPersoHybridDensity(config?.presetId, config?.densityId) ? [0, 1] : [];
+}
+
+/**
+ * Já tenho o roteiro no carrossel (03/12; spec do roteiro próprio): a IA só
+ * distribui o texto de cada bloco entre os campos e escolhe imagem, cena e
+ * composição. Conferência literal card a card; uma nova tentativa quando algum
+ * card muda o texto; o card que ainda falha é montado em código. Sem revisão
+ * social nem reparos (eles reescrevem). Densidade de imagens e gráfico
+ * automático continuam. O que não cabe no card vai para a legenda da publicação.
+ */
+async function generateOwnScriptCarousel({ generationPrompt, config, textOptions, aiOptions, freeOptions, carouselDensity, onDraft, onReview }, callAI) {
+  const own = config.ownScript;
+  const texts = own.blocks.map(item => String(item?.text || ''));
+  const count = texts.length;
+  const socialFree = !!freeOptions;
+  const { presetId, densityId } = config;
+  const allowBody = index => bodyAllowed(index, count, presetId, densityId, socialFree);
+  const bodyCards = Array.from({ length: count }, (_, index) => index).filter(allowBody);
+  const ownConfig = { ...config, count, keepCardCount: true };
+  const prompt = `${generationPrompt}\n${buildOwnScriptCarouselRule(own, { socialFree, bodyCards })}`;
+  const diagnostics = [];
+  // O que o layout não mostra não é texto visível: quadro fora do Livre social
+  // sai (a conferência acusa a falta) e o corpo onde o estilo não tem corpo
+  // vai para o fim do apoio.
+  const visibleShape = (slide, index) => {
+    const next = { ...slide };
+    if (!socialFree) next.presentationBlocks = [];
+    const body = typeof next.bodyAfterImage === 'string' ? next.bodyAfterImage.trim() : '';
+    if (!allowBody(index) && body) {
+      next.subtitle = [typeof next.subtitle === 'string' ? next.subtitle.trim() : '', body].filter(Boolean).join('\n');
+      next.bodyAfterImage = '';
+    }
+    return next;
+  };
+  const attempt = async (text, number, { tolerateRequestFailure = false } = {}) => {
+    let raw;
+    try {
+      throwIfGenerationCancelled(aiOptions?.signal);
+      raw = await callAI(text, textOptions);
+      throwIfGenerationCancelled(aiOptions?.signal);
+    } catch (error) {
+      if (!tolerateRequestFailure || isGenerationCancelled(error) || aiOptions?.signal?.aborted) throw error;
+      diagnostics.push({ stage: 'writing', attempt: number, outcome: 'request_failed', message: String(error?.message || '').slice(0, 160) });
+      return null;
+    }
+    try {
+      const shaped = normalizeCarouselDraftInput(raw, { count, presetId, densityId, socialFree }).draft;
+      if (!isObject(shaped) || !Array.isArray(shaped.slides)) throw new Error('Resposta fora do formato');
+      const draft = validateCarouselDraft({ ...shaped, slides: shaped.slides.map(visibleShape) }, { ...ownConfig, allowMissingSocialTitles: true, allowLongSocialSupport: true, allowIncompleteDraft: true });
+      const audits = draft.slides.map((slide, index) => auditOwnScriptFidelity(slide, texts[index]));
+      const changed = audits.flatMap((audit, index) => (audit.ok ? [] : [index]));
+      diagnostics.push({ stage: 'writing', attempt: number, outcome: changed.length ? 'own_script_changed' : 'validated', ...(changed.length ? { slideIndexes: changed } : {}) });
+      return { draft, audits };
+    } catch (error) {
+      if (isGenerationCancelled(error) || aiOptions?.signal?.aborted) throw error;
+      diagnostics.push({ stage: 'writing', attempt: number, outcome: 'invalid_response', message: String(error?.message || '').slice(0, 160) });
+      return null;
+    }
+  };
+  const first = await attempt(prompt, 1);
+  const failures = first ? first.audits.flatMap((audit, index) => (audit.ok ? [] : [{ card: index + 1, missing: audit.missing.slice(0, 20), added: audit.added.slice(0, 20) }])) : [];
+  let second = null;
+  if (!first || failures.length) {
+    const issue = first
+      ? `A resposta anterior mudou o texto da pessoa (missing = palavras do bloco que faltaram; added = palavras que não estão no bloco): ${JSON.stringify(failures.slice(0, 8))}.`
+      : 'A resposta anterior não pôde ser utilizada (JSON fora do formato).';
+    // Sem nenhuma resposta aproveitável, a falha da chamada para a geração, como sempre.
+    second = await attempt(`${prompt}\nNOVA TENTATIVA — ${issue} Refaça o carrossel inteiro, com JSON completo, usando o texto de cada bloco sem trocar, cortar nem acrescentar palavras.`, 2, { tolerateRequestFailure: !!first });
+  }
+  const composed = new Set();
+  const base = first?.draft || second?.draft || { slides: [], caption: '' };
+  const slides = texts.map((text, index) => {
+    const one = first?.draft.slides[index];
+    const two = second?.draft.slides[index];
+    if (one && first.audits[index].ok) return one;
+    if (two && second.audits[index].ok) return two;
+    composed.add(index);
+    return composeOwnScriptCard(one || two || { title: '', subtitle: '', imageQuery: '' }, text, { densityId });
+  });
+  if (composed.size) diagnostics.push({ stage: 'writing', outcome: 'own_script_composed', slideIndexes: [...composed] });
+  let draft = { ...base, slides, caption: typeof base.caption === 'string' ? base.caption : '' };
+  throwIfGenerationCancelled(aiOptions?.signal);
+  onDraft?.(draft, { phase: 'reviewing' });
+  onReview?.();
+  const density = applyCarouselImageDensity(draft, carouselDensity, { socialFree, required: carouselRequiredImages(config, count, socialFree) });
+  draft = density.draft;
+  let socialPlan = null;
+  let chartConversions = [];
+  if (socialFree) {
+    const normalized = normalizeSocialFreePlan(draft, { ...freeOptions, literal: true, scriptBlocks: texts,
+      source: [config.factualSource, config.userInstructions].filter(Boolean).join('\n'), labelSource: [config.factualSource, config.userInstructions].filter(Boolean).join('\n') });
+    draft = normalized.result;
+    socialPlan = normalized.socialPlan;
+    // Gráfico automático: as células não mudam, a conferência continua valendo.
+    const charted = withGeneratedTableCharts(draft.slides, { lang: textOptions.contentLanguage || 'pt-BR', source: String(config.factualSource || '') });
+    if (charted.conversions.length) {
+      draft = { ...draft, slides: charted.slides };
+      chartConversions = charted.conversions;
+    }
+  }
+  // Conferência final, depois de todo acabamento: card dentro dos limites,
+  // excesso nas notas do card e, se ainda faltar ou sobrar palavra, card em código.
+  const movedToCaption = [];
+  const overflow = [];
+  const finished = draft.slides.map((slide, index) => {
+    let card = fitOwnScriptCard(slide, { densityId, bodyAllowed: allowBody(index) });
+    if (!auditOwnScriptFidelity(card, texts[index]).ok) {
+      composed.add(index);
+      card = composeOwnScriptCard(slide, texts[index], { densityId });
+    }
+    const { speakerNotes, ...rest } = card;
+    // Notas que só repetem o que já está no card não vão para a legenda.
+    if (String(speakerNotes || '').trim() && ownScriptOnlyInNotes(card, texts[index])) {
+      movedToCaption.push(index);
+      overflow.push(String(speakerNotes).trim());
+    }
+    return rest;
+  });
+  const post = ownScriptPostCaption(draft.caption, overflow);
+  const ownScriptReport = {
+    movedToCaption,
+    composedInCode: [...composed].sort((a, b) => a - b),
+    captionOverLimit: post.overLimit,
+    droppedAiCaption: post.droppedAiCaption,
+  };
+  const { normalizationIssues: _ignored, ...clean } = draft;
+  const result = { ...clean, slides: finished, caption: post.caption };
+  const output = {
+    result, reviewStatus: 'literal', ownScriptReport, writingDiagnostics: diagnostics, reviewDiagnostics: [],
+    ...(chartConversions.length ? { blockConversions: chartConversions } : {}),
+    ...(socialPlan ? socialPlanAfterReview(result, socialPlan) : {}),
+  };
+  return density.summary ? { ...output, imageDensity: density.summary } : output;
 }
 
 /**

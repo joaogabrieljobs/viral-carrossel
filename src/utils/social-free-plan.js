@@ -35,10 +35,12 @@ function supportedSignature(value, slides, source) {
   return plain(source).includes(plain(signature)) || (slides.length > 1 && asText(slides[0]).includes(plain(signature)) && asText(slides.at(-1)).includes(plain(signature))) ? signature : '';
 }
 
-function blockFromText(slide, design) {
+function blockFromText(slide, design, { literal = false } = {}) {
   const supplied = normalizePresentationBlocks(Array.isArray(slide.presentationBlocks) ? slide.presentationBlocks : slide.socialBlocks);
   if (supplied.length) return { ...slide, presentationBlocks: supplied };
-  if (design.block !== 'comparison') return { ...slide, presentationBlocks: [] };
+  // Já tenho o roteiro: a tabela de pares criaria cabeçalhos que a pessoa não
+  // escreveu; o texto literal fica no card como veio.
+  if (literal || design.block !== 'comparison') return { ...slide, presentationBlocks: [] };
   const compared = personalityComparison({ ...slide, presentationBlocks: [] });
   if (!compared.presentationBlocks?.length) return { ...slide, presentationBlocks: [] };
   // O social não tem notas do apresentador. Contexto que não virou par continua
@@ -83,7 +85,7 @@ function emphasize(content, phrases) {
 }
 
 /** Identidade explícita da marca e paleta extraída prevalecem sobre a proposta. */
-export function normalizeSocialFreePlan(draft, { formato = 'carrossel', brand = {}, styleKit = null, referenceColors = [], signature = '', source = '', referenceVisualAnalysis = null, labelSource = '', scriptBlocks = null } = {}) {
+export function normalizeSocialFreePlan(draft, { formato = 'carrossel', brand = {}, styleKit = null, referenceColors = [], signature = '', source = '', referenceVisualAnalysis = null, labelSource = '', scriptBlocks = null, literal = false } = {}) {
   const slides = Array.isArray(draft?.slides) ? draft.slides : [];
   const kitColors = kitVisualColors(styleKit);
   const effectiveBrand = { ...explicitBrandColorsFromKit(styleKit || {}), ...(object(brand) ? brand : {}) };
@@ -130,7 +132,7 @@ export function normalizeSocialFreePlan(draft, { formato = 'carrossel', brand = 
   if (referenceAnalysis) plan.referenceVisualAnalysis = referenceAnalysis;
   const enriched = slides.map((slide, index) => {
     const card = cards[index];
-    const content = blockFromText(slide, card.design);
+    const content = blockFromText(slide, card.design, { literal });
     return {
       ...emphasize(content, card.design.emphasis),
       scene: card.scene, avoid: card.avoid, design: card.design, eyebrow: card.eyebrow,
