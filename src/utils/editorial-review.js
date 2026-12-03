@@ -6,7 +6,8 @@ import { normalizeInstagramCaption } from './editorial-strategy.js';
 import { isPitchPath, cleanPitchSlide, cleanPitchText } from './pitch-content.js';
 import { presentationAIOptions, buildPresentationReviewRules, getPresentationPath } from './presentation.js';
 import { buildPresentationPlanBlock, attachPresentationPlan, presentationPlanSchema } from './presentation-plan.js';
-import { applyCreativeDirectionToDraft, creativeDirectorSlides, runCreativeDirector } from './creative-director.js';
+import { applyCreativeDirectionToDraft, creativeDirectorSlides, runCarouselCreativeDirector, runCreativeDirector } from './creative-director.js';
+import { normalizeVisualBible, visualBibleHasPerson } from './visual-bible.js';
 import { planReviewSource } from './plan-review.js';
 import { generatePresentationPlan, parsePresentationPlanResponse, presentationResponseMetadata } from './presentation-planning.js';
 import { PRESENTATION_BLOCK_CAPACITY, buildPresentationBlocksPrompt, keepChart, describePresentationBlockProblem, fitComparisonRows, iconsToSteps, mapPresentationBlockStrings, normalizePresentationBlocks, presentationBlockTextForNotes } from './presentation-quality.js';
@@ -1175,9 +1176,12 @@ export async function generateReviewedCarousel({ prompt, config, aiOptions, onRe
   const generationPrompt = isPresentation
     ? `${prompt}${buildPresentationLimitsBlock(config, config?.count || 0)}`
     : `${prompt}\n${buildSocialTextLimitsPrompt(config)}\n${buildFactualGroundingPrompt(config)}${freeOptions ? `\n${buildSocialFreePrompt(freeOptions)}` : ''}${carouselDensityLine ? `\n${carouselDensityLine}` : ''}`;
+  // Diretor criativo no carrossel (03/12): depois da redação e da revisão,
+  // antes das imagens, sobre o texto final dos cards que vão receber imagem.
+  const directed = output => directCarouselScenes(output, { config, aiOptions, socialFree: !!freeOptions, freeOptions }, onStage, callAI);
   // Já tenho o roteiro (carrossel, 03/12): texto literal da pessoa, sem revisão.
   if (!isPresentation && isObject(config?.ownScript) && Array.isArray(config.ownScript.blocks) && config.ownScript.blocks.length) {
-    return generateOwnScriptCarousel({ generationPrompt, config, textOptions, aiOptions, freeOptions, carouselDensity, onDraft, onReview }, callAI);
+    return directed(await generateOwnScriptCarousel({ generationPrompt, config, textOptions, aiOptions, freeOptions, carouselDensity, onDraft, onReview }, callAI));
   }
   // Recover complete opening sentences without losing copy, then send missing
   // titles and excessive text through the same editorial review.
@@ -1218,9 +1222,9 @@ export async function generateReviewedCarousel({ prompt, config, aiOptions, onRe
   if (!isPresentation) {
     if (freeOptions) {
       const reviewed = await reviewSocialFreeDraft({ prompt, draft, config, socialPlan, textOptions, onStage }, callAI);
-      return withDensity(chartConversions.length ? { ...reviewed, blockConversions: chartConversions } : reviewed);
+      return directed(withDensity(chartConversions.length ? { ...reviewed, blockConversions: chartConversions } : reviewed));
     }
-    return withDensity(await reviewSocialDraft({ prompt, draft, config, textOptions, onStage }, callAI));
+    return directed(withDensity(await reviewSocialDraft({ prompt, draft, config, textOptions, onStage }, callAI)));
   }
   try {
     const review = await callAI(buildEditorialReviewPrompt(prompt, draft, config), textOptions);
@@ -1262,6 +1266,40 @@ export async function generateReviewedCarousel({ prompt, config, aiOptions, onRe
     }
     return { result: draft, reviewStatus: 'unavailable' };
   }
+}
+
+/**
+ * Diretor criativo no carrossel (03/12; spec do diretor). Só numa geração nova
+ * com imagens (`config.carouselCreativeDirector`, decidido no app). Dirige só
+ * os cards que vão receber imagem; muda só o pedido de imagem (cena e
+ * imageQuery), nunca o texto. Falha não para a geração: os pedidos de antes
+ * ficam e o motivo vai em `creativeDirection`. Cancelamento propaga.
+ */
+async function directCarouselScenes(output, { config, aiOptions, socialFree, freeOptions }, onStage, callAI) {
+  if (config?.carouselCreativeDirector !== true || !Array.isArray(output?.result?.slides)) return output;
+  const plan = isObject(config.carouselPlan) && Array.isArray(config.carouselPlan.slides) ? config.carouselPlan : null;
+  const cards = Array.isArray(output.socialPlan?.cards) ? output.socialPlan.cards : [];
+  const roles = output.result.slides.map((_, index) => plan?.slides[index]?.role || cards[index]?.role || '');
+  const ideas = output.result.slides.map((_, index) => plan?.slides[index]?.keyMessage || '');
+  // Ficha visual (estilos fixos): sujeitos do material entram pelo id.
+  const bible = normalizeVisualBible(output.result.visualBible);
+  const subjects = (bible?.entities || []).map(entity => ({ id: entity.id, en: entity.en, person: visualBibleHasPerson({ entities: [entity] }) }));
+  const planning = config.planningContext || {};
+  const directed = await runCarouselCreativeDirector({
+    slides: output.result.slides, roles, ideas, thesis: plan?.thesis || '', socialFree, ownScript: isObject(config.ownScript),
+    brief: planning.brief || '', userInstructions: config.userInstructions || '', language: aiOptions?.contentLanguage || '',
+    referenceVisualAnalysis: freeOptions?.referenceVisualAnalysis ?? output.socialPlan?.referenceVisualAnalysis ?? null,
+    subjects, aiOptions: { ...aiOptions }, onStage,
+  }, callAI);
+  if (!directed.diagnostics) return output;
+  const creativeDirection = { ...directed.diagnostics, ...(directed.cast.length ? { cast: directed.cast } : {}) };
+  const result = { ...output.result, slides: directed.slides };
+  // Livre social: o plano do projeto leva a mesma cena de cada card.
+  const socialPlan = socialFree && isObject(output.socialPlan) && directed.scenes.size ? {
+    ...output.socialPlan,
+    cards: output.socialPlan.cards.map((card, index) => (directed.scenes.has(index) ? { ...card, scene: { ...directed.scenes.get(index), cast: [...directed.scenes.get(index).cast] } } : card)),
+  } : output.socialPlan;
+  return { ...output, result, ...(socialPlan ? { socialPlan } : {}), creativeDirection };
 }
 
 /** Posições cujo desenho do estilo não existe sem foto ficam com imagem. */

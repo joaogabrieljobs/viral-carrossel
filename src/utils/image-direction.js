@@ -150,12 +150,33 @@ export function presentationSceneBrief(scene, { shotInComposition = false } = {}
  * estilo do kit não vai: `[]`. Referência do próprio card (@rótulo, produto),
  * estilos fixos, carrossel e quem não tem leitura gravada: `baseRefs`.
  */
-export function presentationStyleAttachments({ slide = null, baseRefs = [], referenceVisualAnalysis = null, fmt = '' } = {}) {
+export function presentationStyleAttachments({ slide = null, baseRefs = [], referenceVisualAnalysis = null, fmt = '', formatViews = null } = {}) {
   const refs = Array.isArray(baseRefs) ? baseRefs : [];
-  if (fmt !== 'apresentacao' || slide?.presentationPresetId !== 'presentation_free') return refs;
+  // Carrossel (03/12): a mesma regra no Livre social com cena do diretor.
+  if (fmt !== 'apresentacao') {
+    if (!directedSocialCard(slide, fmt, formatViews) || slideReferenceDescriptors(slide).length) return refs;
+    return normalizeReferenceVisualAnalysis(referenceVisualAnalysis)?.synthesis ? [] : refs;
+  }
+  if (slide?.presentationPresetId !== 'presentation_free') return refs;
   if (slideReferenceDescriptors(slide).length) return refs;
   if (slide.presentationPlan?.scene?.director !== true) return refs;
   return normalizeReferenceVisualAnalysis(referenceVisualAnalysis)?.synthesis ? [] : refs;
+}
+
+/**
+ * Diretor criativo no carrossel (03/12): card do Livre social, nesta vista,
+ * com a cena do diretor e o pedido de imagem ainda montado dela. Se a pessoa
+ * saiu do Livre nesta proporção ou reescreveu o pedido, a cena dirigida não
+ * vai ao gerador e os anexos de estilo ficam como antes.
+ */
+function directedSocialCard(slide, fmt, formatViews) {
+  if (!slide || !isSocialFreeSlide(slide)) return null;
+  const entry = formatViews?.[fmt]?.slides?.[slide.id];
+  if (Object.hasOwn(entry || {}, 'socialFreeDesign') && entry.socialFreeDesign === null) return null;
+  const card = socialFreeImageSlide(slide, { fmt, formatViews });
+  const scene = card?.socialPlan?.scene;
+  if (scene?.director !== true) return null;
+  return clean(card.imageQuery) === clean(presentationSceneQuery(scene)) ? card : null;
 }
 
 // 100 por linha (o plano previa 300; a 1ª versão, 150): com as linhas de
@@ -285,7 +306,8 @@ export function composeImageDirection({
       visual, scene: plannedScene ? { ...plannedScene } : null,
       // Diretor criativo (02/12): sem anexo de estilo no Livre de apresentação,
       // a leitura escrita leva paleta, acabamento e grafismos. Com anexo, igual.
-      ...(referenceAnalysis ? { referenceDirection: livreApresentacao && baseReferenceCount === 0 ? writtenReferenceDirection(referenceAnalysis) : referenceAnalysis.synthesis,
+      // Carrossel (03/12): o mesmo no Livre social com cena do diretor.
+      ...(referenceAnalysis ? { referenceDirection: (livreApresentacao || (livreSocial && plannedScene?.director === true)) && baseReferenceCount === 0 ? writtenReferenceDirection(referenceAnalysis) : referenceAnalysis.synthesis,
         referenceRestrictions: referenceAnalysis.direction.restrictions } : {}),
       variation: directedSceneVariation(deckSlides, slideIndex, livreSocial),
       references, manualDirection: direcao,

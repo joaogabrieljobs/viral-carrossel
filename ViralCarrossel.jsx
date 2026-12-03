@@ -5561,7 +5561,8 @@ export default function App() {
       const savedReferenceVisual = referenceVisualAnalysisForSavedPlan(savedReferenceVisualPlan(doc, fmt), styleKit);
       // Diretor criativo (02/12): no Livre de apresentação com cena dirigida e
       // leitura gravada, a foto de estilo do kit não vai; o estilo vai escrito.
-      const baseRefs = presentationStyleAttachments({ slide: generationSnap, baseRefs: resolvedRefs, referenceVisualAnalysis: savedReferenceVisual, fmt });
+      // Carrossel (03/12): a mesma regra no Livre social com cena dirigida.
+      const baseRefs = presentationStyleAttachments({ slide: generationSnap, baseRefs: resolvedRefs, referenceVisualAnalysis: savedReferenceVisual, fmt, formatViews: resolvedSocialView ? null : doc.formatViews });
       // MF-03: refazer uma imagem só também segura o rosto da pessoa da ficha,
       // usando a foto já gerada de um card em que ela aparece.
       // Reteste 0b1cb62 (E04): cena sem pessoa tira a pessoa da ficha e não
@@ -6523,6 +6524,11 @@ ${jsonShapeLine}`;
         // Quantidade de imagens do carrossel ('all' | 'most' | 'auto'), só numa
         // geração nova com imagens; refazer e só texto ficam como eram.
         carouselImageDensity: !isPresentationGeneration && fetchImagesNow && !remix ? normalizeCarouselImageDensity(carouselImageDensity) : 'all',
+        // Diretor criativo no carrossel (03/12): só numa geração nova que vai
+        // pedir imagens agora. Refazer e só texto ficam como eram.
+        carouselCreativeDirector: !isPresentationGeneration && !!fetchImagesNow && !!hasOpenAI && !remix,
+        // Roteiro do carrossel aprovado: papel e ideia de cada card para o diretor.
+        ...(carouselReviewed ? { carouselPlan: carouselReviewed.plan } : {}),
         // QA 24/11 (texto 3): refazer mantém a quantidade; card repetido não sai.
         // Roteiro do carrossel aprovado: a quantidade é a que a pessoa aprovou.
         keepCardCount: !!remix || !!carouselReviewed,
@@ -6635,6 +6641,8 @@ ${jsonShapeLine}`;
           writing: [1, 'Escrevendo o texto'],
           reviewing: [2, 'Conferindo fatos, clareza e tamanho do texto'],
           repairing: [2, 'Corrigindo os textos que precisam de ajuste'],
+          // Diretor criativo no carrossel (03/12): depois da revisão, antes das imagens.
+          directing: [2, 'Dirigindo as cenas das imagens'],
         };
         const [current, label] = stages[stage] || stages.writing;
         const total = plannedPresentation ? planningStepTotal : 3;
@@ -6705,7 +6713,7 @@ ${jsonShapeLine}`;
       unreviewedPlan = planned.plan;
       trackEvent('carousel_generate_start', generationStartProps);
     }
-    const { result: generatedResult, reviewStatus, plan: generationPlan, socialPlan: generationSocialPlan, incomplete: generationIncomplete = false, interruptionReason: generationInterruptionReason, writingDiagnostics: generationWritingDiagnostics = [], reviewDiagnostics: generationReviewDiagnostics = [], planningDiagnostics: generationPlanningDiagnostics = [], ownScriptReport = null, completedCount: generatedCount, totalCount: requestedCount, violations: editorialViolations = [], issues: editorialIssues = [], materialGaps = [], repetitionNotice = '', repetitionRemaining = [], closingCtaNotice = '' } = await generateReviewedCarousel(unreviewedPlan
+    const { result: generatedResult, reviewStatus, plan: generationPlan, socialPlan: generationSocialPlan, incomplete: generationIncomplete = false, interruptionReason: generationInterruptionReason, writingDiagnostics: generationWritingDiagnostics = [], reviewDiagnostics: generationReviewDiagnostics = [], planningDiagnostics: generationPlanningDiagnostics = [], ownScriptReport = null, creativeDirection: carouselCreativeDirection = null, completedCount: generatedCount, totalCount: requestedCount, violations: editorialViolations = [], issues: editorialIssues = [], materialGaps = [], repetitionNotice = '', repetitionRemaining = [], closingCtaNotice = '' } = await generateReviewedCarousel(unreviewedPlan
       ? { ...generationRequest, config: { ...generationRequest.config, planOnly: false, approvedPlan: unreviewedPlan } }
       : generationRequest, callAI);
     checkActive();
@@ -7153,6 +7161,9 @@ ${jsonShapeLine}`;
           checkedAt: new Date().toISOString(),
         },
       } : !isPresentationGeneration ? { presentationPlan: null, presentationQuality: null } : {}),
+      // Diretor criativo no carrossel (03/12): aplicado, parcial, mantido ou
+      // falha, com o motivo (como presentationQuality.creativeDirection).
+      carouselCreativeDirection: !isPresentationGeneration && carouselCreativeDirection ? carouselCreativeDirection : null,
       editorialContext: {
         topic,
         niche: n || '',
@@ -7246,9 +7257,10 @@ ${jsonShapeLine}`;
           try {
             checkActive();
             // Diretor criativo (02/12): sem a foto de estilo do kit quando a cena é
-            // dirigida e a leitura está gravada (Livre de apresentação).
+            // dirigida e a leitura está gravada (Livre de apresentação e, desde
+            // 03/12, Livre social). Mesma proporção que composeImageDirection usa.
             const baseRefs = presentationStyleAttachments({
-              slide: newSlides[i], fmt: isPresentationGeneration ? 'apresentacao' : fmt, referenceVisualAnalysis: generationReferenceVisualAnalysis,
+              slide: newSlides[i], fmt: isPresentationGeneration ? 'apresentacao' : (fmt && fmt !== 'apresentacao' ? fmt : 'carrossel'), referenceVisualAnalysis: generationReferenceVisualAnalysis,
               baseRefs: await resolveImageReferences(styleKit, newSlides[i]?.refImage, newSlides[i]?.refImageId || newSlides[i]?.refImageAssetId, newSlides[i]?.imageReferences),
             });
             // Reteste T04: a âncora vai em toda imagem com pessoa na cena. Reteste
