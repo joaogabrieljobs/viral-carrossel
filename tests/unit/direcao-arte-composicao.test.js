@@ -106,7 +106,12 @@ describe('proteção lateral do texto sobre a foto (contraste garantido)', () =>
 
   it('o renderer desenha a proteção lateral do lado do texto, na cor gravada', () => {
     const cover = compose('presentation_cinematic', 'cover', 0);
-    expect(sideScrimGradient({ ...cover, overlaySide: 'left' })).toMatch(new RegExp(`^linear-gradient\\(to right, rgba\\(23, 19, 68, ${cover.overlay / 100}\\) 0%, rgba\\(23, 19, 68, ${cover.overlay / 100}\\) ${cover.overlayReach}%, rgba\\(23, 19, 68, 0\\) ${cover.overlayReach + 18}%\\)$`));
+    const left = sideScrimGradient({ ...cover, overlaySide: 'left' });
+    const a = cover.overlay / 100;
+    // Cheia até o alcance, na cor gravada, e sumiço em curva (sem linha de corte).
+    expect(left).toMatch(new RegExp(`^linear-gradient\\(to right, rgba\\(23, 19, 68, ${a}\\) 0%, `));
+    expect(left).toContain(`rgba(23, 19, 68, ${a}) ${cover.overlayReach}%`);
+    expect(left).toMatch(/rgba\(23, 19, 68, 0\) [\d.]+%\)$/);
     expect(sideScrimGradient({ ...cover, overlaySide: 'right' })).toMatch(/^linear-gradient\(to left, /);
     // A prévia e a exportação (html2canvas da mesma árvore) usam o mesmo gradiente.
     const source = readFileSync(new URL('../../src/components/card/SlideCardInner.jsx', import.meta.url), 'utf8');

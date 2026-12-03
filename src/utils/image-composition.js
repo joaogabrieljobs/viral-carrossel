@@ -16,6 +16,7 @@
  * geometria, usado no modo livre para alternar o lado do texto.
  */
 import { wcagContrast } from './wcag.js';
+import { easedScrimGradient, scrimFadeLength } from './scrim-ease.js';
 import { reservedAreaColour, visualHex } from './visual-direction.js';
 
 const TEXT_KEYS = Object.freeze(['title', 'subtitle', 'evidence']);
@@ -192,12 +193,13 @@ export function sideScrim({ zones = {}, inks = [], colours = [] } = {}) {
   };
 }
 
-/** Gradiente da proteção lateral: cheia do lado do texto até o alcance, some logo depois. */
+/** Gradiente da proteção lateral: cheia do lado do texto até o alcance, some em curva depois. */
 export function sideScrimGradient(slide) {
   const colour = visualHex(slide?.overlayColor) || '#000000';
   const [r, g, b] = rgb(colour);
   const a = Math.max(0, Math.min(1, (Number(slide?.overlay) || 0) / 100));
   const reach = Math.max(10, Math.min(100, Number(slide?.overlayReach) || 60));
   const dir = slide?.overlaySide === 'right' ? 'to left' : 'to right';
-  return `linear-gradient(${dir}, rgba(${r}, ${g}, ${b}, ${a}) 0%, rgba(${r}, ${g}, ${b}, ${a}) ${reach}%, rgba(${r}, ${g}, ${b}, 0) ${Math.min(100, reach + 18)}%)`;
+  // Cheia até o alcance e sumiço em curva depois (sem linha de corte na foto).
+  return easedScrimGradient(dir, [[0, a], [reach, a], [Math.min(100, reach + scrimFadeLength(reach, 18, 26)), 0]], [r, g, b]);
 }

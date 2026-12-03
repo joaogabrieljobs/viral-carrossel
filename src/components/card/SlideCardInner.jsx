@@ -46,6 +46,7 @@ import { slideHasPendingPhotoIntent, inferCanvasDefaults, sandwichPhotoZoneImgSt
 import { cardPhotoZoneHasMedia } from '../../utils/card-photo-zone.js';
 import { DEFAULT_SLIDE_TEXT_INSET, SANDWICH_PHOTO_ZONE_MIN_H_PCT, clampRect, DEFAULT_CANVAS_ZONES_CLASSIC, CANVAS_AUTO_EDGE_PCT } from '../../utils/canvas-layout.js';
 import { sideScrimGradient } from '../../utils/image-composition.js';
+import { easedScrimGradient, scrimFadeLength } from '../../utils/scrim-ease.js';
 
 /** O Livre social mantém o piso de leitura também na assinatura da marca. */
 function socialReadingPx(slide, frame, pixels) {
@@ -149,8 +150,12 @@ function socialScrimGradient(slide) {
   const t = Math.max(24, Math.min(100, 100 - slide.socialScrimTop));
   // Piso gravado pela composição (socialScrimMin) para o texto ler 4,5:1 no pior pixel da foto.
   const { strong, base } = socialScrimAlphas(slide);
-  const fade = Math.min(100, t + 16);
-  return `linear-gradient(to top, rgba(0,0,0,${base}) 0%, rgba(0,0,0,${strong}) ${round1(t * 0.55)}%, rgba(0,0,0,${round1(strong * 0.9 * 100) / 100}) ${round1(t)}%, transparent ${round1(fade)}%), linear-gradient(to bottom, rgba(0,0,0,${ov * 0.6}) 0%, transparent 17%)`;
+  const top = Math.round(strong * 0.9 * 100) / 100;
+  // Sumiço em curva acima do texto: sem linha de corte na foto.
+  const fadeEnd = Math.min(100, t + scrimFadeLength(t));
+  // Pé do card não precisa ser mais escuro que o corpo do texto: meio-termo, sem bloco preto.
+  const foot = Math.round(((base + strong) / 2) * 100) / 100;
+  return `${easedScrimGradient('to top', [[0, foot], [t * 0.55, strong], [t, top], [fadeEnd, 0]])}, ${easedScrimGradient('to bottom', [[0, ov * 0.6], [17, 0]])}`;
 }
 
 const round1 = (n) => Math.round(n * 10) / 10;
@@ -1022,12 +1027,12 @@ const ClassicCanvasInner = React.forwardRef(({
               ? socialScrimGradient(slide)
               : slide.overlayMode === 'scrim'
               // Capa social: escuro só onde o texto está; o resto da foto fica limpo.
-              ? `linear-gradient(to top, rgba(0,0,0,${Math.min(0.9, slide.overlay/100 * 1.4)}) 0%, rgba(0,0,0,${Math.min(0.72, slide.overlay/100 * 1.1)}) 30%, rgba(0,0,0,${slide.overlay/100*0.3}) 56%, transparent 76%), linear-gradient(to bottom, rgba(0,0,0,${slide.overlay/100*0.6}) 0%, transparent 17%)`
+              ? `${easedScrimGradient('to top', [[0, Math.min(0.9, slide.overlay/100 * 1.4)], [30, Math.min(0.72, slide.overlay/100 * 1.1)], [56, slide.overlay/100*0.3], [80, 0]])}, ${easedScrimGradient('to bottom', [[0, slide.overlay/100*0.6], [17, 0]])}`
               : slide.overlayMode === 'top'
                 // Foto no topo: só a faixa do cabeçalho escurece.
                 ? `linear-gradient(to bottom, rgba(0,0,0,${slide.overlay/100}) 0%, rgba(0,0,0,${slide.overlay/100*0.4}) 14%, transparent 30%)`
                 : cultureCoverOnly
-                  ? `linear-gradient(to top, rgba(0,0,0,${Math.min(0.92, slide.overlay/100 * 1.05)}) 0%, rgba(0,0,0,${slide.overlay/100*0.35}) 45%, transparent 72%)`
+                  ? easedScrimGradient('to top', [[0, Math.min(0.92, slide.overlay/100 * 1.05)], [45, slide.overlay/100*0.35], [76, 0]])
                   : `linear-gradient(175deg, rgba(0,0,0,${slide.overlay/100*0.4}) 0%, rgba(0,0,0,${slide.overlay/100}) 100%)`,
           }}/>
         )}
@@ -3773,7 +3778,7 @@ const SlideCardInner = React.forwardRef(({
           background: slide.overlayMode === 'side'
             ? sideScrimGradient(slide)
             : cultureCoverOnly
-            ? `linear-gradient(to top, rgba(0,0,0,${Math.min(0.92, slide.overlay/100 * 1.05)}) 0%, rgba(0,0,0,${slide.overlay/100*0.35}) 45%, transparent 72%)`
+            ? easedScrimGradient('to top', [[0, Math.min(0.92, slide.overlay/100 * 1.05)], [45, slide.overlay/100*0.35], [76, 0]])
             : `linear-gradient(175deg, rgba(0,0,0,${slide.overlay/100*0.4}) 0%, rgba(0,0,0,${slide.overlay/100}) 100%)`,
         }}/>
       )}

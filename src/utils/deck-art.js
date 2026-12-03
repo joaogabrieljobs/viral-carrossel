@@ -14,6 +14,7 @@
  *
  * Módulo puro: sem React e sem DOM.
  */
+import { easedScrimGradient, scrimFadeLength } from './scrim-ease.js';
 import {
   FREE_ART_GRAPHIC_FROM, FREE_ART_TEXT_MAX, FREE_PRESENTATION_PRESET_ID, slideSkipsImageGeneration,
 } from './free-design.js';
@@ -89,7 +90,8 @@ export function deckArtLayer(slide) {
   const reach = Math.max(10, Math.min(100, Number(scrim.reach) || FREE_ART_TEXT_MAX + 4));
   return {
     image: slide.presentationArtImage,
-    gradient: `linear-gradient(to right, rgba(${r}, ${g}, ${b}, ${a}) 0%, rgba(${r}, ${g}, ${b}, ${a}) ${reach}%, rgba(${r}, ${g}, ${b}, 0) ${Math.min(100, reach + 10)}%)`,
+    // Sumiço em curva depois do alcance: sem linha de corte na arte.
+    gradient: easedScrimGradient('to right', [[0, a], [reach, a], [Math.min(100, reach + scrimFadeLength(reach, 14, 20)), 0]], [r, g, b]),
   };
 }
 
