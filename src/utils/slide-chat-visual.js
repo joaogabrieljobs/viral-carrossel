@@ -36,23 +36,38 @@ export const CHAT_VISUAL_FIELDS = Object.freeze({
   textFonts: 'fontes por texto: {"title":"família","subtitle":"família"}',
 });
 const KEYS = Object.keys(CHAT_VISUAL_FIELDS).filter(key => Object.hasOwn(SLIDE_VISUAL_FIELDS, key));
+export const CHAT_VISUAL_KEYS = Object.freeze([...KEYS]);
 
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const fail = message => Object.assign(new Error(message), { code: 'slide_chat_invalid' });
 
 /** Valores atuais dos campos da conversa; ausente fica de fora. */
-export function chatVisualState(slide) {
-  return Object.fromEntries(KEYS.filter(key => slide?.[key] !== undefined && slide?.[key] !== null).map(key => [key, slide[key]]));
+export function chatVisualState(slide, keys = KEYS) {
+  return Object.fromEntries(keys.filter(key => slide?.[key] !== undefined && slide?.[key] !== null).map(key => [key, slide[key]]));
 }
 
-export function chatVisualPromptBlock() {
-  return `AJUSTES VISUAIS: para pedidos de aparência (degradê ou escurecimento da foto, enquadramento, posição e tamanho do texto, cores, fontes, logo), devolva em "visual" um item por slide com "patch" só dos campos que mudam:
-${KEYS.map(key => `- ${key}: ${CHAT_VISUAL_FIELDS[key]}`).join('\n')}
+// Card social sobre foto: o degradê tem um piso de leitura gravado pela composição.
+const CAROUSEL_FIELD_TEXT = Object.freeze({
+  overlay: 'degradê sobre a foto, 0 a 100 (0 tira o degradê; acima de 0 o card mantém o mínimo para o texto ler sobre a foto)',
+});
+
+/**
+ * Sem opções, o bloco da apresentação de sempre. No carrossel (`carousel`),
+ * fala em cards e diz que cada card só aceita os campos de "visualFields".
+ */
+export function chatVisualPromptBlock({ keys = KEYS, carousel = false } = {}) {
+  if (!carousel) {
+    return `AJUSTES VISUAIS: para pedidos de aparência (degradê ou escurecimento da foto, enquadramento, posição e tamanho do texto, cores, fontes, logo), devolva em "visual" um item por slide com "patch" só dos campos que mudam:
+${keys.map(key => `- ${key}: ${CHAT_VISUAL_FIELDS[key]}`).join('\n')}
 O estado atual de cada slide está em "visual" de SLIDES DESTE PEDIDO. Mudança visual não mexe no texto: edits fica [] quando o pedido é só visual.`;
+  }
+  return `AJUSTES VISUAIS: para pedidos de aparência (degradê ou escurecimento da foto, enquadramento, tamanho do texto, cores, fontes, logo), devolva em "visual" um item por card com "patch" só dos campos que mudam:
+${keys.map(key => `- ${key}: ${CAROUSEL_FIELD_TEXT[key] || CHAT_VISUAL_FIELDS[key]}`).join('\n')}
+Cada card aceita só os campos listados em "visualFields" dele; o estado atual está em "visual". Área da foto, posição e largura do texto de um card com estilo aplicado ficam na aba Layout: se o pedido for só isso, devolva outOfScope "visual". Mudança visual não mexe no texto: edits fica [] quando o pedido é só visual.`;
 }
 
 /** Confere cada item: slide do pedido, um por slide, e patch só com campos da conversa e valores válidos. */
-export function validateChatVisual(value, targetIds = []) {
+export function validateChatVisual(value, targetIds = [], { keysFor = null } = {}) {
   if (value == null) return [];
   if (!Array.isArray(value)) throw fail('Ajuste visual fora do formato.');
   const targets = new Set(targetIds);
@@ -61,7 +76,8 @@ export function validateChatVisual(value, targetIds = []) {
     if (!isRecord(item) || Object.keys(item).some(key => !['slideId', 'patch'].includes(key))
       || !targets.has(item.slideId) || seen.has(item.slideId) || !isRecord(item.patch)) throw fail('Ajuste visual fora do pedido.');
     seen.add(item.slideId);
-    if (Object.keys(item.patch).some(key => !KEYS.includes(key))) throw fail('Ajuste visual fora do pedido.');
+    const allowed = keysFor ? keysFor(item.slideId) : KEYS;
+    if (Object.keys(item.patch).some(key => !allowed.includes(key))) throw fail('Ajuste visual fora do pedido.');
     let patch;
     try { patch = validateVisualPatch(item.patch); } catch { throw fail('Ajuste visual com valor inválido.'); }
     return { slideId: item.slideId, patch };
@@ -101,13 +117,13 @@ const show = value => (value === undefined || value === null ? '—' : typeof va
   : isRecord(value) ? Object.values(value).join(', ').replace(/"/g, '').replace(/,\s*sans-serif|,\s*serif/g, '') : String(value));
 
 /** Uma linha por slide com os ajustes visuais (antes → depois). */
-export function summarizeChatVisual(beforeSlides = [], afterSlides = []) {
+export function summarizeChatVisual(beforeSlides = [], afterSlides = [], { label = 'Slide' } = {}) {
   const before = new Map(beforeSlides.map(slide => [slide?.id, slide]));
   return afterSlides.flatMap((slide, index) => {
     const old = before.get(slide?.id);
     if (!old || old === slide) return [];
     const parts = KEYS.filter(key => JSON.stringify(old[key]) !== JSON.stringify(slide[key]))
       .map(key => `${LABELS[key]} ${show(old[key])} → ${show(slide[key])}`);
-    return parts.length ? [`Slide ${index + 1}: ${parts.join('; ')}.`] : [];
+    return parts.length ? [`${label} ${index + 1}: ${parts.join('; ')}.`] : [];
   });
 }

@@ -214,7 +214,7 @@ export function buildPresentationLimitsBlock(config, slideCount, slideIndexes = 
   return `\nLIMITES EDITORIAIS OBRIGATÓRIOS POR SLIDE:\n${rows.join('\n')}\nmaxLines descreve o limite visual desejado. Respeite-o editorialmente; a validação automática conta apenas quebras de linha explícitas.`;
 }
 
-function bodyAllowed(index, count, presetId, densityId, socialFree = false) {
+export function bodyAllowed(index, count, presetId, densityId, socialFree = false) {
   if (presetId === 'apresentacao' || socialFree === true) return true;
   return isTendenciaCulturaPreset(presetId)
     ? index > 0 && index < count - 1

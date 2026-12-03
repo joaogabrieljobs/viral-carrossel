@@ -3,7 +3,7 @@
 // no histórico e desfaz. O único estado aqui é o texto do campo.
 import React, { useId, useState } from 'react';
 import { ArrowUp, X } from 'lucide-react';
-import { SLIDE_CHAT_SHORTCUTS, slideChatDeckCostHint } from '../../utils/slide-chat.js';
+import { BLOCK_SHORTCUT_IDS, slideChatDeckCostHint, slideChatShortcuts } from '../../utils/slide-chat.js';
 
 const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent || '');
 // O <select> fica com o desenho próprio: .vc-input tira a seta nativa (appearance: none).
@@ -45,6 +45,8 @@ function Message({ message, busy, onUndo, onApplyPending, onCancelPending, onCon
 export default function SlideChatPanel({
   messages = [], busy = false, scope = 'slide', onScopeChange, onSend, onUndo, onApplyPending, onCancelPending, onConfirmRecompose, onCancel,
   hasTextAI = true, freePlan = false, onUpgrade, chartsAvailable = false, slideNumber = 1, slideCount = 1, ownTextKey = false,
+  // Carrossel (03/12): fala em cards; atalhos de quadro só no card que desenha quadro (Livre social).
+  carousel = false, blocksAvailable = true,
 }) {
   const [draft, setDraft] = useState('');
   const id = useId();
@@ -54,7 +56,11 @@ export default function SlideChatPanel({
     onSend?.(value);
     setDraft('');
   };
-  const shortcuts = SLIDE_CHAT_SHORTCUTS.filter(item => chartsAvailable || item.id !== 'chart');
+  const shortcuts = slideChatShortcuts({ carousel }).filter(item => (chartsAvailable || item.id !== 'chart') && (blocksAvailable || !BLOCK_SHORTCUT_IDS.includes(item.id)));
+  const costHint = scope === 'deck' ? slideChatDeckCostHint(slideCount, { ownKey: ownTextKey, carousel }) : '';
+  const empty = carousel
+    ? `Peça em uma frase. O Moont altera ${blocksAvailable ? 'o texto, o quadro ou a aparência do card' : 'o texto ou a aparência do card'}, e você pode desfazer.`
+    : 'Peça em uma frase. O Moont altera o texto ou o quadro, e você pode desfazer.';
   return <section aria-labelledby={`${id}-titulo`} data-vc-slide-chat className="vc-panel-card" style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 12 }}>
     <h3 id={`${id}-titulo`} className="vc-title-sm" style={{ margin: 0 }}>Conversa</h3>
     {freePlan ? <div>
@@ -65,14 +71,14 @@ export default function SlideChatPanel({
         <span>Sobre</span>
         <select value={scope} disabled={busy} onChange={event => onScopeChange?.(event.target.value)}
           style={selectStyle}>
-          <option value="slide">{`Este slide (${slideNumber} de ${slideCount})`}</option>
-          <option value="deck">{`Deck inteiro (${slideCount} slides)`}</option>
+          <option value="slide">{carousel ? `Este card (${slideNumber} de ${slideCount})` : `Este slide (${slideNumber} de ${slideCount})`}</option>
+          <option value="deck">{carousel ? `Carrossel inteiro (${slideCount} cards)` : `Deck inteiro (${slideCount} slides)`}</option>
         </select>
       </label>
-      {scope === 'deck' && slideChatDeckCostHint(slideCount, { ownKey: ownTextKey }) && <p className="vc-hint" data-vc-chat-cost style={{ margin: 0 }}>{slideChatDeckCostHint(slideCount, { ownKey: ownTextKey })}</p>}
+      {costHint && <p className="vc-hint" data-vc-chat-cost style={{ margin: 0 }}>{costHint}</p>}
       <ol role="log" aria-live="polite" aria-label="Mensagens da conversa" style={{ display: 'flex', flexDirection: 'column', gap: 8, margin: 0, padding: 0, maxHeight: 320, overflowY: 'auto' }}>
         {messages.length === 0
-          ? <li className="vc-hint" style={{ listStyle: 'none' }}>Peça em uma frase. O Moont altera o texto ou o quadro, e você pode desfazer.</li>
+          ? <li className="vc-hint" style={{ listStyle: 'none' }}>{empty}</li>
           : messages.map(message => <Message key={message.id} message={message} busy={busy} onUndo={onUndo} onApplyPending={onApplyPending} onCancelPending={onCancelPending} onConfirmRecompose={onConfirmRecompose}/>)}
       </ol>
       <div role="group" aria-label="Atalhos da conversa" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -80,7 +86,7 @@ export default function SlideChatPanel({
       </div>
       <label htmlFor={`${id}-campo`} className="vc-label" style={{ marginBottom: 0 }}>Peça uma mudança</label>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-        <textarea id={`${id}-campo`} rows={2} value={draft} disabled={busy} placeholder="Ex.: deixe este slide mais curto"
+        <textarea id={`${id}-campo`} rows={2} value={draft} disabled={busy} placeholder={carousel ? 'Ex.: deixe este card mais curto' : 'Ex.: deixe este slide mais curto'}
           onChange={event => setDraft(event.target.value)}
           onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent?.isComposing) { event.preventDefault(); send(draft); } }}
           className="vc-input vc-textarea" style={{ flex: 1, minHeight: 44 }}/>

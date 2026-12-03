@@ -441,6 +441,34 @@ export function socialFreeFormatPatch(slide, formato = 'carrossel') {
     formato, variant: art.variant || 0, context: { footer: art.footer, logo: art.logo, topReserve: art.topReserve, brandLead: art.brandLead, header: art.header }, index: art.index || 0, count: art.count || 1 });
 }
 
+/**
+ * Editar por conversa no carrossel: o quadro do card entrou, saiu ou mudou de
+ * tipo. Recompõe só este card pelo mesmo diretor do Livre social, com o
+ * formato, a posição na sequência e o contexto da marca gravados nele. Texto,
+ * quadro e mídia ficam; a geometria é refeita. Card sem quadro não usa fundo
+ * de arte a menos que já usasse; card com quadro nunca usa (fica em superfície).
+ */
+export function socialFreeBlockPatch(slide) {
+  if (!isFreeSocialSlide(slide)) return {};
+  const blocks = nativeBlocks(slide);
+  const block = blocks[0]?.type || 'none';
+  const art = slide.socialArt || {};
+  const index = art.index || 0;
+  const count = art.count || 1;
+  const source = { ...slide, presentationBlocks: blocks };
+  let design = { ...slide.socialFreeDesign, block, layout: undefined };
+  const validated = normalizeSlideDesign(design, source);
+  design = { ...design, emphasis: validated.emphasis, icons: validated.icons };
+  if (blocks.length && design.ground === 'art') design = { ...design, ground: 'surface' };
+  const previousFn = art.fn || slide.socialFunction || 'development';
+  const fn = index === 0 ? 'cover' : index === count - 1 && count > 1 ? 'closing'
+    : ['comparison', 'metrics'].includes(block) ? 'comparison' : block === 'steps' ? 'list'
+      : ['comparison', 'list'].includes(previousFn) ? 'development' : previousFn;
+  return composeSlide(source, design, { deck: normalizeDeckDesign(slide.socialDeckDesign), fn,
+    formato: art.formato || slide.socialPlan?.formato || 'carrossel', variant: art.variant || 0,
+    context: { footer: art.footer, logo: art.logo, topReserve: art.topReserve, brandLead: art.brandLead, header: art.header }, index, count });
+}
+
 /** Ação explícita de inserir mídia. `requested` prepara só o snapshot do pedido
  * individual, antes dos bytes; não altera a escolha usada pelo lote ou boot. */
 export function socialFreePhotoPatch(slide, { requested = false } = {}) {

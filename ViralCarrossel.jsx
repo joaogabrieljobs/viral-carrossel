@@ -273,8 +273,9 @@ import { socialFreeImageSlide } from './src/utils/social-free-prompt.js';
 import { preserveSocialFreeRemix } from './src/utils/social-free-remix.js';
 import { clearSocialFreeDocumentState } from './src/utils/social-free-state.js';
 import { finishFreeDraft } from './src/utils/free-draft.js';
-import { applyChatVisual, summarizeChatVisual } from './src/utils/slide-chat-visual.js';
-import { SLIDE_CHAT_BATCH, SLIDE_CHAT_SHORTCUTS, SLIDE_CHAT_TURNS, applySlideChatEdits, buildSlideChatPrompt, parseSlideChatResponse, summarizeSlideChatChanges } from './src/utils/slide-chat.js';
+import { CHAT_VISUAL_KEYS, applyChatVisual, summarizeChatVisual } from './src/utils/slide-chat-visual.js';
+import { SLIDE_CHAT_BATCH, SLIDE_CHAT_TURNS, applySlideChatEdits, buildSlideChatPrompt, parseSlideChatResponse, slideChatShortcuts, summarizeSlideChatChanges } from './src/utils/slide-chat.js';
+import { appendToPostCaption, buildSocialChatLimitsBlock, fitSocialChatSlide, socialChatBlocksAllowed, socialChatRecompose, socialChatVisualKeys } from './src/utils/slide-chat-social.js';
 import { fitSlideToLimits, forceRecompose, recomposeAfterBlockChange } from './src/utils/slide-chat-layout.js';
 import { ownScriptFromText } from './src/utils/own-script.js';
 import { ownScriptCarouselNotice } from './src/utils/own-script-carousel.js';
@@ -8173,7 +8174,7 @@ Retorne exatamente: ${singleJson}`,
     finally { job.finish(); setRefining(false); }
   };
 
-  // ── Editar por conversa (aba Texto, só apresentação) ─────────────────────
+  // ── Editar por conversa (aba Texto: apresentação e carrossel) ────────────
   // docs/superpowers/specs/2026-12-01-editar-por-conversa-design.md. A conversa
   // não entra no documento: zera ao trocar de projeto. Cada alteração aplicada
   // é um passo próprio do histórico; o Desfazer da mensagem só vale enquanto
@@ -8193,15 +8194,27 @@ Retorne exatamente: ${singleJson}`,
     stage: { ...presentationStageAt(presentationPath, index, allSlides.length), deliveryMode: getPresentationPath(presentationPath).deliveryMode },
     index, count: allSlides.length, previous: null, next: null, deckDesign: doc.presentationDeckDesign || null,
   });
-  const CHAT_OUT_OF_SCOPE = {
+  // Carrossel (03/12): a mesma conversa nos cards, com os limites do contrato
+  // social, o quadro só no Livre social e o excesso na legenda do post.
+  const chatCarousel = !(activeProductKind === 'apresentacao' || doc.productKind === 'apresentacao');
+  const chatLabel = chatCarousel ? 'Card' : 'Slide';
+  const chatItem = chatCarousel ? 'card' : 'slide';
+  const chatSocialConfig = { presetId: creativePreset, densityId: slideTextDensity, socialFree: isFreeSocialPreset(visualPreset) };
+  const CHAT_OUT_OF_SCOPE = chatCarousel ? {
+    photo: 'Para trocar ou gerar outra foto, use as opções de imagem do card.',
+    visual: 'Cores e fontes ficam na aba Visual; a posição dos elementos, na aba Layout.',
+    slides: 'Para criar, apagar ou reordenar cards, use as miniaturas no topo do editor.',
+    other: '',
+  } : {
     photo: 'Para trocar ou gerar outra foto, use Regenerar imagem, embaixo do slide.',
     visual: 'Cores e fontes ficam na aba Visual; a posição dos elementos, na aba Layout.',
     slides: 'Para criar, apagar ou reordenar slides, use as miniaturas no topo do editor.',
     other: '',
   };
+  const chatMovedLine = chatCarousel ? 'Parte do texto foi para a legenda do post.' : 'Parte do texto foi para as notas do apresentador.';
   const chatErrorText = (error) => {
-    if (error?.code === 'slide_chat_ungrounded') return `Não apliquei: "${error.claim || 'um dado novo'}" não está no slide, no material nem no pedido.`;
-    if (error?.code === 'slide_chat_limits') return error.field ? 'O texto ficou longo demais para este slide. Peça um texto mais curto.' : 'O título ficou longo demais para este slide. Peça um título mais curto.';
+    if (error?.code === 'slide_chat_ungrounded') return `Não apliquei: "${error.claim || 'um dado novo'}" não está no ${chatItem}, no material nem no pedido.`;
+    if (error?.code === 'slide_chat_limits') return error.field ? `O texto ficou longo demais para este ${chatItem}. Peça um texto mais curto.` : `O título ficou longo demais para este ${chatItem}. Peça um título mais curto.`;
     if (error?.code === 'text_quota_exhausted') return 'Você chegou ao limite de pedidos de texto de hoje.';
     return 'Não consegui montar essa alteração. Tente pedir de outro jeito.';
   };
@@ -8221,6 +8234,27 @@ Retorne exatamente: ${singleJson}`,
     });
     return { slides: out, confirms, moved };
   };
+  // Carrossel: recompõe pelo Livre social quando o quadro muda e confere os
+  // limites do contrato social; o texto que sai do card vai para a legenda.
+  const settleCarouselChat = (base, applied) => {
+    const out = []; const confirms = [];
+    const captionAdditions = new Map(applied.captionAdditions || []);
+    applied.slides.forEach((after, index) => {
+      const before = base[index];
+      if (after === before) { out.push(before); return; }
+      const recomposed = socialChatRecompose(before, after);
+      if (recomposed.needsConfirm) {
+        confirms.push({ index, before, after, overflow: captionAdditions.get(after.id) || [] });
+        captionAdditions.delete(after.id);
+        out.push(before);
+        return;
+      }
+      const fitted = fitSocialChatSlide(before, recomposed.slide, { index, count: base.length, config: chatSocialConfig });
+      if (fitted.overflow.length) captionAdditions.set(after.id, [...(captionAdditions.get(after.id) || []), ...fitted.overflow]);
+      out.push(fitted.slide);
+    });
+    return { slides: out, confirms, moved: captionAdditions.size > 0, captionAdditions };
+  };
   const chatTurns = () => {
     const turns = [];
     chatMessages.forEach((message, index) => {
@@ -8232,7 +8266,9 @@ Retorne exatamente: ${singleJson}`,
   // Grava só slides que continuam iguais ao que a IA leu: edição feita pela
   // pessoa durante a chamada (ou depois da prévia) nunca é sobrescrita.
   // Devolve os ids gravados e os que ficaram de fora por terem mudado.
-  const commitChatSlides = (projectId, nextById, baseById) => {
+  // Carrossel: o texto que saiu dos cards gravados entra na legenda do post no
+  // mesmo passo do histórico (um Desfazer volta cards e legenda juntos).
+  const commitChatSlides = (projectId, nextById, baseById, captionAdditions = null) => {
     if (activeProjectRef.current !== projectId) return { applied: [], skipped: [...nextById.keys()] };
     const present = history.getState().slides || [];
     const applied = []; const skipped = [];
@@ -8242,7 +8278,14 @@ Retorne exatamente: ${singleJson}`,
     }
     if (applied.length) {
       const writes = new Map(applied.map(id => [id, nextById.get(id)]));
-      history.set(d => ({ ...d, slides: d.slides.map(item => writes.get(item.id) || item) }), { step: true });
+      const additions = captionAdditions ? present.filter(item => writes.has(item.id)).flatMap(item => captionAdditions.get(item.id) || []) : [];
+      history.set((d) => {
+        const nextSlides = d.slides.map(item => writes.get(item.id) || item);
+        if (!additions.length) return { ...d, slides: nextSlides };
+        const currentCaption = d.captionScope === 'publication' ? String(d.caption || '') : (String(d.caption || '') || joinSlideCaptions(d.slides));
+        const nextCaption = appendToPostCaption(currentCaption, additions);
+        return nextCaption === currentCaption ? { ...d, slides: nextSlides } : { ...d, slides: nextSlides, captionScope: 'publication', caption: nextCaption };
+      }, { step: true });
     }
     return { applied, skipped };
   };
@@ -8250,7 +8293,7 @@ Retorne exatamente: ${singleJson}`,
     if (accessFree) { openUpgrade('text'); return; }
     const typed = String(rawInstruction || '').trim();
     if (!typed || chatBusy) return;
-    const instruction = SLIDE_CHAT_SHORTCUTS.find(item => item.label === typed)?.instruction || typed;
+    const instruction = slideChatShortcuts({ carousel: chatCarousel }).find(item => item.label === typed)?.instruction || typed;
     pushChat({ role: 'user', text: typed });
     if (getAIGenerationCount() > 0) { pushChat({ role: 'moont', text: 'Há outra operação de IA em andamento.', tone: 'error' }); return; }
     const projectId = activeProjectRef.current;
@@ -8263,9 +8306,10 @@ Retorne exatamente: ${singleJson}`,
     const job = startAIJob();
     chatJobRef.current = job;
     try {
-      const { materialBlock = '', materialPriorityBlock = '', factualSource = '' } = await runAIJob(() => resolveMaterialPromptParts(material, toast, { presentationPath }), job.signal);
+      const { materialBlock = '', materialPriorityBlock = '', factualSource = '' } = await runAIJob(() => resolveMaterialPromptParts(material, toast, { presentationPath: chatCarousel ? null : presentationPath }), job.signal);
       const factual = [doc.editorialContext?.topic, factualSource, styleKit.contextMd, brand.bio].filter(Boolean).join('\n');
-      const limits = presentationTextLimitsFromSlides(base);
+      const limits = chatCarousel ? null : presentationTextLimitsFromSlides(base);
+      const chatCaption = new Map();
       const turns = chatTurns();
       const batches = [];
       for (let i = 0; i < targetIds.length; i += SLIDE_CHAT_BATCH) batches.push(targetIds.slice(i, i + SLIDE_CHAT_BATCH));
@@ -8277,9 +8321,16 @@ Retorne exatamente: ${singleJson}`,
           const chatPrompt = buildSlideChatPrompt({
             slides: working, targetIds: batch, instruction, turns,
             materialBlock: [materialBlock, materialPriorityBlock].filter(Boolean).join('\n'),
-            limitsBlock: buildPresentationLimitsBlock({ presentationTextLimits: limits }, base.length, indexes),
-            free: !!doc.presentationDeckDesign, charts: chartsAvailable,
+            limitsBlock: chatCarousel
+              ? buildSocialChatLimitsBlock(working, indexes, chatSocialConfig)
+              : buildPresentationLimitsBlock({ presentationTextLimits: limits }, base.length, indexes),
+            free: !!doc.presentationDeckDesign, charts: chartsAvailable, carousel: chatCarousel,
           });
+          const slideById = id => working.find(item => item.id === id);
+          const parseOptions = chatCarousel ? {
+            carousel: true, blockIds: batch.filter(id => socialChatBlocksAllowed(slideById(id))),
+            visualKeysFor: id => socialChatVisualKeys(slideById(id), CHAT_VISUAL_KEYS),
+          } : {};
           // Teste real 02/12: com o raciocínio ligado, a resposta saía cortada
           // (finish_reason length). Mesmo teto da geração e uma nova tentativa
           // quando a resposta vem cortada ou fora do formato.
@@ -8288,7 +8339,7 @@ Retorne exatamente: ${singleJson}`,
             try {
               const raw = await callAI(chatPrompt, { json: true, openaiKey, signal: job.signal, ...presentationAIOptions(creativePreset, presentationPath), thinking: 'disabled', maxTokens: 8192 });
               throwIfGenerationCancelled(job.signal);
-              parsed = parseSlideChatResponse(raw, { targetIds: batch });
+              parsed = parseSlideChatResponse(raw, { targetIds: batch, ...parseOptions });
             } catch (attemptError) {
               const retry = attempt === 1 && !isGenerationCancelled(attemptError) && !job.signal.aborted
                 && (['slide_chat_invalid', 'ai_output_truncated', 'ai_invalid_json'].includes(attemptError?.code) || attemptError?.name === 'SyntaxError');
@@ -8301,34 +8352,36 @@ Retorne exatamente: ${singleJson}`,
           }
           if (parsed.outOfScope) throw Object.assign(new Error('Fora do escopo.'), { code: 'slide_chat_out_of_scope' });
           reply = reply || parsed.reply;
-          const applied = parsed.edits.length ? applySlideChatEdits({ slides: working, edits: parsed.edits, factualSource: factual, instruction }) : null;
-          const settled = applied ? settleChatSlides(working, applied) : { slides: working, moved: false, confirms: [] };
+          const applied = parsed.edits.length ? applySlideChatEdits({ slides: working, edits: parsed.edits, factualSource: factual, instruction, carousel: chatCarousel, postCaption: caption }) : null;
+          const settled = applied ? (chatCarousel ? settleCarouselChat : settleChatSlides)(working, applied) : { slides: working, moved: false, confirms: [] };
+          for (const [id, list] of settled.captionAdditions || []) chatCaption.set(id, [...(chatCaption.get(id) || []), ...list]);
           // Ajustes visuais (03/12): depois do texto, sobre o slide já acomodado.
           working = applyChatVisual(settled.slides, parsed.visual || []); moved = moved || settled.moved; confirms.push(...settled.confirms);
         } catch (error) {
           if (isGenerationCancelled(error) || job.signal.aborted) throw error;
           if (scope !== 'deck') throw error;
           const first = indexes[0] + 1; const last = indexes[indexes.length - 1] + 1;
-          lines.push(`${first === last ? `Slide ${first}` : `Slides ${first} a ${last}`}: não alterados (${chatReasonShort(error)}).`);
+          lines.push(`${first === last ? `${chatLabel} ${first}` : `${chatLabel}s ${first} a ${last}`}: não alterados (${chatReasonShort(error)}).`);
         }
       }
       if (activeProjectRef.current !== projectId) return;
       const baseById = new Map(base.map(item => [item.id, item]));
       const changed = new Map(working.filter((item, index) => item !== base[index]).map(item => [item.id, item]));
-      const summary = [...summarizeSlideChatChanges(base, working), ...summarizeChatVisual(base, working), ...lines,
-        ...(scope === 'deck' ? confirms.map(item => `Slide ${item.index + 1}: organizado à mão, não alterado.`) : []),
-        ...(moved ? ['Parte do texto foi para as notas do apresentador.'] : [])];
+      const summary = [...summarizeSlideChatChanges(base, working, { label: chatLabel }), ...summarizeChatVisual(base, working, { label: chatLabel }), ...lines,
+        ...(scope === 'deck' ? confirms.map(item => `${chatLabel} ${item.index + 1}: organizado à mão, não alterado.`) : []),
+        ...(moved ? [chatMovedLine] : [])];
+      const captionAdditions = chatCarousel ? chatCaption : null;
       if (scope !== 'deck' && confirms.length) {
-        pushChat({ role: 'moont', text: reply, confirm: { text: 'Este slide foi organizado à mão. Transformar em quadro reorganiza a página.' }, confirmData: { projectId, baseById, ...confirms[0] } });
+        pushChat({ role: 'moont', text: reply, confirm: { text: `Este ${chatItem} foi organizado à mão. Transformar em quadro reorganiza a página.` }, confirmData: { projectId, baseById, ...confirms[0] } });
         return;
       }
       if (scope === 'deck') {
         if (!changed.size) { pushChat({ role: 'moont', text: reply || 'Nada foi alterado.', lines: summary }); return; }
-        pushChat({ role: 'moont', text: reply || 'Revise antes de aplicar.', pending: { lines: summary }, pendingData: { projectId, slides: changed, baseById, lines: summary } });
+        pushChat({ role: 'moont', text: reply || 'Revise antes de aplicar.', pending: { lines: summary }, pendingData: { projectId, slides: changed, baseById, lines: summary, captionAdditions } });
         return;
       }
-      if (!changed.size) { pushChat({ role: 'moont', text: reply || 'Nada mudou neste slide.' }); return; }
-      if (!commitChatSlides(projectId, changed, baseById).applied.length) { pushChat({ role: 'moont', text: 'O slide mudou enquanto eu respondia. Nada foi alterado.', tone: 'error' }); return; }
+      if (!changed.size) { pushChat({ role: 'moont', text: reply || `Nada mudou neste ${chatItem}.` }); return; }
+      if (!commitChatSlides(projectId, changed, baseById, captionAdditions).applied.length) { pushChat({ role: 'moont', text: `O ${chatItem} mudou enquanto eu respondia. Nada foi alterado.`, tone: 'error' }); return; }
       pushChat({ role: 'moont', text: reply || 'Pronto.', lines: summary, applied: true, stateRef: history.getState() });
     } catch (error) {
       if (!isGenerationCancelled(error)) pushChat({ role: 'moont', text: chatErrorText(error), tone: 'error' });
@@ -8351,10 +8404,10 @@ Retorne exatamente: ${singleJson}`,
   const applyChatPending = (messageId) => {
     const message = chatMessages.find(item => item.id === messageId);
     if (!message?.pendingData) return;
-    const { applied, skipped } = commitChatSlides(message.pendingData.projectId, message.pendingData.slides, message.pendingData.baseById);
-    const skippedLines = skipped.map(id => `Slide ${(history.getState().slides || []).findIndex(item => item.id === id) + 1}: mudou depois da prévia, não alterado.`).filter(line => !line.startsWith('Slide 0:'));
+    const { applied, skipped } = commitChatSlides(message.pendingData.projectId, message.pendingData.slides, message.pendingData.baseById, message.pendingData.captionAdditions);
+    const skippedLines = skipped.map(id => `${chatLabel} ${(history.getState().slides || []).findIndex(item => item.id === id) + 1}: mudou depois da prévia, não alterado.`).filter(line => !line.startsWith(`${chatLabel} 0:`));
     if (!applied.length) {
-      updateChat(messageId, { pending: null, pendingData: null, text: 'O deck mudou depois da prévia. Nada foi alterado.', tone: 'error', lines: skippedLines });
+      updateChat(messageId, { pending: null, pendingData: null, text: `O ${chatCarousel ? 'carrossel' : 'deck'} mudou depois da prévia. Nada foi alterado.`, tone: 'error', lines: skippedLines });
       return;
     }
     updateChat(messageId, { pending: null, pendingData: null, text: 'Apliquei as alterações.', lines: [...message.pendingData.lines, ...skippedLines], applied: true, stateRef: history.getState() });
@@ -8364,7 +8417,23 @@ Retorne exatamente: ${singleJson}`,
     const message = chatMessages.find(item => item.id === messageId);
     if (!message?.confirmData) return;
     const { projectId, before, after, ctx, baseById } = message.confirmData;
-    if (!accepted) { updateChat(messageId, { confirm: null, confirmData: null, text: 'Mantive o slide como estava.' }); return; }
+    if (!accepted) { updateChat(messageId, { confirm: null, confirmData: null, text: `Mantive o ${chatItem} como estava.` }); return; }
+    if (chatCarousel) {
+      try {
+        const { index, overflow = [] } = message.confirmData;
+        const fitted = fitSocialChatSlide(before, socialChatRecompose(before, after, { force: true }).slide, { index, count: baseById.size, config: chatSocialConfig });
+        const additions = [...overflow, ...fitted.overflow];
+        if (!commitChatSlides(projectId, new Map([[after.id, fitted.slide]]), baseById, new Map([[after.id, additions]])).applied.length) {
+          updateChat(messageId, { confirm: null, confirmData: null, text: 'O card mudou enquanto eu respondia. Nada foi alterado.', tone: 'error' });
+          return;
+        }
+        updateChat(messageId, { confirm: null, confirmData: null, text: message.text || 'Pronto.', applied: true, stateRef: history.getState(),
+          lines: [...summarizeSlideChatChanges([before], [fitted.slide], { label: 'Card' }).map(line => line.replace(/^Card 1:/, `Card ${index + 1}:`)), ...(additions.length ? [chatMovedLine] : [])] });
+      } catch (error) {
+        updateChat(messageId, { confirm: null, confirmData: null, text: chatErrorText(error), tone: 'error' });
+      }
+      return;
+    }
     try {
       const fitted = fitSlideToLimits(forceRecompose(before, after, ctx).slide);
       if (!commitChatSlides(projectId, new Map([[after.id, fitted.slide]]), baseById).applied.length) {

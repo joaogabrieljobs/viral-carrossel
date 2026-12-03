@@ -5,6 +5,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import { mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
 import { enterEditorFromHome } from './helpers/project-entry.js';
+import { applyFreeSocialDesign } from '../../src/utils/social-free-design.js';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 const SHOTS = 'test-results/editar-por-conversa';
@@ -253,12 +254,60 @@ test('Refinar com IA do painel do slide manda para a conversa', async ({ page })
   await expect(chat.getByRole('button', { name: 'Desfazer', exact: true })).toBeVisible();
 });
 
-test('carrossel não tem a conversa na aba Texto', async ({ page }) => {
-  const doc = { ...DOC(4), fmt: 'carrossel', productKind: 'carrossel', creativePreset: 'livre', visualPreset: null };
-  await open(page, { doc });
-  await page.getByRole('tab', { name: 'Texto', exact: true }).first().click();
-  await expect(page.getByText('Tipografia do card').first()).toBeVisible();
-  await expect(page.locator('[data-vc-slide-chat]')).toHaveCount(0);
+// Carrossel (03/12): a mesma conversa nos cards, com os limites do contrato
+// social da densidade do projeto e o excesso na legenda do post.
+const CARD_TRACAO = 'Em 2025 foram 120 clientes. Em 2026, 310 clientes. A meta de 2027 é 500.';
+const card = (i, extra = {}) => ({ id: `c${i + 1}`, title: i === 1 ? 'Tração do produto' : `Assunto ${i + 1}`,
+  subtitle: i === 1 ? CARD_TRACAO : `Apoio do card ${i + 1}.`, bodyAfterImage: '', caption: '', ...extra });
+const CAROUSEL = (cards, extra = {}) => ({ fmt: 'carrossel', productKind: 'carrossel', creativePreset: 'livre', visualPreset: null, slideTextDensity: '1_5',
+  brand: DOC(1).brand, caption: 'Legenda original.\n\n#moont', captionScope: 'publication', slides: cards, ...extra });
+
+test('carrossel: conversa nos cards, limites do carrossel, excesso na legenda e desfazer', async ({ page }) => {
+  const reorder = { reply: 'Comecei pelo ano atual.', edits: [{ slideId: 'c2', subtitle: 'Em 2026, 310 clientes. A meta de 2027 é 500. Em 2025 foram 120 clientes.' }], outOfScope: '' };
+  const { prompts } = await open(page, { doc: CAROUSEL([0, 1, 2, 3].map(i => card(i))), replies: [reorder] });
+  await goTo(page, 1);
+  const chat = await openTexto(page);
+  await expect(chat.getByRole('combobox')).toContainText('Este card (2 de 4)');
+  // Card fora do Livre social não desenha quadro: sem atalhos de quadro.
+  await expect(chat.getByRole('button', { name: 'Em tabela', exact: true })).toHaveCount(0);
+  const before = await docOf(page);
+  const field = chat.getByLabel('Peça uma mudança');
+  await field.fill('Comece pelo ano atual');
+  await field.press('Enter');
+  await expect(chat.getByText('Comecei pelo ano atual.')).toBeVisible();
+  const prompt = chatPrompts(prompts)[0];
+  expect(prompt.startsWith('EDIÇÃO POR CONVERSA DE UM CARROSSEL')).toBe(true);
+  expect(prompt).toContain('densidade Essencial');
+  expect(prompt).not.toContain('speakerNotes');
+  await expect(chat.getByText('Parte do texto foi para a legenda do post.')).toBeVisible();
+  await expect(chat.getByText(/^Card 2: apoio \d+ → \d+ caracteres\.$/)).toBeVisible();
+  await expect.poll(async () => (await docOf(page)).slides[1].subtitle).toBe('Em 2026, 310 clientes. A meta de 2027 é 500.');
+  expect((await docOf(page)).caption).toBe('Legenda original.\n\nEm 2025 foram 120 clientes.\n\n#moont');
+  expect((await docOf(page)).slides[1].caption).toBe('');
+  await chat.getByRole('button', { name: 'Desfazer', exact: true }).click();
+  await expect.poll(async () => (await docOf(page)).slides[1].subtitle).toBe(CARD_TRACAO);
+  expect((await docOf(page)).caption).toBe(before.caption);
+});
+
+test('carrossel Livre social: em tabela recompõe o card e mostra o quadro', async ({ page }) => {
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const cards = applyFreeSocialDesign([0, 1, 2, 3].map(i => card(i)), { preset: 'social_free', brand: DOC(1).brand, formato: 'carrossel' });
+  const table = { reply: 'Montei a tabela.', edits: [{ slideId: 'c2', subtitle: 'Clientes por ano.', presentationBlocks: [{ type: 'comparison', headers: ['Ano', 'Clientes'], rows: [['2025', '120'], ['2026', '310']] }] }], outOfScope: '' };
+  await open(page, { doc: CAROUSEL(cards, { visualPreset: 'social_free', slideTextDensity: '1_1' }), replies: [table] });
+  await goTo(page, 1);
+  const chat = await openTexto(page);
+  await chat.getByRole('button', { name: 'Em tabela', exact: true }).click();
+  const surface = page.locator('main [data-vc-card-surface="c2"]');
+  await expect(surface.locator('[data-vc-presentation-block="comparison"]')).toBeVisible();
+  await expect.poll(async () => (await docOf(page)).slides[1].socialFreeDesign?.block).toBe('comparison');
+  const saved = await docOf(page);
+  expect(saved.slides[1].canvas.zones.evidence).toBeTruthy();
+  // A meta de 2027 não coube na tabela: foi para a legenda do post.
+  expect(saved.caption).toContain('A meta de 2027 é 500.');
+  const notices = page.getByRole('button', { name: 'Fechar notificação', exact: true });
+  while (await notices.count()) await notices.first().click();
+  await page.mouse.move(5, 5);
+  await surface.screenshot({ path: `${SHOTS}/carrossel-livre-tabela.png` });
 });
 
 // Item 2 do plano repetido em outras famílias e no Livre, com captura de cada uma.
