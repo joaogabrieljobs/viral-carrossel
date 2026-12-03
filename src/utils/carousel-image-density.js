@@ -94,7 +94,7 @@ export function carouselImageSelection(slides, density, { reserve = 0, required 
   const budget = Math.max(n ? 1 : 0, carouselImageBudget(d, n) - Math.max(0, reserve));
   const roles = list.map((slide, index) => carouselImageRole(slide, index, n));
   const chosen = n ? [...new Set([0, ...required.filter(index => Number.isInteger(index) && index > 0 && index < n)])] : [];
-  if (n > 1 && wants[n - 1] && chosen.length < budget) chosen.push(n - 1);
+  if (n > 1 && wants[n - 1] && !chosen.includes(n - 1) && chosen.length < budget) chosen.push(n - 1);
   const tiers = d === 'most' ? [['scene'], ['list']] : [['scene']];
   for (const tier of tiers) {
     const candidates = roles.flatMap((role, index) => (tier.includes(role) && wants[index] && !chosen.includes(index) ? [index] : []));

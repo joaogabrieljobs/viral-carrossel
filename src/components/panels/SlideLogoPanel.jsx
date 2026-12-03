@@ -196,7 +196,9 @@ export function SlideLogoPanel({
       if (editDoc) editDoc((d) => replaceLogoFileOnCards(d, asset));
       else if (slide?.logoImageId || slide?.logoImage) updateSlide(asset);
       if (hasProjectLogo) setStyleKit?.((prev) => (prev?.logo ? { ...prev, logo: projectLogoFileSwap(prev.logo, stored) } : prev));
-      if (setBrand && (brand?.logo || brand?.logoImageId || !hasProjectLogo)) {
+      // Só troca a logo da marca se ela já tinha uma: sem isso, cards que
+      // não mostravam logo passariam a mostrar (revisão 03/12).
+      if (setBrand && (brand?.logo || brand?.logoImageId)) {
         const patch = brandLogoFileSwapPatch(stored);
         if (onSaveBrandLogo) onSaveBrandLogo(patch);
         else setBrand((current) => ({ ...current, ...patch }));

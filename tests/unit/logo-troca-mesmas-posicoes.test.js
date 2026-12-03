@@ -27,6 +27,17 @@ describe('trocar logo nas mesmas posições (03/12)', () => {
     expect(next.formatViews).toEqual(doc().formatViews);
   });
 
+  it('card com logo só na nuvem (ainda sem bytes no aparelho) também troca', () => {
+    const d = { slides: [{ id: 'n', logoImageAssetId: 'cloud-old', logoPosition: 'br' }] };
+    const [n] = replaceLogoFileOnCards(d, { logoImageId: 'new', logoImage: 'blob:new' }).slides;
+    expect(n).toMatchObject({ logoImageId: 'new', logoImage: 'blob:new', logoPosition: 'br', logoImageAssetId: null });
+  });
+
+  it('marca sem logo não ganha a logo nova (cards sem logo continuam sem)', () => {
+    const src = readFileSync(new URL('../../src/components/panels/SlideLogoPanel.jsx', import.meta.url), 'utf8');
+    expect(src).toContain('if (setBrand && (brand?.logo || brand?.logoImageId)) {');
+  });
+
   it('sem logo nova ou sem cards com logo própria, nada muda', () => {
     const d = doc();
     expect(replaceLogoFileOnCards(d, {})).toBe(d);

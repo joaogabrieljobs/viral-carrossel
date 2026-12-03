@@ -73,6 +73,15 @@ describe('quais cards recebem imagem', () => {
     expect(draft.slides[4].imageQuery).toBe('');
   });
 
+  it('fecho exigido pelo estilo (Tendência/Cultura) não ocupa duas vagas do teto', () => {
+    // Revisão 03/12: o fecho entrava duas vezes e saía uma imagem a menos.
+    const deck = Array.from({ length: 8 }, (_, i) => card(`Card ${i + 1}`));
+    const picked = carouselImageSelection(deck, 'auto', { required: [0, 7] });
+    expect(new Set(picked).size).toBe(picked.length);
+    expect(picked).toHaveLength(carouselImageBudget('auto', 8));
+    expect(picked).toContain(7);
+  });
+
   it('posições que o estilo só desenha com foto ficam com imagem e contam no teto', () => {
     // Perso Hybrid: os dois primeiros cards são foto de tela cheia.
     expect(carouselImageSelection(fixedDeck(), 'auto', { required: [0, 1] })).toEqual([0, 1, 6]);

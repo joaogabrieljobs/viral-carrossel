@@ -8196,7 +8196,9 @@ Retorne exatamente: ${singleJson}`,
   });
   // Carrossel (03/12): a mesma conversa nos cards, com os limites do contrato
   // social, o quadro só no Livre social e o excesso na legenda do post.
-  const chatCarousel = !(activeProductKind === 'apresentacao' || doc.productKind === 'apresentacao');
+  // Mesma regra do painel (SidebarContent): pedido e textos do painel concordam.
+  const chatCarousel = !(activeProductKind === 'apresentacao' || doc.productKind === 'apresentacao'
+    || creativePreset === 'apresentacao' || fmt === 'apresentacao');
   const chatLabel = chatCarousel ? 'Card' : 'Slide';
   const chatItem = chatCarousel ? 'card' : 'slide';
   const chatSocialConfig = { presetId: creativePreset, densityId: slideTextDensity, socialFree: isFreeSocialPreset(visualPreset) };

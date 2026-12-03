@@ -477,7 +477,8 @@ export function replaceLogoFileOnCards(doc, { logoImageId = null, logoImage = nu
   const before = Array.isArray(doc.slides) ? doc.slides : [];
   let changed = 0;
   const slides = before.map((slide) => {
-    if (!slide || !(slide.logoImageId || slide.logoImage)) return slide;
+    // Logo própria ainda só na nuvem (sem bytes neste aparelho) também troca.
+    if (!slide || !(slide.logoImageId || slide.logoImage || slide.logoImageAssetId)) return slide;
     if (slide.logoImageId === logoImageId && slide.logoImage === logoImage) return slide;
     changed += 1;
     return { ...slide, logoImageId, logoImage };
