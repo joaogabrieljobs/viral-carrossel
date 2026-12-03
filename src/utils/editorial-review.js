@@ -323,8 +323,10 @@ export function moveGapNotesOutOfSlides(draft) {
   const slides = (Array.isArray(draft?.slides) ? draft.slides : []).map((slide, slideIndex) => {
     const next = { ...slide };
     // O rótulo acima do título (eyebrow, parte 5) passa pela mesma limpeza de
-    // metacomentário; vazio, ele só some (não é título).
-    for (const field of [...PRESENTATION_TEXT_FIELDS, 'eyebrow']) {
+    // metacomentário; vazio, ele só some (não é título). As notas do
+    // apresentador também (reteste real 03/12: "O número de WhatsApp não foi
+    // informado no material." saiu nas notas lidas em voz alta).
+    for (const field of [...PRESENTATION_TEXT_FIELDS, 'eyebrow', 'speakerNotes']) {
       if (typeof slide?.[field] !== 'string') continue;
       const { text, notes } = splitBriefingNotes(slide[field]);
       if (text === slide[field]) continue;

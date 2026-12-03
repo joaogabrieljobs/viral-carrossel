@@ -69,7 +69,8 @@ describe('Teste 8 — intenção visual no planejamento Livre', () => {
     // Baseline 7cc1106: 24.561 caracteres nas mesmas opções. O ajuste de
     // intenção substitui instruções; não duplica o contrato inteiro.
     // 02/12: +284 caracteres da regra do gráfico no roteiro (antes, teto de 25.361).
-    expect(prompt.length).toBeLessThanOrEqual(25_661);
+    // 03/12: +82 da regra de restrição com limite (antes, teto de 25.661).
+    expect(prompt.length).toBeLessThanOrEqual(25_761);
     expect(prompt.match(/^- subject:/gm)).toHaveLength(1);
     expect(prompt.match(/DIREÇÃO VISUAL DO DECK \(/g)).toHaveLength(1);
     expect(prompt).toContain('8192 tokens');
@@ -77,12 +78,14 @@ describe('Teste 8 — intenção visual no planejamento Livre', () => {
   });
 });
 
+// 03/12: hashes refeitos com a regra de restrição com limite em FIDELIDADE EM
+// TODOS OS CAMPOS (reteste real GLM-4.7 × 5.2); antes e8e2ecee…, dd40519c…, 5757b977….
 describe('Teste 8 — prompts fixos preservados byte a byte no HEAD 7cc1106', () => {
   it.each([
-    [{}, 'e8e2ecee637b79bc9eea654ff8d28de1f59aed03f9ad92c2589ae72c966a8aec'],
-    [{ freeDesign: false }, 'e8e2ecee637b79bc9eea654ff8d28de1f59aed03f9ad92c2589ae72c966a8aec'],
-    [{ brief: 'Relatório de produto', count: 10, presentationPath: 'relatorio_executivo', sources: [{ id: 'material', text: 'A receita permanece uma hipótese.' }], userInstructions: 'Preserve as condições.', kitColors: ['#213744'], kitReferenceWithoutText: true, referenceColors }, 'dd40519c314fb22b034d9e43950b7364445b46dbc081cf3f25124274ff7281d5'],
-    [{ compactRepair: true, kitReferenceWithoutText: true }, '5757b9776fd0bb51bf33d79ad32a0c723b19ac07b408131974e184c3fa16a3d5'],
+    [{}, '5b17565692a4171759ac40b18c155cdc2e874566b50efe3e1da3f6df0763a19b'],
+    [{ freeDesign: false }, '5b17565692a4171759ac40b18c155cdc2e874566b50efe3e1da3f6df0763a19b'],
+    [{ brief: 'Relatório de produto', count: 10, presentationPath: 'relatorio_executivo', sources: [{ id: 'material', text: 'A receita permanece uma hipótese.' }], userInstructions: 'Preserve as condições.', kitColors: ['#213744'], kitReferenceWithoutText: true, referenceColors }, '3b66aecae563fd2f18ee4e2a34a7a0aef19a33f7977c36cdb65184af5a2c31c0'],
+    [{ compactRepair: true, kitReferenceWithoutText: true }, '8823787dd703bd72d51d5c700699958469636e9d038d848787718b708f5ebb97'],
   ])('preserva o roteiro sem opt-in: %j', (input, expected) => {
     expect(digest(buildPresentationPlanPrompt(input))).toBe(expected);
   });

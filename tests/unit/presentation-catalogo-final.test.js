@@ -141,7 +141,7 @@ describe('catálogo final 22/11 — 3. pedido de planejamento', () => {
 - Rótulos de etapas, IDs, gaps e instruções deste plano são internos e não devem aparecer como títulos ou texto dos slides.
 
 FIDELIDADE EM TODOS OS CAMPOS:
-- Não use garantir, garante, garantia nem garantido quando o material não usa essa palavra. Uma encomenda reserva o pedido; não garante disponibilidade, frescor ou resultado. Diga o que acontece ("reserva", "separa", "fica pronto para retirada").`);
+- Não use garantir, garante, garantia nem garantido quando o material não usa essa palavra. Uma encomenda reserva o pedido; não garante disponibilidade, frescor ou resultado. Diga o que acontece ("reserva", "separa o pedido").`);
     expect(text).toContain(`- evidence contém no máximo ${n + 4} itens concisos; isso é teto, não meta. Reutilize o mesmo evidenceId quando ele sustentar perguntas e contribuições diferentes; isso não autoriza repetir a mesma afirmação em várias páginas. Cada fato`);
     expect(text).toContain('as mesmas evidências podem sustentar contribuições distintas sem duplicar o texto dos slides.');
     expect(text).toContain('- Em apresentação conceitual, use apenas os conceitos fornecidos; a ausência de dados próprios não autoriza acrescentar teoria externa. evidence é o catálogo do plano inteiro. Pode ser [] em um deck conceitual sem evidências citáveis, desde que a explicação se limite aos conceitos fornecidos. Para um slide sem evidência própria, use evidenceIds: [] apenas nessa posição. Fatos ou propostas específicos exigem os trechos literais definidos acima. Registre informação ausente essencial em gaps; não fabrique fonte para completar o plano.');

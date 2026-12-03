@@ -3,12 +3,12 @@
  * Recebe o caminho já normalizado pelo domínio de apresentações.
  * Não altera schema, composição nem limites visuais.
  */
-import { MARKET_COMPARISON_RULE, PRESENTATION_GAP_RULE } from './factual-grounding.js';
+import { MARKET_COMPARISON_RULE, PRESENTATION_GAP_RULE, RESTRICTION_SCOPE_RULE } from './factual-grounding.js';
 
 export const PRESENTATION_PROVENANCE_RULE = `ENTREGA FINAL AUTÔNOMA: fale diretamente ao público. Não mencione o arquivo enviado, upload, manual de referência, processo de extração, "matéria-prima" ou "segundo o material". Manuais orientam o método; seus exemplos não são fatos do projeto. Preserve instituição, estudo e ano fornecidos quando necessários para contextualizar uma evidência; isso é diferente de citar o documento de entrada. Não invente fontes e não esconda limitações.`;
 
 export const PRESENTATION_FIELD_GROUNDING_RULES = `FIDELIDADE EM TODOS OS CAMPOS:
-- Não use garantir, garante, garantia nem garantido quando o material não usa essa palavra. Uma encomenda reserva o pedido; não garante disponibilidade, frescor ou resultado. Diga o que acontece ("reserva", "separa", "fica pronto para retirada").
+- Não use garantir, garante, garantia nem garantido quando o material não usa essa palavra. Uma encomenda reserva o pedido; não garante disponibilidade, frescor ou resultado. Diga o que acontece ("reserva", "separa o pedido").
 - O mesmo rigor vale para title, subtitle, bodyAfterImage, presentationBlocks, speakerNotes e caption. Notas e resumo não podem acrescentar fatos, cláusulas ou decisões ausentes, nem contradizer a página.
 - Uma decisão em discussão continua pendente. Um pedido de aprovação não comprova aprovação, contratação ou autorização para iniciar. Formule o fecho como pedido ou pergunta; próximos passos dependentes devem dizer "se aprovado", quando essa condição ainda estiver aberta. Confira também notas e caption.
 - Aprovação da proposta e aceite das entregas são decisões distintas; não troque suas condições. Critério de aceite não determina encerramento do contrato, renovação, garantia ou novas obrigações. Também não define condições de pagamento: preserve separadamente o que foi dito sobre cada um. Preserve apenas as condições fornecidas, sem inferir consequências contratuais. Ao resumir critérios cumulativos, mantenha todos ou remeta ao critério completo, sem apresentar uma lista parcial como suficiente.
@@ -19,6 +19,7 @@ export const PRESENTATION_FIELD_GROUNDING_RULES = `FIDELIDADE EM TODOS OS CAMPOS
 - Escopo comercial visível mantém quantidades, entregáveis, exclusões, responsabilidades e condições que mudam a decisão. Não substitua uma exclusão por outra parecida: licenças de software não equivalem a software próprio. Resuma sem ampliar ou reduzir o compromisso. Preserve qualificadores temporais das exclusões; excluir atendimento após um período não exclui o atendimento durante todo o programa. Compare categorias equivalentes em tabelas.
 ${PRESENTATION_GAP_RULE}
 - ${MARKET_COMPARISON_RULE}
+- ${RESTRICTION_SCOPE_RULE}
 - speakerNotes aprofunda a fala com informações sustentadas; não contém instruções para o gerador nem corrige silenciosamente uma omissão essencial do slide.`;
 
 // Redação, revisão e refinamento aceitam cenário didático fornecido ou pedido;

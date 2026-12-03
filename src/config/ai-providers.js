@@ -84,9 +84,10 @@ export const DEFAULT_AI_SETTINGS = {
   textModels: {
     anthropic: 'claude-sonnet-5',
     openai: 'gpt-5.6-terra',
-    // 03/12/2026: padrão passa a ser o GLM-5.2 (Moont AI Pro). Em sobrecarga a
-    // cascata de ai-client cai para glm-4.7 e depois glm-4.7-flashx.
-    zai: 'glm-5.2',
+    // Flash grátis sobrecarrega muito (erro 1305); 4.7 é o default estável.
+    // 03/12/2026: o GLM-5.2 foi padrão por uma hora; o teste real não mostrou
+    // ganho e custou 1,5× a 2,4× mais (ver ZAI_MODEL_REV).
+    zai: 'glm-4.7',
     kimi: 'kimi-k2.6',
   },
   imageProvider: 'openai',
@@ -97,7 +98,7 @@ export const DEFAULT_AI_SETTINGS = {
   /** false = imagens inclusas no plano. true = chave própria (Essencial / avançado). */
   useOwnImageKey: false,
   /** Revisão do padrão de texto já aplicada às preferências salvas (ver normalizeAISettings). */
-  zaiModelRev: 2,
+  zaiModelRev: 3,
   keys: {
     anthropic: '',
     openai: '',
@@ -121,11 +122,13 @@ export const PLATFORM_TEXT_PROVIDERS = new Set(['zai']);
 /**
  * Revisão do modelo padrão de texto. Toda conta grava as preferências no
  * navegador ao abrir o app, então trocar só o DEFAULT não alcançaria ninguém.
- * Rev 2 (03/12/2026): quem está no antigo padrão glm-4.7 e ainda não passou por
- * esta revisão sobe para glm-5.2 uma única vez; depois disso, escolher
- * "Equilíbrio" (glm-4.7) em Configurar IA fica valendo.
+ * Rev 2 (03/12/2026, 20:08): quem estava no glm-4.7 subiu uma vez para glm-5.2.
+ * Rev 3 (03/12/2026): o padrão volta ao glm-4.7. Quem passou pela rev 2 e está
+ * no glm-5.2 volta uma vez para o glm-4.7 (a rev 2 não guardou quem já tinha
+ * escolhido "Qualidade" antes). Quem nunca abriu o app na rev 2 (rev < 2)
+ * continua como estava. Depois disso, a escolha em Configurar IA fica valendo.
  */
-export const ZAI_MODEL_REV = 2;
+export const ZAI_MODEL_REV = 3;
 
 export function normalizeAISettings(value = {}) {
   const savedRev = Number(value?.zaiModelRev) || 0;
@@ -149,7 +152,7 @@ export function normalizeAISettings(value = {}) {
   if (next.textProvider === 'zai' && next.textModels.zai === 'glm-4.7-flash') {
     next.textModels.zai = DEFAULT_AI_SETTINGS.textModels.zai;
   }
-  if (savedRev < ZAI_MODEL_REV && next.textModels.zai === 'glm-4.7') {
+  if (savedRev === 2 && next.textModels.zai === 'glm-5.2') {
     next.textModels.zai = DEFAULT_AI_SETTINGS.textModels.zai;
   }
   next.zaiModelRev = ZAI_MODEL_REV;

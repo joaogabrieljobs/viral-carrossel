@@ -336,6 +336,42 @@ function evidenceNumbers(evidence) {
   return values;
 }
 
+
+/**
+ * Reteste real 03/12 (GLM-4.7 × GLM-5.2, padaria): "Não faz entrega fora do
+ * bairro" virou "sem entrega", "Retirada na padaria, sem entrega" e "não há
+ * entrega a domicílio" nos dois modelos. Uma restrição com limite ("fora do",
+ * "além de", "exceto") só nega o que fica do outro lado do limite; dentro dele
+ * o material não nega nada. A conferência guarda o assunto de cada restrição
+ * e marca a frase que nega esse assunto sem o limite.
+ */
+const RESTRICTION_WITH_LIMIT = /\b(?:nao|sem)\s+((?:[a-z]+\s+){1,3}?)(fora|alem|exceto|salvo|acima|abaixo)\b/g;
+const RESTRICTION_FILLER = new Set('faz fazemos fazem tem temos tem ha e sao o a os as um uma de do da dos das nem mais'.split(' '));
+function restrictionsIn(text) {
+  const found = [];
+  for (const match of normalize(text).matchAll(RESTRICTION_WITH_LIMIT)) {
+    const stems = match[1].trim().split(/\s+/).filter(word => word.length > 3 && !RESTRICTION_FILLER.has(word)).map(word => word.slice(0, 5));
+    if (stems.length) found.push({ stems, limit: match[2] });
+  }
+  return found;
+}
+const LIMIT_WORDS = /\b(?:fora|alem|exceto|salvo|acima|abaixo|so\s+(?:no|na|nos|nas|dentro|para)|apenas\s+(?:no|na|nos|nas|dentro|para)|somente\s+(?:no|na|nos|nas|dentro|para)|dentro\s+d[oa]s?)\b/;
+function broadenedRestriction(sentence, restrictions) {
+  if (!restrictions.length || LIMIT_WORDS.test(sentence)) return '';
+  for (const { stems } of restrictions) {
+    for (const stem of stems) {
+      const negated = new RegExp(`\\b(?:sem|nenhum[a]?|nao\\s+(?:ha|tem|temos|faz|fazemos|fazem|oferece|oferecemos|realiza|realizamos|existe)?)\\s*(?:[a-z]+\\s+){0,2}?${stem}[a-z]*`);
+      const match = sentence.match(negated);
+      if (match) return match[0].trim();
+    }
+  }
+  return '';
+}
+// Mesmo reteste: retirada no balcão aparecia sem que o material falasse em
+// retirar ou buscar o pedido. A forma de receber só entra quando informada.
+const PICKUP = /\b(?:retiradas?|retirem?\s+(?:na|no|nos|nas|em|o|a|os|as|seu|sua)|retirar\s+(?:na|no|nos|nas|em|o|a|os|as|seu|sua)|busquem?\s+(?:na|no|o|a|seu|sua)|buscar\s+(?:na|no|o|a|seu|sua)|pick[- ]?up|take[- ]?away)\b/g;
+const SOURCE_PICKUP = /\b(?:retir|busc|pick[- ]?up|take[- ]?away|balcao)/;
+
 export function auditDraftFactuality(draft, config = {}) {
   // Never treat the fully expanded generation prompt (examples, templates,
   // narrative recipes) as evidence. Callers pass raw user material explicitly.
@@ -355,6 +391,8 @@ export function auditDraftFactuality(draft, config = {}) {
   const enumerationLimit = Math.max(Array.isArray(draft?.slides) ? draft.slides.length : 0, Number(config.count) || 0);
   const currentYear = Number(config.currentYear) || new Date().getFullYear();
   const prices = sourcePrices(evidence);
+  const restrictions = restrictionsIn([source, config.userInstructions].filter(Boolean).join('\n'));
+  const sourcePickup = SOURCE_PICKUP.test(normalize([source, config.userInstructions].filter(Boolean).join('\n')));
   const violations = [];
   for (const { slideIndex, field, text } of textFields(draft)) {
     const add = (category, claim) => {
@@ -438,6 +476,11 @@ export function auditDraftFactuality(draft, config = {}) {
       for (const match of sentence.matchAll(CHANNELS)) {
         if (!channels.has(channelKey(match[0])) && !CONDITIONAL.test(normalized)) add('canal ou serviço não informado', match[0]);
       }
+      const broadened = broadenedRestriction(normalized, restrictions);
+      if (broadened) add('restrição ampliada', sentence.trim());
+      if (!sourcePickup) {
+        for (const match of normalized.matchAll(PICKUP)) add('forma de receber sem fonte', match[0]);
+      }
     }
   }
   return violations;
@@ -457,6 +500,9 @@ export const NO_GAP_NOTE_RULE = 'Nunca escreva no card ou slide que um dado falt
 // lê no aviso de material, fora do slide.
 export const PRESENTATION_GAP_RULE = '- O texto visível do slide (title, subtitle, bodyAfterImage e presentationBlocks) nunca diz que um dado falta, não foi informado, não foi documentado, não foi especificado ou não pode ser avaliado (ex.: "no prior results documented", "unspecified", "cannot be evaluated", "based on the available evidence", "não há dados de…", "não especificado"). Nenhum slide, linha de tabela ou métrica tem a lacuna como assunto. O que falta fica em gaps do plano, que a pessoa lê fora do slide; na página, mostre o que o material traz. Decisão pendente só entra quando o próprio material diz que ela está em aberto; ausência de dado não é decisão pendente.';
 
+// Reteste real 03/12 (GLM-4.7 × GLM-5.2): os dois modelos leram "Não faz
+// entrega fora do bairro" como "sem entrega" e inventaram retirada no balcão.
+export const RESTRICTION_SCOPE_RULE = 'Restrição com limite só nega o que fica do outro lado do limite: "não faz entrega fora do bairro" quer dizer que há entrega no bairro; não escreva "sem entrega", "não há entrega", "só retirada" nem "retirada na padaria". Ao citar a restrição, mantenha o limite ("fora do bairro"). Não invente a forma de receber o pedido (retirar, buscar, balcão, delivery) quando o material não a informa.';
 export function buildFactualGroundingPrompt(config = {}) {
   const source = config.factualSource ?? config.commercialClaimSource;
   return `FIDELIDADE AO MATERIAL — vale para títulos, apoio, fecho e legenda em TODOS os modos.
@@ -470,6 +516,7 @@ Não transforme benefício esperado em garantia. Não use garantir, garante, gar
 Quando um dado não foi informado (endereço, telefone, preço, horário), não escreva isso no card nem no slide: nada de "não foi informado", "não informado", "o briefing não traz", "a confirmar" ou colchetes para preencher. O texto é para o público final, não um bilhete para quem pediu. Omita o dado e siga a sequência.
 Não use travessão (—): use vírgula, dois-pontos ou ponto.
 ${MARKET_COMPARISON_RULE}
+${RESTRICTION_SCOPE_RULE}
 O CTA usa a ação pedida. Não acrescente canal, recompensa ou condição comercial. Não repita o mesmo fato/argumento para preencher cards; cada card deve avançar a sequência. Quando faltar informação, mantenha uma formulação útil e neutra, sem completar com um detalhe plausível.
 ${NO_GAP_NOTE_RULE}`;
 }
@@ -491,6 +538,7 @@ Leia cada frase do rascunho, inclusive títulos, blocos e legenda, e confira no 
 - reação, sensação ou benefício do cliente apresentado como fato;
 - conveniência que contradiz um fato (ex.: "na volta do trabalho" para loja que fecha às 13h; "retire quando quiser" com horário definido);
 - número reinterpretado ("seis mãos" para 6 funcionários).
+- restrição ampliada: "não faz entrega fora do bairro" virando "sem entrega", "não há entrega a domicílio" ou "retirada na padaria"; mantenha o limite ("fora do bairro") e não acrescente forma de receber, retirar ou buscar o pedido que o material não informa.
 - escassez, disponibilidade ou superioridade: "pode ficar sem", "quem chega cedo leva", "esgota", "no horário que você escolher", "nenhum concorrente consegue imitar".
 - generalização apresentada como regra: "costuma levar", "geralmente", "a maioria das padarias", "muitos acham", "most people think".
 - vantagem ou posse prometida: "quem tem site aparece primeiro", "you keep full ownership", "é todo seu".

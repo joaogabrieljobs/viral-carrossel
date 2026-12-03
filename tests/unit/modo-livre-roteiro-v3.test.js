@@ -29,10 +29,11 @@ describe('modo livre, fase 2: roteiro v2 inalterado para os outros presets', () 
   // Direção de arte (26/11, parte 1): o pedido ganhou o bloco DIREÇÃO VISUAL
   // DO DECK e o campo visualDirection; hashes antes: 75c0191a0f0ec608 e
   // dd161a18a566df9b. Parte 2: a cena virou briefing de foto (5a510b9f7d8c8020
-  // e bbf64c4a546a423b só com a parte 1).
+  // e bbf64c4a546a423b só com a parte 1). 03/12: regra de restrição com
+  // limite na fidelidade (antes 987e46b9649fa96d e a5968190cbb52576).
   it('o pedido v2 é byte a byte o esperado (hash medido depois da cena como briefing)', () => {
-    expect(h(buildPresentationPlanPrompt({ brief: 'Festival', sources: SRC, count: 10, presentationPath: 'auto' }))).toBe('987e46b9649fa96d');
-    expect(h(buildPresentationPlanPrompt({ brief: 'Festival', sources: SRC, count: 8, presentationPath: 'pitch', compactRepair: true }))).toBe('a5968190cbb52576');
+    expect(h(buildPresentationPlanPrompt({ brief: 'Festival', sources: SRC, count: 10, presentationPath: 'auto' }))).toBe('116834c027080600');
+    expect(h(buildPresentationPlanPrompt({ brief: 'Festival', sources: SRC, count: 8, presentationPath: 'pitch', compactRepair: true }))).toBe('40893f91fb608972');
   });
 
   it('o pedido v2 não fala em direção de arte, deckDesign ou design', () => {
