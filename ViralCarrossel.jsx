@@ -271,6 +271,7 @@ import { socialFreeImageSlide } from './src/utils/social-free-prompt.js';
 import { preserveSocialFreeRemix } from './src/utils/social-free-remix.js';
 import { clearSocialFreeDocumentState } from './src/utils/social-free-state.js';
 import { finishFreeDraft } from './src/utils/free-draft.js';
+import { applyChatVisual, summarizeChatVisual } from './src/utils/slide-chat-visual.js';
 import { SLIDE_CHAT_BATCH, SLIDE_CHAT_SHORTCUTS, SLIDE_CHAT_TURNS, applySlideChatEdits, buildSlideChatPrompt, parseSlideChatResponse, summarizeSlideChatChanges } from './src/utils/slide-chat.js';
 import { fitSlideToLimits, forceRecompose, recomposeAfterBlockChange } from './src/utils/slide-chat-layout.js';
 import { presentationOwnScript } from './src/utils/own-script.js';
@@ -8087,7 +8088,7 @@ Retorne exatamente: ${singleJson}`,
     index, count: allSlides.length, previous: null, next: null, deckDesign: doc.presentationDeckDesign || null,
   });
   const CHAT_OUT_OF_SCOPE = {
-    photo: 'Fotos ficam na aba Imagem.',
+    photo: 'Para trocar ou gerar outra foto, use Regenerar imagem, embaixo do slide.',
     visual: 'Cores e fontes ficam na aba Visual; a posição dos elementos, na aba Layout.',
     slides: 'Para criar, apagar ou reordenar slides, use as miniaturas no topo do editor.',
     other: '',
@@ -8194,9 +8195,10 @@ Retorne exatamente: ${singleJson}`,
           }
           if (parsed.outOfScope) throw Object.assign(new Error('Fora do escopo.'), { code: 'slide_chat_out_of_scope' });
           reply = reply || parsed.reply;
-          const applied = applySlideChatEdits({ slides: working, edits: parsed.edits, factualSource: factual, instruction });
-          const settled = settleChatSlides(working, applied);
-          working = settled.slides; moved = moved || settled.moved; confirms.push(...settled.confirms);
+          const applied = parsed.edits.length ? applySlideChatEdits({ slides: working, edits: parsed.edits, factualSource: factual, instruction }) : null;
+          const settled = applied ? settleChatSlides(working, applied) : { slides: working, moved: false, confirms: [] };
+          // Ajustes visuais (03/12): depois do texto, sobre o slide já acomodado.
+          working = applyChatVisual(settled.slides, parsed.visual || []); moved = moved || settled.moved; confirms.push(...settled.confirms);
         } catch (error) {
           if (isGenerationCancelled(error) || job.signal.aborted) throw error;
           if (scope !== 'deck') throw error;
@@ -8207,7 +8209,7 @@ Retorne exatamente: ${singleJson}`,
       if (activeProjectRef.current !== projectId) return;
       const baseById = new Map(base.map(item => [item.id, item]));
       const changed = new Map(working.filter((item, index) => item !== base[index]).map(item => [item.id, item]));
-      const summary = [...summarizeSlideChatChanges(base, working), ...lines,
+      const summary = [...summarizeSlideChatChanges(base, working), ...summarizeChatVisual(base, working), ...lines,
         ...(scope === 'deck' ? confirms.map(item => `Slide ${item.index + 1}: organizado à mão, não alterado.`) : []),
         ...(moved ? ['Parte do texto foi para as notas do apresentador.'] : [])];
       if (scope !== 'deck' && confirms.length) {

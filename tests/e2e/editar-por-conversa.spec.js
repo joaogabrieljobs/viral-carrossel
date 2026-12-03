@@ -288,3 +288,23 @@ for (const variant of ['editorial', 'modular', 'livre']) {
     if (livre) await expect.poll(async () => (await docOf(page)).slides[1].presentationPlan?.design?.block).toBe('comparison');
   });
 }
+
+// Ajustes visuais pela conversa (03/12, capa do ZEUS 9): "tire o degradê da
+// foto" zera o escurecimento do slide; o texto não muda e Desfazer devolve.
+test('tire o degradê da foto: a conversa zera o escurecimento e Desfazer devolve', async ({ page }) => {
+  test.setTimeout(120_000);
+  const reply = { reply: 'Tirei o degradê da foto.', edits: [], visual: [{ slideId: 's1', patch: { overlay: 0 } }], outOfScope: '' };
+  const { prompts } = await open(page, { doc: DOC(8, { 0: { overlay: 75, overlayMode: 'side', overlaySide: 'left', overlayReach: 68, overlayColor: '#1631FC' } }), replies: [reply] });
+  await goTo(page, 0);
+  const chat = await openTexto(page);
+  const field = chat.getByLabel('Peça uma mudança');
+  await field.fill('TIRE O DEGRADE DA FOTO');
+  await field.press('Enter');
+  await expect(chat.getByText('Tirei o degradê da foto.')).toBeVisible();
+  await expect(chat.getByText('Slide 1: degradê da foto 75 → 0.')).toBeVisible();
+  expect(chatPrompts(prompts)[0]).toContain('"visual":{"overlay":75');
+  await expect.poll(async () => (await docOf(page)).slides[0].overlay).toBe(0);
+  expect((await docOf(page)).slides[0].title).toBe('Assunto 1');
+  await chat.getByRole('button', { name: 'Desfazer', exact: true }).click();
+  await expect.poll(async () => (await docOf(page)).slides[0].overlay).toBe(75);
+});
