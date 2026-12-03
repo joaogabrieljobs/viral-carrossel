@@ -19,8 +19,8 @@ import { normalizeStyleKit, MAX_REF_IMAGES, CONTEXT_MD_MAX, STYLE_PROMPT_MAX } f
 import { storeProjectReference } from '../utils/style-kit-storage.js';
 import { projectLogoFromStored, storeSlideLogo } from '../utils/slide-logo.js';
 import { canAutoApplyExplicitCardScript, parseExplicitCardScript } from '../utils/structured-card-script.js';
-import { presentationOwnScript } from '../utils/own-script.js';
-import { OWN_SCRIPT_OPTION, OWN_SCRIPT_REVIEW_LABEL, OwnScriptCountNote, OwnScriptGuide, OwnScriptNotice } from './OwnScriptParts.jsx';
+import { ownScriptFromText } from '../utils/own-script.js';
+import { OWN_SCRIPT_OPTION, OWN_SCRIPT_CAROUSEL_OPTION, OWN_SCRIPT_REVIEW_LABEL, OwnScriptCountNote, OwnScriptGuide, OwnScriptNotice } from './OwnScriptParts.jsx';
 import { CREATION_STEPS, NARRATIVE_CHOICES, CREATION_DENSITIES, creationImageConsumptionLabel, creationImageShortfall, cloneCreationBrand, validCreationCount, creationMinCount, ownScriptGeneration, creationMaterialHasContent, readCreationTextFile, neutralCreationIdentity, creationIdentitySummary, captureCreationVisualIdentity, applyCreationVisualChoice, creationMaterialForSubmission, creationMaterialLimits, creationMaterialOverageMessage, CREATION_FALLBACK_TOPIC } from '../utils/create-project-flow.js';
 import { resolveCreationVisualSelection } from '../utils/generation-visual-choice.js';
 import { DEFAULT_PRESENTATION_IMAGE_DENSITY, normalizePresentationImageDensity } from '../utils/presentation-image-density.js';
@@ -162,12 +162,14 @@ export default function CreateProjectFlow({
     return canAutoApplyExplicitCardScript(candidate) ? candidate : null;
   }, [isPresentation, material.content, topic]);
   const explicitCardCount = explicitCardScript?.count || 0;
-  // Já tenho o roteiro: só apresentação; o modo liga só com o clique da pessoa.
+  // Já tenho o roteiro: apresentação e carrossel (03/12); o modo liga só com o clique da pessoa.
   const [ownScriptMode, setOwnScriptMode] = useState(false);
-  // Caminho escolhido antes do modo: volta quando a pessoa desiste dele.
+  // Caminho (apresentação) e quantidade (carrossel) escolhidos antes do modo:
+  // voltam quando a pessoa desiste dele. A narrativa do carrossel não muda.
   const pathBeforeOwn = useRef(null);
-  const ownScript = useMemo(() => (isPresentation ? presentationOwnScript(material, topic) : null), [isPresentation, material, topic]);
-  const ownActive = isPresentation && ownScriptMode && !!ownScript;
+  const countBeforeOwn = useRef(null);
+  const ownScript = useMemo(() => ownScriptFromText(material, topic), [material, topic]);
+  const ownActive = ownScriptMode && !!ownScript;
   const countLocked = explicitCardCount > 0 || ownActive;
   // Roteiro próprio gera direto, sem a pausa de revisão do roteiro.
   const planFirst = offersPlanFirst && planFirstChoice && !ownActive;
@@ -205,7 +207,7 @@ export default function CreateProjectFlow({
     .filter((p, i, all) => p && all.findIndex(item => item?.id === p.id) === i).slice(0, presets.some(p => p.isFree) ? 4 : 3);
   const identitySummary = creationIdentitySummary(brand, styleKit);
   const identityLabel = identityPath === 'moont' ? 'Padrão do Moont' : identityPath === 'saved' ? (brandRoster.find(b => b.id === brandId)?.name || (visualPreset ? presets.find(p => p.id === visualPreset)?.label : 'Preset salvo')) : 'Identidade personalizada';
-  const canContinue = step === 0 ? !!name.trim() : step === 1 ? brandId !== '__new__' || !!brand.name?.trim() : step === 2 ? sourceReady && !hasMaterialOverage : step === 3 ? !(isPresentation && ownScriptMode && !ownScript) : step === 4 ? countValid : true;
+  const canContinue = step === 0 ? !!name.trim() : step === 1 ? brandId !== '__new__' || !!brand.name?.trim() : step === 2 ? sourceReady && !hasMaterialOverage : step === 3 ? !(ownScriptMode && !ownScript) : step === 4 ? countValid : true;
   // Roteiro esperando com a mesma quantidade escolhida: tempo e imagens são os do roteiro revisado.
   const costCount = planAwaiting && Number(count) === Number(planReview.context?.generation?.count) ? planReview.draft.slides.length : count;
   const estimatedMinutes = wantImages
@@ -248,16 +250,23 @@ export default function CreateProjectFlow({
   // modo ligado, o modo desliga e o caminho volta para o automático.
   const hadOwnScript = useRef(false);
   const useOwnScript = () => {
-    if (!ownScriptMode) pathBeforeOwn.current = path;
+    if (!ownScriptMode) { pathBeforeOwn.current = path; countBeforeOwn.current = count; }
     setOwnScriptMode(true);
-    setPath('auto');
+    if (isPresentation) setPath('auto');
   };
   // Sem o modo, o caminho anterior volta e a quantidade travada nos blocos
-  // volta ao padrão do caminho quando ficou abaixo do mínimo.
+  // volta ao padrão do caminho quando ficou abaixo do mínimo. No carrossel, a
+  // quantidade anterior volta, salvo quando o roteiro explícito a trava.
   const dropOwnScript = (nextPath = pathBeforeOwn.current || 'auto') => {
     setOwnScriptMode(false);
-    setPath(nextPath);
     pathBeforeOwn.current = null;
+    const previousCount = countBeforeOwn.current;
+    countBeforeOwn.current = null;
+    if (!isPresentation) {
+      if (previousCount != null && !explicitCardCount && validCreationCount(previousCount, productKind)) setCount(String(previousCount));
+      return;
+    }
+    setPath(nextPath);
     if (!validCreationCount(count, productKind)) setCount(String(getPresentationPath(nextPath).defaultSlideCount));
   };
   useEffect(() => {
@@ -401,7 +410,7 @@ export default function CreateProjectFlow({
         generation:{ topic:resolvedTopic, count:Number(count), niche:brand.niche || '', tone:generationToneOrDefault(brand.defaultTone), audience:brand.defaultAudience || '', imgMode:'dalle', imgParams:{ ...params }, mode:isPresentation ? 'editorial' : isSpecial ? (quickModes[quickTemplateIdFromPreset(narrative)] || 'editorial') : narrative, creativePreset:isPresentation ? 'apresentacao' : isSpecial ? narrative : 'livre', contentObjective:isPresentation ? 'auto' : objective, presentationPath:isPresentation ? path : undefined, slideTextDensity:density, cardVisualStyle:isPresentation ? 'full' : cardStyle, planFirst, visualPreset:visualSelection.presetId, preserveBrandIdentity:visualSelection.preserveBrandIdentity || identityVisualEdited, brandVisualOverrides:{ ...brandVisualOverrides }, fetchImagesNow:hasOpenAI && wantImages, ...(isPresentation && hasOpenAI && wantImages ? { imageDensity } : {}), ...(!isPresentation && hasOpenAI && wantImages ? { carouselImageDensity } : {}) },
     };
     // Roteiro próprio: gera direto, sem a pausa de revisão do roteiro.
-    return ownActive ? { ...draft, generation: { ...ownScriptGeneration(draft.generation, ownScript), planFirst: false } } : draft;
+    return ownActive ? { ...draft, generation: { ...ownScriptGeneration(draft.generation, ownScript, productKind), planFirst: false } } : draft;
   };
   // Escolhas com que o roteiro em revisão foi feito (ou atualizado). "Revisar o
   // roteiro" sem nenhuma escolha nova reabre o editor na hora, sem passar pela criação.
@@ -499,7 +508,7 @@ export default function CreateProjectFlow({
     <header className="vc-create-header"><BrandLogo height={27}/><button type="button" className="vc-btn vc-btn-ghost" disabled={busy} onClick={onCancel}><X size={15} aria-hidden/> Sair da criação</button></header>
     <nav className="vc-create-progress" aria-label="Etapas da criação" hidden={freePlan} style={freePlan ? { display:'none' } : undefined}>{CREATION_STEPS.map((label, i) => <button type="button" key={label} aria-label={`${i + 1}. ${label}`} aria-current={step === i ? 'step' : undefined} disabled={i > furthest || busy || pending} onClick={() => go(i)}><span className="vc-create-step-number" aria-hidden>{i + 1}</span><span className="vc-create-step-label" aria-hidden>. {label}</span></button>)}</nav>
     <main className="vc-create-main" ref={mainRef} tabIndex={-1} aria-labelledby="vc-create-title">
-      <p className="vc-create-kicker">{freePlan ? 'Plano grátis · criação manual' : `Passo ${step + 1} de ${CREATION_STEPS.length} · ${CREATION_STEPS[step]}`}</p><h1 id="vc-create-title">{generating ? 'Criando seu projeto.' : step === 4 ? `Quantos ${item} vamos criar?` : TITLE[step]}</h1><p className="vc-create-intro">{generating ? (ownActive ? 'Você pode acompanhar os slides enquanto o Moont diagrama o seu texto.' : 'Você pode acompanhar os textos enquanto o Moont revisa a sequência.') : showPlanEditor ? 'O roteiro está pronto. Confira a sequência antes de o Moont escrever os slides.' : INTRO[step]}</p>
+      <p className="vc-create-kicker">{freePlan ? 'Plano grátis · criação manual' : `Passo ${step + 1} de ${CREATION_STEPS.length} · ${CREATION_STEPS[step]}`}</p><h1 id="vc-create-title">{generating ? 'Criando seu projeto.' : step === 4 ? `Quantos ${item} vamos criar?` : TITLE[step]}</h1><p className="vc-create-intro">{generating ? (ownActive ? `Você pode acompanhar os ${item} enquanto o Moont diagrama o seu texto.` : 'Você pode acompanhar os textos enquanto o Moont revisa a sequência.') : showPlanEditor ? 'O roteiro está pronto. Confira a sequência antes de o Moont escrever os slides.' : INTRO[step]}</p>
       {error && <div ref={errorRef} tabIndex={-1} role="alert" aria-live="assertive" className="vc-create-error vc-create-generation-error">
         <strong>{step === 6 ? 'Não foi possível concluir a geração.' : 'Revise esta etapa.'}</strong>
         {step === 6 && lastGenerationStageRef.current && <span className="vc-create-error-stage">{lastGenerationStageRef.current}</span>}
@@ -540,18 +549,20 @@ export default function CreateProjectFlow({
         <Field label="Sobre o que vamos criar?" hint={`${topic.length.toLocaleString('pt-BR')} de ${GENERATION_TOPIC_MAX_CHARS.toLocaleString('pt-BR')} caracteres. Diga o tema, a mensagem principal e o resultado que espera.`}><textarea className="vc-input" rows={4} value={topic} onChange={e => updateTopic(e.target.value)} placeholder={isPresentation ? 'Ex.: um pitch para explicar nosso negócio a investidores.' : 'Ex.: apresentar nossa campanha de Halloween e convidar o público a conhecer a oferta.'}/></Field>
         <Field label="Texto de apoio" hint={`${material.content.length.toLocaleString('pt-BR')} de ${materialLimits.content.toLocaleString('pt-BR')} caracteres usados pela geração.`}><textarea className="vc-input" rows={7} value={material.content} onChange={e => updateMaterial('content', e.target.value)}/></Field>
         {explicitCardCount > 0 && <p role="status" className="vc-create-note"><strong>Roteiro reconhecido: {explicitCardCount} cards.</strong> A quantidade e a ordem serão mantidas na geração.</p>}
-        {ownScript && <OwnScriptNotice count={ownScript.count} active={ownScriptMode} onUse={useOwnScript} onDrop={() => dropOwnScript()}/>}
+        {ownScript && <OwnScriptNotice count={ownScript.count} unit={item} heading={isPresentation || explicitCardCount !== ownScript.count} active={ownScriptMode} onUse={useOwnScript} onDrop={() => dropOwnScript()}/>}
         <label className="vc-create-upload">Adicionar arquivo de texto (.txt ou .md)<input type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" aria-label="Importar texto de apoio" disabled={pending} onChange={importText}/><span className="vc-create-note">O texto é acrescentado ao apoio. Para PDF ou Word, cole o conteúdo no campo acima.</span>{importedNames.length > 0 && <span>{importedNames.join(' · ')}</span>}</label>
         <Field label="Links e fontes" hint={`${material.sources.length.toLocaleString('pt-BR')} de ${materialLimits.sources.toLocaleString('pt-BR')} caracteres. Cole referências que sustentam o conteúdo.`}><textarea className="vc-input" rows={3} value={material.sources} onChange={e => updateMaterial('sources', e.target.value)} placeholder="https://…"/></Field>
         <Field label="Instruções adicionais" hint={`${material.context.length.toLocaleString('pt-BR')} de ${materialLimits.context.toLocaleString('pt-BR')} caracteres. Idioma, palavras a evitar, informações obrigatórias ou convite final.`}><textarea className="vc-input" rows={3} value={material.context} onChange={e => updateMaterial('context', e.target.value)}/></Field>
       </>}
       {step === 3 && <>{isPresentation ? <><div className="vc-create-grid" role="radiogroup" aria-label="Objetivo da apresentação"><Option {...OWN_SCRIPT_OPTION} selected={ownScriptMode} onClick={useOwnScript}/>{PRESENTATION_PATHS.map(route => <Option key={route.id} label={PATH_LABELS[route.id] || route.label} desc={route.description} example={PATH_EXAMPLES[route.id]} selected={!ownScriptMode && path === route.id} onClick={() => { if (ownScriptMode) dropOwnScript(route.id); setPath(route.id); if (!countEdited) setCount(String(route.defaultSlideCount)); }}/>)}</div>{ownScriptMode && <OwnScriptGuide found={!!ownScript} onGoToContent={() => go(2)}/>}</> : <>
-        <div className="vc-create-grid" role="radiogroup" aria-label="Como contar sua ideia">{NARRATIVE_CHOICES.map(choice => <Option key={choice.id} {...choice} selected={narrative === choice.id} onClick={() => setNarrative(choice.id)}/>)}</div>
-        <details className="vc-create-details" open={isSpecial || undefined}><summary>Outras estruturas prontas</summary><p className="vc-create-note">Escolher uma destas opções substitui a narrativa selecionada acima.</p><div className="vc-create-grid" role="radiogroup" aria-label="Estruturas prontas">{specialPacks.map(p => <Option key={p.id} label={PACK_LABELS[p.id] || p.label} desc={PACK_DESCS[p.id] || p.desc} selected={narrative === p.id} onClick={() => setNarrative(p.id)}/>)}</div></details>
+        <div className="vc-create-grid" role="radiogroup" aria-label="Roteiro próprio"><Option {...OWN_SCRIPT_CAROUSEL_OPTION} selected={ownScriptMode} onClick={useOwnScript}/></div>
+        {ownScriptMode && <OwnScriptGuide carousel found={!!ownScript} onGoToContent={() => go(2)}/>}
+        <div className="vc-create-grid" role="radiogroup" aria-label="Como contar sua ideia">{NARRATIVE_CHOICES.map(choice => <Option key={choice.id} {...choice} selected={!ownScriptMode && narrative === choice.id} onClick={() => { if (ownScriptMode) dropOwnScript(); setNarrative(choice.id); }}/>)}</div>
+        <details className="vc-create-details" open={isSpecial || undefined}><summary>Outras estruturas prontas</summary><p className="vc-create-note">Escolher uma destas opções substitui a narrativa selecionada acima.</p><div className="vc-create-grid" role="radiogroup" aria-label="Estruturas prontas">{specialPacks.map(p => <Option key={p.id} label={PACK_LABELS[p.id] || p.label} desc={PACK_DESCS[p.id] || p.desc} selected={!ownScriptMode && narrative === p.id} onClick={() => { if (ownScriptMode) dropOwnScript(); setNarrative(p.id); }}/>)}</div></details>
         <details className="vc-create-details"><summary>Qual ação você quer incentivar? — opcional</summary><Field label="Objetivo do conteúdo"><select className="vc-input" value={objective} onChange={e => setObjective(e.target.value)}>{CONTENT_OBJECTIVES.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}</select></Field><p className="vc-create-note">{CONTENT_OBJECTIVES.find(o => o.id === objective)?.desc}</p></details>
       </>}</>}
       {step === 4 && <>
-        <div><label className="vc-create-field" htmlFor="creation-count">Quantidade de {item}</label><div className="vc-create-count" style={{ marginTop:12 }}><button type="button" aria-label={`Diminuir quantidade de ${item}`} disabled={countLocked || !countValid || Number(count) <= minCount} onClick={() => changeCount(Number(count) - 1)}>−</button><input id="creation-count" type="number" inputMode="numeric" min={minCount} max={24} step={1} value={count} disabled={countLocked} onChange={e => changeCount(e.target.value)} aria-invalid={!countValid}/><button type="button" aria-label={`Aumentar quantidade de ${item}`} disabled={countLocked || !countValid || Number(count) >= 24} onClick={() => changeCount(Number(count) + 1)}>+</button></div><div className="vc-create-shortcuts">{(isPresentation ? [8,10,12,16] : [5,6,8,10]).map(n => <button type="button" key={n} aria-pressed={Number(count) === n} disabled={countLocked} onClick={() => changeCount(n)}>{n}</button>)}</div>{ownActive ? <OwnScriptCountNote count={ownScript.count}/> : explicitCardCount > 0 ? <p role="status" className="vc-create-note"><strong>Roteiro reconhecido: {explicitCardCount} cards.</strong> Para mudar a quantidade, adicione ou remova blocos “Card” no conteúdo.</p> : <p className="vc-create-note">Escolha de {minCount} a 24 {item}. A quantidade inclui a abertura e o encerramento.</p>}{!countValid && <p role="alert" className="vc-create-note">Digite um número inteiro de {minCount} a 24.</p>}</div>
+        <div><label className="vc-create-field" htmlFor="creation-count">Quantidade de {item}</label><div className="vc-create-count" style={{ marginTop:12 }}><button type="button" aria-label={`Diminuir quantidade de ${item}`} disabled={countLocked || !countValid || Number(count) <= minCount} onClick={() => changeCount(Number(count) - 1)}>−</button><input id="creation-count" type="number" inputMode="numeric" min={minCount} max={24} step={1} value={count} disabled={countLocked} onChange={e => changeCount(e.target.value)} aria-invalid={!countValid}/><button type="button" aria-label={`Aumentar quantidade de ${item}`} disabled={countLocked || !countValid || Number(count) >= 24} onClick={() => changeCount(Number(count) + 1)}>+</button></div><div className="vc-create-shortcuts">{(isPresentation ? [8,10,12,16] : [5,6,8,10]).map(n => <button type="button" key={n} aria-pressed={Number(count) === n} disabled={countLocked} onClick={() => changeCount(n)}>{n}</button>)}</div>{ownActive ? <OwnScriptCountNote count={ownScript.count} carousel={!isPresentation}/> : explicitCardCount > 0 ? <p role="status" className="vc-create-note"><strong>Roteiro reconhecido: {explicitCardCount} cards.</strong> Para mudar a quantidade, adicione ou remova blocos “Card” no conteúdo.</p> : <p className="vc-create-note">Escolha de {minCount} a 24 {item}. A quantidade inclui a abertura e o encerramento.</p>}{!countValid && <p role="alert" className="vc-create-note">Digite um número inteiro de {minCount} a 24.</p>}</div>
         <fieldset className="vc-create-group"><legend>Formato do projeto</legend>{isPresentation ? <p className="vc-create-note">Apresentação horizontal 16:9 — pronta para tela e PDF.</p> : <div className="vc-create-grid" role="radiogroup" aria-label="Formato do projeto">{['carrossel','quadrado','stories'].map(id => <Option key={id} label={FORMAT_LABELS[id]} desc={id === 'carrossel' ? 'Vertical · 1080 × 1350' : id === 'quadrado' ? 'Quadrado · 1080 × 1080' : 'Vertical · 1080 × 1920'} selected={formatId === id} onClick={() => setFormatId(id)}/>)}</div>}</fieldset>
         <fieldset className="vc-create-group"><legend>Quanto texto por {isPresentation ? 'slide' : 'card'}?</legend><div className="vc-create-grid" role="radiogroup" aria-label="Quantidade de texto">{CREATION_DENSITIES.map(d => <Option key={d.id} {...d} selected={density === d.id} onClick={() => setDensity(d.id)}/>)}</div></fieldset>
       </>}

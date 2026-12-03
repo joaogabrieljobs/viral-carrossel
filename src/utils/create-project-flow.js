@@ -135,8 +135,13 @@ export function validCreationCount(value, productKind, { ownScript = false } = {
   const n = Number(value);
   return Number.isInteger(n) && n >= creationMinCount(productKind, { ownScript }) && n <= 24;
 }
-/** Escolhas da geração no "Já tenho o roteiro": sem caminho e com a quantidade dos blocos. */
-export function ownScriptGeneration(generation, script) {
+/**
+ * Escolhas da geração no "Já tenho o roteiro": a quantidade dos blocos. Na
+ * apresentação, sem caminho; no carrossel (03/12), sem modo narrativo nem
+ * pacote de estrutura (a sequência é a dos blocos).
+ */
+export function ownScriptGeneration(generation, script, productKind = 'apresentacao') {
+  if (productKind !== 'apresentacao') return { ...generation, scriptMode: 'own', mode: 'none', creativePreset: 'livre', count: script.count };
   return { ...generation, scriptMode: 'own', presentationPath: 'auto', count: script.count };
 }
 export function creationMaterialHasContent(material) {

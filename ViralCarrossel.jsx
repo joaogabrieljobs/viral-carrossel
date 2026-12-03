@@ -275,7 +275,8 @@ import { finishFreeDraft } from './src/utils/free-draft.js';
 import { applyChatVisual, summarizeChatVisual } from './src/utils/slide-chat-visual.js';
 import { SLIDE_CHAT_BATCH, SLIDE_CHAT_SHORTCUTS, SLIDE_CHAT_TURNS, applySlideChatEdits, buildSlideChatPrompt, parseSlideChatResponse, summarizeSlideChatChanges } from './src/utils/slide-chat.js';
 import { fitSlideToLimits, forceRecompose, recomposeAfterBlockChange } from './src/utils/slide-chat-layout.js';
-import { presentationOwnScript } from './src/utils/own-script.js';
+import { ownScriptFromText } from './src/utils/own-script.js';
+import { ownScriptCarouselNotice } from './src/utils/own-script-carousel.js';
 import { freeImageGenerationSlide, reconcileFreeImageFallback, reconcileFreeImageDocument } from './src/utils/free-image-fallback.js';
 import { applyFreeSlideImageToStoredProject } from './src/utils/free-image-persistence.js';
 import { DECK_ART_SCENE, applyDeckArt, composeDeckArtImageDirection, deckNeedsArt } from './src/utils/deck-art.js';
@@ -6041,7 +6042,10 @@ export default function App() {
       });
       if (!ok) return { cancelled: true };
     }
-    const explicitCardScriptCandidate = !isApresentacaoPreset(requestedPresetId)
+    // Já tenho o roteiro no carrossel (03/12): os blocos vêm do reconhecimento
+    // do roteiro próprio, logo abaixo, e não do roteiro explícito que reescreve.
+    const carouselOwnRequested = scriptMode === 'own' && !isApresentacaoPreset(requestedPresetId) && !remix;
+    const explicitCardScriptCandidate = !isApresentacaoPreset(requestedPresetId) && !carouselOwnRequested
       ? (topicCardScript || parseExplicitCardScript(material?.content))
       : null;
     let explicitCardScript = explicitCardScriptCandidate;
@@ -6066,21 +6070,30 @@ export default function App() {
       if (!validation.ok) throw new Error(validation.message);
       count = slides.length;
     }
-    // Já tenho o roteiro: um bloco por slide, texto literal. Sem blocos
-    // reconhecidos (ou recusados), a geração segue a comum, no caminho automático.
+    // Já tenho o roteiro: um bloco por slide (ou card), texto literal. Sem blocos
+    // reconhecidos (ou recusados), a geração segue a comum: na apresentação, no
+    // caminho automático; no carrossel, com o texto como material.
     let ownScript = null;
     let ownScriptDeclined = '';
-    if (scriptMode === 'own' && isApresentacaoPreset(requestedPresetId) && !remix && !Array.isArray(approvedPlanReview?.plan?.slides)) {
-      let candidate = presentationOwnScript(material, rawTopic);
+    if (scriptMode === 'own' && !remix && !Array.isArray(approvedPlanReview?.plan?.slides)) {
+      const unit = isApresentacaoPreset(requestedPresetId) ? 'slides' : 'cards';
+      let candidate = ownScriptFromText(material, rawTopic);
       if (candidate?.requiresConfirmation) {
         const label = candidate.ambiguity?.labels?.join(', ') || 'Página/Post/Ideia';
         const foundMessage = candidate.ambiguity?.reason === 'inline-marker'
           ? `Encontrei ${candidate.count} blocos numerados, mas um marcador aparece colado ao texto anterior.`
           : `Encontrei ${candidate.count} blocos numerados com o rótulo ${label}.`;
-        if (!window.confirm(`${foundMessage}\n\nConfira a divisão e use esses blocos como roteiro de ${candidate.count} slides?\n\nCancelar trata o texto apenas como referência.`)) candidate = null;
+        if (!window.confirm(`${foundMessage}\n\nConfira a divisão e use esses blocos como roteiro de ${candidate.count} ${unit}?\n\nCancelar trata o texto apenas como referência.`)) candidate = null;
       }
       if (candidate) ownScript = candidate;
-      else ownScriptDeclined = candidate === null && !!presentationOwnScript(material, rawTopic) ? 'declined' : 'missing';
+      else ownScriptDeclined = candidate === null && !!ownScriptFromText(material, rawTopic) ? 'declined' : 'missing';
+    }
+    // No carrossel, o roteiro próprio trava quantidade e ordem como o roteiro
+    // explícito (e alimenta a fonte factual e os rótulos do Livre social).
+    if (ownScript && carouselOwnRequested) explicitCardScript = ownScript;
+    if (ownScriptDeclined && carouselOwnRequested) {
+      const why = ownScriptDeclined === 'declined' ? 'Os blocos ficaram como material' : 'Não reconheci os blocos do roteiro';
+      toast(`${why}. Gerei com o texto como material, sem manter os blocos literais.`, 'warning', 7500);
     }
     const generationProjectId = activeProjectRef.current;
     const job = startAIJob();
@@ -6303,7 +6316,9 @@ ${buildGenerationLanguageGuard(cp, effectiveMode)}`;
     const generationTaskBlock = isPresentationGeneration
       ? `TAREFA: transforme o tema e as fontes em um deck pronto para apresentar. Cada slide deve cumprir uma função do plano sustentada pelo material, desenvolver uma ideia e funcionar em uma tela 16:9. Não preencha uma etapa do caminho com fatos, cenas, causas ou resultados ausentes. A conclusão deve deixar clara a decisão solicitada, aprendizagem ou próxima ação compatível com o pedido; preserve condições e não apresente uma decisão pendente como aprovada.`
       : buildGenerationTaskBlock(topic, announcement);
-    const explicitCardScriptBlock = buildExplicitCardScriptPrompt(explicitCardScript);
+    // Roteiro próprio: a regra literal entra no fim do pedido (generateReviewedCarousel);
+    // o bloco do roteiro explícito autoriza reescrever e fica de fora.
+    const explicitCardScriptBlock = ownScript ? '' : buildExplicitCardScriptPrompt(explicitCardScript);
     // MF-06: o arco do modo vira uma função por card. Roteiro do usuário e
     // anúncio sem modo escolhido mantêm a estrutura própria.
     const modeSequenceBlock = explicitCardScript || (announcement && !chosenNarrativeMode)
@@ -6642,6 +6657,9 @@ ${jsonShapeLine}`;
     const result = isPresentationGeneration && effectiveVisualPresetDef?.isFree ? (ownScript ? finishFreeDraft(generatedResult, { literal: true }) : finishFreeDraft(generatedResult)) : generatedResult;
     if (reviewStatus === 'unavailable') toast('Texto gerado. A revisão automática não foi concluída; mantive a primeira versão.', 'warning', 6500);
     if (reviewStatus === 'fitted') toast('Encurtei o texto que não cabia no layout da apresentação.', 'warning', 6500);
+    if (!isPresentationGeneration && ownScriptReport?.movedToCaption?.length) {
+      toast(ownScriptCarouselNotice({ movedToCaption: ownScriptReport.movedToCaption, captionOverLimit: ownScriptReport.captionOverLimit }), 'warning', 9000);
+    }
     // MF-11: Estudo de caso sem ponto de partida no material vira lista de
     // fatos; o aviso fica fora do slide.
     // Reteste 22/11: vale também para o carrossel (Contar uma história, Ir a
@@ -7036,8 +7054,11 @@ ${jsonShapeLine}`;
       // RT24 (texto 1): o slide que ainda repete outro é avisado no mesmo lugar.
       materialNotice: [pathMaterialNotice, materialGapNotice(materialGaps), repetitionNotice, closingCtaNotice].filter(Boolean).join(' '),
       // Já tenho o roteiro: slides montados em código entram no mesmo aviso.
-      ...(ownScriptReport?.composedInCode?.length ? { materialNotice: [pathMaterialNotice, materialGapNotice(materialGaps), repetitionNotice, closingCtaNotice,
+      ...(isPresentationGeneration && ownScriptReport?.composedInCode?.length ? { materialNotice: [pathMaterialNotice, materialGapNotice(materialGaps), repetitionNotice, closingCtaNotice,
         `${ownScriptReport.composedInCode.length === 1 ? 'Slide' : 'Slides'} ${ownScriptReport.composedInCode.map(index => index + 1).join(', ')}: o Moont manteve seu texto em título e apoio, sem quadro.`].filter(Boolean).join(' ') } : {}), presentationMaterialNotice: undefined,
+      // Já tenho o roteiro no carrossel: texto levado para a legenda e cards montados em código.
+      ...(!isPresentationGeneration && ownScriptCarouselNotice(ownScriptReport) ? { materialNotice: [pathMaterialNotice, materialGapNotice(materialGaps), repetitionNotice, closingCtaNotice,
+        ownScriptCarouselNotice(ownScriptReport)].filter(Boolean).join(' ') } : {}),
       // Teste 4 (25/11): repetição que o reparo não resolveu entra no bloco de
       // revisão com os slides, sem mudar o status (não vira rascunho).
       editorialReviewIssues: [...(reviewStatus === 'needs_attention' ? (editorialViolations.length ? editorialViolations : editorialIssues) : []), ...repetitionRemaining].map(issue => ({
