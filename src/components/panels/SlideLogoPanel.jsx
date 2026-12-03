@@ -13,10 +13,12 @@ import {
   LOGO_SIZE_IMPORT,
   logoImportControls,
   brandLogoReplacementPatch,
+  brandLogoFileSwapPatch,
+  projectLogoFileSwap,
   clearLogoOffsetOnSlide,
   clearLogoOffsetOnSlides,
 } from '../../utils/slide-logo.js';
-import { applyFormatEditToAll, applyLogoToCards, followLogoDefaultOnAllCards } from '../../utils/format-view.js';
+import { applyFormatEditToAll, applyLogoToCards, followLogoDefaultOnAllCards, replaceLogoFileOnCards } from '../../utils/format-view.js';
 import { origemParaBlob } from '../../utils/image-store.js';
 import { Slider } from '../ui/primitives.jsx';
 
@@ -52,6 +54,7 @@ export function SlideLogoPanel({
 }) {
   const brandFile = useRef(null);
   const cardFile = useRef(null);
+  const swapFile = useRef(null);
   const alive = useRef(true);
   const [busy, setBusy] = useState(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -171,6 +174,42 @@ export function SlideLogoPanel({
       );
     } catch (error) {
       if (alive.current) toast?.(error.message || 'Não foi possível salvar a logo.', 'error');
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  };
+
+  /**
+   * "Trocar logo" (03/12): o arquivo novo entra no lugar do antigo em todos os
+   * cards e proporções do projeto, na marca e na logo do projeto. Posição,
+   * tamanho, opacidade, arrasto e cards com a logo oculta ficam como estavam.
+   */
+  const onSwapUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    try {
+      const stored = await storeSlideLogo(file);
+      if (!alive.current) { if (String(stored.logoImage).startsWith('blob:')) URL.revokeObjectURL(stored.logoImage); return; }
+      const asset = { logoImageId: stored.logoImageId || null, logoImage: stored.logoImage || null };
+      if (editDoc) editDoc((d) => replaceLogoFileOnCards(d, asset));
+      else if (slide?.logoImageId || slide?.logoImage) updateSlide(asset);
+      if (hasProjectLogo) setStyleKit?.((prev) => (prev?.logo ? { ...prev, logo: projectLogoFileSwap(prev.logo, stored) } : prev));
+      if (setBrand && (brand?.logo || brand?.logoImageId || !hasProjectLogo)) {
+        const patch = brandLogoFileSwapPatch(stored);
+        if (onSaveBrandLogo) onSaveBrandLogo(patch);
+        else setBrand((current) => ({ ...current, ...patch }));
+      }
+      toast?.(
+        stored.logoLowRes
+          ? 'Logo trocada, mas o PNG é pequeno (<600px). Use um arquivo maior para ficar nítida.'
+          : 'Logo trocada em todos os cards, nas mesmas posições, tamanhos e opacidades. Use Desfazer para voltar os cards.',
+        stored.logoLowRes ? 'info' : 'success',
+        stored.logoLowRes ? 7000 : 5500,
+      );
+    } catch (error) {
+      if (alive.current) toast?.(error.message || 'Não foi possível trocar a logo.', 'error');
     } finally {
       if (alive.current) setBusy(false);
     }
@@ -347,6 +386,27 @@ export function SlideLogoPanel({
 
         {hasLogoSource && editDoc ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <button
+              type="button"
+              className="vc-btn vc-btn-ghost"
+              disabled={busy}
+              onClick={() => swapFile.current?.click()}
+              title="Envia uma logo nova e troca em todos os cards, sem mexer em posição, tamanho ou opacidade"
+              data-vc-logo-swap
+              style={{ width: '100%', minHeight: 44 }}
+            >
+              <Upload size={14} /> {busy ? 'Trocando…' : 'Trocar logo nas mesmas posições'}
+            </button>
+            <input
+              ref={swapFile}
+              type="file"
+              accept="image/png,image/jpeg,image/svg+xml,image/webp"
+              aria-label="Arquivo da logo nova para trocar em todos os cards"
+              aria-hidden="true"
+              tabIndex={-1}
+              style={{ display: 'none' }}
+              onChange={onSwapUpload}
+            />
             <button
               type="button"
               className="vc-btn vc-btn-primary"

@@ -465,6 +465,27 @@ export function applyLogoToCards(doc, {
   return { ...next, slides: clearReplacedSlideAssets(before, next.slides) };
 }
 
+/**
+ * "Trocar logo" (03/12): arquivo novo no lugar do antigo em todo card que tem
+ * logo própria, em todas as proporções. Posição, tamanho, opacidade, arrasto
+ * livre e "oculta neste card" ficam como estavam; a vista de cada proporção
+ * não guarda arquivo, então trocar na base vale para Feed, Quadrado e Stories.
+ * Cards que seguem a logo da marca/projeto mudam junto com ela.
+ */
+export function replaceLogoFileOnCards(doc, { logoImageId = null, logoImage = null } = {}) {
+  if (!doc || !(logoImageId || logoImage)) return doc;
+  const before = Array.isArray(doc.slides) ? doc.slides : [];
+  let changed = 0;
+  const slides = before.map((slide) => {
+    if (!slide || !(slide.logoImageId || slide.logoImage)) return slide;
+    if (slide.logoImageId === logoImageId && slide.logoImage === logoImage) return slide;
+    changed += 1;
+    return { ...slide, logoImageId, logoImage };
+  });
+  if (!changed) return doc;
+  return { ...doc, slides: clearReplacedSlideAssets(before, slides) };
+}
+
 const LOGO_DEFAULT_KEYS = ['logoPosition', 'logoSize', 'logoOpacity'];
 
 /**
