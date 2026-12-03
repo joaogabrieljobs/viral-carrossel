@@ -991,3 +991,42 @@ test('trocar para carrossel com o roteiro esperando avisa que o roteiro será de
   expect(kinds(), 'manter o roteiro não chama a IA').toEqual(['plan']);
   expect((await entry(page)).doc.presentationPlanReview?.status).toBe('awaiting');
 });
+
+// Versão nova no ar (03/12, ZEUS 8): a aba aberta antes da publicação gerava
+// com as regras antigas. Antes de gerar, o app pergunta; OK recarrega sem
+// nenhum pedido de IA, Cancelar gera com a versão da aba.
+const NEW_VERSION_HTML = '<!doctype html><html><head><script type="module" crossorigin src="/assets/index-VERSAONOVA.js"></script></head><body></body></html>';
+async function routeNewVersion(page) {
+  const seen = { checks: 0 };
+  await page.route(/\/\?vc_version_check=\d+$/, route => { seen.checks += 1; return route.fulfill({ status: 200, contentType: 'text/html', body: NEW_VERSION_HTML }); });
+  return seen;
+}
+
+test('versão nova no ar: OK recarrega antes de qualquer pedido de IA, com o projeto salvo', async ({ page }) => {
+  test.setTimeout(180_000);
+  const { calls } = await setup(page);
+  const seen = await routeNewVersion(page);
+  const dialogs = [];
+  page.once('dialog', dialog => { dialogs.push(dialog.message()); return dialog.accept(); });
+  const wizard = await toReviewStep(page, { images: true, planFirst: false });
+  const reloaded = page.waitForEvent('framenavigated', { predicate: frame => frame === page.mainFrame() });
+  await wizard.getByRole('button', { name: /^Criar e gerar 10 slides/ }).click();
+  await reloaded;
+  expect(dialogs).toHaveLength(1);
+  expect(dialogs[0]).toContain('Há uma versão nova do Moont no ar');
+  expect(seen.checks).toBe(1);
+  expect(calls).toHaveLength(0);
+  await expect.poll(async () => !!(await entry(page))).toBe(true);
+});
+
+test('versão nova no ar: Cancelar gera com a versão desta aba', async ({ page }) => {
+  test.setTimeout(180_000);
+  const { calls } = await setup(page);
+  await routeNewVersion(page);
+  const dialogs = [];
+  page.on('dialog', dialog => { dialogs.push(dialog.message()); return dialog.dismiss(); });
+  const wizard = await toReviewStep(page, { images: false, planFirst: false });
+  await wizard.getByRole('button', { name: /^Criar e gerar 10 slides/ }).click();
+  await expect.poll(() => calls.length, { timeout: 60_000 }).toBeGreaterThan(0);
+  expect(dialogs).toHaveLength(1);
+});

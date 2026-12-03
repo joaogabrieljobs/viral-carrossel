@@ -255,6 +255,7 @@ import { applyImportedTextToSlides } from './src/utils/import-text.js';
 import { creationMaterialOverages, creationStateFromPlanReview } from './src/utils/create-project-flow.js';
 import { applyPlanReview, remapPlanBlockFits } from './src/utils/plan-review.js';
 import { planningBlockFits } from './src/utils/presentation-planning.js';
+import { isNewVersionAvailable, newVersionDeclined, declineNewVersion, NEW_VERSION_PROMPT } from './src/utils/app-version.js';
 import { planReviewRecord, normalizePlanReviewRecord, planReviewInvalidatedBy, planReviewToResume, reviewedPlanSources, withPlanReviewDraft, withPlanReviewStatus } from './src/utils/plan-review-state.js';
 import {
   DEFAULT_CAROUSEL_VISUAL_PRESET_ID,
@@ -5957,6 +5958,16 @@ export default function App() {
     setSlides(next.map((s,k)=>({...s,num:k+1}))); setActiveIdx(j);
   }, [slides]);
 
+  // Versão nova no ar: pergunta uma vez antes de gastar crédito. OK grava o
+  // projeto e recarrega; Cancelar segue com a versão desta aba e não pergunta de novo.
+  const confirmLatestVersion = async () => {
+    if (newVersionDeclined() || !(await isNewVersionAvailable())) return true;
+    if (!window.confirm(NEW_VERSION_PROMPT)) { declineNewVersion(); return true; }
+    const persisted = flushPersistRef.current?.();
+    if (Array.isArray(persisted)) setLibrary(persisted);
+    window.location.reload();
+    return false;
+  };
   const handleGenerate = async ({
     topic,
     count,
@@ -5988,6 +5999,8 @@ export default function App() {
     scriptMode = null,
   }) => {
     if (accessSessionRef.current?.free) { openUpgradeRef.current?.('text'); return undefined; }
+    // Aba aberta antes de uma publicação gera com regras antigas (ZEUS 8, 03/12).
+    if (!(await confirmLatestVersion())) return { cancelled: true };
     const rawTopic = String(topic || '');
     const requestedPresetId = presetArg ?? creativePreset ?? 'livre';
     // Detecte antes do limite do campo de tema. O tema curto continua
