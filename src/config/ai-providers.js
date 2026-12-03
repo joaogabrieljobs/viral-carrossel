@@ -84,8 +84,9 @@ export const DEFAULT_AI_SETTINGS = {
   textModels: {
     anthropic: 'claude-sonnet-5',
     openai: 'gpt-5.6-terra',
-    // Flash grátis sobrecarrega muito (erro 1305); 4.7 é o default estável.
-    zai: 'glm-4.7',
+    // 03/12/2026: padrão passa a ser o GLM-5.2 (Moont AI Pro). Em sobrecarga a
+    // cascata de ai-client cai para glm-4.7 e depois glm-4.7-flashx.
+    zai: 'glm-5.2',
     kimi: 'kimi-k2.6',
   },
   imageProvider: 'openai',
@@ -95,6 +96,8 @@ export const DEFAULT_AI_SETTINGS = {
   },
   /** false = imagens inclusas no plano. true = chave própria (Essencial / avançado). */
   useOwnImageKey: false,
+  /** Revisão do padrão de texto já aplicada às preferências salvas (ver normalizeAISettings). */
+  zaiModelRev: 2,
   keys: {
     anthropic: '',
     openai: '',
@@ -115,7 +118,17 @@ export const AI_KEY_PRIVACY_NOTE = 'Não guardamos suas chaves. Na geração, a 
 /** Provedores de texto que o servidor cobre sem chave do utilizador. */
 export const PLATFORM_TEXT_PROVIDERS = new Set(['zai']);
 
+/**
+ * Revisão do modelo padrão de texto. Toda conta grava as preferências no
+ * navegador ao abrir o app, então trocar só o DEFAULT não alcançaria ninguém.
+ * Rev 2 (03/12/2026): quem está no antigo padrão glm-4.7 e ainda não passou por
+ * esta revisão sobe para glm-5.2 uma única vez; depois disso, escolher
+ * "Equilíbrio" (glm-4.7) em Configurar IA fica valendo.
+ */
+export const ZAI_MODEL_REV = 2;
+
 export function normalizeAISettings(value = {}) {
+  const savedRev = Number(value?.zaiModelRev) || 0;
   const next = {
     ...DEFAULT_AI_SETTINGS,
     ...value,
@@ -128,7 +141,7 @@ export function normalizeAISettings(value = {}) {
   if (!IMAGE_PROVIDERS[next.imageProvider]) next.imageProvider = DEFAULT_AI_SETTINGS.imageProvider;
 
   // Migração: quem ficou em Anthropic/OpenAI/Kimi sem chave própria volta ao Z.ai incluso.
-  // Flash gratuito sobrecarrega (1305) — promove para glm-4.7.
+  // Flash gratuito sobrecarrega (1305) — promove para o padrão.
   const textKey = String(next.keys[next.textProvider] || '').trim();
   if (!PLATFORM_TEXT_PROVIDERS.has(next.textProvider) && !textKey) {
     next.textProvider = DEFAULT_AI_SETTINGS.textProvider;
@@ -136,6 +149,10 @@ export function normalizeAISettings(value = {}) {
   if (next.textProvider === 'zai' && next.textModels.zai === 'glm-4.7-flash') {
     next.textModels.zai = DEFAULT_AI_SETTINGS.textModels.zai;
   }
+  if (savedRev < ZAI_MODEL_REV && next.textModels.zai === 'glm-4.7') {
+    next.textModels.zai = DEFAULT_AI_SETTINGS.textModels.zai;
+  }
+  next.zaiModelRev = ZAI_MODEL_REV;
   // Provedor de imagem escondido da UI: quem o tinha volta ao OpenAI.
   if (IMAGE_PROVIDERS[next.imageProvider]?.hidden) {
     next.imageProvider = DEFAULT_AI_SETTINGS.imageProvider;
