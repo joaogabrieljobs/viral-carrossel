@@ -45,6 +45,7 @@ import { ExportMoreFormats } from './panels/ExportMoreFormats.jsx';
 import { RefineBtn } from './ui/editor-chrome.jsx';
 import SlideChatPanel from './panels/SlideChatPanel.jsx';
 import { SLIDE_CHAT_SHORTCUTS } from '../utils/slide-chat.js';
+import { socialChatBlocksAllowed } from '../utils/slide-chat-social.js';
 import { MOVABLE_ELEMENTS, hasElementOffset, resetElementOffsetsPatch, unlockGroupedElementsPatch } from '../utils/card-elements.js';
 import { suggestVisualPresetForCreative } from '../utils/slide-design-system.js';
 import { FontPairingPicker, FontPicker } from './ui/font-pickers.jsx';
@@ -781,13 +782,15 @@ function SidebarContent({
           />
         )}
 
-        {tab === 'texto' && isPresentationProject && sendSlideChat && (
+        {/* Carrossel também (03/12): a mesma conversa, falando em cards. */}
+        {tab === 'texto' && sendSlideChat && (
           <SlideChatPanel
             messages={chatMessages} busy={chatBusy} scope={chatScope} onScopeChange={setChatScope}
             onSend={sendSlideChat} onUndo={undoSlideChat} onApplyPending={applyChatPending} onCancelPending={cancelChatPending}
             onConfirmRecompose={confirmChatRecompose} onCancel={cancelSlideChat}
             hasTextAI={hasTextAI} freePlan={freePlan} onUpgrade={onUpgrade} chartsAvailable={chartsAvailable}
             slideNumber={activeIdx + 1} slideCount={slides.length} ownTextKey={ownTextKey}
+            carousel={!isPresentationProject} blocksAvailable={isPresentationProject || socialChatBlocksAllowed(slide)}
           />
         )}
 
