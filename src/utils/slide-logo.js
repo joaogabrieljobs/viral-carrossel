@@ -72,6 +72,28 @@ export function brandLogoReplacementPatch(stored = {}, brand = {}) {
   };
 }
 
+/**
+ * Troca só o arquivo da logo da marca: posição, tamanho e opacidade padrão
+ * ficam (ao contrário de importar do zero, que volta ao tamanho de importação).
+ */
+export function brandLogoFileSwapPatch(stored = {}) {
+  return {
+    logo: stored.logoImage || null,
+    logoImageId: stored.logoImageId || null,
+    logoAssetId: null,
+    logoForeign: false,
+  };
+}
+
+/** Mesmo arquivo novo na logo do projeto, mantendo o nome; o envio à nuvem refaz o asset. */
+export function projectLogoFileSwap(logo, stored = {}) {
+  if (!logo || typeof logo !== 'object') return logo;
+  const { assetId: _asset, imageId: _id, dataUrl: _data, ...rest } = logo;
+  return stored.logoImageId
+    ? { ...rest, imageId: stored.logoImageId }
+    : { ...rest, dataUrl: stored.logoImage || null };
+}
+
 /** ID e imagem são inseparáveis: nunca completar um PNG de card/projeto com
  * o ID de outra logo herdada da marca. */
 export function resolveLogoAssetSource(brand = {}, styleKit = {}, slide = {}) {
