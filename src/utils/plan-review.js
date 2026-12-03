@@ -3,6 +3,15 @@
 // roteiro original e voltam ao slide de mesma `key` em applyPlanReview.
 
 export const PLAN_REVIEW_LIMITS = { question: 180, keyMessage: 400, thesis: 180, minSlides: 5 };
+// Roteiro do carrossel (03/12): mesmo editor, com a ideia de cada card no lugar
+// de pergunta e mensagem. Mínimo de 3 cards: capa, um card do meio e fecho.
+export const CAROUSEL_PLAN_REVIEW_MIN_CARDS = 3;
+export const CAROUSEL_PLAN_KIND = 'carousel_plan';
+
+/** Roteiro de carrossel (plano gravado) ou o draft dele. */
+export const isCarouselPlanReview = value => value?.kind === CAROUSEL_PLAN_KIND || value?.kind === 'carousel';
+/** Mínimo de posições do roteiro revisado: 5 slides na apresentação, 3 cards no carrossel. */
+export const planReviewMinSlides = value => (isCarouselPlanReview(value) ? CAROUSEL_PLAN_REVIEW_MIN_CARDS : PLAN_REVIEW_LIMITS.minSlides);
 
 // Mesma regra do clip de coercePresentationPlanShape.
 const clip = (text, limit) => {
@@ -17,6 +26,19 @@ const invalid = message => Object.assign(new Error(message), { code: 'plan_revie
 const slidesOf = plan => (Array.isArray(plan?.slides) ? plan.slides : []);
 
 export function planReviewDraft(plan) {
+  if (isCarouselPlanReview(plan)) {
+    return {
+      kind: 'carousel',
+      thesis: String(plan?.thesis ?? ''),
+      // `role` só mostra o papel do card na tela; o papel gravado é o do roteiro original.
+      slides: slidesOf(plan).map(slide => ({
+        key: String(slide.index),
+        role: String(slide.role ?? ''),
+        question: '',
+        keyMessage: String(slide.keyMessage ?? '')
+      }))
+    };
+  }
   return {
     thesis: String(plan?.thesis ?? ''),
     slides: slidesOf(plan).map(slide => ({
@@ -39,7 +61,7 @@ export function canMovePlanSlide(draft, key, direction) {
 
 export function canRemovePlanSlide(draft, key) {
   const at = positionOf(draft, key);
-  return at >= 1 && at <= draft.slides.length - 2 && draft.slides.length > PLAN_REVIEW_LIMITS.minSlides;
+  return at >= 1 && at <= draft.slides.length - 2 && draft.slides.length > planReviewMinSlides(draft);
 }
 
 export function movePlanSlide(draft, key, direction) {
@@ -58,19 +80,24 @@ export function removePlanSlide(draft, key) {
 // Posição (a partir de zero) do primeiro slide sem pergunta ou sem mensagem; -1 quando
 // todos estão preenchidos. A tela usa para avisar antes de escrever; applyPlanReview recusa o mesmo caso.
 export function planReviewIncompleteSlide(draft) {
+  // Carrossel: só a ideia do card é obrigatória (não há pergunta por card).
+  const carousel = isCarouselPlanReview(draft);
   return (Array.isArray(draft?.slides) ? draft.slides : [])
-    .findIndex(slide => !String(slide?.question ?? '').trim() || !String(slide?.keyMessage ?? '').trim());
+    .findIndex(slide => (!carousel && !String(slide?.question ?? '').trim()) || !String(slide?.keyMessage ?? '').trim());
 }
 
 export function applyPlanReview(originalPlan, draft) {
   const original = slidesOf(originalPlan);
   const byKey = new Map(original.map(slide => [String(slide.index), slide]));
   const slides = Array.isArray(draft?.slides) ? draft.slides : [];
-  if (slides.length < PLAN_REVIEW_LIMITS.minSlides) throw invalid('Roteiro com menos de 5 slides.');
+  const carousel = isCarouselPlanReview(originalPlan);
+  const unit = carousel ? 'card' : 'slide';
+  const minSlides = planReviewMinSlides(originalPlan);
+  if (slides.length < minSlides) throw invalid(`Roteiro com menos de ${minSlides} ${unit}s.`);
   const seen = new Set();
   for (const item of slides) {
-    if (!byKey.has(item?.key)) throw invalid('Slide desconhecido no roteiro revisado.');
-    if (seen.has(item.key)) throw invalid('Slide repetido no roteiro revisado.');
+    if (!byKey.has(item?.key)) throw invalid(`${carousel ? 'Card' : 'Slide'} desconhecido no roteiro revisado.`);
+    if (seen.has(item.key)) throw invalid(`${carousel ? 'Card' : 'Slide'} repetido no roteiro revisado.`);
     seen.add(item.key);
   }
   if (slides[0].key !== String(original[0].index) || slides[slides.length - 1].key !== String(original[original.length - 1].index)) {
@@ -85,9 +112,11 @@ export function applyPlanReview(originalPlan, draft) {
 
   const finalSlides = slides.map((item, i) => {
     const base = byKey.get(item.key);
-    const question = clip(item.question, PLAN_REVIEW_LIMITS.question);
+    // Carrossel: o card não tem pergunta; fica a do roteiro original (vazia).
+    const question = carousel ? clip(base.question, PLAN_REVIEW_LIMITS.question) : clip(item.question, PLAN_REVIEW_LIMITS.question);
     const keyMessage = clip(item.keyMessage, PLAN_REVIEW_LIMITS.keyMessage);
-    if (!question || !keyMessage) throw invalid('Pergunta e mensagem não podem ficar vazias.');
+    if (carousel && !keyMessage) throw invalid('A ideia do card não pode ficar vazia.');
+    if (!carousel && (!question || !keyMessage)) throw invalid('Pergunta e mensagem não podem ficar vazias.');
     note(question, clip(base.question, PLAN_REVIEW_LIMITS.question));
     note(keyMessage, clip(base.keyMessage, PLAN_REVIEW_LIMITS.keyMessage));
     // Quadro pela quantidade de itens (01/12): a contagem foi declarada para a

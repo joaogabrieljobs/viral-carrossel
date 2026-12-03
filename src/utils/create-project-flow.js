@@ -227,6 +227,38 @@ export function creationStateFromPlanReview({ name = '', doc = {}, generation = 
   const material = project.material || {};
   const count = Number(choices.count ?? project.quickCardCount);
   const topic = String(choices.topic ?? project.quickPromptDraft ?? '');
+  // Roteiro do carrossel (03/12): volta como carrossel, com a narrativa, o
+  // formato e a quantidade de imagens com que o roteiro foi feito.
+  const carousel = project.presentationPlanReview?.originalPlan?.kind === 'carousel_plan';
+  if (carousel) {
+    const creativePreset = String(choices.creativePreset || 'livre');
+    return {
+      name: String(name || ''),
+      productKind: 'carrossel',
+      formatId: ['carrossel', 'quadrado', 'stories'].includes(project.fmt) ? project.fmt : 'carrossel',
+      identityPath: saved ? 'saved' : 'custom',
+      brandId: saved ? brand.id : '__local__',
+      brand,
+      styleKit,
+      topic: topic === CREATION_FALLBACK_TOPIC ? '' : topic,
+      material: {
+        content: String(material.content || ''), sources: String(material.sources || ''),
+        context: String(material.context || ''), refProfileId: material.refProfileId ?? null,
+      },
+      // Pacote especial (tendência, modelos rápidos) volta como narrativa; o Livre volta pelo modo.
+      narrative: creativePreset !== 'livre' ? creativePreset : String(choices.mode || 'editorial'),
+      objective: String(choices.contentObjective || 'auto'),
+      count: String(validCreationCount(count, 'carrossel') ? count : 6),
+      density: String(choices.slideTextDensity || project.slideTextDensity || '1_2'),
+      cardStyle: String(choices.cardVisualStyle || 'full'),
+      visualPreset: choices.visualPreset ?? null,
+      wantImages: choices.fetchImagesNow === true,
+      ...(choices.carouselImageDensity ? { carouselImageDensity: String(choices.carouselImageDensity) } : {}),
+      params: { fidelity: 50, creativity: 50, irreverence: 50, objectivity: 50, ...(choices.imgParams || {}) },
+      identityVisualEdited: choices.preserveBrandIdentity === true,
+      brandVisualOverrides: { ...(choices.brandVisualOverrides || {}) },
+    };
+  }
   return {
     name: String(name || ''),
     productKind: 'apresentacao',

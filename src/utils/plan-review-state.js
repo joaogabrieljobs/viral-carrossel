@@ -1,7 +1,7 @@
 // Estado do roteiro à espera de revisão, gravado no projeto (doc.presentationPlanReview).
 // Tudo aqui é JSON puro: o registro sincroniza com a nuvem e volta após recarregar
 // ou em outro aparelho. Lógica pura, sem React e sem I/O.
-import { PLAN_REVIEW_LIMITS, planReviewDraft } from './plan-review.js';
+import { isCarouselPlanReview, planReviewDraft, planReviewMinSlides } from './plan-review.js';
 import { isFreePresentationPreset } from './free-design.js';
 import { projectHasCarouselContent } from './context-status.js';
 
@@ -39,6 +39,19 @@ function trimSources(sources) {
 function normalizeDraft(raw, originalPlan) {
   const valid = isObject(raw) && Array.isArray(raw.slides) && raw.slides.every(isObject);
   if (!valid) return planReviewDraft(originalPlan);
+  // Carrossel: o tipo vem do roteiro gravado; o papel de cada card só aparece na tela.
+  if (isCarouselPlanReview(originalPlan)) {
+    return {
+      kind: 'carousel',
+      thesis: text(raw.thesis),
+      slides: raw.slides.map(slide => ({
+        key: text(slide.key),
+        role: text(slide.role),
+        question: '',
+        keyMessage: text(slide.keyMessage)
+      }))
+    };
+  }
   return {
     thesis: text(raw.thesis),
     slides: raw.slides.map(slide => ({
@@ -70,7 +83,7 @@ function normalizeContext(raw) {
 export function normalizePlanReviewRecord(raw) {
   if (!isObject(raw) || !PLAN_REVIEW_STATUSES.includes(raw.status)) return null;
   if (!isObject(raw.originalPlan) || !Array.isArray(raw.originalPlan.slides)
-    || raw.originalPlan.slides.length < PLAN_REVIEW_LIMITS.minSlides) return null;
+    || raw.originalPlan.slides.length < planReviewMinSlides(raw.originalPlan)) return null;
   const originalPlan = jsonClean(raw.originalPlan, null);
   if (!originalPlan) return null;
   return {
@@ -147,6 +160,15 @@ export function reviewedPlanSources(sources, planningBrief) {
 
 const same = value => String(value ?? '').trim();
 
+/**
+ * Produto do roteiro gravado: o mesmo campo (doc.presentationPlanReview) guarda
+ * o roteiro da apresentação e, desde 03/12, o do carrossel (originalPlan.kind
+ * 'carousel_plan'). O nome do campo ficou o mesmo para a sincronização.
+ */
+export function planReviewProductKind(record) {
+  return isCarouselPlanReview(record?.originalPlan) ? 'carrossel' : 'apresentacao';
+}
+
 // Só o que muda o roteiro invalida: tema, quantidade, caminho, Livre x fixo e o material.
 // Tom, marca e cores não mexem na pergunta de cada página.
 export function planReviewInvalidatedBy(record, nextGeneration, nextMaterial, prevMaterial) {
@@ -160,5 +182,8 @@ export function planReviewInvalidatedBy(record, nextGeneration, nextMaterial, pr
   if (isFreePresentationPreset(next.visualPreset) !== isFreePresentationPreset(prev.visualPreset)) return true;
   // Já tenho o roteiro não passa pela revisão do roteiro: escolhê-lo descarta o que esperava.
   if ((next.scriptMode === 'own') !== (prev.scriptMode === 'own')) return true;
+  // Carrossel: a narrativa (modo, pacote e objetivo) muda a sequência de cards.
+  if (planReviewProductKind(record) === 'carrossel'
+    && ['mode', 'creativePreset', 'contentObjective'].some(field => same(next[field]) !== same(prev[field]))) return true;
   return ['content', 'sources', 'context'].some(field => same(nextMaterial?.[field]) !== same(prevMaterial?.[field]));
 }
