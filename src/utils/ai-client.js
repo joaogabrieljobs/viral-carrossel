@@ -428,11 +428,15 @@ const callCompatibleChat = async (
         );
       }
       lastError = new Error(translateProviderError(provider, res.status, data, raw));
+      const overloaded = provider === 'zai' && isZaiOverloadError(res.status, data, raw);
       // Flash/grátis em overload → tenta modelo pago seguinte.
-      if (provider === 'zai' && isZaiOverloadError(res.status, data, raw) && i < modelCandidates.length - 1) {
+      if (overloaded && i < modelCandidates.length - 1) {
         onRetry?.({ attempt:i + 2, total:modelCandidates.length, reason:'serviço temporariamente ocupado' });
         continue;
       }
+      // Reteste 37ef9da (N3): sobrecarga no último modelo encerra a cascata
+      // inteira. O código diz a quem chamou que repetir faria a cascata de novo.
+      if (overloaded) Object.assign(lastError, { code: 'ai_overloaded', cascadeExhausted: true });
       throw lastError;
     }
 
@@ -452,7 +456,8 @@ const callCompatibleChat = async (
     catch (error) { error.aiDiagnostics = diagnostics; throw error; }
   }
 
-  throw lastError || new Error('Moont AI indisponível. Tente novamente.');
+  // Todos os modelos responderam sem texto válido: a cascata já foi feita.
+  throw Object.assign(lastError || new Error('Moont AI indisponível. Tente novamente.'), { cascadeExhausted: true });
 };
 
 // Texto incluso = Z.ai no servidor (`ZAI_API_KEY`). Sem chave própria noutro

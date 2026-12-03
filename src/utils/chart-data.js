@@ -202,6 +202,21 @@ const PERIOD_RE = new RegExp([
 
 const isPeriod = text => PERIOD_RE.test(String(text ?? '').trim());
 
+const NUMBER_TOKEN = /\d+(?:[.,]\d+)*/g;
+const digitsOnly = value => value.replace(/[.,]/g, '');
+
+/** Cada número das colunas de valor aparece no material (com ou sem separador de milhar). */
+export function tableNumbersInSource(block, source) {
+  const text = String(source || '');
+  if (!text.trim() || !isComparison(block)) return false;
+  const plain = text.replace(/(\d)\s+(?=\d{3}\b)/g, '$1');
+  const tokens = new Set(plain.match(NUMBER_TOKEN) || []);
+  const bare = new Set([...tokens].map(digitsOnly));
+  const swap = value => value.replace(/[.,]/g, char => (char === '.' ? ',' : '.'));
+  return block.rows.every(row => (Array.isArray(row) ? row.slice(1) : []).every(cell => (String(cell ?? '').match(NUMBER_TOKEN) || [])
+    .every(token => tokens.has(token) || tokens.has(swap(token)) || (token.length >= 4 && bare.has(digitsOnly(token))))));
+}
+
 /**
  * Gráfico na geração (02/12, pedido do João: "o gráfico sair sozinho"):
  * tabela gerada sem `chart` cujas colunas de valor são todas números legíveis
@@ -209,8 +224,12 @@ const isPeriod = text => PERIOD_RE.test(String(text ?? '').trim());
  * o que a IA acabou de escrever; projeto salvo e escolha da pessoa não passam
  * aqui. Coluna de anos sem unidade (1900–2100) é dado, não medida: fica tabela.
  */
-export function generatedTableChart(block, { lang = 'pt-BR' } = {}) {
+export function generatedTableChart(block, { lang = 'pt-BR', source } = {}) {
   if (!isComparison(block) || block.variant === 'pairs' || CHART_KINDS.includes(block.chart)) return null;
+  // Reteste 37ef9da (N5): o gráfico dá peso visual ao número. Só vira gráfico
+  // a tabela cujos números estão escritos no material; número calculado ou
+  // inventado pela IA fica na tabela, onde a conferência de fatos o vê.
+  if (source !== undefined && !tableNumbersInSource(block, source)) return null;
   const model = chartModel({ ...block, chart: 'bar' }, { lang });
   if (!model.ok) return null;
   const yearLike = item => !item.unit && item.values.every(value => Number.isInteger(value) && value >= 1900 && value <= 2100);

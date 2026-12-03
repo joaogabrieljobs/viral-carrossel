@@ -255,7 +255,7 @@ import { applyImportedTextToSlides } from './src/utils/import-text.js';
 import { creationMaterialOverages, creationStateFromPlanReview } from './src/utils/create-project-flow.js';
 import { applyPlanReview, remapPlanBlockFits } from './src/utils/plan-review.js';
 import { planningBlockFits } from './src/utils/presentation-planning.js';
-import { planReviewRecord, normalizePlanReviewRecord, planReviewInvalidatedBy, planReviewToResume, withPlanReviewDraft, withPlanReviewStatus } from './src/utils/plan-review-state.js';
+import { planReviewRecord, normalizePlanReviewRecord, planReviewInvalidatedBy, planReviewToResume, reviewedPlanSources, withPlanReviewDraft, withPlanReviewStatus } from './src/utils/plan-review-state.js';
 import {
   DEFAULT_CAROUSEL_VISUAL_PRESET_ID,
   applyCarouselVisualPresetToDoc,
@@ -6363,9 +6363,11 @@ ${jsonShapeLine}`;
         } catch { carouselReferenceColors = []; }
       }
     }
-    // Escrita do roteiro revisado: o pedido é o que o planejamento leu (as
-    // evidências do roteiro citam essa fonte).
-    const planningBrief = reviewContext ? String(reviewContext.planningBrief || '') : [
+    // Reteste 37ef9da (N6): o pedido é remontado com as escolhas atuais também
+    // na escrita do roteiro revisado. Tom e identidade mudados em "Voltar às
+    // escolhas" não refazem o roteiro, mas valem na redação e no diretor
+    // criativo; o pedido gravado com o roteiro levava o tom e a marca antigos.
+    const planningBrief = [
       buildGenerationTaskBlock(topic, announcement),
       n ? `Área ou contexto: ${n}` : '',
       audience ? `Público: ${audience}` : '',
@@ -6440,7 +6442,7 @@ ${jsonShapeLine}`;
           ...(referenceVisual ? { referenceVisualAnalysis: referenceVisual.analysis } : {}),
           sources: [{ id: 'request', title: 'Pedido atual e marca', kind: 'brief', text: planningBrief }, ...presentationSources],
           // Escrita do roteiro revisado: as fontes são as gravadas com o roteiro, como o planejamento as leu.
-          ...(reviewContext ? { sources: Array.isArray(reviewContext.sources) ? reviewContext.sources : [] } : {}),
+          ...(reviewContext ? { sources: reviewedPlanSources(reviewContext.sources, planningBrief) } : {}),
         },
         ...(planOnlyStep ? { planOnly: true } : {}),
         ...(ownScript ? { ownScript } : {}),

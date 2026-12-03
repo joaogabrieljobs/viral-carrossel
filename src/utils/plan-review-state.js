@@ -132,6 +132,19 @@ export function projectAwaitsPlanReview(doc) {
   return awaitingByDoc.get(doc);
 }
 
+/**
+ * Fontes da escrita do roteiro revisado: as gravadas com o roteiro, com o
+ * pedido ('request') remontado das escolhas atuais (reteste 37ef9da, N6).
+ * Material e tema mudados invalidam o roteiro; tom e marca só trocam o pedido.
+ */
+export function reviewedPlanSources(sources, planningBrief) {
+  const list = (Array.isArray(sources) ? sources : []).filter(Boolean);
+  const text = String(planningBrief || '');
+  const hasRequest = list.some(source => source.id === 'request');
+  const next = list.map(source => (source.id === 'request' ? { ...source, text } : source));
+  return hasRequest || !text ? next : [{ id: 'request', title: 'Pedido atual e marca', kind: 'brief', text }, ...next];
+}
+
 const same = value => String(value ?? '').trim();
 
 // Só o que muda o roteiro invalida: tema, quantidade, caminho, Livre x fixo e o material.

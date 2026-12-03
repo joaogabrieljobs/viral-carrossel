@@ -61,3 +61,15 @@ describe('painel da conversa', () => {
     expect(html).toMatch(/<option value="deck" selected="">Deck inteiro \(8 slides\)<\/option>/);
   });
 });
+
+// Reteste 37ef9da (N4): no deck inteiro a mensagem gasta até 2 pedidos por
+// grupo de 6 slides; o painel avisa antes de enviar.
+describe('custo da conversa no deck inteiro', () => {
+  it('avisa no deck inteiro com mais de 6 slides; não avisa no slide nem em deck curto', async () => {
+    const { slideChatDeckCost } = await import('../../src/utils/slide-chat.js');
+    expect(slideChatDeckCost(15)).toEqual({ batches: 3, maxRequests: 6 });
+    expect(render({ scope: 'deck', slideCount: 15 })).toContain('cada mensagem faz 3 pedidos de texto (grupos de até 6 slides), até 6 se alguma resposta precisar ser refeita');
+    expect(render({ scope: 'slide', slideCount: 15 })).not.toContain('data-vc-chat-cost');
+    expect(render({ scope: 'deck', slideCount: 6 })).not.toContain('data-vc-chat-cost');
+  });
+});

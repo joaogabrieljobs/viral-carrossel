@@ -22,6 +22,7 @@ function issueDescription(issue) {
       ? `${completed} de ${total} slides foram preservados. Faltam ${total - completed}; complete a sequência antes de exportar.`
       : 'a apresentação não foi concluída. Complete os slides que faltam antes de exportar.';
   }
+  if (issue.kind === 'missing_title' && issue.fallbackTitle) return `o título original comentava dado ausente e saiu; entrou “${issue.fallbackTitle}” no lugar. Escreva um título próprio antes de exportar.`;
   if (issue.kind === 'missing_title') return 'falta um título.';
   if (issue.kind === 'recovered_title' || issue.code === 'social_title_recovered') return 'título recuperado automaticamente do texto de apoio; confira antes de exportar.';
   if (issue.kind === 'factual') return `informação sem apoio suficiente no briefing${issue.claim ? `: “${issue.claim}”` : '.'}`;

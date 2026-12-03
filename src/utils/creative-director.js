@@ -450,6 +450,25 @@ const ACCESS_CODES = new Set(['session_required', 'subscription_required', 'subs
   'access_denied', 'rate_limited', 'text_quota_exhausted', 'provider_key_rejected']);
 const isAccessError = error => !!error?.isSessionGate || ACCESS_CODES.has(error?.code) || [401, 402, 403, 429].includes(error?.status);
 
+/**
+ * Cenas aproveitáveis de uma resposta com problema: sai a cena apontada por um
+ * problema (index) e a que usa um personagem com problema (castId). O elenco
+ * fica só com quem aparece nas cenas que entram.
+ */
+export function usableScenes(direction, issues) {
+  const badIndexes = new Set(issues.filter(issue => issue.index != null).map(issue => issue.index));
+  const badCast = new Set(issues.filter(issue => issue.castId).map(issue => issue.castId));
+  const all = Array.isArray(direction?.scenes) ? direction.scenes : [];
+  const counts = all.reduce((map, scene) => map.set(scene.index, (map.get(scene.index) || 0) + 1), new Map());
+  const scenes = all.filter(scene => !badIndexes.has(scene.index) && counts.get(scene.index) === 1
+    && !(scene.cast || []).some(id => badCast.has(id)));
+  const used = new Set(scenes.flatMap(scene => scene.cast || []));
+  return {
+    direction: { ...direction, scenes, cast: (direction?.cast || []).filter(item => used.has(item.id)) },
+    dropped: [...new Set(all.map(scene => scene.index))].filter(index => !scenes.some(scene => scene.index === index)),
+  };
+}
+
 function repairBlock(previous, issues, limits) {
   const previousText = previous ? JSON.stringify(previous) : '';
   // O modelo precisa saber quais cenas trocar: todas as de mesa, com o termo.
@@ -517,6 +536,9 @@ export async function runCreativeDirector({ plan, slides = null, brief = '', use
       if (isGenerationCancelled(error) || aiOptions.signal?.aborted) throw error;
       // Sessão, assinatura, cota ou limite: outra chamada paga falharia igual.
       if (isAccessError(error)) { reason = 'access_interrupted'; break; }
+      // Reteste 37ef9da (N3): o cliente de IA já passou pelos modelos da
+      // cascata; um reparo repetiria todos os pedidos contra a mesma sobrecarga.
+      if (error?.cascadeExhausted || error?.code === 'ai_overloaded') { reason = 'service_unavailable'; break; }
       reason = error?.code === 'creative_director_invalid' ? 'invalid_response' : 'request_failed';
       previous = null;
       previousIssues = [{ code: reason }];
@@ -529,8 +551,16 @@ export async function runCreativeDirector({ plan, slides = null, brief = '', use
   }
   const after = { ...base, issuesAfter: best.issues.length, ...(best.issues.length ? { issueCodes: [...new Set(best.issues.map(issue => issue.code))] } : {}) };
   if (best.issues.length && best.issues.length >= planIssues.length) {
-    const diagnostics = { status: 'kept_plan', ...after, reason: 'no_improvement' };
-    return { plan: { ...plan, creativeDirection: diagnostics }, diagnostics };
+    // Reteste 37ef9da (N3): as chamadas já foram pagas. As cenas sem problema
+    // entram; as com problema (e as do elenco com problema) ficam do roteiro.
+    const usable = usableScenes(best.direction, best.issues);
+    if (!usable.direction.scenes.length) {
+      const diagnostics = { status: 'kept_plan', ...after, reason: 'no_improvement' };
+      return { plan: { ...plan, creativeDirection: diagnostics }, diagnostics };
+    }
+    const diagnostics = { status: 'partial', ...after, appliedScenes: usable.direction.scenes.length, keptScenes: usable.dropped };
+    const merged = mergeCreativeDirection(plan, usable.direction, diagnostics, { slides });
+    return { plan: merged, diagnostics: merged.creativeDirection };
   }
   const diagnostics = { status: 'applied', ...after };
   const merged = mergeCreativeDirection(plan, best.direction, diagnostics, { slides });

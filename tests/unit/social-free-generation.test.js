@@ -49,7 +49,10 @@ describe('Livre social: direção dentro do mesmo pedido editorial', () => {
     expect(output.socialPlan).toMatchObject({ version: 1, kind: 'social_free', formato });
     expect(output.socialPlan.cards).toHaveLength(4);
     expect(output.result.slides[0].eyebrow).toBe('');
-    expect(output.result.slides.slice(1).every(slide => typeof slide.eyebrow === 'string' && slide.eyebrow.length > 0)).toBe(true);
+    // Reteste 01/12 (rótulo inventado): sem proposta da IA, o rótulo deduzido
+    // só fica com palavras do card, da capa ou do material; nunca o genérico.
+    expect(output.result.slides.every(slide => typeof slide.eyebrow === 'string')).toBe(true);
+    expect(output.result.slides.map(slide => slide.eyebrow)).not.toEqual(expect.arrayContaining(['EM FOCO', 'O CONTEXTO', 'A SÍNTESE']));
     expect(output.result.slides[0].socialPlan.scene).toEqual(input.slides[0].scene);
     expect(output.result.slides[0].socialDeckDesign).toEqual(output.socialPlan.deckDesign);
     expect(output.result.slides[0].socialFreeDesign).toEqual(output.result.slides[0].design);

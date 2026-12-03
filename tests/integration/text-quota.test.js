@@ -24,6 +24,16 @@ describe('MOO-11 — cota diária de texto por conta', () => {
     expect(results[3]).toMatchObject({ used: 3, limit: 3 });
   });
 
+  // Reteste 01/12 (teto de tokens): pedido acima de 8192 tokens conta 2.
+  it('pedido de peso 2 conta 2 e é recusado quando só resta 1', async () => {
+    const results = [];
+    results.push(await quota.consume({ customerId: 'cus_peso', limit: 3, now, units: 2 }));
+    results.push(await quota.consume({ customerId: 'cus_peso', limit: 3, now, units: 2 }));
+    results.push(await quota.consume({ customerId: 'cus_peso', limit: 3, now }));
+    expect(results.map((r) => r.allowed)).toEqual([true, false, true]);
+    expect(results[2].used).toBe(3);
+  });
+
   it('outra conta tem a própria cota', async () => {
     expect((await quota.consume({ customerId: 'cus_outra', limit: 3, now })).allowed).toBe(true);
   });

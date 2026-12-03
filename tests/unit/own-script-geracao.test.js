@@ -83,6 +83,15 @@ describe('roteiro próprio: geração literal', () => {
     expect(auditOwnScriptFidelity(output.result.slides[2], long.blocks[2].text).ok).toBe(true);
   });
 
+  // Reteste 37ef9da (M2): Livre com imagens não marca foto cheia no roteiro próprio.
+  it('roteiro próprio no Livre com imagens não ganha páginas de foto cheia', async () => {
+    const ai = vi.fn().mockResolvedValueOnce(plan6()).mockResolvedValueOnce(literalDraft(0)).mockResolvedValueOnce(literalDraft(3));
+    const output = await generateReviewedCarousel({ prompt: '', config: config({ ownScript: script6, freeDesign: true, withImages: true }) }, ai);
+    expect(output.plan.fullPhotoPages).toBeUndefined();
+    expect(output.plan.slides.some(entry => entry.fullPhoto === 'full')).toBe(false);
+    expect(ai.mock.calls[0][0]).not.toContain('PÁGINAS DE FOTO CHEIA');
+  });
+
   it('nada reescreve depois da redação', async () => {
     const special = scriptWith({ 1: 'Título: Próximos passos\nA data de lançamento está a confirmar.', 2: 'Título: Personalidade\nBrasileira sem ser caricata. Sofisticada sem ser pretensiosa. Viva sem ser barulhenta.' });
     const ai = vi.fn().mockResolvedValueOnce(plan6(special)).mockResolvedValueOnce(literalDraft(0, special)).mockResolvedValueOnce(literalDraft(3, special));

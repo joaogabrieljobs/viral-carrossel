@@ -143,7 +143,7 @@ describe('QA 24/11 texto 1: a geração manda a lacuna para o aviso de material'
     const kept = await generateReviewedCarousel({ prompt: 'Material.', config: config() }, failing);
     // 02/12: o título lacuna não fica vazio; o slide ganha o rótulo da função dele.
     expect(kept.result.slides[1].title).toBe('O modelo');
-    expect(kept.violations?.some(item => item.kind === 'missing_title')).toBeFalsy();
+    expect(kept.violations).toContainEqual({ kind: 'missing_title', slideIndex: 1, field: 'title', fallbackTitle: 'O modelo' });
     expect(kept.materialGaps).toEqual(['Hosting terms after delivery', 'No prior results documented', 'Client outcomes cannot be evaluated.']);
   });
 

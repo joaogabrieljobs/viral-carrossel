@@ -21,7 +21,7 @@ import { projectLogoFromStored, storeSlideLogo } from '../utils/slide-logo.js';
 import { canAutoApplyExplicitCardScript, parseExplicitCardScript } from '../utils/structured-card-script.js';
 import { presentationOwnScript } from '../utils/own-script.js';
 import { OWN_SCRIPT_OPTION, OWN_SCRIPT_REVIEW_LABEL, OwnScriptCountNote, OwnScriptGuide, OwnScriptNotice } from './OwnScriptParts.jsx';
-import { CREATION_STEPS, NARRATIVE_CHOICES, CREATION_DENSITIES, creationImageConsumptionLabel, cloneCreationBrand, validCreationCount, creationMinCount, ownScriptGeneration, creationMaterialHasContent, readCreationTextFile, neutralCreationIdentity, creationIdentitySummary, captureCreationVisualIdentity, applyCreationVisualChoice, creationMaterialForSubmission, creationMaterialLimits, creationMaterialOverageMessage, CREATION_FALLBACK_TOPIC } from '../utils/create-project-flow.js';
+import { CREATION_STEPS, NARRATIVE_CHOICES, CREATION_DENSITIES, creationImageConsumptionLabel, creationImageShortfall, cloneCreationBrand, validCreationCount, creationMinCount, ownScriptGeneration, creationMaterialHasContent, readCreationTextFile, neutralCreationIdentity, creationIdentitySummary, captureCreationVisualIdentity, applyCreationVisualChoice, creationMaterialForSubmission, creationMaterialLimits, creationMaterialOverageMessage, CREATION_FALLBACK_TOPIC } from '../utils/create-project-flow.js';
 import { resolveCreationVisualSelection } from '../utils/generation-visual-choice.js';
 import { DEFAULT_PRESENTATION_IMAGE_DENSITY, normalizePresentationImageDensity } from '../utils/presentation-image-density.js';
 import '../styles/create-project-flow.css';
@@ -200,6 +200,7 @@ export default function CreateProjectFlow({
     ? `${Math.max(4, Math.ceil(Number(costCount || 1) * 0.8))}–${Math.max(8, Math.ceil(Number(costCount || 1) * 1.8))} min`
     : '2–5 min';
   const imageConsumption = creationImageConsumptionLabel({ wantImages, hasImageAI: hasOpenAI, count: costCount, imageQuota, useOwnImageKey });
+  const imageShortfall = creationImageShortfall({ wantImages, hasImageAI: hasOpenAI, count: costCount, imageQuota, useOwnImageKey });
   useEffect(() => { alive.current = true; return () => { alive.current = false; asyncVersion.current++; }; }, []);
   useEffect(() => {
     mainRef.current?.focus({ preventScroll:true });
@@ -566,6 +567,7 @@ export default function CreateProjectFlow({
         {planFirst && !planAwaiting
           ? <p className="vc-create-generation-cost">Agora o Moont faz só o roteiro. O texto e as imagens vêm depois que você aprovar.</p>
           : <p className="vc-create-generation-cost"><strong>Antes de gerar:</strong> tempo estimado de {estimatedMinutes} · {imageConsumption}.</p>}
+        {!(planFirst && !planAwaiting) && imageShortfall && <p role="alert" className="vc-create-error" data-vc-image-shortfall>{imageShortfall}</p>}
         <p className="vc-create-note">{ownActive ? 'O Moont diagrama o seu texto na ordem dos blocos, sem reescrever. Depois, você pode editar cada detalhe no projeto.' : 'O Moont organiza a sequência e revisa o texto. Depois, você pode editar cada detalhe no projeto.'}</p>
         {!busy && hasDraft && onOpenDraft && <button type="button" className="vc-btn vc-btn-ghost" onClick={onOpenDraft}>Abrir rascunho no editor</button>}
       </>}

@@ -102,7 +102,8 @@ describe('RT24 texto 3: título que é a pergunta de uma lacuna', () => {
     const ai = vi.fn().mockResolvedValueOnce(plan()).mockResolvedValueOnce(draft()).mockResolvedValueOnce({ edits: [] }).mockRejectedValueOnce(new Error('fora do ar'));
     const output = await review.generateReviewedCarousel({ prompt: 'Material.', config: config(), aiOptions: { contentLanguage: 'en' } }, ai);
     expect(output.result.slides[1].title).toBe('The proposal');
-    expect(output.violations?.some(item => item.kind === 'missing_title')).toBeFalsy();
+    // Reteste 37ef9da (N1): o título de reserva não apaga a marca.
+    expect(output.violations).toContainEqual({ kind: 'missing_title', slideIndex: 1, field: 'title', fallbackTitle: 'The proposal' });
     expect(output.materialGaps).toEqual(plan().gaps);
   });
 });

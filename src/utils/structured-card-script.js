@@ -277,7 +277,7 @@ export function buildExplicitCardScriptPrompt(script) {
 - O CARD N corresponde somente ao bloco CARD N. Não funda, troque, antecipe, omita nem crie cards extras.
 - Preserve a função, os fatos, as restrições, as ofertas e o CTA de cada bloco. Não invente dados.
 - Você pode melhorar clareza e concisão e distribuir o bloco entre title, subtitle e bodyAfterImage, sem mudar a intenção.
-- Os rótulos "CARD N" organizam o roteiro e não devem aparecer no texto publicado.
+- Os rótulos "CARD N" organizam o roteiro e não devem aparecer no texto publicado. Não acrescente rótulo, eyebrow, selo ou chamada que não esteja no próprio bloco.
 - Se um modo narrativo ou preset sugerir outra sequência, este roteiro explícito prevalece.
 ${preamble ? `\nCONTEXTO ANTES DO ROTEIRO:\n${preamble}\n` : ''}
 <roteiro_por_card>

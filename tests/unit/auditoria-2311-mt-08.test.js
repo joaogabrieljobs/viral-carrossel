@@ -34,3 +34,17 @@ describe('MT-08 — consumo de imagens no resumo da criação', () => {
     expect(call.slice(0, call.indexOf('/>'))).toContain('useOwnImageKey={useOwnImageKey}');
   });
 });
+
+// Reteste 37ef9da (M1): com saldo 3 e deck de 8 imagens, a tela avisa antes de gastar.
+describe('saldo de imagens menor que a criação', () => {
+  it('avisa quantas saem com imagem; sem aviso com saldo suficiente, sem limite ou chave própria', async () => {
+    const flow = await import('../../src/utils/create-project-flow.js');
+    const base = { wantImages: true, hasImageAI: true, count: 8 };
+    expect(flow.creationImageShortfall({ ...base, imageQuota: { remaining: 3 } })).toBe('Seu saldo é de 3 imagens e esta criação pode pedir até 8. As 3 primeiras saem com imagem; as outras ficam sem, para gerar depois no editor quando houver saldo.');
+    expect(flow.creationImageShortfall({ ...base, imageQuota: { remaining: 0 } })).toContain('Seu saldo de imagens acabou');
+    expect(flow.creationImageShortfall({ ...base, imageQuota: { remaining: 8 } })).toBe('');
+    expect(flow.creationImageShortfall({ ...base, imageQuota: { remaining: 3, unlimited: true } })).toBe('');
+    expect(flow.creationImageShortfall({ ...base, imageQuota: { remaining: 3 }, useOwnImageKey: true })).toBe('');
+    expect(flow.creationImageShortfall({ ...base, wantImages: false, imageQuota: { remaining: 3 } })).toBe('');
+  });
+});

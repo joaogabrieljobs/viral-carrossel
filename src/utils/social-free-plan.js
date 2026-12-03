@@ -48,8 +48,38 @@ function blockFromText(slide, design) {
   return result;
 }
 
+// Reteste 01/12 e 37ef9da: o rótulo acima do título saía com palavra que não
+// estava no card nem no material ("O CONTEXTO", tema deduzido). Rótulo só com
+// palavras do próprio texto do card ou do material; com roteiro por card, só
+// do próprio card (o bloco da pessoa não tem rótulo a acrescentar).
+const labelWords = value => plain(value).split(/[^a-z0-9]+/).filter(word => word.length >= 3);
+const STOP = new Set(['que', 'com', 'por', 'para', 'dos', 'das', 'nos', 'nas', 'the', 'and', 'for', 'del', 'los', 'las']);
+function supportedLabel(label, texts) {
+  const words = labelWords(label).filter(word => !STOP.has(word));
+  if (!words.length) return false;
+  const haystack = new Set(texts.flatMap(labelWords));
+  return words.every(word => haystack.has(word) || [...haystack].some(other => other.length >= 5 && word.length >= 5 && other.slice(0, 5) === word.slice(0, 5)));
+}
+const cardTexts = slide => [slide?.title, slide?.subtitle, slide?.bodyAfterImage, JSON.stringify(slide?.presentationBlocks || [])];
+
+/**
+ * Negrito do roteiro: cada trecho uma vez, no primeiro campo que o contém
+ * (mesma regra das apresentações, applyPlanEmphasisToDraft). Antes cada campo
+ * recebia todos os trechos e o mesmo destaque saía em título e apoio.
+ */
+function emphasize(content, phrases) {
+  const next = { ...content };
+  for (const phrase of Array.isArray(phrases) ? phrases : []) {
+    const wanted = String(phrase ?? '').replace(/\*\*/g, '').trim().toLowerCase();
+    if (!wanted) continue;
+    const field = ['title', 'subtitle', 'bodyAfterImage'].find(key => typeof next[key] === 'string' && next[key].replace(/\*\*/g, '').toLowerCase().includes(wanted));
+    if (field) next[field] = applyFreeEmphasis(next[field], [phrase]);
+  }
+  return next;
+}
+
 /** Identidade explícita da marca e paleta extraída prevalecem sobre a proposta. */
-export function normalizeSocialFreePlan(draft, { formato = 'carrossel', brand = {}, styleKit = null, referenceColors = [], signature = '', source = '', referenceVisualAnalysis = null } = {}) {
+export function normalizeSocialFreePlan(draft, { formato = 'carrossel', brand = {}, styleKit = null, referenceColors = [], signature = '', source = '', referenceVisualAnalysis = null, explicitScript = false } = {}) {
   const slides = Array.isArray(draft?.slides) ? draft.slides : [];
   const kitColors = kitVisualColors(styleKit);
   const effectiveBrand = { ...explicitBrandColorsFromKit(styleKit || {}), ...(object(brand) ? brand : {}) };
@@ -73,7 +103,13 @@ export function normalizeSocialFreePlan(draft, { formato = 'carrossel', brand = 
       design = { ...design, photo: 'none', ground: design.ground === 'photo' ? 'bg' : design.ground };
     }
     const role = index === 0 ? 'cover' : index === slides.length - 1 ? 'closing' : ROLES.includes(slide?.role) ? slide.role : 'content';
-    const eyebrow = index === 0 ? '' : normalizePresentationEyebrow(slide?.eyebrow) || deriveFreeEyebrow({ ...slide, presentationPlan: { visualRole: role, purpose: PURPOSE[role] } }, { index, count: slides.length, used, lang, coverTitle: slides[0]?.title });
+    // A proposta da IA fica (o pedido já exige palavras do card ou do
+    // material); a dedução do código, e tudo no roteiro por card, é conferida.
+    const support = explicitScript ? cardTexts(slide) : [...cardTexts(slide), slides[0]?.title, source];
+    const proposed = normalizePresentationEyebrow(slide?.eyebrow);
+    const derived = deriveFreeEyebrow({ ...slide, presentationPlan: { visualRole: role, purpose: PURPOSE[role] } }, { index, count: slides.length, used, lang, coverTitle: slides[0]?.title });
+    const eyebrow = index === 0 ? '' : [proposed, derived]
+      .find(label => label && ((label === proposed && !explicitScript) || supportedLabel(label, support))) || '';
     if (eyebrow) used.add(eyebrow);
     return { index, role, scene: design.photo === 'none' ? null : proposedScene, avoid: avoidLines(slide?.avoid), design, eyebrow };
   });
@@ -89,9 +125,7 @@ export function normalizeSocialFreePlan(draft, { formato = 'carrossel', brand = 
     const card = cards[index];
     const content = blockFromText(slide, card.design);
     return {
-      ...content,
-      ...Object.fromEntries(['title', 'subtitle', 'bodyAfterImage'].filter(key => typeof content[key] === 'string')
-        .map(key => [key, applyFreeEmphasis(content[key], card.design.emphasis)])),
+      ...emphasize(content, card.design.emphasis),
       scene: card.scene, avoid: card.avoid, design: card.design, eyebrow: card.eyebrow,
       imageQuery: card.design.photo === 'none' ? '' : presentationSceneQuery(card.scene) || clean(slide.imageQuery),
       socialPresetId: 'social_free', socialFreeDesign: card.design, socialDeckDesign: deckDesign,

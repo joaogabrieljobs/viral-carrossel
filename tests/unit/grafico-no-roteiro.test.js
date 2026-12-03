@@ -95,6 +95,23 @@ describe('gráfico sozinho: geração', () => {
     expect(output.writingDiagnostics.some(item => item.attempt === 2)).toBe(false);
   });
 
+  // Reteste 37ef9da (N5): número que não está no material fica na tabela.
+  it('tabela com número que não está no material continua tabela', async () => {
+    const semFonte = [{ ...material[0], text: SRC[0].text }];
+    const ai = vi.fn().mockResolvedValueOnce(planoV3(3)).mockResolvedValueOnce(batch([salas()])).mockResolvedValue({ edits: [] });
+    const output = await generateReviewedCarousel({ prompt: '', config: config({ freeDesign: true, planningContext: { brief: 'x', sources: semFonte }, factualSource: semFonte[0].text }) }, ai);
+    expect(output.result.slides[1].presentationBlocks[0].chart).toBeUndefined();
+    expect(output.writingDiagnostics.some(item => item.blockConversions?.some(conversion => conversion.to === 'chart'))).toBe(false);
+  });
+
+  it('tableNumbersInSource: cada número com fonte, inclusive com separador de milhar', async () => {
+    const { tableNumbersInSource } = await import('../../src/utils/chart-data.js');
+    const block = table(['Ano', 'Receita'], [['2024', 'R$ 1.200'], ['2025', 'R$ 1.500']]);
+    expect(tableNumbersInSource(block, 'Receita de 1200 em 2024 e 1 500 em 2025.')).toBe(true);
+    expect(tableNumbersInSource(block, 'Receita de 1.200 em 2024.')).toBe(false);
+    expect(tableNumbersInSource(block, '')).toBe(false);
+  });
+
   it('o gráfico que a IA escolheu e a tabela de texto ficam como vieram', async () => {
     const text = table(['Sala', 'Uso'], [['Cedro', 'Mais procurada'], ['Araucária', 'Grande demais']]);
     for (const blocks of [[salas({ chart: 'donut' })], [text]]) {

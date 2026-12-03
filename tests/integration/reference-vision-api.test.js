@@ -63,7 +63,7 @@ describe('análise visual — purpose exclusivo e transporte multimodal limitado
     const body = request([png, jpeg]);
     const res = await call(body);
     expect(res.statusCode).toBe(200);
-    expect(textQuota.consume).toHaveBeenCalledExactlyOnceWith({ customerId: 'cus_vision', limit: 150 });
+    expect(textQuota.consume).toHaveBeenCalledExactlyOnceWith({ customerId: 'cus_vision', limit: 150, units: 1 });
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch.mock.calls[0][0]).toBe('https://api.z.ai/api/paas/v4/chat/completions');
     expect(fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer zai-vision-fixture');
@@ -196,7 +196,7 @@ describe('análise visual — sessão, rate limit, quota e tentativa única', ()
 
   it.each([['essential', 150], ['creator', 400], ['pro', 800], ['max', 800]])('usa o teto existente do plano %s', async (tier, limit) => {
     expect((await call(request(), { tier })).statusCode).toBe(200);
-    expect(textQuota.consume).toHaveBeenCalledExactlyOnceWith({ customerId: 'cus_vision', limit });
+    expect(textQuota.consume).toHaveBeenCalledExactlyOnceWith({ customerId: 'cus_vision', limit, units: 1 });
   });
 
   it('retém o código de quota esgotada, sem fetch', async () => {

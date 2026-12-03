@@ -106,6 +106,20 @@ describe('credenciais pessoais do agente', () => {
     expect(deps.query.mock.calls[1][1]).toEqual(['cus_alice', clientId]);
   });
 
+  // Reteste 01/12: revogar a integração não derrubava os outros tokens de
+  // acesso da mesma conexão OAuth.
+  it('revogar a integração OAuth revoga também os outros tokens de acesso da conexão', async () => {
+    const clientId = '11111111-1111-4111-8111-111111111111';
+    deps.query.mockResolvedValueOnce([{ ...row, oauth_client_id: clientId, revoked_at: new Date() }])
+      .mockResolvedValueOnce([{ token_hash: 'refresh-hash' }])
+      .mockResolvedValueOnce([{ id: '22222222-2222-4222-8222-222222222222' }]);
+    await revokeAgentToken('cus_alice', tokenId);
+    expect(deps.begin).toHaveBeenCalledTimes(1);
+    expect(deps.query.mock.calls[2][0]).toContain('UPDATE moont.agent_tokens SET revoked_at = now()');
+    expect(deps.query.mock.calls[2][0]).toContain('oauth_client_id = $2::uuid');
+    expect(deps.query.mock.calls[2][1]).toEqual(['cus_alice', clientId, tokenId]);
+  });
+
   it('revoga acesso e refresh da conexão na mesma transação', async () => {
     const clientId = '11111111-1111-4111-8111-111111111111';
     deps.query.mockResolvedValueOnce([{

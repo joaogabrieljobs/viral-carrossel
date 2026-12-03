@@ -16,6 +16,9 @@ export const ZAI_FALLBACK_MODELS = Object.freeze(['glm-4.7', 'glm-4.7-flashx']);
  * esse valor (presentationPlanMaxTokens); o resto do app continua pedindo até 8192. */
 export const PLATFORM_MAX_TOKENS = 16384;
 
+/** Teto comum de saída: pedido acima dele (só o roteiro longo) conta 2 na cota diária de texto. */
+export const PLATFORM_STANDARD_MAX_TOKENS = 8192;
+
 /** Tecto de caracteres somados em `messages` com chave da plataforma (~30k tokens). */
 export const PLATFORM_MAX_PROMPT_CHARS = 120_000;
 

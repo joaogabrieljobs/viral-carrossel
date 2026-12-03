@@ -503,7 +503,11 @@ Corrija também erros de digitação e palavras inexistentes. Uma frase verdadei
  * não foi informado", "o briefing não traz o endereço"). É anotação de
  * bastidor: nunca pode sair no card ou slide do cliente (MF-12).
  */
-const BRIEFING_NOTE = /\b(?:n[ãa]o\s+(?:foi|foram|est[áa]|est[ãa]o|ser[áa]|consta(?:m)?)\s+(?:informad|fornecid|especificad|indicad|mencionad|dispon[ií]vel|dispon[ií]veis)\w*|n[ãa]o\s+(?:informad|fornecid|especificad|mencionad)[oa]s?\b|sem\s+(?:informa[çc][ãa]o|dado)s?\s+(?:sobre|de)\b|(?:o|no|pelo|do)\s+briefing\b|(?:o|no|do)\s+material\s+(?:fornecido|enviado)\b|informa[çc][ãa]o\s+ausente|dados?\s+ausentes?|a\s+confirmar\b)|\[(?:inserir|preencher|a\s+definir)[^\]]*\]/iu;
+// Reteste 37ef9da (N1): "do briefing" sozinho apagava título de roteiro
+// ("Do briefing à primeira versão."). Só conta a frase negativa sobre o
+// material ("o briefing não traz", "não informado no briefing") ou a
+// referência ao pedido ("conforme o briefing").
+const BRIEFING_NOTE = /\b(?:n[ãa]o\s+(?:foi|foram|est[áa]|est[ãa]o|ser[áa]|consta(?:m)?)\s+(?:informad|fornecid|especificad|indicad|mencionad|dispon[ií]vel|dispon[ií]veis)\w*|n[ãa]o\s+(?:informad|fornecid|especificad|mencionad)[oa]s?\b|sem\s+(?:informa[çc][ãa]o|dado)s?\s+(?:sobre|de)\b|\bbriefing\s+(?:n[ãa]o|nada)\b|\bn[ãa]o\s+[^.!?;:]{0,60}\b(?:no|do|pelo)\s+briefing\b|\b(?:segundo|conforme|de\s+acordo\s+com|com\s+base\s+n)\s*o\s+briefing\b|(?:o|no|do)\s+material\s+(?:fornecido|enviado)\b|informa[çc][ãa]o\s+ausente|dados?\s+ausentes?|a\s+confirmar\b)|\[(?:inserir|preencher|a\s+definir)[^\]]*\]/iu;
 // Reteste 21/11 (A02, A04): a mesma nota em outras redações. "Não há dados
 // de…", "…não foram documentados", "Faltam definir o endereço…". Fatos do
 // tipo "não há entrega fora do bairro" continuam no card.

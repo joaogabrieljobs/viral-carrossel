@@ -51,6 +51,19 @@ describe('MOO-11 — texto incluso com cota por conta', () => {
     expect((await call(body())).statusCode).toBe(200);
   });
 
+  // Reteste 01/12: o teto de 16384 tokens (roteiro longo) valia para qualquer
+  // pedido pelo preço de um. Acima de 8192 conta 2; o resto, 1.
+  it('pedido acima de 8192 tokens consome 2 da cota; até 8192, 1', async () => {
+    textQuota.consume.mockResolvedValue({ allowed: true, used: 2, limit: 800 });
+    await call(body({ payload: { model: 'glm-4.7', max_tokens: 16384, messages: [{ role: 'user', content: 'oi' }] } }));
+    expect(textQuota.consume).toHaveBeenLastCalledWith(expect.objectContaining({ units: 2 }));
+    await call(body({ payload: { model: 'glm-4.7', max_tokens: 8192, messages: [{ role: 'user', content: 'oi' }] } }));
+    expect(textQuota.consume).toHaveBeenLastCalledWith(expect.objectContaining({ units: 1 }));
+    await call(body({ payload: { model: 'glm-4.7', max_tokens: 99999, messages: [{ role: 'user', content: 'oi' }] } }));
+    expect(textQuota.consume).toHaveBeenLastCalledWith(expect.objectContaining({ units: 2 }));
+    expect(JSON.parse(fetch.mock.calls.at(-1)[1].body).max_tokens).toBe(16384);
+  });
+
   it('chave própria não consome a cota do plano', async () => {
     await call(body({ apiKey: 'chave-do-usuario' }));
     expect(textQuota.consume).not.toHaveBeenCalled();

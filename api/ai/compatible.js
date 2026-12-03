@@ -16,6 +16,7 @@ import { assertPublicHttpUrl } from '../../urlSourceFetch.js';
 import {
   isPlatformModelAllowed,
   PLATFORM_MAX_TOKENS,
+  PLATFORM_STANDARD_MAX_TOKENS,
   PLATFORM_MAX_PROMPT_CHARS,
 } from '../../shared/ai-models.js';
 import {
@@ -193,7 +194,10 @@ export default async function handler(req, res) {
     if (process.env.LIBRARY_SYNC_BACKEND === 'postgres') {
       let quota;
       try {
-        quota = await consumeTextCredit({ customerId: access.customerId, limit: textDailyLimit(access.tier) });
+        // Reteste 01/12: o teto subiu para 16384 por causa do roteiro longo e
+        // valia para qualquer pedido pelo mesmo preço. Acima de 8192 conta 2.
+        const units = payload.max_tokens > PLATFORM_STANDARD_MAX_TOKENS ? 2 : 1;
+        quota = await consumeTextCredit({ customerId: access.customerId, limit: textDailyLimit(access.tier), units });
       } catch (error) {
         console.error('[compatible] text_quota_unavailable', error?.message || error);
         return res.status(503).json({ error: { message: 'Não foi possível conferir seu limite diário de texto agora. Tente novamente em instantes, ou use sua própria chave em Configurar IA.' } });

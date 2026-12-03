@@ -315,6 +315,14 @@ export async function revokeAgentToken(ownerId, tokenId) {
          WHERE owner_id = $1 AND client_id = $2::uuid AND revoked_at IS NULL`,
         [owner, rows[0].oauth_client_id],
       );
+      // Reteste 01/12: os outros tokens de acesso da mesma conexão (emitidos por
+      // refresh anteriores) continuavam valendo até vencer. Revogar a
+      // integração encerra a conexão inteira, como revokeOAuthConnection.
+      await tx.unsafe(
+        `UPDATE moont.agent_tokens SET revoked_at = now()
+         WHERE owner_id = $1 AND oauth_client_id = $2::uuid AND id <> $3::uuid AND revoked_at IS NULL`,
+        [owner, rows[0].oauth_client_id, tokenId],
+      );
     }
     return publicRow(rows[0]);
   });

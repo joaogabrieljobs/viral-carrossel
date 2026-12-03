@@ -29,16 +29,19 @@ export function textDailyLimit(tier, env = process.env) {
 
 export function createTextQuota({ sql: injectedSql } = {}) {
   const connection = () => injectedSql || getPostgresConnection();
-  async function consume({ customerId, limit = textDailyLimit(), now = Date.now() }) {
+  // units: quantos pedidos este conta. Pedido acima do teto comum de saída
+  // (roteiro longo, até 16384 tokens) conta 2 (reteste 01/12, teto de tokens).
+  async function consume({ customerId, limit = textDailyLimit(), now = Date.now(), units = 1 }) {
     const owner = String(customerId || '').slice(0, 255);
-    if (!owner) return { allowed: false, used: 0, limit };
+    const weight = Number.isSafeInteger(units) && units > 0 ? units : 1;
+    if (!owner || weight > limit) return { allowed: false, used: owner ? limit : 0, limit };
     const day = ocrQuotaDay(now);
     const rows = await connection().unsafe(
-      `INSERT INTO moont.text_daily_usage (owner_id, quota_day, used) VALUES ($1, $2::date, 1)
+      `INSERT INTO moont.text_daily_usage (owner_id, quota_day, used) VALUES ($1, $2::date, $4)
        ON CONFLICT (owner_id, quota_day) DO UPDATE
-         SET used = moont.text_daily_usage.used + 1, updated_at = now()
-         WHERE moont.text_daily_usage.used < $3
-       RETURNING used`, [owner, day, limit]);
+         SET used = moont.text_daily_usage.used + $4, updated_at = now()
+         WHERE moont.text_daily_usage.used + $4 <= $3
+       RETURNING used`, [owner, day, limit, weight]);
     if (rows.length) return { allowed: true, used: Number(rows[0].used), limit };
     return { allowed: false, used: limit, limit };
   }

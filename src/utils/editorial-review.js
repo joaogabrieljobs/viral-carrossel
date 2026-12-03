@@ -1178,7 +1178,7 @@ export async function generateReviewedCarousel({ prompt, config, aiOptions, onRe
   let draft = validateCarouselDraft(rawDraft, { ...config, allowMissingSocialTitles: true, allowLongSocialSupport: true, allowIncompleteDraft: true });
   let socialPlan = null;
   if (freeOptions) {
-    const normalized = normalizeSocialFreePlan(draft, { ...freeOptions, source: [prompt, config.factualSource, config.userInstructions].filter(Boolean).join('\n') });
+    const normalized = normalizeSocialFreePlan(draft, { ...freeOptions, source: [prompt, config.factualSource, config.userInstructions].filter(Boolean).join('\n'), explicitScript: !!config?.explicitCardScript?.count });
     draft = normalized.result;
     socialPlan = normalized.socialPlan;
     config = { ...config, socialPlan };
@@ -1727,7 +1727,7 @@ ${attempt > 1 ? `A resposta anterior deste lote não pôde ser utilizada. Refaç
             }
             // Gráfico sozinho (02/12): tabela só de números sem "chart" ganha barras ou linha.
             const blocks = Array.isArray(next.presentationBlocks) ? next.presentationBlocks : [];
-            const chart = blocks.length === 1 ? generatedTableChart(blocks[0], { lang: textOptions.contentLanguage || 'pt-BR' }) : null;
+            const chart = blocks.length === 1 ? generatedTableChart(blocks[0], { lang: textOptions.contentLanguage || 'pt-BR', source: String(config.factualSource || '') }) : null;
             if (!chart) return next;
             blockConversions.push({ slideIndex: offset + position, from: 'comparison', to: 'chart', chart, items: blocks[0].rows.length });
             return { ...next, presentationBlocks: [{ ...blocks[0], chart }] };
@@ -1989,14 +1989,18 @@ async function writePlannedPresentation({ prompt, config, aiOptions, onStage, on
     // Já tenho o roteiro: as posições são os blocos da pessoa.
     ...(isObject(config.ownScript) ? { ownScript: config.ownScript } : {}),
     imageDensity: config.imageDensity,
-    fullPhotoPages: config.freeDesign === true && config.withImages === true,
+    fullPhotoPages: config.freeDesign === true && config.withImages === true && !isObject(config.ownScript),
     aiOptions: textOptions, onStage, onPlan,
   }, callAI);
   // Quantidade de imagens (02/12, depois do ZEUS 7): com "na maioria dos
   // slides", o código garante o piso no Livre, também no roteiro aprovado.
   const densityPlan = config.freeDesign === true ? applyPresentationImageDensity(plannedPlan, config.imageDensity) : plannedPlan;
   // Capa, página do meio e última em foto de tela cheia com o texto por cima (02/12), no Livre com imagens.
-  const plan = config.freeDesign === true && config.withImages === true ? applyFullPhotoPages(densityPlan) : densityPlan;
+  // Roteiro próprio fica fora (reteste 37ef9da, M2): o pedido já não manda a
+  // regra (buildPresentationPlanPrompt) e o texto literal não é encurtado
+  // para caber na foto.
+  const plan = config.freeDesign === true && config.withImages === true && !isObject(config.ownScript)
+    ? applyFullPhotoPages(densityPlan) : densityPlan;
   // Roteiro editável, 1ª etapa: só o roteiro validado, sem redação nem revisão.
   if (config.planOnly === true) return { planOnly: true, plan, planningDiagnostics };
   let writingDiagnostics = [];
@@ -2035,12 +2039,15 @@ async function writePlannedPresentation({ prompt, config, aiOptions, onStage, on
     const questions = gapQuestionSlides(moved.draft.slides, plan);
     const emptied = [...new Set([...moved.emptiedTitles, ...questions])].sort((a, b) => a - b);
     // Título esvaziado ganha um título curto do próprio deck (emptyTitleFallback);
-    // só fica vazio, e marcado, quando não há nenhum ou no roteiro próprio.
+    // só fica vazio quando não há nenhum ou no roteiro próprio. Nos dois casos
+    // o slide fica marcado (reteste 37ef9da, N1): o título de reserva é
+    // genérico e a pessoa precisa saber que o original saiu.
     const fallbackTitles = new Map(isObject(config.ownScript) ? [] : emptied.map(index => [index,
       emptyTitleFallback(moved.draft.slides[index], plan.slides?.[index], aiOptions?.contentLanguage || 'pt-BR')]).filter(([, title]) => title));
     const result = emptied.length ? { ...moved.draft, slides: moved.draft.slides.map((slide, index) => (emptied.includes(index)
       ? { ...slide, title: fallbackTitles.get(index) || '' } : slide)) } : moved.draft;
-    const facts = [...emptied.filter(index => !fallbackTitles.has(index)).map(slideIndex => ({ kind: 'missing_title', slideIndex, field: 'title' })), ...factsOf(result)];
+    const facts = [...emptied.map(slideIndex => ({ kind: 'missing_title', slideIndex, field: 'title',
+      ...(fallbackTitles.has(slideIndex) ? { fallbackTitle: fallbackTitles.get(slideIndex) } : {}) })), ...factsOf(result)];
     const materialGaps = [...(Array.isArray(plan.gaps) ? plan.gaps : []), ...moved.gaps];
     // RT24 1: slide que ainda diz o mesmo que outro não vira rascunho; é
     // avisado fora do slide, junto do aviso sobre o material.

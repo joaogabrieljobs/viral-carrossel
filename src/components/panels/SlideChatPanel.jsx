@@ -3,7 +3,7 @@
 // no histórico e desfaz. O único estado aqui é o texto do campo.
 import React, { useId, useState } from 'react';
 import { ArrowUp, X } from 'lucide-react';
-import { SLIDE_CHAT_SHORTCUTS } from '../../utils/slide-chat.js';
+import { SLIDE_CHAT_SHORTCUTS, slideChatDeckCostHint } from '../../utils/slide-chat.js';
 
 const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent || '');
 // O <select> fica com o desenho próprio: .vc-input tira a seta nativa (appearance: none).
@@ -69,6 +69,7 @@ export default function SlideChatPanel({
           <option value="deck">{`Deck inteiro (${slideCount} slides)`}</option>
         </select>
       </label>
+      {scope === 'deck' && slideChatDeckCostHint(slideCount) && <p className="vc-hint" data-vc-chat-cost style={{ margin: 0 }}>{slideChatDeckCostHint(slideCount)}</p>}
       <ol role="log" aria-live="polite" aria-label="Mensagens da conversa" style={{ display: 'flex', flexDirection: 'column', gap: 8, margin: 0, padding: 0, maxHeight: 320, overflowY: 'auto' }}>
         {messages.length === 0
           ? <li className="vc-hint" style={{ listStyle: 'none' }}>Peça em uma frase. O Moont altera o texto ou o quadro, e você pode desfazer.</li>

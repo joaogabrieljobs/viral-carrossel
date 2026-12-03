@@ -11,6 +11,23 @@ import { buildPresentationBlocksPrompt, normalizePresentationBlocks, presentatio
 export const SLIDE_CHAT_BATCH = 6;
 export const SLIDE_CHAT_TURNS = 3;
 
+/**
+ * Custo de uma mensagem no deck inteiro (reteste 37ef9da, N4): um pedido por
+ * lote de SLIDE_CHAT_BATCH slides e, quando a resposta vem cortada ou fora do
+ * formato, uma nova tentativa. Mostrado antes de a pessoa enviar.
+ */
+export function slideChatDeckCost(slideCount) {
+  const count = Math.max(0, Math.floor(Number(slideCount) || 0));
+  const batches = Math.ceil(count / SLIDE_CHAT_BATCH);
+  return { batches, maxRequests: batches * 2 };
+}
+
+export function slideChatDeckCostHint(slideCount) {
+  const { batches, maxRequests } = slideChatDeckCost(slideCount);
+  if (batches <= 1) return '';
+  return `No deck inteiro, cada mensagem faz ${batches} pedidos de texto (grupos de até ${SLIDE_CHAT_BATCH} slides), até ${maxRequests} se alguma resposta precisar ser refeita. Todos contam no limite diário de texto.`;
+}
+
 export const SLIDE_CHAT_SHORTCUTS = Object.freeze([
   { id: 'shorter', label: 'Mais curto', instruction: 'Deixe o texto deste slide mais curto, sem perder a ideia.' },
   { id: 'direct', label: 'Mais direto', instruction: 'Reescreva de forma mais direta e objetiva.' },

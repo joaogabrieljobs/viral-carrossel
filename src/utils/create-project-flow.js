@@ -35,6 +35,20 @@ export function creationImageConsumptionLabel({ wantImages = false, hasImageAI =
   return `até ${count} crédito${Number(count) === 1 ? '' : 's'} de imagem${imageQuota?.unlimited ? ' · conta sem limite' : Number.isFinite(imageQuota?.remaining) ? ` · saldo atual: ${imageQuota.remaining}` : ''}`;
 }
 
+/**
+ * Aviso antes de gerar quando a criação pode pedir mais imagens que o saldo
+ * (reteste 37ef9da, M1). A geração para no primeiro pedido recusado por falta
+ * de crédito: as primeiras saem com imagem e as outras ficam sem.
+ */
+export function creationImageShortfall({ wantImages = false, hasImageAI = false, count = 0, imageQuota = null, useOwnImageKey = false } = {}) {
+  if (!wantImages || !hasImageAI || useOwnImageKey || imageQuota?.unlimited) return '';
+  const remaining = Number(imageQuota?.remaining);
+  const total = Number(count);
+  if (!Number.isFinite(remaining) || !Number.isFinite(total) || total <= remaining) return '';
+  if (remaining <= 0) return `Seu saldo de imagens acabou. Esta criação pode pedir até ${total} imagens: o texto sai completo e as páginas ficam sem imagem até o saldo renovar.`;
+  return `Seu saldo é de ${remaining} ${remaining === 1 ? 'imagem' : 'imagens'} e esta criação pode pedir até ${total}. ${remaining === 1 ? 'A primeira sai' : `As ${remaining} primeiras saem`} com imagem; as outras ficam sem, para gerar depois no editor quando houver saldo.`;
+}
+
 export const CREATION_MATERIAL_LIMITS = Object.freeze({
   carrossel:Object.freeze({ content:8000, sources:2000, context:1500 }),
   apresentacao:Object.freeze({ content:200000, sources:50000, context:PRESENTATION_INSTRUCTIONS_MAX_CHARS }),
