@@ -106,6 +106,16 @@ Para quem já escreveu a apresentação e quer só a diagramação. O Moont não
 - **O que não roda neste modo:** a revisão editorial e os reparos que reescrevem texto. Se a redação trocar uma palavra duas vezes, o slide é montado em código com o texto inteiro (título e apoio, sem quadro) e o aviso sobre o material cita o slide. A pausa para revisar o roteiro também não aparece: a geração vai direto.
 - No modo Livre, o rótulo acima do título e o negrito do roteiro continuam sendo do Moont.
 
+## Já tenho o roteiro (carrossel)
+
+O mesmo modo, no carrossel (03/12): a pessoa traz o texto de cada card e o Moont só diagrama.
+
+- **Como formatar:** no Texto de apoio, um bloco por card: "Card 1", "Card 2"… (ou "Slide 1"), ou blocos separados por uma linha "---", ou parágrafos numerados "1.", "2."… separados por linha em branco. "Título:" indica o título.
+- **Como ligar:** o passo Conteúdo oferece **Usar como roteiro**; a opção **Já tenho o roteiro** também fica no topo do passo Narrativa. Sem o clique, nada muda.
+- **O que o Moont decide:** título, apoio, corpo, quadro (no Livre social), imagem e composição. Não reescreve: estilo, modo narrativo e limites não mudam palavras.
+- **O que não cabe no card** vai inteiro para a **Legenda da publicação**, depois da legenda que o Moont escreveu; o aviso cita os cards. A quantidade de imagens e o gráfico automático continuam valendo.
+- **Sem revisão:** a revisão do carrossel não roda. Card que a redação mudar duas vezes é montado em código com o texto inteiro (título e apoio).
+
 ## Gráficos nas apresentações
 
 Uma tabela de números pode aparecer como gráfico de barras, linha ou rosca, desenhado pelo Moont com as próprias células da tabela.

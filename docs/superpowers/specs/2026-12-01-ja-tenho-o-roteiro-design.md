@@ -136,8 +136,9 @@ Quanto a IA pode mexer no texto de cada slide:
 
 ## Não objetivos
 
-- Carrossel e Livre social (o reconhecimento deles fica como está, inclusive a
-  liberdade de reescrever).
+- ~~Carrossel e Livre social (o reconhecimento deles fica como está, inclusive a
+  liberdade de reescrever).~~ Desde 03/12 vale também para o carrossel; ver
+  "Carrossel (03/12)" no fim. Sem o clique, o carrossel continua como era.
 - Criar rápido e o modal "Gerar de novo".
 - Aceitar arquivo PDF, Word ou PowerPoint como roteiro. Continua valendo texto
   colado ou `.txt`/`.md`.
@@ -233,3 +234,34 @@ Resultado esperado: igual ou mais barato que hoje.
   "R$ 2 milhões" são textos diferentes: a regra é literal).
 - Se o plano B em código reaproveita `parseImportedText` de `import-text.js`
   para ler os rótulos de campo.
+
+## Carrossel (03/12)
+
+Pedido do João em 03/12: o mesmo modo em todo carrossel (estilos fixos e Livre
+social), como regra geral. A apresentação não mudou: pedidos, redação em lotes,
+conferência e testes continuam os mesmos.
+
+- **Reconhecimento com regra única** (`ownScriptFromText`, que a apresentação
+  também usa): rótulos ("Card 1:", "Slide 1"…) primeiro; sem rótulo, blocos
+  separados por "---" ou parágrafos numerados "1.", "2."… De 2 a 24 blocos. Na
+  apresentação, isso só faz o botão **Usar como roteiro** aparecer também para
+  esses dois formatos; nada liga sozinho.
+- **Assistente:** **Já tenho o roteiro** no topo do passo Narrativa do
+  carrossel e **Usar como roteiro** no passo Conteúdo. O modo grava
+  `scriptMode: 'own'`, sem modo narrativo (`mode: 'none'`) nem estrutura pronta
+  (`creativePreset: 'livre'`). Desistir devolve a narrativa e a quantidade.
+- **Redação:** uma chamada com o texto literal de cada bloco; a IA escolhe
+  campo, quadro (Livre social), imagem, cena e composição. Conferência literal
+  card a card; card alterado ganha uma nova tentativa e, se falhar de novo, é
+  montado em código. Revisão social e reparos não rodam.
+- **O que não cabe no card** (limites do contrato social da densidade) vai para
+  a **Legenda da publicação**, depois da legenda da IA, em vez de ser cortado ou
+  reescrito; o aviso cita os cards. Acima de 2.200 caracteres, a legenda da IA
+  sai; o texto da pessoa nunca é cortado.
+- **Continuam:** quantidade de imagens e gráfico automático. No Livre social, a
+  tabela de pares automática não roda (criaria cabeçalhos).
+- **Não confirmado:** geração com IA real. O gráfico automático mostra as
+  células da tabela, mas o cabeçalho da primeira coluna (ex.: "Sala") não
+  aparece no desenho de barras; a palavra fica no quadro (alternar para tabela
+  a mostra).
+
