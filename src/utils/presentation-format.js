@@ -41,6 +41,22 @@ function readingHeightPct(zone, { family, format, subPx, bodyPx, subtitle, body 
 }
 
 /**
+ * Página com quadro: se o apoio não cabe no piso de leitura, ele cresce para
+ * baixo e o quadro (logo abaixo) desce e perde essa altura, até 35% dela; o
+ * quadro se ajusta à zona menor (PresentationBlocks). Sem isso, o apoio não
+ * tem a garantia do piso e o renderer pode reduzi-lo.
+ */
+function evidenceReadingRoom(layout, reading) {
+  const sub = layout.subtitle;
+  const ev = layout.evidence;
+  const need = sub ? readingHeightPct(sub, reading) : 0;
+  if (!need || sub.h >= need) return { layout, fits: true };
+  const delta = round2(need - sub.h);
+  if (!ev || ev.y < sub.y + sub.h - 0.5 || spanX(ev, sub) <= 0.5 || delta > ev.h * 0.35) return { layout, fits: false };
+  return { layout: { ...layout, subtitle: { ...sub, h: round2(need) }, evidence: { ...ev, y: round2(ev.y + delta), h: round2(ev.h - delta) } }, fits: true };
+}
+
+/**
  * Garante a leitura no piso: se a zona do apoio da família não comporta o
  * texto a 28 px, primeiro cresce para o espaço livre abaixo; depois a página
  * é reempilhada (foto, título e apoio na ordem da família) e a foto perde
@@ -112,6 +128,15 @@ function restackForReading(layout, reading, titleH) {
   const after = order.findIndex(([key]) => key === 'subtitle') + 1;
   const nextTop = after < order.length ? next[order[after][0]].y - gap : bottom;
   next.subtitle = { ...next.subtitle, h: round2(Math.min(bottom - next.subtitle.y, Math.max(need, nextTop - next.subtitle.y))) };
+  // Texto sobre foto de sangria (ZEUS 9, capa cinematográfica no Quadrado):
+  // a pilha sobe a partir do pé, onde o degradê escurece a foto, em vez de
+  // ir para o topo claro. O degradê acompanha o topo do texto (socialScrimTop).
+  if (layout.scrim && isBleed(layout.photo) && !keepPhoto) {
+    const titleY = Math.max(top, bottom - need - gap - titleH);
+    next.title = { ...next.title, y: round2(titleY) };
+    const subY = titleY + titleH + gap;
+    next.subtitle = { ...next.subtitle, y: round2(subY), h: round2(bottom - subY) };
+  }
   // Sem quadro nesta página reempilhada; fios e blocos que cairiam sobre o
   // texto saem (o texto nunca).
   const texts = [next.title, next.subtitle];
@@ -143,17 +168,35 @@ const grown = r => ({ x: r.x - LOGO_GAP, y: r.y - LOGO_GAP, w: r.w + 2 * LOGO_GA
 /**
  * Canto da logo na página recomposta (03/12, prints do ZEUS 9): no Quadrado e
  * no Feed o título começa a 6–7% da altura e a logo fixa no canto superior
- * esquerdo caía sobre ele. A logo procura um canto vazio: primeiro um canto
- * que não toca nenhuma zona; depois um canto de cima com o título (ou o
- * apoio) estreitado para terminar antes dela, só quando o texto continua com
- * o mesmo número de linhas e 60% da largura. Sem nenhum, fica onde estava.
- * Devolve `{ position, layout }`.
+ * esquerdo caía sobre ele, ou sobre a foto. A logo procura um canto vazio:
+ *  1. um canto que não toca nenhuma zona;
+ *  2. o canto que custa menos área: em cima, título ou apoio estreitados (o
+ *     texto mantém as linhas e o apoio, o piso de leitura) e foto ou quadro
+ *     que começam abaixo dela (ao menos 60% da altura); embaixo, zonas que
+ *     terminam antes dela (texto
+ *     que ainda cabe; foto e quadro com ao menos 75% da altura);
+ *  3. título largo que ganha altura ao lado da logo, com o resto descendo.
+ * Sem nenhum, fica onde estava. Devolve `{ position, layout }`.
  */
-export function socialLogoPlacement(layout, { format, title = '', subtitle = '', subPx = 0, upper = false, reading = null } = {}) {
-  const { w } = FORMAT_SPECS[format] || {};
+export function socialLogoPlacement(layout, options = {}) {
+  const placed = placeSocialLogo(layout, options);
+  // Mover a logo nunca põe um bloco sobre outro: se a recomposição criou
+  // sobreposição que não existia, fica a página original.
+  const keys = ['title', 'subtitle', 'evidence', 'photo'];
+  const real = r => r && r.w > 1 && r.h > 1 && !isBleed(r);
+  const clash = l => keys.flatMap((a, i) => keys.slice(i + 1).filter(b => real(l[a]) && real(l[b]) && hits(l[a], l[b])).map(b => `${a}:${b}`));
+  const before = new Set(clash(layout));
+  return clash(placed.layout).some(pair => !before.has(pair)) ? { position: 'tl', layout } : placed;
+}
+
+function placeSocialLogo(layout, { format, title = '', subtitle = '', subPx = 0, upper = false, reading = null } = {}) {
+  const { w, h: H } = FORMAT_SPECS[format] || {};
   if (!w) return { position: 'tl', layout };
+  // Foto de sangria (inteira ou no alto, de borda a borda) é fundo: a logo
+  // pode ficar sobre ela, como na apresentação.
+  const backdrop = r => isBleed(r) || (r && r.x === 0 && r.y === 0 && r.w === 100);
   const zones = { title: layout.title, subtitle: layout.subtitle, evidence: layout.evidence,
-    photo: layout.photo && !isBleed(layout.photo) ? layout.photo : null };
+    photo: layout.photo && !backdrop(layout.photo) ? layout.photo : null };
   const chrome = (layout.chrome || []).filter(c => c.t === 'text' && Number.isFinite(c.x) && Number.isFinite(c.y))
     .map(c => ({ x: c.x, y: c.y, w: Number.isFinite(c.w) ? c.w : 12, h: Number.isFinite(c.h) ? c.h : 4 }));
   const obstacles = corner => {
@@ -170,45 +213,118 @@ export function socialLogoPlacement(layout, { format, title = '', subtitle = '',
     title: { value: String(title || ''), px: layout.titlePx, font: display, role: 'display', options: { upper } },
     subtitle: { value: String(subtitle || ''), px: subPx, font: text, role: 'text', options: {} },
   };
-  const lines = (key, zoneW) => {
+  const lines = (key, zoneW, px = texts[key].px) => {
     const t = texts[key];
-    return t.value.trim() && t.px ? freeTextLines(t.value, zoneW / 100 * w * 0.96, t.px, t.font, t.role, t.options) : 0;
+    return t.value.trim() && px ? freeTextLines(t.value, zoneW / 100 * w * 0.96, px, t.font, t.role, t.options) : 0;
   };
-  for (const corner of ['tr', 'tl']) {
-    const o = obstacles(corner);
-    if (o.chrome || !o.zones.length || o.zones.some(k => !(k in texts))) continue;
-    const next = { ...layout };
-    const ok = o.zones.every((key) => {
-      const z = layout[key];
+  const leading = familySpec(layout.family).type.titleLeading || 1.1;
+  const lineH = (layout.titlePx || 0) * leading / H * 100;
+  // Título que cabe na zona em até 70% do tamanho (capa de título gigante).
+  const titleScaleIn = (zone) => [1, 0.92, 0.85, 0.8, 0.75, 0.7].find(k => lines('title', zone.w, layout.titlePx * k) * layout.titlePx * k * leading / H * 100 + 1.2 <= zone.h);
+  const readingFits = (zone, before) => !reading
+    || readingHeightPct(zone, reading) <= Math.max(zone.h, readingHeightPct(before, reading)) + 0.01;
+  // Cada zona tocada vira outra que não toca a logo, ou null.
+  const resolve = (key, z, box, corner) => {
+    const top = corner.startsWith('t');
+    if (top && key in texts) {
       const narrowed = corner === 'tr'
-        ? { ...z, w: round2(o.box.x - z.x) }
-        : { ...z, x: round2(o.box.x + o.box.w), w: round2(z.x + z.w - (o.box.x + o.box.w)) };
-      if (narrowed.w < z.w * 0.6 || lines(key, narrowed.w) > lines(key, z.w)) return false;
-      // O apoio estreitado continua comportando a leitura no piso (ensureReadingRoom).
-      if (key === 'subtitle' && reading && readingHeightPct(narrowed, reading) > Math.max(narrowed.h, readingHeightPct(z, reading)) + 0.01) return false;
-      next[key] = narrowed;
+        ? { ...z, w: round2(box.x - z.x) }
+        : { ...z, x: round2(box.x + box.w), w: round2(z.x + z.w - (box.x + box.w)) };
+      if (narrowed.w >= z.w * 0.6 && lines(key, narrowed.w) <= lines(key, z.w)
+        && (key !== 'subtitle' || readingFits(narrowed, z))) return narrowed;
+      // Zona de texto com folga (título de capa): começa abaixo da logo.
+      const y = box.y + box.h;
+      const lowered = { ...z, y: round2(y), h: round2(z.y + z.h - y) };
+      if (lowered.h <= 0) return null;
+      if (key === 'title') {
+        const k = titleScaleIn(lowered);
+        return k ? { ...lowered, ...(k < 1 ? { titleScale: k } : {}) } : null;
+      }
+      return readingHeightPct(lowered, reading || {}) <= lowered.h + 0.01 ? lowered : null;
+    }
+    if (top) {
+      const y = box.y + box.h;
+      const shrunk = { ...z, y: round2(y), h: round2(z.y + z.h - y) };
+      return shrunk.h >= z.h * 0.6 ? shrunk : null;
+    }
+    const cut = { ...z, h: round2(box.y - z.y) };
+    if (cut.h <= 0) return null;
+    if (key === 'title') return lines('title', z.w) * lineH + 1.2 <= cut.h ? cut : null;
+    if (key === 'subtitle') return readingFits(cut, z) && readingHeightPct(cut, reading || {}) <= cut.h + 0.01 ? cut : null;
+    return cut.h >= z.h * 0.75 ? cut : null;
+  };
+  let best = null;
+  // Empate fica com a direita: estreitar o texto pela esquerda tira o
+  // alinhamento da coluna, então só vale quando nada mais serve.
+  for (const corner of ['tr', 'br', 'bl', 'tl']) {
+    const o = obstacles(corner);
+    if (o.chrome) continue;
+    const next = { ...layout };
+    let cost = 0;
+    const ok = o.zones.every((key) => {
+      const z = zones[key];
+      const r = resolve(key, z, o.box, corner);
+      if (!r) return false;
+      // Estreitar pela esquerda e reduzir o título só quando nada mais serve.
+      cost += z.w * z.h - r.w * r.h + (r.x > z.x + 0.01 ? 10_000 : 0) + (r.titleScale ? 20_000 * (1 - r.titleScale) : 0);
+      next[key] = r;
       return true;
     });
-    if (ok) return { position: corner, layout: next };
+    if (ok && (!best || cost < best.cost - 1e-6)) best = { position: corner, layout: next, cost };
+  }
+  if (best) {
+    const { titleScale, ...titleZone } = best.layout.title || {};
+    if (!titleScale) return { position: best.position, layout: best.layout };
+    return { position: best.position, layout: { ...best.layout, title: titleZone, titlePx: round2(layout.titlePx * titleScale) } };
   }
   // Título largo (ZEUS 9, "Vários provedores, nenhum ponto único de falha"):
   // estreitado ao lado da logo ele ganha linhas. A zona do título cresce o
-  // necessário e o que vem abaixo desce junto; só o último bloco (foto ou
-  // quadro, nunca o apoio) perde essa altura, e no máximo 20% dela.
+  // necessário e o que vem abaixo desce junto até a primeira foto ou quadro,
+  // que perde essa altura (até 40% dela); o que vem depois fica onde estava.
   const o = obstacles('tr');
   if (!o.chrome && o.zones.length === 1 && o.zones[0] === 'title' && layout.title) {
     const t = layout.title;
     const narrowed = { ...t, w: round2(o.box.x - t.x) };
-    const { h } = FORMAT_SPECS[format];
-    const lineH = (layout.titlePx || 0) * (familySpec(layout.family).type.titleLeading || 1.1) / h * 100;
     const need = lines('title', narrowed.w) * lineH + 1.2;
     const delta = round2(Math.max(0, need - t.h));
-    const below = ['subtitle', 'evidence', 'photo'].filter(k => zones[k] && zones[k].y >= t.y + t.h - 0.5);
-    const last = below.reduce((a, k) => (!a || zones[k].y + zones[k].h > zones[a].y + zones[a].h ? k : a), null);
-    if (narrowed.w >= t.w * 0.6 && lineH > 0 && last && last !== 'subtitle' && delta <= zones[last].h * 0.2) {
+    const below = ['subtitle', 'evidence', 'photo'].filter(k => zones[k] && zones[k].y >= t.y + t.h - 0.5).sort((a, b) => zones[a].y - zones[b].y);
+    const giver = below.find(k => k !== 'subtitle' && zones[k].h - delta >= zones[k].h * 0.6);
+    if (narrowed.w >= t.w * 0.6 && lineH > 0 && (delta === 0 || giver)) {
       const next = { ...layout, title: { ...narrowed, h: round2(t.h + delta) } };
-      for (const k of below) next[k] = { ...zones[k], y: round2(zones[k].y + delta), ...(k === last ? { h: round2(zones[k].h - delta) } : {}) };
+      for (const k of below) {
+        const z = zones[k];
+        if (k === giver) next[k] = { ...z, y: round2(z.y + delta), h: round2(z.h - delta) };
+        else if (!giver || z.y < zones[giver].y) next[k] = { ...z, y: round2(z.y + delta) };
+      }
       return { position: 'tr', layout: next };
+    }
+  }
+  // Último recurso: a pilha desce abaixo da logo no canto superior esquerdo.
+  // Cede altura a foto ou o quadro (até 40% dela) e, só sem eles, o último
+  // texto quando ainda comporta a leitura; o que vem depois do bloco que
+  // cedeu fica onde estava.
+  const tl = obstacles('tl');
+  if (!tl.chrome && tl.zones.length) {
+    const start = Math.min(...tl.zones.map(k => zones[k].y));
+    const delta = round2(tl.box.y + tl.box.h - start);
+    const moved = Object.keys(zones).filter(k => zones[k] && zones[k].y >= start - 0.01).sort((a, b) => zones[a].y - zones[b].y);
+    const fits = (k) => {
+      const z = zones[k];
+      const shrunk = { ...z, y: round2(z.y + delta), h: round2(z.h - delta) };
+      if (shrunk.h <= 0) return false;
+      if (k === 'photo' || k === 'evidence') return shrunk.h >= z.h * 0.6;
+      if (k === 'subtitle') return readingHeightPct(shrunk, reading || {}) <= shrunk.h + 0.01;
+      return lines('title', z.w) * lineH + 1.2 <= shrunk.h;
+    };
+    const giver = moved.find(k => (k === 'photo' || k === 'evidence') && fits(k)) || [...moved].reverse().find(fits);
+    if (delta > 0 && giver) {
+      const next = { ...layout };
+      for (const k of moved) {
+        const z = zones[k];
+        if (k === giver) next[k] = { ...z, y: round2(z.y + delta), h: round2(z.h - delta) };
+        else if (z.y < zones[giver].y) next[k] = { ...z, y: round2(z.y + delta) };
+      }
+      return { position: 'tl', layout: next };
     }
   }
   return { position: 'tl', layout };
@@ -237,17 +353,16 @@ export function familyCarouselAdaptation(source, fmt = 'carrossel') {
   const subPx = rendererSubtitleSizePercent(Math.max(SOCIAL_READING_FLOOR_PX, designed.bodyPx), format) / 100 * w * 0.028;
   const bodyAfterSize = Math.ceil(Math.max(SOCIAL_READING_FLOOR_PX, designed.bodyPx * 0.86) / (w * 0.018) * 100);
   const bodyPx = bodyAfterSize / 100 * w * 0.018;
-  // Quadro estruturado tem a própria zona; a leitura dele não passa por aqui.
+  const reading = { family, format, subPx, bodyPx,
+    subtitle: String(source.subtitle || '').trim(), body: String(source.bodyAfterImage || '').trim() };
+  // Com quadro estruturado, o apoio ganha altura do quadro abaixo dele
+  // (ZEUS 9 no Quadrado: a terceira linha do apoio era cortada).
   const { layout, fits } = designed.evidence
-    ? { layout: designed, fits: true }
-    : ensureReadingRoom(designed, {
-      family, format, subPx, bodyPx,
-      subtitle: String(source.subtitle || '').trim(), body: String(source.bodyAfterImage || '').trim(),
-    });
+    ? evidenceReadingRoom(designed, reading)
+    : ensureReadingRoom(designed, reading);
   const logo = socialLogoPlacement(layout, { format, title: source.title, subtitle: source.subtitle, subPx,
-    upper: familyFont(family, 'display').case === 'upper',
-    reading: { family, format, subPx, bodyPx,
-      subtitle: String(source.subtitle || '').trim(), body: String(source.bodyAfterImage || '').trim() } });
+    upper: familyFont(family, 'display').case === 'upper', reading });
+  const onBleedPhoto = !!(layout.scrim && isBleed(layout.photo));
   const { typography, ...fields } = familyPresentationFields({ ...logo.layout, bodyPx: subPx }, { format });
   return {
     ...source,
@@ -261,6 +376,8 @@ export function familyCarouselAdaptation(source, fmt = 'carrossel') {
     // O renderer não reduz o apoio abaixo de 28 px quando a zona comporta o
     // texto nesse tamanho (`ensureReadingRoom`).
     presentationReadingFloor: fits,
+    // Degradê do pé até o topo do texto: a leitura fica sempre na área escura.
+    ...(onBleedPhoto ? { socialScrimTop: round2(Math.max(0, Math.min(logo.layout.title.y, logo.layout.subtitle.y) - 4)) } : {}),
     presentationSuppressPhoto: !layout.photo,
     presentationRequiresImage: false,
     presentationGlass: null,

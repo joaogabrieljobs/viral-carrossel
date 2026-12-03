@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowRight, BarChart, BookOpen, Briefcase, Calendar, Camera, Check, Clock, DollarSign, Globe, Heart, Leaf,
   Lightbulb, MapPin, MessageCircle, Music, Rocket, Shield, Sparkles, Star, Target, TrendingDown, TrendingUp, User, Users, Zap,
@@ -221,6 +221,24 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
   const [, setFontsReady] = useState(0);
   // Gráficos nativos: o controle de formato aparece com o foco ou o ponteiro sobre o quadro.
   const [formatVisible, setFormatVisible] = useState(false);
+  // Ícones que não cabem na zona (ZEUS 9 no Feed: os selos saíam cortados em
+  // cima e embaixo): a grade encolhe até caber. O selo cede primeiro (até 45%);
+  // o texto, no máximo 18%, para continuar legível.
+  // A escala volta a 1 quando a zona, o formato ou o conteúdo mudam.
+  const iconListRef = useRef(null);
+  const fitKey = `${rect?.w}:${rect?.h}:${frame?.w}:${frame?.h}:${JSON.stringify(raw)}`;
+  const [iconFitState, setIconFitState] = useState({ key: fitKey, fit: 1 });
+  const iconFit = iconFitState.key === fitKey ? iconFitState.fit : 1;
+  useLayoutEffect(() => {
+    const list = iconListRef.current;
+    const items = list ? [...list.children] : [];
+    if (!items.length || !list.clientHeight) return;
+    const top = Math.min(...items.map(item => item.offsetTop));
+    const bottom = Math.max(...items.map(item => item.offsetTop + item.offsetHeight));
+    if (bottom - top <= list.clientHeight + 1) return;
+    const next = Math.max(0.45, iconFit * (list.clientHeight / (bottom - top)) * 0.98);
+    if (next < iconFit - 0.005) setIconFitState({ key: fitKey, fit: next });
+  });
   const metricFont = (() => {
     const k = normalizeFamilyKey(family);
     return { family: numericTypography?.fontFamily || familyFont(k, 'numeric').css || fontFamily, weight: numericTypography?.weight || familyFont(k, 'numeric').weight || 600 };
@@ -291,9 +309,13 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
   const zonePx = { w: (rect.w / 100) * frame.w, h: (rect.h / 100) * frame.h };
   // Âncora da citação e do número grande (modo livre): começo ou fim da zona.
   const justify = anchor === 'start' ? 'flex-start' : anchor === 'end' ? 'flex-end' : 'center';
-  const iconColumns = frame.h > frame.w ? Math.min(block.items?.length || 1, 2) : (block.items?.length || 1);
-  const iconGap = 48 * unit;
-  const iconSize = iconBadgeSize({ zoneWidthPx: zonePx.w, columns: iconColumns, gapPx: iconGap, unit, panelPadPx: panel ? 52 * unit : 0 });
+  // Quadrado: duas colunas, como no Feed; quatro colunas de 1/4 da largura
+  // quebravam as palavras no meio ("respond/e", ZEUS 9).
+  const iconColumns = frame.h >= frame.w ? Math.min(block.items?.length || 1, 2) : (block.items?.length || 1);
+  const iconTextFit = Math.max(0.82, iconFit);
+  const iconGap = 48 * unit * Math.max(0.6, iconFit);
+  const iconBase = iconBadgeSize({ zoneWidthPx: zonePx.w, columns: iconColumns, gapPx: iconGap, unit, panelPadPx: panel ? 52 * unit : 0 });
+  const iconSize = { badge: Math.round(iconBase.badge * iconFit), glyph: Math.round(iconBase.glyph * iconFit) };
   const badgeColor = mixSolid(st.accent, detailSurface, 0.14);
   const badgeInk = accentInkOnSurface(st.accent, badgeColor, 3);
   const panelBox = panel ? { backgroundColor: st.panelColor, borderRadius: st.radius * unit, padding: `${36 * unit}px ${40 * unit}px`, boxSizing: 'border-box' } : {};
@@ -408,12 +430,12 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
         {cell(block.label, ['label'], 'rótulo do número', { display: 'block', marginTop: 18 * unit, fontSize: 36 * unit, lineHeight: 1.2, fontWeight: 600, color: strong }, { 'data-vc-bignumber-label': 'true' })}
         {block.detail && cell(block.detail, ['detail'], 'apoio do número', { display: 'block', marginTop: 10 * unit, fontSize: readable(Math.max(26, st.detailPx)), lineHeight: 1.35, color: metricDetail.color, opacity: metricDetail.opacity }, { 'data-vc-bignumber-detail': 'true' })}
       </div>;
-    })() : block.type === 'icons' ? <ul style={{ margin: 0, padding: 0, listStyle: 'none', height: '100%', alignContent: anchor === 'start' ? 'start' : 'center', display: 'grid',
+    })() : block.type === 'icons' ? <ul ref={iconListRef} data-vc-icons-fit={iconFit < 1 ? iconFit.toFixed(2) : undefined} style={{ margin: 0, padding: 0, listStyle: 'none', height: '100%', alignContent: anchor === 'start' ? 'start' : 'center', display: 'grid',
       gridTemplateColumns: `repeat(${iconColumns}, minmax(0, 1fr))`, gap: iconGap }}>
       {block.items.map((item, index) => {
         const Icon = ICON_COMPONENTS[item.icon] || Check;
         const next = PRESENTATION_ICON_NAMES[(PRESENTATION_ICON_NAMES.indexOf(item.icon) + 1) % PRESENTATION_ICON_NAMES.length];
-        return <li key={index} style={{ minWidth: 0, color: strong, ...(panel ? { backgroundColor: st.panelColor, borderRadius: st.radius * unit, padding: `${26 * unit}px` } : {}) }}>
+        return <li key={index} style={{ minWidth: 0, color: strong, ...(panel ? { backgroundColor: st.panelColor, borderRadius: st.radius * unit, padding: `${26 * unit * iconFit}px` } : {}) }}>
           <span
             data-vc-icon={item.icon}
             role={editable ? 'button' : undefined}
@@ -422,10 +444,10 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
             title={editable ? 'Clique para trocar o ícone' : undefined}
             onClick={editable ? (event) => { event.stopPropagation(); commitBlock(['items', index, 'icon'], next); } : undefined}
             onKeyDown={editable ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); commitBlock(['items', index, 'icon'], next); } } : undefined}
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: iconSize.badge, height: iconSize.badge, borderRadius: '50%', backgroundColor: badgeColor, marginBottom: 28 * unit, cursor: editable ? 'pointer' : undefined }}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: iconSize.badge, height: iconSize.badge, borderRadius: '50%', backgroundColor: badgeColor, marginBottom: 28 * unit * iconFit, cursor: editable ? 'pointer' : undefined }}
           ><Icon aria-hidden="true" size={iconSize.glyph} color={badgeInk} strokeWidth={1.75} /></span>
-          {cell(item.title, ['items', index, 'title'], `título do item ${index + 1}`, { display: 'block', fontWeight: 600, fontSize: 38 * unit, lineHeight: 1.18, color: strong }, { 'data-vc-icons-title': 'true' })}
-          {item.body && cell(item.body, ['items', index, 'body'], `linha do item ${index + 1}`, { display: 'block', marginTop: 12 * unit, fontSize: Math.max(28, st.detailPx) * unit, lineHeight: 1.4, color: stepBody.color, opacity: stepBody.opacity }, { 'data-vc-icons-body': 'true' })}
+          {cell(item.title, ['items', index, 'title'], `título do item ${index + 1}`, { display: 'block', fontWeight: 600, fontSize: Math.max(38 * unit * iconTextFit, (Number(minFontPx) || 0) * unit), lineHeight: 1.18, color: strong }, { 'data-vc-icons-title': 'true' })}
+          {item.body && cell(item.body, ['items', index, 'body'], `linha do item ${index + 1}`, { display: 'block', marginTop: 12 * unit * iconFit, fontSize: Math.max(Math.max(28, st.detailPx) * unit * iconTextFit, (Number(minFontPx) || 0) * unit), lineHeight: 1.4, color: stepBody.color, opacity: stepBody.opacity }, { 'data-vc-icons-body': 'true' })}
         </li>;
       })}
     </ul> : <ol style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gridTemplateColumns: `repeat(${balancedSteps ? stepGrid.tracks : stepColumns}, minmax(0, 1fr))`, gap: 24 * unit }}>
