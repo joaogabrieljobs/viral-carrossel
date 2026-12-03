@@ -44,7 +44,7 @@ function Message({ message, busy, onUndo, onApplyPending, onCancelPending, onCon
 
 export default function SlideChatPanel({
   messages = [], busy = false, scope = 'slide', onScopeChange, onSend, onUndo, onApplyPending, onCancelPending, onConfirmRecompose, onCancel,
-  hasTextAI = true, freePlan = false, onUpgrade, chartsAvailable = false, slideNumber = 1, slideCount = 1,
+  hasTextAI = true, freePlan = false, onUpgrade, chartsAvailable = false, slideNumber = 1, slideCount = 1, ownTextKey = false,
 }) {
   const [draft, setDraft] = useState('');
   const id = useId();
@@ -69,7 +69,7 @@ export default function SlideChatPanel({
           <option value="deck">{`Deck inteiro (${slideCount} slides)`}</option>
         </select>
       </label>
-      {scope === 'deck' && slideChatDeckCostHint(slideCount) && <p className="vc-hint" data-vc-chat-cost style={{ margin: 0 }}>{slideChatDeckCostHint(slideCount)}</p>}
+      {scope === 'deck' && slideChatDeckCostHint(slideCount, { ownKey: ownTextKey }) && <p className="vc-hint" data-vc-chat-cost style={{ margin: 0 }}>{slideChatDeckCostHint(slideCount, { ownKey: ownTextKey })}</p>}
       <ol role="log" aria-live="polite" aria-label="Mensagens da conversa" style={{ display: 'flex', flexDirection: 'column', gap: 8, margin: 0, padding: 0, maxHeight: 320, overflowY: 'auto' }}>
         {messages.length === 0
           ? <li className="vc-hint" style={{ listStyle: 'none' }}>Peça em uma frase. O Moont altera o texto ou o quadro, e você pode desfazer.</li>

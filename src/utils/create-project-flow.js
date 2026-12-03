@@ -42,7 +42,9 @@ export function creationImageConsumptionLabel({ wantImages = false, hasImageAI =
  */
 export function creationImageShortfall({ wantImages = false, hasImageAI = false, count = 0, imageQuota = null, useOwnImageKey = false } = {}) {
   if (!wantImages || !hasImageAI || useOwnImageKey || imageQuota?.unlimited) return '';
-  const remaining = Number(imageQuota?.remaining);
+  // remaining null: o servidor não conseguiu ler o saldo (banco da cota fora). Sem aviso.
+  if (imageQuota?.remaining == null || imageQuota.remaining === '') return '';
+  const remaining = Number(imageQuota.remaining);
   const total = Number(count);
   if (!Number.isFinite(remaining) || !Number.isFinite(total) || total <= remaining) return '';
   if (remaining <= 0) return `Seu saldo de imagens acabou. Esta criação pode pedir até ${total} imagens: o texto sai completo e as páginas ficam sem imagem até o saldo renovar.`;

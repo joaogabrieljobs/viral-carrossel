@@ -14,6 +14,17 @@ describe('N1: título de roteiro com "briefing" fica', () => {
     expect(splitBriefingNotes('O briefing não traz telefone. Retire na loja.').text).toBe('Retire na loja.');
     expect(splitBriefingNotes('Endereço não informado no briefing.').text).toBe('');
     expect(splitBriefingNotes('Conforme o briefing, a entrega é sexta.').text).toBe('');
+    // Verificação de 7c6c04a: a primeira versão da regra deixava estas passarem.
+    for (const frase of ['Pelo briefing, a entrega é grátis.', 'O briefing menciona apenas o horário.', 'O briefing traz só o endereço da loja.',
+      'No briefing, o cliente pede tom leve.', 'Como pede o briefing, o tom é leve.', 'Telefone: não consta do briefing.']) {
+      expect(splitBriefingNotes(frase).text).toBe('');
+    }
+  });
+
+  it('título sobre briefing que não comenta o material fica', () => {
+    for (const titulo of ['Do briefing às entregas', 'Do briefing até o site', 'Briefing não é burocracia.', 'Um bom briefing não é formulário.']) {
+      expect(splitBriefingNotes(titulo).text).toBe(titulo);
+    }
   });
 
   it('deck com esse título mantém o título original', () => {

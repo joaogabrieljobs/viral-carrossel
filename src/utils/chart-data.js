@@ -209,9 +209,11 @@ const digitsOnly = value => value.replace(/[.,]/g, '');
 export function tableNumbersInSource(block, source) {
   const text = String(source || '');
   if (!text.trim() || !isComparison(block)) return false;
-  const plain = text.replace(/(\d)\s+(?=\d{3}\b)/g, '$1');
-  const tokens = new Set(plain.match(NUMBER_TOKEN) || []);
-  const bare = new Set([...tokens].map(digitsOnly));
+  const tokens = new Set(text.match(NUMBER_TOKEN) || []);
+  // Milhar separado por espaço ("1 500") só quando cada grupo depois do
+  // primeiro tem 3 dígitos e o primeiro tem até 3: "2024 100" não vira um número.
+  const spaced = (text.match(/(?<![\d.,])\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?![\d.,])/g) || []).map(value => value.replace(/\D/g, ''));
+  const bare = new Set([...[...tokens].map(digitsOnly), ...spaced]);
   const swap = value => value.replace(/[.,]/g, char => (char === '.' ? ',' : '.'));
   return block.rows.every(row => (Array.isArray(row) ? row.slice(1) : []).every(cell => (String(cell ?? '').match(NUMBER_TOKEN) || [])
     .every(token => tokens.has(token) || tokens.has(swap(token)) || (token.length >= 4 && bare.has(digitsOnly(token))))));

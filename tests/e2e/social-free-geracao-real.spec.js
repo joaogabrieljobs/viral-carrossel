@@ -14,6 +14,10 @@ import { APOTEOSE_REFERENCE_VISUAL_ANALYSIS, referenceVisualAnalysisReply, refer
 
 const session = { ...SESSAO_ATIVA, tier: 'creator', imageQuota: { limit: 50, used: 0, remaining: 50 } };
 const fixture = JSON.parse(fs.readFileSync(new URL('../fixtures/apoteose-social-free-8.json', import.meta.url), 'utf8'));
+// Reteste 01/12 (rótulo inventado): o rótulo da IA precisa de palavra do
+// card ou do material. "O TOM" (card 5) não tem; entra o rótulo deduzido do
+// título "Personalidade feita de contrastes".
+const EYEBROW = fixture.response.slides.map((slide, index) => (index === 4 ? 'A PERSONALIDADE' : slide.eyebrow));
 const flyer = fs.readFileSync(new URL('../fixtures/apoteose-flyer-referencia.png', import.meta.url)).toString('base64');
 const photo = fs.readFileSync(new URL('../../public/landing/moont-v3/source/01-founder-editorial.webp', import.meta.url)).toString('base64');
 const uploadedPhoto = fs.readFileSync(new URL('../../public/landing/moont-v3/source/02-crossing-evening.webp', import.meta.url));
@@ -258,7 +262,7 @@ for (const format of FORMATS) test(`Livre social: geração completa de oito car
     expect.soft(Array.isArray(doc.socialQuality?.reviewDiagnostics), `${where}: revisão gravada`).toBe(true);
     expect.soft(doc.socialQuality?.issues, `${where}: nenhuma violação pendente`).toEqual([]);
     for (const [i, slide] of doc.slides.entries()) {
-      const original = fixture.response.slides[i];
+      const original = { ...fixture.response.slides[i], eyebrow: EYEBROW[i] };
       expect.soft(slide.presentationPresetId, `${where}: card ${i + 1} é social`).toBeFalsy();
       expect.soft(slide.socialFreeDesign.family, `${where}: família planejada do card ${i + 1}`).toBe(original.design.family);
       expect.soft(slide.socialFreeDesign.photo, `${where}: espaço de foto do card ${i + 1}`).toBe(original.design.photo);
@@ -305,7 +309,7 @@ for (const format of FORMATS) test(`Livre social: geração completa de oito car
   }
   await expect.soft(cards.last()).toContainText('Salve a ideia e acompanhe a Apoteose.');
   for (const i of [0, 7]) await expect.soft(cards.nth(i)).toContainText(fixture.response.signature);
-  for (let i = 1; i < 8; i++) await expect.soft(cards.nth(i).getByText(fixture.response.slides[i].eyebrow, { exact: true })).toBeVisible();
+  for (let i = 1; i < 8; i++) await expect.soft(cards.nth(i).getByText(EYEBROW[i], { exact: true })).toBeVisible();
   await expect.soft(cards.nth(4).getByRole('table', { name: 'Comparação' }).locator('tbody tr')).toHaveCount(3);
   for (const i of [1, 3, 4, 6, 7]) await expect.soft(cards.nth(i).locator('[data-vc-photo-zone], [data-vc-photo-placeholder]')).toHaveCount(0);
   const photos = requests.filter(request => request.usageContext?.cardId !== 'deck-art');
@@ -409,7 +413,7 @@ for (const format of FORMATS) test(`Livre social: geração completa de oito car
     for (const header of rendered.headers) for (const photo of rendered.photoRects) {
       expect.soft(crosses(header, photo), `${prefix}: cabeçalho fora da foto`).toBe(false);
     }
-    const eyebrowBoxes = rendered.text.filter(text => i > 0 && plain(text.text) === fixture.response.slides[i].eyebrow).flatMap(text => text.boxes);
+    const eyebrowBoxes = rendered.text.filter(text => i > 0 && plain(text.text) === EYEBROW[i]).flatMap(text => text.boxes);
     const folioBoxes = rendered.text.filter(text => text.device && /^\d{1,2}(?:\s*\/\s*\d{1,2})?$/.test(text.text)).flatMap(text => text.boxes);
     for (const eyebrow of eyebrowBoxes) for (const folio of folioBoxes) {
       const overlaps = Math.min(eyebrow.right, folio.right) - Math.max(eyebrow.x, folio.x) > 1

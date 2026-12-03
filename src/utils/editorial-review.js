@@ -1178,7 +1178,8 @@ export async function generateReviewedCarousel({ prompt, config, aiOptions, onRe
   let draft = validateCarouselDraft(rawDraft, { ...config, allowMissingSocialTitles: true, allowLongSocialSupport: true, allowIncompleteDraft: true });
   let socialPlan = null;
   if (freeOptions) {
-    const normalized = normalizeSocialFreePlan(draft, { ...freeOptions, source: [prompt, config.factualSource, config.userInstructions].filter(Boolean).join('\n'), explicitScript: !!config?.explicitCardScript?.count });
+    const normalized = normalizeSocialFreePlan(draft, { ...freeOptions, source: [prompt, config.factualSource, config.userInstructions].filter(Boolean).join('\n'), labelSource: [config.factualSource, config.userInstructions].filter(Boolean).join('\n'),
+      ...(config?.explicitCardScript?.count && Array.isArray(config.explicitCardScript.blocks) ? { scriptBlocks: config.explicitCardScript.blocks.map(item => String(item?.text || '')) } : {}) });
     draft = normalized.result;
     socialPlan = normalized.socialPlan;
     config = { ...config, socialPlan };

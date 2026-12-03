@@ -18,16 +18,32 @@ describe('rótulo do card', () => {
     }
   });
 
-  it('roteiro por card: rótulo da IA sem palavra do bloco sai; com palavra do bloco fica', () => {
-    const withLabels = [slides[0], { ...slides[1], eyebrow: 'NOVIDADE' }, { ...slides[2], eyebrow: 'WHATSAPP' }];
-    const { result } = normalizeSocialFreePlan({ slides: withLabels }, { explicitScript: true, source: 'Novidade na padaria.' });
+  it('roteiro por card: só palavras do bloco da pessoa, não do texto que a IA escreveu', () => {
+    const withLabels = [slides[0], { ...slides[1], eyebrow: 'ENCOMENDAS' }, { ...slides[2], eyebrow: 'WHATSAPP' }];
+    const scriptBlocks = ['Pão de fermentação lenta.', 'Peça com antecedência, retire no sábado.', 'Peça pelo WhatsApp.'];
+    const { result } = normalizeSocialFreePlan({ slides: withLabels }, { scriptBlocks, labelSource: 'Encomendas até sexta.' });
     expect(result.slides[1].eyebrow).toBe('');
     expect(result.slides[2].eyebrow).toBe('WHATSAPP');
   });
 
-  it('sem roteiro por card, o rótulo proposto pela IA fica', () => {
-    const { result } = normalizeSocialFreePlan({ slides: [slides[0], { ...slides[1], eyebrow: 'ENCOMENDAS' }, slides[2]] }, {});
+  it('rótulo proposto pela IA fica com palavra do card ou do material e sai sem ela', () => {
+    const { result } = normalizeSocialFreePlan({ slides: [slides[0], { ...slides[1], eyebrow: 'ENCOMENDAS' }, { ...slides[2], eyebrow: 'O CONTEXTO' }] }, {});
     expect(result.slides[1].eyebrow).toBe('ENCOMENDAS');
+    expect(result.slides[2].eyebrow).toBe('');
+  });
+
+  it('proposta da IA fica com uma palavra de apoio; sem nenhuma, sai (Apoteose: "O PRÓXIMO ENCONTRO" fica, "O TOM" sai)', () => {
+    const proximo = card('A festa já começou', 'Salve a ideia e acompanhe.', { eyebrow: 'O PRÓXIMO ENCONTRO' });
+    const tom = card('Personalidade feita de contrastes', 'Brasileira sem ser caricata.', { eyebrow: 'O TOM' });
+    const { result } = normalizeSocialFreePlan({ slides: [slides[0], tom, proximo] }, { labelSource: 'Um encontro para convidados.' });
+    expect(result.slides[1].eyebrow).not.toBe('O TOM');
+    expect(result.slides[2].eyebrow).toBe('O PRÓXIMO ENCONTRO');
+  });
+
+  it('as instruções do pedido não contam como material para o rótulo', () => {
+    const opening = card('Por que a padaria abriu', 'Começou em 2019.', { role: 'opening' });
+    const { result } = normalizeSocialFreePlan({ slides: [slides[0], opening, slides[2]] }, { source: 'Explique o contexto e o problema do cliente.', labelSource: 'Padaria aberta em 2019.' });
+    expect(result.slides[1].eyebrow).not.toMatch(/CONTEXTO|PROBLEMA/);
   });
 
   it('os pedidos não exigem rótulo e proíbem acrescentar um ao bloco', () => {

@@ -120,6 +120,20 @@ describe('credenciais pessoais do agente', () => {
     expect(deps.query.mock.calls[2][1]).toEqual(['cus_alice', clientId, tokenId]);
   });
 
+  it('token de acesso OAuth já revogado ainda encerra a conexão; credencial pessoal revogada é 404', async () => {
+    const clientId = '11111111-1111-4111-8111-111111111111';
+    deps.query.mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ ...row, oauth_client_id: clientId, revoked_at: new Date() }])
+      .mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    await expect(revokeAgentToken('cus_alice', tokenId)).resolves.toMatchObject({ id: tokenId });
+    expect(deps.query.mock.calls[1][0]).toContain('oauth_client_id IS NOT NULL');
+    expect(deps.query.mock.calls[2][0]).toContain('moont.oauth_refresh_tokens');
+    expect(deps.query.mock.calls[3][1]).toEqual(['cus_alice', clientId, tokenId]);
+    deps.query.mockReset();
+    deps.query.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    await expect(revokeAgentToken('cus_alice', tokenId)).rejects.toMatchObject({ status: 404 });
+  });
+
   it('revoga acesso e refresh da conexão na mesma transação', async () => {
     const clientId = '11111111-1111-4111-8111-111111111111';
     deps.query.mockResolvedValueOnce([{

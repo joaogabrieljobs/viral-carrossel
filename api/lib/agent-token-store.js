@@ -308,7 +308,18 @@ export async function revokeAgentToken(ownerId, tokenId) {
        RETURNING id, label, scopes, oauth_client_id, created_at, expires_at, revoked_at`,
       [owner, tokenId],
     );
-    if (!rows[0]) fail(404, 'agent_token_not_found', 'Integração não encontrada nesta conta.');
+    if (!rows[0]) {
+      // Verificação de 7c6c04a: token de acesso já revogado de uma conexão
+      // OAuth ainda encerra a conexão (refresh e os outros tokens de acesso),
+      // como revokeOAuthConnection; credencial pessoal revogada continua 404.
+      const revoked = await tx.unsafe(
+        `SELECT id, label, scopes, oauth_client_id, created_at, expires_at, revoked_at FROM moont.agent_tokens
+         WHERE owner_id = $1 AND id = $2::uuid AND revoked_at IS NOT NULL AND oauth_client_id IS NOT NULL`,
+        [owner, tokenId],
+      );
+      if (!Array.isArray(revoked) || !revoked[0]) fail(404, 'agent_token_not_found', 'Integração não encontrada nesta conta.');
+      rows.splice(0, rows.length, revoked[0]);
+    }
     if (rows[0].oauth_client_id) {
       await tx.unsafe(
         `UPDATE moont.oauth_refresh_tokens SET revoked_at = now()

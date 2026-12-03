@@ -7025,6 +7025,8 @@ ${jsonShapeLine}`;
             ...(Number.isInteger(issue.completedCount) ? { completedCount: issue.completedCount, totalCount: issue.totalCount } : {}),
             ...(presentationInterruptionMessage(issue.interruptionReason) ? { interruptionReason: issue.interruptionReason } : {}),
             ...(typeof issue.claim === 'string' ? { claim: issue.claim.slice(0, 240) } : {}),
+            // Reteste 37ef9da (N1): o aviso diz qual título de reserva entrou.
+            ...(typeof issue.fallbackTitle === 'string' && issue.fallbackTitle ? { fallbackTitle: issue.fallbackTitle.slice(0, 120) } : {}),
           })),
       ...(generationPlan ? {
         presentationPlan: generationPlan,
@@ -8979,7 +8981,7 @@ Retorne APENAS JSON: ${refineAllWantsBody
     setSetupOpen: setSetupOpenForSidebar,
     setResearchOpen, fileInputRef,
     exportSlide, exportAll, exportPDF, exporting, exportProgress, tab, setTab,
-    openaiKey, hasOpenAI, imageGenerationAvailability, hasTextAI: hasAnyAI, setKeysOpen,
+    openaiKey, hasOpenAI, imageGenerationAvailability, hasTextAI: hasAnyAI, ownTextKey: !!String(aiSettings.keys[selectedTextProvider] || '').trim(), setKeysOpen,
     setTemplatesOpen, setHookVarsOpen, refineAll, askPrompt, toast,
     material, setMaterial,
     styleKit, setStyleKit,

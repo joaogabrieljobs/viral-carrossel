@@ -110,6 +110,9 @@ describe('gráfico sozinho: geração', () => {
     expect(tableNumbersInSource(block, 'Receita de 1200 em 2024 e 1 500 em 2025.')).toBe(true);
     expect(tableNumbersInSource(block, 'Receita de 1.200 em 2024.')).toBe(false);
     expect(tableNumbersInSource(block, '')).toBe(false);
+    // Verificação de 7c6c04a: "2024 100" não vira 2024100.
+    const lojas = table(['Ano', 'Lojas'], [['2024', '100'], ['2025', '140']]);
+    expect(tableNumbersInSource(lojas, 'Em 2024 100 lojas. Em 2025 140 lojas.')).toBe(true);
   });
 
   it('o gráfico que a IA escolheu e a tabela de texto ficam como vieram', async () => {

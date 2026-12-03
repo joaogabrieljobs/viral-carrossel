@@ -46,5 +46,8 @@ describe('saldo de imagens menor que a criação', () => {
     expect(flow.creationImageShortfall({ ...base, imageQuota: { remaining: 3, unlimited: true } })).toBe('');
     expect(flow.creationImageShortfall({ ...base, imageQuota: { remaining: 3 }, useOwnImageKey: true })).toBe('');
     expect(flow.creationImageShortfall({ ...base, wantImages: false, imageQuota: { remaining: 3 } })).toBe('');
+    // Verificação de 7c6c04a: saldo ilegível (remaining null, banco da cota fora) não vira "acabou".
+    expect(flow.creationImageShortfall({ ...base, imageQuota: { remaining: null } })).toBe('');
+    expect(flow.creationImageShortfall({ ...base, imageQuota: null })).toBe('');
   });
 });

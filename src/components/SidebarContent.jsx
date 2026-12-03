@@ -260,7 +260,7 @@ function SidebarContent({
   handleCopyCaption, handleExportPackage,
   generateCaption, genCaption, caption, setCaption, setSetupOpen, setResearchOpen, fileInputRef,
   exportSlide, exportAll, exportPDF, exportPhotosOnly = () => {}, exporting, exportProgress, tab: requestedTab, setTab,
-  openaiKey, hasOpenAI=false, hasTextAI=false, setKeysOpen,
+  openaiKey, hasOpenAI=false, hasTextAI=false, ownTextKey=false, setKeysOpen,
   imageGenerationAvailability = null,
   setTemplatesOpen, setHookVarsOpen, refineAll, askPrompt, toast,
   material = { content:'', sources:'', context:'' }, setMaterial = () => {},
@@ -787,7 +787,7 @@ function SidebarContent({
             onSend={sendSlideChat} onUndo={undoSlideChat} onApplyPending={applyChatPending} onCancelPending={cancelChatPending}
             onConfirmRecompose={confirmChatRecompose} onCancel={cancelSlideChat}
             hasTextAI={hasTextAI} freePlan={freePlan} onUpgrade={onUpgrade} chartsAvailable={chartsAvailable}
-            slideNumber={activeIdx + 1} slideCount={slides.length}
+            slideNumber={activeIdx + 1} slideCount={slides.length} ownTextKey={ownTextKey}
           />
         )}
 

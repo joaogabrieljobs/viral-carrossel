@@ -67,8 +67,11 @@ describe('painel da conversa', () => {
 describe('custo da conversa no deck inteiro', () => {
   it('avisa no deck inteiro com mais de 6 slides; não avisa no slide nem em deck curto', async () => {
     const { slideChatDeckCost } = await import('../../src/utils/slide-chat.js');
-    expect(slideChatDeckCost(15)).toEqual({ batches: 3, maxRequests: 6 });
-    expect(render({ scope: 'deck', slideCount: 15 })).toContain('cada mensagem faz 3 pedidos de texto (grupos de até 6 slides), até 6 se alguma resposta precisar ser refeita');
+    expect(slideChatDeckCost(15)).toEqual({ batches: 3 });
+    // Verificação de 7c6c04a: sem teto prometido (cascata de modelos e nova tentativa somam pedidos).
+    expect(render({ scope: 'deck', slideCount: 15 })).toContain('cada mensagem faz pelo menos 3 pedidos de texto, um por grupo de até 6 slides, e mais quando uma resposta precisa ser refeita ou o serviço está ocupado. Com a IA incluída no plano, todos contam no limite diário de texto.');
+    expect(render({ scope: 'deck', slideCount: 15, ownTextKey: true })).toContain('Os pedidos usam a sua chave.');
+    expect(render({ scope: 'deck', slideCount: 15, ownTextKey: true })).not.toContain('limite diário');
     expect(render({ scope: 'slide', slideCount: 15 })).not.toContain('data-vc-chat-cost');
     expect(render({ scope: 'deck', slideCount: 6 })).not.toContain('data-vc-chat-cost');
   });

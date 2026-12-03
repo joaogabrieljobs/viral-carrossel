@@ -456,6 +456,12 @@ const isAccessError = error => !!error?.isSessionGate || ACCESS_CODES.has(error?
  * fica só com quem aparece nas cenas que entram.
  */
 export function usableScenes(direction, issues) {
+  // Problema do conjunto (ideia central ausente, poucas cenas sem gente) não
+  // aponta cena: nenhuma entra, e o roteiro fica como estava.
+  if (issues.some(issue => issue.index == null && !issue.castId)) {
+    const all = Array.isArray(direction?.scenes) ? direction.scenes : [];
+    return { direction: { ...direction, scenes: [], cast: [] }, dropped: [...new Set(all.map(scene => scene.index))] };
+  }
   const badIndexes = new Set(issues.filter(issue => issue.index != null).map(issue => issue.index));
   const badCast = new Set(issues.filter(issue => issue.castId).map(issue => issue.castId));
   const all = Array.isArray(direction?.scenes) ? direction.scenes : [];

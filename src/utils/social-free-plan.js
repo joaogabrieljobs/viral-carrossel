@@ -54,11 +54,15 @@ function blockFromText(slide, design) {
 // do próprio card (o bloco da pessoa não tem rótulo a acrescentar).
 const labelWords = value => plain(value).split(/[^a-z0-9]+/).filter(word => word.length >= 3);
 const STOP = new Set(['que', 'com', 'por', 'para', 'dos', 'das', 'nos', 'nas', 'the', 'and', 'for', 'del', 'los', 'las']);
-function supportedLabel(label, texts) {
+// every: todas as palavras com apoio (dedução do código e roteiro por card).
+// Sem every, basta uma (proposta da IA: "O PRÓXIMO ENCONTRO" num deck sobre o
+// encontro é rótulo do assunto, não fato novo).
+function supportedLabel(label, texts, { every = true } = {}) {
   const words = labelWords(label).filter(word => !STOP.has(word));
   if (!words.length) return false;
   const haystack = new Set(texts.flatMap(labelWords));
-  return words.every(word => haystack.has(word) || [...haystack].some(other => other.length >= 5 && word.length >= 5 && other.slice(0, 5) === word.slice(0, 5)));
+  const found = word => haystack.has(word) || [...haystack].some(other => other.length >= 5 && word.length >= 5 && other.slice(0, 5) === word.slice(0, 5));
+  return every ? words.every(found) : words.some(found);
 }
 const cardTexts = slide => [slide?.title, slide?.subtitle, slide?.bodyAfterImage, JSON.stringify(slide?.presentationBlocks || [])];
 
@@ -79,7 +83,7 @@ function emphasize(content, phrases) {
 }
 
 /** Identidade explícita da marca e paleta extraída prevalecem sobre a proposta. */
-export function normalizeSocialFreePlan(draft, { formato = 'carrossel', brand = {}, styleKit = null, referenceColors = [], signature = '', source = '', referenceVisualAnalysis = null, explicitScript = false } = {}) {
+export function normalizeSocialFreePlan(draft, { formato = 'carrossel', brand = {}, styleKit = null, referenceColors = [], signature = '', source = '', referenceVisualAnalysis = null, labelSource = '', scriptBlocks = null } = {}) {
   const slides = Array.isArray(draft?.slides) ? draft.slides : [];
   const kitColors = kitVisualColors(styleKit);
   const effectiveBrand = { ...explicitBrandColorsFromKit(styleKit || {}), ...(object(brand) ? brand : {}) };
@@ -103,13 +107,16 @@ export function normalizeSocialFreePlan(draft, { formato = 'carrossel', brand = 
       design = { ...design, photo: 'none', ground: design.ground === 'photo' ? 'bg' : design.ground };
     }
     const role = index === 0 ? 'cover' : index === slides.length - 1 ? 'closing' : ROLES.includes(slide?.role) ? slide.role : 'content';
-    // A proposta da IA fica (o pedido já exige palavras do card ou do
-    // material); a dedução do código, e tudo no roteiro por card, é conferida.
-    const support = explicitScript ? cardTexts(slide) : [...cardTexts(slide), slides[0]?.title, source];
+    // Proposta da IA e dedução do código passam pela mesma conferência: só o
+    // texto do card, a capa e o material (labelSource), nunca as instruções
+    // do pedido. No roteiro por card, só o bloco que a pessoa escreveu.
+    const block = Array.isArray(scriptBlocks) ? scriptBlocks[index] : null;
+    const support = Array.isArray(scriptBlocks) ? [typeof block === 'string' ? block : ''] : [...cardTexts(slide), slides[0]?.title, labelSource];
     const proposed = normalizePresentationEyebrow(slide?.eyebrow);
     const derived = deriveFreeEyebrow({ ...slide, presentationPlan: { visualRole: role, purpose: PURPOSE[role] } }, { index, count: slides.length, used, lang, coverTitle: slides[0]?.title });
+    const strict = Array.isArray(scriptBlocks);
     const eyebrow = index === 0 ? '' : [proposed, derived]
-      .find(label => label && ((label === proposed && !explicitScript) || supportedLabel(label, support))) || '';
+      .find(label => label && supportedLabel(label, support, { every: strict || label !== proposed })) || '';
     if (eyebrow) used.add(eyebrow);
     return { index, role, scene: design.photo === 'none' ? null : proposedScene, avoid: avoidLines(slide?.avoid), design, eyebrow };
   });

@@ -55,6 +55,17 @@ describe('N3: cenas válidas da resposta paga entram', () => {
     expect(usable.dropped).toEqual([1, 9]);
   });
 
+  it('problema do conjunto (sem cena apontada) não aplica nenhuma cena', async () => {
+    const direction = parseCreativeDirectorResponse(good());
+    expect(usableScenes(direction, [{ code: 'few_peopleless' }]).direction.scenes).toEqual([]);
+    const plan = cleanPlan();
+    const semIdeia = good(' NEW'); semIdeia.centralIdea = '';
+    const ai = vi.fn().mockResolvedValue(semIdeia);
+    const { plan: directed, diagnostics } = await runCreativeDirector({ plan }, ai);
+    expect(diagnostics).toMatchObject({ status: 'kept_plan', reason: 'no_improvement' });
+    expect(directed.slides.map(entry => entry.scene)).toEqual(plan.slides.map(entry => entry.scene));
+  });
+
   it('resposta com 1 cena com problema mantém as outras', async () => {
     const plan = cleanPlan();
     expect(auditPlanScenes(plan)).toEqual([]);
@@ -79,6 +90,16 @@ describe('N3: sobrecarga em todos os modelos encerra o diretor', () => {
     const error = await callAI('teste', { json: true }).catch(e => e);
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(error).toMatchObject({ code: 'ai_overloaded', cascadeExhausted: true });
+  });
+
+  it('sobrecarga no 1º modelo e outro erro no 2º: o erro sai como cascata já feita', async () => {
+    setAIRuntimeSettings({ textProvider: 'zai', keys: {}, textModels: { zai: 'glm-5' } });
+    const fetchMock = vi.fn().mockImplementationOnce(async () => overloaded())
+      .mockImplementation(async () => new Response(JSON.stringify({ error: { message: 'bad request' } }), { status: 400, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { diagnostics } = await runCreativeDirector({ plan: zeus5Plan() }, callAI);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(diagnostics).toMatchObject({ status: 'failed', attempts: 1, reason: 'service_unavailable' });
   });
 
   it('com os 3 modelos em sobrecarga, no máximo 3 pedidos na cota', async () => {

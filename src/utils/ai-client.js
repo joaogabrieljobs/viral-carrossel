@@ -437,6 +437,8 @@ const callCompatibleChat = async (
       // Reteste 37ef9da (N3): sobrecarga no último modelo encerra a cascata
       // inteira. O código diz a quem chamou que repetir faria a cascata de novo.
       if (overloaded) Object.assign(lastError, { code: 'ai_overloaded', cascadeExhausted: true });
+      // Erro depois de outro modelo já ter sido tentado: a cascata também já rodou.
+      else if (i > 0) lastError.cascadeExhausted = true;
       throw lastError;
     }
 
