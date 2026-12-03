@@ -12,6 +12,7 @@ import { generatePresentationPlan, parsePresentationPlanResponse, presentationRe
 import { PRESENTATION_BLOCK_CAPACITY, buildPresentationBlocksPrompt, keepChart, describePresentationBlockProblem, fitComparisonRows, iconsToSteps, mapPresentationBlockStrings, normalizePresentationBlocks, presentationBlockTextForNotes } from './presentation-quality.js';
 import { finishFreeDraft, purposeLabel } from './free-draft.js';
 import { generatedTableChart, withGeneratedTableCharts } from './chart-data.js';
+import { applyCarouselImageDensity, carouselImageDensityPrompt, normalizeCarouselImageDensity } from './carousel-image-density.js';
 import { auditOwnScriptFidelity, buildOwnScriptWritingRule, composeOwnScriptSlide, ownScriptOnlyInNotes } from './own-script.js';
 import { requiresSocialTitles, recoverSocialTitle, recoverSocialTitleForEditing, missingSocialTitleIndexes, auditSocialTextDensity, buildSocialTextLimitsPrompt } from './social-generation.js';
 import { auditDraftFactuality, auditUnsupportedCommercialClaims, buildFactualGroundingPrompt, buildReviewFactCheckPrompt, goalTitleAsFactSlides, groundPresentationBlocks, replaceEmDashes, splitBriefingNotes } from './factual-grounding.js';
@@ -1164,12 +1165,15 @@ export async function generateReviewedCarousel({ prompt, config, aiOptions, onRe
     thinking: 'disabled',
     ...(freeOptions ? { maxTokens: Math.max(8192, Number(aiOptions?.maxTokens) || 0) } : {}),
   };
+  // Quantidade de imagens do carrossel (03/12): vazio em "todos os cards".
+  const carouselDensity = isPresentation ? 'all' : normalizeCarouselImageDensity(config?.carouselImageDensity);
+  const carouselDensityLine = carouselImageDensityPrompt(carouselDensity, config?.count || 0);
   // Entregue os limites ao primeiro rascunho, quando ainda há liberdade para
   // estruturar cada slide. A revisão continua sendo a segunda barreira, mas
   // não deve ser a primeira vez que a IA descobre quanto texto realmente cabe.
   const generationPrompt = isPresentation
     ? `${prompt}${buildPresentationLimitsBlock(config, config?.count || 0)}`
-    : `${prompt}\n${buildSocialTextLimitsPrompt(config)}\n${buildFactualGroundingPrompt(config)}${freeOptions ? `\n${buildSocialFreePrompt(freeOptions)}` : ''}`;
+    : `${prompt}\n${buildSocialTextLimitsPrompt(config)}\n${buildFactualGroundingPrompt(config)}${freeOptions ? `\n${buildSocialFreePrompt(freeOptions)}` : ''}${carouselDensityLine ? `\n${carouselDensityLine}` : ''}`;
   // Recover complete opening sentences without losing copy, then send missing
   // titles and excessive text through the same editorial review.
   throwIfGenerationCancelled(aiOptions?.signal);
@@ -1178,6 +1182,15 @@ export async function generateReviewedCarousel({ prompt, config, aiOptions, onRe
   let draft = validateCarouselDraft(rawDraft, { ...config, allowMissingSocialTitles: true, allowLongSocialSupport: true, allowIncompleteDraft: true });
   let socialPlan = null;
   let chartConversions = [];
+  // Quem fica com imagem é decidido aqui, antes da composição: card sem foto
+  // nasce com o desenho sem foto, nunca com um espaço vazio esperando imagem.
+  // Posições cujo desenho do estilo não existe sem foto ficam com imagem.
+  const lastCard = (draft.slides?.length || 0) - 1;
+  const requiredImages = freeOptions ? [] : isTendenciaCulturaPreset(config?.presetId) ? [0, lastCard]
+    : isPersoHybridDensity(config?.presetId, config?.densityId) ? [0, 1] : [];
+  const density = applyCarouselImageDensity(draft, carouselDensity, { socialFree: !!freeOptions, required: requiredImages });
+  draft = density.draft;
+  const withDensity = output => (density.summary ? { ...output, imageDensity: density.summary } : output);
   if (freeOptions) {
     const normalized = normalizeSocialFreePlan(draft, { ...freeOptions, source: [prompt, config.factualSource, config.userInstructions].filter(Boolean).join('\n'), labelSource: [config.factualSource, config.userInstructions].filter(Boolean).join('\n'),
       ...(config?.explicitCardScript?.count && Array.isArray(config.explicitCardScript.blocks) ? { scriptBlocks: config.explicitCardScript.blocks.map(item => String(item?.text || '')) } : {}) });
@@ -1202,9 +1215,9 @@ export async function generateReviewedCarousel({ prompt, config, aiOptions, onRe
   if (!isPresentation) {
     if (freeOptions) {
       const reviewed = await reviewSocialFreeDraft({ prompt, draft, config, socialPlan, textOptions, onStage }, callAI);
-      return chartConversions.length ? { ...reviewed, blockConversions: chartConversions } : reviewed;
+      return withDensity(chartConversions.length ? { ...reviewed, blockConversions: chartConversions } : reviewed);
     }
-    return reviewSocialDraft({ prompt, draft, config, textOptions, onStage }, callAI);
+    return withDensity(await reviewSocialDraft({ prompt, draft, config, textOptions, onStage }, callAI));
   }
   try {
     const review = await callAI(buildEditorialReviewPrompt(prompt, draft, config), textOptions);

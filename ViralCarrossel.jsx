@@ -114,6 +114,7 @@ import { referenceVisualRecordForKit, referenceVisualAnalysisForSavedPlan, norma
 import { readsReferenceVisuals, referenceVisualApplication, savedReferenceVisualPlan } from './src/utils/reference-visual-scope.js';
 import { presentationPlanEntryImageQuery } from './src/utils/presentation-plan.js';
 import { normalizePresentationImageDensity } from './src/utils/presentation-image-density.js';
+import { normalizeCarouselImageDensity } from './src/utils/carousel-image-density.js';
 import {
   PRESENTATION_VISUAL_PRESETS,
   PRESENTATION_VISUAL_PRESET_CATALOG,
@@ -5987,6 +5988,9 @@ export default function App() {
     fetchImagesNow = true,
     // Quantidade de imagens da apresentação ('auto' | 'most'), escolhida no assistente.
     imageDensity = 'auto',
+    // Quantidade de imagens do carrossel ('all' | 'most' | 'auto'), escolhida no
+    // assistente. Sem escolha, 'all': todo card com cena recebe imagem, como antes.
+    carouselImageDensity = 'all',
     preserveBrandIdentity = false,
     brandVisualOverrides = null,
     announcement = false,
@@ -6443,6 +6447,9 @@ ${jsonShapeLine}`;
         imageDensity: isPresentationGeneration && fetchImagesNow ? normalizePresentationImageDensity(imageDensity) : 'auto',
         // Com imagens, a capa do Livre é foto de tela cheia com o texto por cima.
         withImages: isPresentationGeneration && !!fetchImagesNow,
+        // Quantidade de imagens do carrossel ('all' | 'most' | 'auto'), só numa
+        // geração nova com imagens; refazer e só texto ficam como eram.
+        carouselImageDensity: !isPresentationGeneration && fetchImagesNow && !remix ? normalizeCarouselImageDensity(carouselImageDensity) : 'all',
         // QA 24/11 (texto 3): refazer mantém a quantidade; card repetido não sai.
         keepCardCount: !!remix,
         nativeBlocks: !effectiveVisualPresetDef?.isCustom,
@@ -6732,6 +6739,7 @@ ${jsonShapeLine}`;
         : Math.round((index * (presentationStages.length - 1)) / (nSlides - 1));
       return { ...(presentationStages[stageIndex] || {}), deliveryMode: presentationRoute?.deliveryMode, ...(raw?.presentationPlan ? { visualRole: raw.presentationPlan.visualRole, purpose: raw.presentationPlan.purpose } : {}) };
     };
+    const carouselDensityActive = generationRequest.config.carouselImageDensity !== 'all';
     let newSlides = remix ? mergeRemixedSlides(sourceSlides, result.slides, fetchImagesNow) : result.slides.map((s, i) => {
       let q = textOnlyPlan ? '' : ((s.imageQuery ?? s.image_query) || '').trim();
       const sourceHosts = collectSourceHosts(
@@ -6783,7 +6791,9 @@ ${jsonShapeLine}`;
         layout: i === 0 ? 'mc' : 'bl',
         align: i === 0 ? 'center' : 'left',
         useCultureLayout: false,
-        photoRegion: projectDesignInstructions && result.projectDesign?.layout === 'fullbleed' ? 'full' : cvStyle,
+        // Card que a quantidade de imagens deixou sem foto: composição sem a
+        // faixa reservada (a faixa vazia ficaria como buraco no card).
+        photoRegion: (projectDesignInstructions && result.projectDesign?.layout === 'fullbleed') || (carouselDensityActive && !q) ? 'full' : cvStyle,
         ...(projectDesignInstructions && result.projectDesign?.layout === 'fullbleed' && q
           ? { composition: i === nSlides - 1 ? 'cta_close' : 'hook_fullbleed' } : {}),
         ...visualSlideOverrides,

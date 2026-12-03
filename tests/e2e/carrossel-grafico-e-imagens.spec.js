@@ -46,7 +46,7 @@ const fixedDraft = () => ({
     imageQuery: slide.scene ? `${slide.scene.subject}, natural light` : 'meeting room table with notes' })),
 });
 
-async function createCarousel(page, { name, format = 'carrossel', count = 6, style = 'livre', density = null, cardStyle = null, draft = livreDraft }) {
+async function createCarousel(page, { name, format = 'carrossel', count = 6, style = 'livre', density = null, cardStyle = null, draft = livreDraft, onVisual = null }) {
   const requests = [];
   await page.context().route('**/*', route => {
     const url = new URL(route.request().url());
@@ -89,6 +89,7 @@ async function createCarousel(page, { name, format = 'carrossel', count = 6, sty
     await wizard.getByText('Organização da foto e do texto — opcional').click();
     await wizard.getByRole('radio', { name: new RegExp(`^${cardStyle}`) }).click();
   }
+  if (onVisual) await onVisual(wizard);
   await next();
   return { wizard, requests, generate: async () => {
     await wizard.getByRole('button', { name: `Criar e gerar ${count} cards`, exact: true }).click();
@@ -171,3 +172,59 @@ for (const format of Object.keys(FORMATS)) {
     }
   });
 }
+
+test('só onde ajudam: capa, fecho e a arte do deck; o resto sem foto e sem espaço vazio', async ({ page }, testInfo) => {
+  test.setTimeout(150_000);
+  const { wizard, requests, generate } = await createCarousel(page, { name: 'Imagens só onde ajudam', density: 'Só onde ajudam' });
+  // 6 cards: teto 2 + ⌊4/3⌋ = 3 imagens. No Livre, card do miolo sem foto e
+  // sem quadro ganha a arte do deck, que ocupa uma das vagas.
+  await expect(wizard.getByText(/até 3 créditos de imagem/)).toBeVisible();
+  await expect(wizard.getByText('Gerar texto e imagens · só onde ajudam')).toBeVisible();
+  const doc = await generate();
+  await expect.poll(() => requests.length).toBe(3);
+  await page.waitForTimeout(1500);
+  expect(requests).toHaveLength(3);
+  expect(requests.map(body => body.usageContext?.cardNumber ?? body.usageContext?.cardId).map(String).sort()).toEqual(['1', '6', 'deck-art']);
+  expect(doc.slides.map(slide => slide.socialFreeDesign.photo !== 'none')).toEqual([true, false, false, false, false, true]);
+  expect(doc.slides.map(slide => !!String(slide.imageQuery || '').trim())).toEqual([true, false, false, false, false, true]);
+  for (const index of [1, 2, 4]) {
+    const card = cards(page).nth(index);
+    await card.scrollIntoViewIfNeeded();
+    await expect(card.locator('[data-vc-photo-placeholder]')).toHaveCount(0);
+    await card.screenshot({ path: testInfo.outputPath(`sem-foto-livre-${index + 1}.png`) });
+  }
+});
+
+test('estilo fixo com foto no topo: card sem imagem perde a faixa da foto', async ({ page }, testInfo) => {
+  test.setTimeout(150_000);
+  const { wizard, requests, generate } = await createCarousel(page, { name: 'Fixo na maioria', style: 'fixo', density: 'Na maioria dos cards', cardStyle: 'Foto no topo', draft: fixedDraft });
+  // 6 cards: teto 6 − 2 = 4 imagens.
+  await expect(wizard.getByText(/até 4 créditos de imagem/)).toBeVisible();
+  const doc = await generate();
+  await expect.poll(() => requests.length).toBe(4);
+  await page.waitForTimeout(1500);
+  expect(requests).toHaveLength(4);
+  // Balanceado no estilo fixo é o Perso Hybrid: os dois primeiros cards são
+  // foto de tela cheia e ficam; depois o fecho e uma cena do miolo.
+  const withImage = doc.slides.map(slide => !!String(slide.imageQuery || '').trim());
+  expect(withImage).toEqual([true, true, false, true, false, true]);
+  doc.slides.forEach((slide, index) => expect(slide.photoRegion).toBe(withImage[index] ? 'inset_h_top' : 'full'));
+  const empty = withImage.findIndex(value => !value);
+  const card = cards(page).nth(empty);
+  await card.scrollIntoViewIfNeeded();
+  await expect(card.getByText('Toque para inserir foto')).toHaveCount(0);
+  await card.screenshot({ path: testInfo.outputPath(`sem-foto-fixo-${empty + 1}.png`) });
+});
+
+test('padrão "Em todos os cards": o pedido e as imagens de antes', async ({ page }) => {
+  test.setTimeout(150_000);
+  const { wizard, requests, generate } = await createCarousel(page, { name: 'Todos os cards', onVisual: async (step) => {
+    await expect(step.getByRole('radiogroup', { name: 'Quantidade de imagens' }).getByRole('radio', { name: /^Em todos os cards/ })).toHaveAttribute('aria-checked', 'true');
+  } });
+  await expect(wizard.getByText('Gerar texto e imagens · em todos os cards')).toBeVisible();
+  await expect(wizard.getByText(/até 6 créditos de imagem/)).toBeVisible();
+  const doc = await generate();
+  // Cards com cena: todos menos a tabela (a IA a deixou sem foto).
+  await expect.poll(() => requests.length).toBe(5);
+  expect(doc.slides.map(slide => slide.socialFreeDesign.photo !== 'none')).toEqual([true, true, true, false, true, true]);
+});

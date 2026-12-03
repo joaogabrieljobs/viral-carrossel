@@ -24,6 +24,7 @@ import { OWN_SCRIPT_OPTION, OWN_SCRIPT_REVIEW_LABEL, OwnScriptCountNote, OwnScri
 import { CREATION_STEPS, NARRATIVE_CHOICES, CREATION_DENSITIES, creationImageConsumptionLabel, creationImageShortfall, cloneCreationBrand, validCreationCount, creationMinCount, ownScriptGeneration, creationMaterialHasContent, readCreationTextFile, neutralCreationIdentity, creationIdentitySummary, captureCreationVisualIdentity, applyCreationVisualChoice, creationMaterialForSubmission, creationMaterialLimits, creationMaterialOverageMessage, CREATION_FALLBACK_TOPIC } from '../utils/create-project-flow.js';
 import { resolveCreationVisualSelection } from '../utils/generation-visual-choice.js';
 import { DEFAULT_PRESENTATION_IMAGE_DENSITY, normalizePresentationImageDensity } from '../utils/presentation-image-density.js';
+import { CAROUSEL_IMAGE_DENSITY_LABELS, DEFAULT_CAROUSEL_IMAGE_DENSITY, carouselImageBudget, normalizeCarouselImageDensity } from '../utils/carousel-image-density.js';
 import '../styles/create-project-flow.css';
 
 const PATH_LABELS = { auto:'Deixar o Moont organizar', pitch:'Apresentar um negócio — Pitch', aula_workshop:'Ensinar — Aula ou workshop', proposta_comercial:'Vender uma solução — Proposta', relatorio_executivo:'Mostrar resultados — Relatório', estudo_de_caso:'Analisar um caso', keynote_manifesto:'Defender uma visão — Palestra' };
@@ -49,6 +50,16 @@ function writeImageDensity(value) {
   try { window.localStorage.setItem(IMAGE_DENSITY_KEY, value); } catch { /* armazenamento indisponível: vale só nesta sessão */ }
 }
 const IMAGE_DENSITY_LABELS = { auto:'só onde ajudam', most:'na maioria dos slides' };
+// Preferência do aparelho para a quantidade de imagens do carrossel (03/12):
+// 'all' (padrão, todos os cards, como antes), 'most' ou 'auto'. Chave própria:
+// a escolha da apresentação não muda o carrossel.
+const CAROUSEL_IMAGE_DENSITY_KEY = 'vc_carousel_image_density';
+function readCarouselImageDensity() {
+  try { return normalizeCarouselImageDensity(window.localStorage.getItem(CAROUSEL_IMAGE_DENSITY_KEY)); } catch { return DEFAULT_CAROUSEL_IMAGE_DENSITY; }
+}
+function writeCarouselImageDensity(value) {
+  try { window.localStorage.setItem(CAROUSEL_IMAGE_DENSITY_KEY, value); } catch { /* armazenamento indisponível: vale só nesta sessão */ }
+}
 const FORMAT_LABELS = { carrossel:'Feed 4:5', quadrado:'Quadrado', stories:'Stories', apresentacao:'Apresentação 16:9' };
 const TITLE = ['O que você quer criar?', 'Quer usar uma identidade para este projeto?', 'Qual é a ideia?', 'Como você quer contar essa ideia?', 'Quantas páginas vamos criar?', 'Que aparência combina com a ideia?', 'Tudo pronto para criar.'];
 const INTRO = ['Escolha a entrega e dê um nome ao projeto.', 'Logo, referências, cores e tom de voz são opcionais. Reutilize o que já criou ou siga com o padrão do Moont.', 'Conte o que precisa comunicar. Você também pode trazer textos, links e instruções.', 'Escolha uma forma de conduzir o conteúdo. Cada opção mostra o que muda no resultado.', 'Defina a quantidade, o formato e quanto texto quer em cada página.', 'Escolha o estilo e decida se quer gerar imagens agora.', 'Confira suas escolhas. Depois da geração, as ferramentas de edição ficam disponíveis.'];
@@ -123,6 +134,7 @@ export default function CreateProjectFlow({
   const [visualTouched, setVisualTouched] = useState(!!resume);
   const [planFirstChoice, setPlanFirstChoice] = useState(readPlanFirst);
   const [imageDensity, setImageDensity] = useState(() => (resume?.imageDensity ? normalizePresentationImageDensity(resume.imageDensity) : readImageDensity()));
+  const [carouselImageDensity, setCarouselImageDensity] = useState(readCarouselImageDensity);
   // "Voltar às escolhas" fecha o editor do roteiro só nesta tela; o roteiro continua esperando.
   const [planEditorClosed, setPlanEditorClosed] = useState(false);
   const [params, setParams] = useState(resume?.params || { fidelity:50, creativity:50, irreverence:50, objectivity:50 });
@@ -199,8 +211,10 @@ export default function CreateProjectFlow({
   const estimatedMinutes = wantImages
     ? `${Math.max(4, Math.ceil(Number(costCount || 1) * 0.8))}–${Math.max(8, Math.ceil(Number(costCount || 1) * 1.8))} min`
     : '2–5 min';
-  const imageConsumption = creationImageConsumptionLabel({ wantImages, hasImageAI: hasOpenAI, count: costCount, imageQuota, useOwnImageKey });
-  const imageShortfall = creationImageShortfall({ wantImages, hasImageAI: hasOpenAI, count: costCount, imageQuota, useOwnImageKey });
+  // Carrossel: o teto de imagens da quantidade escolhida (todos, maioria ou só onde ajudam).
+  const imageCount = isPresentation ? costCount : carouselImageBudget(carouselImageDensity, costCount);
+  const imageConsumption = creationImageConsumptionLabel({ wantImages, hasImageAI: hasOpenAI, count: imageCount, imageQuota, useOwnImageKey });
+  const imageShortfall = creationImageShortfall({ wantImages, hasImageAI: hasOpenAI, count: imageCount, imageQuota, useOwnImageKey });
   useEffect(() => { alive.current = true; return () => { alive.current = false; asyncVersion.current++; }; }, []);
   useEffect(() => {
     mainRef.current?.focus({ preventScroll:true });
@@ -384,7 +398,7 @@ export default function CreateProjectFlow({
       ? applyVisualPreset(brand, visualSelection.presetId, presets) : brand;
     const draft = {
         name:name.trim(), productKind, formatId, brandId, brand:JSON.parse(JSON.stringify(creationBrand)), styleKit:JSON.parse(JSON.stringify(styleKit)), material:creationMaterialForSubmission(material, productKind),
-        generation:{ topic:resolvedTopic, count:Number(count), niche:brand.niche || '', tone:generationToneOrDefault(brand.defaultTone), audience:brand.defaultAudience || '', imgMode:'dalle', imgParams:{ ...params }, mode:isPresentation ? 'editorial' : isSpecial ? (quickModes[quickTemplateIdFromPreset(narrative)] || 'editorial') : narrative, creativePreset:isPresentation ? 'apresentacao' : isSpecial ? narrative : 'livre', contentObjective:isPresentation ? 'auto' : objective, presentationPath:isPresentation ? path : undefined, slideTextDensity:density, cardVisualStyle:isPresentation ? 'full' : cardStyle, planFirst, visualPreset:visualSelection.presetId, preserveBrandIdentity:visualSelection.preserveBrandIdentity || identityVisualEdited, brandVisualOverrides:{ ...brandVisualOverrides }, fetchImagesNow:hasOpenAI && wantImages, ...(isPresentation && hasOpenAI && wantImages ? { imageDensity } : {}) },
+        generation:{ topic:resolvedTopic, count:Number(count), niche:brand.niche || '', tone:generationToneOrDefault(brand.defaultTone), audience:brand.defaultAudience || '', imgMode:'dalle', imgParams:{ ...params }, mode:isPresentation ? 'editorial' : isSpecial ? (quickModes[quickTemplateIdFromPreset(narrative)] || 'editorial') : narrative, creativePreset:isPresentation ? 'apresentacao' : isSpecial ? narrative : 'livre', contentObjective:isPresentation ? 'auto' : objective, presentationPath:isPresentation ? path : undefined, slideTextDensity:density, cardVisualStyle:isPresentation ? 'full' : cardStyle, planFirst, visualPreset:visualSelection.presetId, preserveBrandIdentity:visualSelection.preserveBrandIdentity || identityVisualEdited, brandVisualOverrides:{ ...brandVisualOverrides }, fetchImagesNow:hasOpenAI && wantImages, ...(isPresentation && hasOpenAI && wantImages ? { imageDensity } : {}), ...(!isPresentation && hasOpenAI && wantImages ? { carouselImageDensity } : {}) },
     };
     // Roteiro próprio: gera direto, sem a pausa de revisão do roteiro.
     return ownActive ? { ...draft, generation: { ...ownScriptGeneration(draft.generation, ownScript), planFirst: false } } : draft;
@@ -431,6 +445,7 @@ export default function CreateProjectFlow({
   };
   const choosePlanFirst = value => { setPlanFirstChoice(value); writePlanFirst(value); };
   const chooseImageDensity = value => { setImageDensity(value); writeImageDensity(value); };
+  const chooseCarouselImageDensity = value => { setCarouselImageDensity(value); writeCarouselImageDensity(value); };
   // Escrever a partir do roteiro revisado mostra o mesmo acompanhamento da geração.
   const writePlan = async () => {
     if (busyRef.current || pendingRef.current || typeof onWritePlan !== 'function') return;
@@ -549,6 +564,7 @@ export default function CreateProjectFlow({
         <details className="vc-create-details"><summary>Ver todos os estilos visuais{visualSelection.preset ? ` · ${selectedVisualLabel}` : ''}</summary><VisualStylePicker value={visualSelection.presetId} suggestedId={visualSelection.recommendedId} onChange={chooseVisualPreset} presets={presets} title={isPresentation ? 'Estilos para apresentação' : 'Estilos para redes'} aspectRatio={isPresentation ? '16 / 9' : '4 / 5'} allowGenerationOnly/></details>
         <fieldset className="vc-create-group"><legend>Como quer começar com as imagens?</legend><div className="vc-create-grid" role="radiogroup" aria-label="Imagens do projeto"><Option label="Gerar texto e imagens" featured desc={hasOpenAI ? 'Cria imagens junto com o conteúdo. Essa opção leva mais tempo.' : 'Configure o acesso à geração de imagens para usar esta opção.'} selected={wantImages && hasOpenAI} disabled={!hasOpenAI} onClick={() => { setImagesTouched(true); setWantImages(true); }}/><Option label="Criar o texto primeiro" desc="Organiza o conteúdo agora. Você pode enviar fotos ou gerar imagens no editor." selected={!wantImages || !hasOpenAI} onClick={() => { setImagesTouched(true); setWantImages(false); }}/></div>{!hasOpenAI && onOpenKeys && <button type="button" className="vc-btn vc-btn-ghost" onClick={onOpenKeys}>Configurar geração de imagens</button>}</fieldset>
         {isPresentation && wantImages && hasOpenAI && <fieldset className="vc-create-group"><legend>Quantas imagens?</legend><div className="vc-create-grid" role="radiogroup" aria-label="Quantidade de imagens"><Option label="Só onde ajudam" desc="O Moont escolhe os slides que pedem imagem. Gasta menos créditos." selected={imageDensity === 'auto'} onClick={() => chooseImageDensity('auto')}/><Option label="Na maioria dos slides" desc="Imagem em quase todos os slides, menos tabelas e gráficos. Gasta mais créditos, até 1 por slide." selected={imageDensity === 'most'} onClick={() => chooseImageDensity('most')}/></div></fieldset>}
+        {!isPresentation && wantImages && hasOpenAI && <fieldset className="vc-create-group"><legend>Quantas imagens?</legend><div className="vc-create-grid" role="radiogroup" aria-label="Quantidade de imagens"><Option label="Em todos os cards" desc={`Cada card com cena ganha imagem. Até ${carouselImageBudget('all', costCount)} créditos.`} selected={carouselImageDensity === 'all'} onClick={() => chooseCarouselImageDensity('all')}/><Option label="Na maioria dos cards" desc={`Capa sempre com imagem; tabelas e dados ficam só com texto. Até ${carouselImageBudget('most', costCount)} créditos.`} selected={carouselImageDensity === 'most'} onClick={() => chooseCarouselImageDensity('most')}/><Option label="Só onde ajudam" desc={`Capa, fecho e cards de cena ou exemplo; listas e dados ficam só com texto. Até ${carouselImageBudget('auto', costCount)} créditos.`} selected={carouselImageDensity === 'auto'} onClick={() => chooseCarouselImageDensity('auto')}/></div></fieldset>}
         {wantImages && hasOpenAI && <details className="vc-create-details"><summary>Ajustar a direção das imagens — opcional</summary><ImgParamsPanel value={params} onChange={(key, value) => setParams(p => ({ ...p, [key]:value }))}/></details>}
         <Field label="Direção visual adicional" hint="Ex.: fotografia natural, fundo claro, poucas cores e títulos elegantes."><textarea className="vc-input" rows={3} maxLength={STYLE_PROMPT_MAX} value={styleKit.stylePrompt} onChange={e => setStyleKit(k => ({ ...k, stylePrompt:e.target.value }))}/></Field>
         {!isPresentation && <details className="vc-create-details"><summary>Organização da foto e do texto — opcional</summary><div className="vc-create-grid" role="radiogroup" aria-label="Composição dos cards">{[{ id:'full', label:'Imagem no fundo', desc:'Texto sobre a imagem.' },{ id:'inset_h_top', label:'Foto no topo', desc:'Texto abaixo da foto.' },{ id:'inset_h_middle', label:'Foto no meio', desc:'Título acima e apoio abaixo.' },{ id:'inset_h_bottom', label:'Foto embaixo', desc:'Texto acima da foto.' }].map(v => <Option key={v.id} {...v} selected={cardStyle === v.id} onClick={() => setCardStyle(v.id)}/>)}</div></details>}
@@ -561,7 +577,7 @@ export default function CreateProjectFlow({
           <label className="vc-plan-choice"><input type="radio" name="vc-plan-first" checked={!planFirstChoice} onChange={() => choosePlanFirst(false)}/><span><strong>Gerar a apresentação completa</strong><span>Roteiro, texto e imagens de uma vez. Você edita depois, no projeto.</span></span></label>
           <label className="vc-plan-choice"><input type="radio" name="vc-plan-first" checked={planFirstChoice} onChange={() => choosePlanFirst(true)}/><span><strong>Revisar o roteiro antes</strong><span>O Moont organiza a sequência e para. Você confere, ajusta e manda escrever.</span></span></label>
         </div></fieldset>}
-        <dl className="vc-create-review">{reviewRow('Projeto', name, 0)}{reviewRow('Identidade', identityLabel, 1)}{reviewRow('Logo e referências', `${identitySummary.logo} · ${identitySummary.references} referências`, 1)}{reviewRow('Tom de voz', identitySummary.tone || 'Sem orientação adicional', 1)}{reviewRow('Tema', topic || 'Usar o material e o briefing fornecidos', 2)}{reviewRow('Material', `${material.content.length.toLocaleString('pt-BR')} caracteres de apoio${material.sources.trim() ? ' · fontes incluídas' : ''}${material.context.trim() ? ' · instruções incluídas' : ''}`, 2)}{reviewRow('Narrativa', ownActive ? OWN_SCRIPT_REVIEW_LABEL : selectedNarrative, 3)}{reviewRow('Quantidade', `${count} ${quantityUnit} · ${FORMAT_LABELS[formatId]}`, 4)}{reviewRow('Texto', CREATION_DENSITIES.find(d => d.id === density)?.label, 4)}{reviewRow('Visual', `${visualSummary}${identityVisualEdited ? ' · ajustado neste projeto' : ''}`, 5)}{reviewRow('Imagens', wantImages && hasOpenAI ? `Gerar texto e imagens${isPresentation ? ` · ${IMAGE_DENSITY_LABELS[imageDensity]}` : ''}` : 'Criar o texto primeiro', 5)}</dl>
+        <dl className="vc-create-review">{reviewRow('Projeto', name, 0)}{reviewRow('Identidade', identityLabel, 1)}{reviewRow('Logo e referências', `${identitySummary.logo} · ${identitySummary.references} referências`, 1)}{reviewRow('Tom de voz', identitySummary.tone || 'Sem orientação adicional', 1)}{reviewRow('Tema', topic || 'Usar o material e o briefing fornecidos', 2)}{reviewRow('Material', `${material.content.length.toLocaleString('pt-BR')} caracteres de apoio${material.sources.trim() ? ' · fontes incluídas' : ''}${material.context.trim() ? ' · instruções incluídas' : ''}`, 2)}{reviewRow('Narrativa', ownActive ? OWN_SCRIPT_REVIEW_LABEL : selectedNarrative, 3)}{reviewRow('Quantidade', `${count} ${quantityUnit} · ${FORMAT_LABELS[formatId]}`, 4)}{reviewRow('Texto', CREATION_DENSITIES.find(d => d.id === density)?.label, 4)}{reviewRow('Visual', `${visualSummary}${identityVisualEdited ? ' · ajustado neste projeto' : ''}`, 5)}{reviewRow('Imagens', wantImages && hasOpenAI ? `Gerar texto e imagens · ${isPresentation ? IMAGE_DENSITY_LABELS[imageDensity] : CAROUSEL_IMAGE_DENSITY_LABELS[carouselImageDensity]}` : 'Criar o texto primeiro', 5)}</dl>
         {isPresentation && !ownActive && <PresentationStructureSummary presentationPath={path} count={count}/>}
         {!hasTextAI && <div className="vc-create-details"><p>Configure o acesso à IA para gerar. Suas escolhas ficam mantidas nesta tela.</p>{onOpenKeys && <button type="button" className="vc-btn vc-btn-ghost" onClick={onOpenKeys}>Configurar acesso à IA</button>}</div>}
         {planFirst && !planAwaiting

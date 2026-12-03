@@ -87,6 +87,20 @@ Capa, meio e fecho em foto de tela cheia (pedido do João em 02/12/2026, com a c
 
 A escolha é preferência do aparelho (`localStorage['vc_image_density']`), vai em `draft.generation.imageDensity` só com imagens, entra em `context.generation` do roteiro para revisar e volta na retomada (`creationStateFromPlanReview`). Sem imagens, a geração usa `'auto'`. A linha de custo do passo 7 continua "até N créditos de imagem": com "Na maioria dos slides" o gasto fica perto desse teto. A revisão mostra "Gerar texto e imagens · na maioria dos slides". Testes: `tests/unit/presentation-image-density.test.js` e o cenário "Na maioria dos slides" em `tests/e2e/roteiro-editavel.spec.js`.
 
+### Quantidade de imagens do carrossel
+
+Pedido de 03/12/2026: no carrossel era tudo ou nada (com "Gerar texto e imagens", todo card com cena pedia imagem). No passo 6, com imagens num carrossel, a mesma pergunta "Quantas imagens?" oferece três opções, decididas em código por `src/utils/carousel-image-density.js`:
+
+- **Em todos os cards** (`carouselImageDensity: 'all'`, padrão): o comportamento de antes, sem mudança no pedido nem nas imagens. Teto: 1 por card.
+- **Na maioria dos cards** (`'most'`): teto n − ⌊n/3⌋. Capa sempre; fecho quando tem cena; depois cards de cena ou exemplo e, se sobrar vaga, os de lista, etapas, ícones ou citação. Tabela, gráfico, métricas e número grande nunca levam foto.
+- **Só onde ajudam** (`'auto'`): teto 2 + ⌊(n − 2)/3⌋. Capa, fecho e só cards de cena ou exemplo.
+
+O papel de cada card vem de `carouselImageRole` (posição, quadro nativo ou `design.block`, fundo de arte, 3+ itens em linha). Quando há mais candidatos que vagas, as escolhidas ficam espalhadas pelo carrossel. O código nunca inventa cena para o miolo; só a capa sem foto ganha uma cena de rascunho (Livre: `photo: full`, `ground: photo`; estilos fixos: `imageQuery` a partir do título). Posições que o estilo fixo só desenha com foto também ficam e contam no teto: capa e fecho do Tendência/Cultura, os dois primeiros cards do Perso Hybrid (carrossel `livre` com texto Balanceado ou Detalhado). No Livre, a arte de fundo compartilhada conta uma vaga quando a IA pede fundo de arte ou quando sobra card do miolo sem foto e sem quadro (a composição dá a ele a arte do deck).
+
+`applyCarouselImageDensity` roda em `generateReviewedCarousel` logo depois da validação do rascunho, antes do plano do Livre e da composição: o card cortado perde `imageQuery` e `scene` e, no Livre, passa a `photo: none` (fundo `photo` vira `bg`), então a composição escolhe o desenho sem foto. Nos estilos fixos com foto em faixa (foto no topo, no meio ou embaixo), o card cortado vai para `photoRegion: 'full'` em `handleGenerate`, sem a faixa vazia. O pedido de redação ganha a linha "QUANTIDADE DE IMAGENS (escolha da pessoa)" (`carouselImageDensityPrompt`) só em `most` e `auto`; o resultado leva `imageDensity: { density, budget, reserve, kept, removed }`.
+
+A escolha é preferência do aparelho em chave própria (`localStorage['vc_carousel_image_density']`; a da apresentação não muda o carrossel), vai em `draft.generation.carouselImageDensity` só com imagens e só numa geração nova (refazer e só texto usam `'all'`). A linha de custo do passo 7 e o aviso de saldo usam o teto da escolha (`carouselImageBudget`); a revisão mostra "Gerar texto e imagens · só onde ajudam". A apresentação não lê esse campo. Testes: `tests/unit/carrossel-quantidade-imagens.test.js` e `tests/e2e/carrossel-grafico-e-imagens.spec.js`.
+
 ### Passo 7 e andamento da etapa do roteiro
 
 A escolha do passo 7 é uma preferência do aparelho, em `localStorage['vc_plan_first']` (`CreateProjectFlow.jsx`): `'1'` marca "Revisar o roteiro antes"; `'0'` ou chave ausente marca "Gerar a apresentação completa", que é o padrão (decisão do João em 01/12/2026) e a primeira opção na tela. A chave é gravada quando a pessoa troca a escolha. Só com `'1'` `draft.generation.planFirst` vai `true`.
