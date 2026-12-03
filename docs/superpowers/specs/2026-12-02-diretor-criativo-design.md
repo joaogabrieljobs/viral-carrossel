@@ -60,8 +60,9 @@ no máximo 2 posições) não pega o problema: os sujeitos variam nas palavras
    para qualquer apresentação).
 5. **Só no Livre de apresentação (escolha conservadora da implementação).**
    O diretor roda quando a geração é do Livre de apresentação
-   (`freeDesign`, roteiro v2/v3). Estilos fixos de apresentação, carrossel e
-   Livre social ficam como estão.
+   (`freeDesign`, roteiro v2/v3). Estilos fixos de apresentação ficam como
+   estão. Desde 03/12 o carrossel e o Livre social também têm diretor (seção
+   "Carrossel" abaixo).
 2. **Sem a foto anexada quando o estilo está escrito.** No Livre de
    apresentação, quando a leitura da referência está gravada
    (`referenceVisualAnalysis` com síntese) e o slide tem cena do diretor, a
@@ -206,9 +207,51 @@ estilo não depender da foto.
 Uma chamada de texto a mais por apresentação (duas com reparo), no modelo de
 texto da apresentação. Nenhuma imagem a mais.
 
+## Carrossel (03/12)
+
+Pedido de 03/12: o mesmo diretor no carrossel (`productKind !== 'apresentacao'`),
+nos estilos fixos e no Livre social. O roteiro do carrossel (`carousel_plan`)
+não tem cena: a cena sai da redação (`slide.scene` no Livre social,
+`imageQuery` nos estilos fixos). Por isso o diretor do carrossel trabalha sobre
+os cards escritos.
+
+- **Entrada comum.** O módulo ganhou uma entrada de cards a dirigir na forma
+  das páginas da apresentação (`carouselDirectorCards`): index, papel do card,
+  ideia aprovada, título, apoio, corpo, quadro e a cena atual como rascunho.
+  Auditoria, reparo, escolha da melhor resposta e montagem da cena dirigida são
+  as mesmas funções da apresentação (núcleo `directWithRepair`). Pedido,
+  contrato e resultado da apresentação não mudaram (mesma saída, byte a byte,
+  no ensaio com o ZEUS 5 e os testes do diretor da apresentação).
+- **Quando.** Geração nova de carrossel com "Gerar texto e imagens" e geração de
+  imagem disponível; depois da redação e da revisão social (ou da conferência
+  literal do roteiro próprio), antes das imagens. Refazer o carrossel e "Criar
+  o texto primeiro" não chamam o diretor (escolha conservadora). Sem card com
+  imagem (quantidade de imagens), nenhuma chamada.
+- **Só cards com imagem.** Respeita a quantidade de imagens: card cortado não
+  ganha cena. Card cujo pedido cita `@rótulo` fica como está.
+- **Elenco.** As regras da apresentação valem (personagem escrito, cena sem
+  elenco fica sem pessoa, sem id do elenco no texto da cena, traços da pessoa
+  da referência proibidos). No carrossel o mesmo personagem pode seguir de
+  card para card quando o carrossel acompanha alguém (sem teto por
+  personagem); elenco de 0 a 5. Sujeitos da ficha visual (fatos do material)
+  entram pelo id, sem virar elenco.
+- **Texto intocado.** O diretor só reescreve o pedido de imagem. No "Já tenho
+  o roteiro" o texto da pessoa continua literal.
+- **Formato de cada estilo.** Livre social: a cena dirigida vai a `scene`,
+  `socialPlan.scene` e `imageQuery` (montada da cena), com luz e grafismos do
+  card mantidos. Estilos fixos: `imageQuery` curta (até 280 caracteres, como na
+  redação), sem luz nem grafismos (o estilo fixo decide o visual).
+- **Foto de estilo.** No Livre social com cena dirigida e leitura da
+  referência gravada, a foto de estilo do kit não vai anexada; o estilo vai
+  escrito, como no Livre de apresentação. Estilos fixos não têm leitura
+  gravada: anexos como antes.
+- **Falha e custo.** Falha não para a geração (pedidos de antes, motivo em
+  `doc.carouselCreativeDirection`); cancelamento propaga. Uma chamada de texto
+  a mais por geração com imagens (duas com reparo), 1 pedido na cota cada.
+
 ## Não objetivos
 
-- Carrossel e Livre social (ficam para depois, mesmo desenho).
+- Estilos fixos de apresentação.
 - Pessoa recorrente de propósito (personagem-guia do deck): fora deste ciclo.
 - Mudar a narrativa, a mensagem ou o design do slide.
 - Editar elenco ou cena na tela de revisão do roteiro.
