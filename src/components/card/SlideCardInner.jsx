@@ -489,7 +489,7 @@ function BrandLogoLayer({
       }
       return;
     }
-    setAutoTone(logoToneForSurface(decision.inkLuminance, decision.chroma, surface, tone));
+    setAutoTone(logoToneForSurface(decision.inkLuminance, decision.chroma, surface, tone, decision.inkRgb));
     if (decision.punchWhite && img.getAttribute('data-vc-logo-punched') !== '1') {
       const url = logoWithoutWhitePlate(img);
       if (url) {

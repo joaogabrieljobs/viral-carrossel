@@ -321,6 +321,7 @@ export function classifyLogoPixels(data) {
   let ink = 0;
   let lum = 0;
   let chroma = 0;
+  let sumR = 0; let sumG = 0; let sumB = 0;
   for (let i = 0; i < px.length; i += 4) {
     if (px[i + 3] < 16) continue;
     opaque += 1;
@@ -332,6 +333,7 @@ export function classifyLogoPixels(data) {
       continue;
     }
     ink += 1;
+    sumR += r; sumG += g; sumB += b;
     lum += (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
     chroma += (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
   }
@@ -341,16 +343,28 @@ export function classifyLogoPixels(data) {
     punchWhite: plate && ink > 0,
     inkLuminance: ink ? lum / ink : 1,
     chroma: ink ? chroma / ink : 0,
+    ...(ink ? { inkRgb: [sumR / ink, sumG / ink, sumB / ink].map(Math.round) } : {}),
   };
 }
 
-/** Logo escura em fundo escuro fica clara, e o inverso. Cor com matiz fica como está. */
-export function logoToneForSurface(inkLuminance, chroma, surfaceHex, explicitTone) {
+/**
+ * Logo escura em fundo escuro fica clara, e o inverso. Cor com matiz fica como
+ * está, a não ser que some no fundo (ZEUS 9, 03/12: logo azul sobre o azul da
+ * marca): sem contraste mínimo, vira clara em fundo escuro e escura em claro.
+ */
+export function logoToneForSurface(inkLuminance, chroma, surfaceHex, explicitTone, inkRgb = null) {
   if (explicitTone === 'dark' || explicitTone === 'light') return explicitTone;
-  if ((chroma || 0) > 0.12) return 'original';
   const rgb = vcHexToRgb(vcNormalizeHex(surfaceHex) || '');
   if (!rgb) return 'original';
   const L = vcRelLuminance01(rgb);
+  if ((chroma || 0) > 0.12) {
+    if (!Array.isArray(inkRgb) || inkRgb.length !== 3) return 'original';
+    const inkL = vcRelLuminance01({ r: inkRgb[0], g: inkRgb[1], b: inkRgb[2] });
+    const contrast = (Math.max(L, inkL) + 0.05) / (Math.min(L, inkL) + 0.05);
+    const near = Math.hypot(rgb.r - inkRgb[0], rgb.g - inkRgb[1], rgb.b - inkRgb[2]) < 90;
+    if (contrast >= 1.6 && !near) return 'original';
+    return L < 0.45 ? 'light' : 'dark';
+  }
   if (L <= 0.45 && inkLuminance < 0.55) return 'light';
   if (L >= 0.7 && inkLuminance > 0.75) return 'dark';
   return 'original';

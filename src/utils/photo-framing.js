@@ -163,6 +163,61 @@ export function topSkinRegion(data, width, height) {
   };
 }
 
+/**
+ * Pessoa sobre fundo liso (ZEUS 9, 03/12: capa com recortes de calendário,
+ * copo e sacola sobre azul). A sacola kraft e o copo passavam por pele e o
+ * recorte do Stories mirava no calendário; a pessoa sumia. Aqui o fundo é a
+ * cor que domina a borda da foto; o que difere dele forma manchas, e a maior
+ * mancha alta (≥ 35% da altura) é a pessoa. Devolve o recorte (em px da
+ * amostra) com a cabeça no centro horizontal e perto do topo, ou null quando o
+ * fundo não é liso ou nenhuma mancha parece uma pessoa.
+ */
+export function flatBackgroundSubjectCrop(data, width, height, cropWidth, cropHeight) {
+  if (!data || !(width > 8) || !(height > 8) || !(cropWidth > 0) || !(cropHeight > 0)) return null;
+  const step = Math.max(1, Math.round(Math.max(width, height) / 128));
+  const gw = Math.floor(width / step); const gh = Math.floor(height / step);
+  const at = (gx, gy) => { const i = ((gy * step) * width + gx * step) * 4; return [data[i], data[i + 1], data[i + 2]]; };
+  // Fundo: mediana das bordas de cima, da esquerda e da direita (a de baixo costuma ter o corpo).
+  const border = [];
+  for (let gx = 0; gx < gw; gx += 1) border.push(at(gx, 0));
+  for (let gy = 0; gy < gh; gy += 1) { border.push(at(0, gy)); border.push(at(gw - 1, gy)); }
+  const median = k => border.map(c => c[k]).sort((a, b) => a - b)[Math.floor(border.length / 2)];
+  const bg = [median(0), median(1), median(2)];
+  const far = c => Math.hypot(c[0] - bg[0], c[1] - bg[1], c[2] - bg[2]) > 70;
+  if (border.filter(c => !far(c)).length < border.length * 0.6) return null;
+  const mask = new Uint8Array(gw * gh);
+  for (let gy = 0; gy < gh; gy += 1) for (let gx = 0; gx < gw; gx += 1) if (far(at(gx, gy))) mask[gy * gw + gx] = 1;
+  const seen = new Int32Array(gw * gh).fill(-1);
+  let best = null;
+  for (let start = 0; start < mask.length; start += 1) {
+    if (!mask[start] || seen[start] >= 0) continue;
+    const stack = [start]; seen[start] = start;
+    let area = 0; let x0 = gw; let x1 = -1; let y0 = gh; let y1 = -1;
+    const cells = [];
+    while (stack.length) {
+      const cell = stack.pop(); const cx = cell % gw; const cy = (cell - cx) / gw;
+      area += 1; cells.push(cell);
+      x0 = Math.min(x0, cx); x1 = Math.max(x1, cx); y0 = Math.min(y0, cy); y1 = Math.max(y1, cy);
+      for (const next of [cell - 1, cell + 1, cell - gw, cell + gw]) {
+        if (next < 0 || next >= mask.length || !mask[next] || seen[next] >= 0) continue;
+        if ((next === cell - 1 && cx === 0) || (next === cell + 1 && cx === gw - 1)) continue;
+        seen[next] = start; stack.push(next);
+      }
+    }
+    if (!best || area > best.area) best = { area, x0, x1, y0, y1, cells };
+  }
+  if (!best || best.area < gw * gh * 0.04 || (best.y1 - best.y0 + 1) < gh * 0.35 || (best.x1 - best.x0 + 1) > gw * 0.9) return null;
+  // Cabeça: centro das células da mancha na faixa de cima (18% da altura dela).
+  const headBottom = best.y0 + Math.max(1, Math.round((best.y1 - best.y0 + 1) * 0.18));
+  const head = best.cells.filter(cell => Math.floor(cell / gw) <= headBottom);
+  const headX = (head.reduce((sum, cell) => sum + (cell % gw), 0) / head.length + 0.5) * step;
+  const headY = (best.y0 + (headBottom - best.y0) / 2 + 0.5) * step;
+  const w = Math.min(width, cropWidth); const h = Math.min(height, cropHeight);
+  const x = Math.max(0, Math.min(width - w, headX - w / 2));
+  const y = Math.max(0, Math.min(height - h, headY - h * PORTRAIT_FOCUS_Y));
+  return { x, y, width: w, height: h };
+}
+
 async function analyze({ src, width, height }) {
   const img = await loadImage(src);
   const scale = Math.min(1, 384 / Math.max(img.naturalWidth, img.naturalHeight));
@@ -178,6 +233,10 @@ async function analyze({ src, width, height }) {
     if (anchor) return anchor;
     if (!faces.length) {
       const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      // Recorte do tamanho da zona, na escala da amostra.
+      const fit = Math.min(canvas.width / width, canvas.height / height);
+      const subject = flatBackgroundSubjectCrop(pixels, canvas.width, canvas.height, width * fit, height * fit);
+      if (subject) return cropToBackgroundPosition(subject, canvas.width, canvas.height);
       const head = topSkinRegion(pixels, canvas.width, canvas.height);
       boost = head ? [head] : [];
     }
