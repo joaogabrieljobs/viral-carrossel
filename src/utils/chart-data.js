@@ -238,3 +238,23 @@ export function generatedTableChart(block, { lang = 'pt-BR', source } = {}) {
   if (model.series.some(yearLike)) return null;
   return model.categories.length >= CHART_LIMITS.lineMinRows && model.categories.every(isPeriod) ? 'line' : 'bar';
 }
+
+/**
+ * Gráfico na geração do carrossel (03/12): a mesma regra da apresentação
+ * (`generatedTableChart`) aplicada aos cards que a IA acabou de escrever.
+ * Só o card com um quadro único de tabela ganha `chart`; o resto volta como
+ * veio (mesmo objeto). `conversions` registra cada troca, como o diagnóstico
+ * `blockConversions` da redação da apresentação.
+ */
+export function withGeneratedTableCharts(slides, { lang = 'pt-BR', source } = {}) {
+  const list = Array.isArray(slides) ? slides : [];
+  const conversions = [];
+  const next = list.map((slide, slideIndex) => {
+    const blocks = Array.isArray(slide?.presentationBlocks) ? slide.presentationBlocks : [];
+    const chart = blocks.length === 1 ? generatedTableChart(blocks[0], { lang, source }) : null;
+    if (!chart) return slide;
+    conversions.push({ slideIndex, from: 'comparison', to: 'chart', chart, items: blocks[0].rows.length });
+    return { ...slide, presentationBlocks: [{ ...blocks[0], chart }] };
+  });
+  return { slides: conversions.length ? next : list, conversions };
+}

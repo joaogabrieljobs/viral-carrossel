@@ -11,7 +11,7 @@ import { planReviewSource } from './plan-review.js';
 import { generatePresentationPlan, parsePresentationPlanResponse, presentationResponseMetadata } from './presentation-planning.js';
 import { PRESENTATION_BLOCK_CAPACITY, buildPresentationBlocksPrompt, keepChart, describePresentationBlockProblem, fitComparisonRows, iconsToSteps, mapPresentationBlockStrings, normalizePresentationBlocks, presentationBlockTextForNotes } from './presentation-quality.js';
 import { finishFreeDraft, purposeLabel } from './free-draft.js';
-import { generatedTableChart } from './chart-data.js';
+import { generatedTableChart, withGeneratedTableCharts } from './chart-data.js';
 import { auditOwnScriptFidelity, buildOwnScriptWritingRule, composeOwnScriptSlide, ownScriptOnlyInNotes } from './own-script.js';
 import { requiresSocialTitles, recoverSocialTitle, recoverSocialTitleForEditing, missingSocialTitleIndexes, auditSocialTextDensity, buildSocialTextLimitsPrompt } from './social-generation.js';
 import { auditDraftFactuality, auditUnsupportedCommercialClaims, buildFactualGroundingPrompt, buildReviewFactCheckPrompt, goalTitleAsFactSlides, groundPresentationBlocks, replaceEmDashes, splitBriefingNotes } from './factual-grounding.js';
@@ -1177,12 +1177,20 @@ export async function generateReviewedCarousel({ prompt, config, aiOptions, onRe
   throwIfGenerationCancelled(aiOptions?.signal);
   let draft = validateCarouselDraft(rawDraft, { ...config, allowMissingSocialTitles: true, allowLongSocialSupport: true, allowIncompleteDraft: true });
   let socialPlan = null;
+  let chartConversions = [];
   if (freeOptions) {
     const normalized = normalizeSocialFreePlan(draft, { ...freeOptions, source: [prompt, config.factualSource, config.userInstructions].filter(Boolean).join('\n'), labelSource: [config.factualSource, config.userInstructions].filter(Boolean).join('\n'),
       ...(config?.explicitCardScript?.count && Array.isArray(config.explicitCardScript.blocks) ? { scriptBlocks: config.explicitCardScript.blocks.map(item => String(item?.text || '')) } : {}) });
     draft = normalized.result;
     socialPlan = normalized.socialPlan;
     config = { ...config, socialPlan };
+    // Gráfico sozinho no carrossel (03/12): tabela só de números, com os
+    // números escritos no material, ganha barras ou linha, como na apresentação.
+    const charted = withGeneratedTableCharts(draft.slides, { lang: textOptions.contentLanguage || 'pt-BR', source: String(config.factualSource || '') });
+    if (charted.conversions.length) {
+      draft = { ...draft, slides: charted.slides };
+      chartConversions = charted.conversions;
+    }
   }
   const draftLimitViolations = isPresentation
     ? auditPresentationTextLimits(draft.slides, config?.presentationTextLimits)
@@ -1192,7 +1200,10 @@ export async function generateReviewedCarousel({ prompt, config, aiOptions, onRe
   throwIfGenerationCancelled(aiOptions?.signal);
   onReview?.();
   if (!isPresentation) {
-    if (freeOptions) return reviewSocialFreeDraft({ prompt, draft, config, socialPlan, textOptions, onStage }, callAI);
+    if (freeOptions) {
+      const reviewed = await reviewSocialFreeDraft({ prompt, draft, config, socialPlan, textOptions, onStage }, callAI);
+      return chartConversions.length ? { ...reviewed, blockConversions: chartConversions } : reviewed;
+    }
     return reviewSocialDraft({ prompt, draft, config, textOptions, onStage }, callAI);
   }
   try {

@@ -11,6 +11,7 @@ import {
 } from './free-design.js';
 import { assignSocialFunctions } from './social-sequence.js';
 import { normalizePresentationBlocks } from './presentation-quality.js';
+import { chartModel } from './chart-data.js';
 import { readableInk, minScrimAlpha, scrimSurface } from './social-chrome.js';
 import { socialFreeChromeGeometry } from './card-chrome.js';
 import { resolvePresetChrome } from './preset-tokens.js';
@@ -260,8 +261,16 @@ function blockHeight(block, width, deck) {
   if (!block) return 0;
   if (block.type === 'comparison') {
     const col = width / block.headers.length - 36;
-    return Math.max(...block.headers.map(v => lines(v, col))) * 28 * 1.4 + 30
+    const table = Math.max(...block.headers.map(v => lines(v, col))) * 28 * 1.4 + 30
       + block.rows.reduce((sum, row) => sum + Math.max(...row.map(v => lines(v, col))) * 28 * 1.4 + 28, 0);
+    // Gráfico (03/12): legenda, valores, área das barras e até 3 linhas de
+    // categoria, com as medidas do PresentationChart no piso de 28 px.
+    const model = block.chart ? chartModel(block) : null;
+    if (!model?.ok) return table;
+    if (model.kind === 'donut') return Math.max(table, 320, model.categories.length * (28 * 1.25 + 16));
+    const legend = model.series.length > 1 ? 28 * 1.4 + 18 : 0;
+    const values = (28 * 1.5 + 18) * (model.kind === 'line' ? model.series.length : 1);
+    return Math.max(table, legend + values + 28 * 1.25 * 3 + 14 + 160);
   }
   if (block.type === 'quote') return lines(block.text, width - 80, 40) * 40 * 1.18 + 110;
   if (block.type === 'bignumber') return 260 + lines(block.label, width - 80, 36) * 44 + lines(block.detail, width - 80) * 40;

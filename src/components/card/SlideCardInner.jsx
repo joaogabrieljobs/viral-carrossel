@@ -1375,9 +1375,10 @@ const ClassicCanvasInner = React.forwardRef(({
         paletteOverrides={slidePaletteOverrides(slide, slide.presentationDesignFamily, brand)}
         numericTypography={slide.presentationNumericTypography}
         anchor={slide.presentationBlockAnchor}
-        // Gráficos nativos: só no formato de apresentação (não no carrossel
-        // adaptado nem no Livre social).
-        allowChart={fmt === 'apresentacao' && !slide.socialFreeDesign}
+        // Gráficos nativos: no formato de apresentação e, desde 03/12, nos
+        // cards do Livre social (Feed, Quadrado e Stories). O carrossel
+        // adaptado de uma apresentação continua desenhando a tabela.
+        allowChart={fmt === 'apresentacao' ? !slide.socialFreeDesign : !!slide.socialFreeDesign}
         lang={chartLang}
         forExport={forExport}
         onChange={(blocks) => onInlineTextChange?.('presentationBlocks', blocks)}

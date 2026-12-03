@@ -140,7 +140,9 @@ Aprovadas em 01/12 como recomendadas:
 
 ## Não objetivos
 
-- Carrossel e Livre social: continuam mostrando a tabela (o campo é ignorado).
+- Carrossel adaptado de uma apresentação e estilos fixos do carrossel: continuam
+  mostrando a tabela (o campo é ignorado). O Livre social ganhou o gráfico em
+  03/12 (ver "Carrossel: Livre social" abaixo).
 - Decks com a direção de arte antiga (`LegacyPresentationBlocks`): tabela.
 - Mais de 5 categorias ou 3 séries; barras horizontais, empilhadas, área,
   dispersão; dois eixos; valores negativos (neste ciclo, caem para tabela).
@@ -148,6 +150,28 @@ Aprovadas em 01/12 como recomendadas:
 - Importar planilha ou colar dados de Excel.
 - Animação.
 - Gráfico no PPTX: é da frente 3, que lê o mesmo campo.
+
+## Carrossel: Livre social (03/12)
+
+Pedido de levar o gráfico ao modo carrossel. O Livre social é o único estilo
+de carrossel com quadros (`presentationBlocks`), então é ali que vale:
+
+- **Geração:** `withGeneratedTableCharts` (`chart-data.js`) aplica
+  `generatedTableChart` aos cards logo depois de `normalizeSocialFreePlan`,
+  em `generateReviewedCarousel`, com a mesma conferência dos números no
+  material (`factualSource`). A troca vai em `blockConversions` do resultado.
+  A revisão que devolve a tabela sem `chart` mantém o gráfico (`keepChart`).
+- **Pedido:** o contrato do Livre social (`buildSocialFreePrompt`) descreve
+  `chart` no bloco `comparison`, com números escritos no material e sem
+  cálculo. Os estilos fixos do carrossel não mudam.
+- **Desenho:** `allowChart` vale no card com `socialFreeDesign` nos formatos
+  Feed, Quadrado e Stories (`SlideCardInner.jsx`), com o piso de 28 px do
+  Livre social; o controle de formato aparece no mesmo card. A composição
+  (`blockHeight`, `social-free-design.js`) reserva a altura do gráfico:
+  legenda, valores, barras e três linhas de categoria.
+- **Testes:** `tests/unit/carrossel-grafico-gerado.test.js` e
+  `tests/e2e/carrossel-grafico-e-imagens.spec.js` (gráfico nos três formatos,
+  PNG exportado e alternância no Feed).
 
 ## Antiobjetivos
 

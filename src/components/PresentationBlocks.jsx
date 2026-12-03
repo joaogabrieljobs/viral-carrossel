@@ -320,7 +320,7 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
   const badgeInk = accentInkOnSurface(st.accent, badgeColor, 3);
   const panelBox = panel ? { backgroundColor: st.panelColor, borderRadius: st.radius * unit, padding: `${36 * unit}px ${40 * unit}px`, boxSizing: 'border-box' } : {};
   const inner = { w: zonePx.w - (panel ? 80 * unit : 0), h: zonePx.h - (panel ? 72 * unit : 0) };
-  // Gráficos nativos: só apresentação com direção v2 (allowChart). Qualquer
+  // Gráficos nativos: apresentação e Livre social, direção v2 (allowChart). Qualquer
   // dúvida na leitura das células desenha a tabela de sempre.
   const chart = allowChart && block.type === 'comparison' ? chartModel(block, { lang }) : null;
   const cell = (value, path, label, style, attrs) => <EditableCell
