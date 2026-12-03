@@ -129,3 +129,39 @@ describe('PlanReviewEditor', () => {
     expect(html).not.toContain('Criar roteiro de 10 slides');
   });
 });
+
+// Roteiro do carrossel (03/12): mesmo editor, em cards, com o papel de cada card e a ideia como único campo.
+describe('PlanReviewEditor no carrossel', () => {
+  const carouselPlan = n => ({ kind: 'carousel_plan', version: 1, thesis: 'Ideia do carrossel',
+    slides: Array.from({ length: n }, (_, i) => ({ index: i + 1, role: i === 0 ? 'cover' : i === n - 1 ? 'closing' : i === 1 ? 'proof' : 'turn', visualRole: 'content', question: '', keyMessage: `Ideia ${i + 1}` })) });
+  const renderCarousel = (draft = planReviewDraft(carouselPlan(5))) => render({ kind: 'carousel', draft });
+
+  it('mostra papel e um campo de ideia por card, com o botão de escrever o carrossel', () => {
+    const html = renderCarousel();
+    expect(html).toContain('Ajuste a ideia de cada card');
+    expect(html).toContain('Fatos e números que você escrever aqui valem como fonte do texto.');
+    for (let n = 1; n <= 5; n++) expect(fieldFor(html, `Ideia do card ${n}`)).toMatch(/maxlength="400"/i);
+    expect(count(html, /<textarea/g)).toBe(6);
+    expect(html).not.toContain('Pergunta do');
+    expect(html).toContain('1 · Capa');
+    expect(html).toContain('2 · Prova');
+    expect(html).toContain('3 · Virada');
+    expect(html).toContain('5 · Fecho');
+    expect(tagWith(html, 'Excluir card 2')).not.toMatch(/disabled/);
+    expect(html).toContain('Escrever o carrossel (5 cards)');
+  });
+
+  it('com 3 cards avisa o mínimo e não deixa excluir', () => {
+    const html = renderCarousel(planReviewDraft(carouselPlan(3)));
+    expect(html).toContain('O roteiro do carrossel precisa de pelo menos 3 cards.');
+    expect(tagWith(html, 'Excluir card 2')).toMatch(/disabled/);
+  });
+
+  it('ideia vazia: aviso no card e escrever espera', () => {
+    const draft = planReviewDraft(carouselPlan(4));
+    draft.slides[2].keyMessage = '';
+    const html = renderCarousel(draft);
+    expect(html).toContain('Preencha a ideia do card 3 para escrever.');
+    expect(fieldFor(html, 'Ideia do card 3')).toMatch(/aria-invalid="true"/);
+  });
+});

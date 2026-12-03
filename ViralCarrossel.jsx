@@ -257,7 +257,8 @@ import { creationMaterialOverages, creationStateFromPlanReview } from './src/uti
 import { applyPlanReview, remapPlanBlockFits } from './src/utils/plan-review.js';
 import { planningBlockFits } from './src/utils/presentation-planning.js';
 import { isNewVersionAvailable, newVersionDeclined, declineNewVersion, NEW_VERSION_PROMPT } from './src/utils/app-version.js';
-import { planReviewRecord, normalizePlanReviewRecord, planReviewInvalidatedBy, planReviewToResume, reviewedPlanSources, withPlanReviewDraft, withPlanReviewStatus } from './src/utils/plan-review-state.js';
+import { planReviewRecord, normalizePlanReviewRecord, planReviewInvalidatedBy, planReviewProductKind, planReviewToResume, reviewedPlanSources, withPlanReviewDraft, withPlanReviewStatus } from './src/utils/plan-review-state.js';
+import { CAROUSEL_PLAN_MIN_CARDS, buildApprovedCarouselPlanBlock, buildCarouselPlanPrompt, carouselPlanFactualSource, generateCarouselPlan } from './src/utils/carousel-plan.js';
 import {
   DEFAULT_CAROUSEL_VISUAL_PRESET_ID,
   applyCarouselVisualPresetToDoc,
@@ -6045,7 +6046,11 @@ export default function App() {
     // Já tenho o roteiro no carrossel (03/12): os blocos vêm do reconhecimento
     // do roteiro próprio, logo abaixo, e não do roteiro explícito que reescreve.
     const carouselOwnRequested = scriptMode === 'own' && !isApresentacaoPreset(requestedPresetId) && !remix;
-    const explicitCardScriptCandidate = !isApresentacaoPreset(requestedPresetId) && !carouselOwnRequested
+    // Roteiro do carrossel aprovado pela pessoa (03/12): a sequência é a do
+    // roteiro; blocos numerados no material não viram outro roteiro por cima.
+    const carouselReviewed = !isApresentacaoPreset(requestedPresetId) && !remix
+      && approvedPlanReview?.plan?.kind === 'carousel_plan' && Array.isArray(approvedPlanReview.plan.slides) ? approvedPlanReview : null;
+    const explicitCardScriptCandidate = !isApresentacaoPreset(requestedPresetId) && !carouselOwnRequested && !carouselReviewed
       ? (topicCardScript || parseExplicitCardScript(material?.content))
       : null;
     let explicitCardScript = explicitCardScriptCandidate;
@@ -6137,7 +6142,11 @@ export default function App() {
     setGenProgress({ phase: 'text', current: 0, total: 1, label: 'Preparando contexto do projeto…' });
     // A etapa do roteiro tem eventos próprios (carousel_plan_*): no funil de
     // geração, um roteiro esperando revisão não é uma geração abandonada.
-    let planStepOpen = planFirst === true && isApresentacaoPreset(requestedPresetId) && !remix && !Array.isArray(approvedPlanReview?.plan?.slides);
+    // Carrossel (03/12): a mesma etapa, só sem roteiro próprio, sem roteiro
+    // explícito por card e com pelo menos 3 cards (capa, meio e fecho).
+    const carouselPlanOnlyStep = planFirst === true && !isApresentacaoPreset(requestedPresetId) && !remix && !carouselReviewed
+      && !Array.isArray(approvedPlanReview?.plan?.slides) && !ownScript && !explicitCardScript && Number(count) >= CAROUSEL_PLAN_MIN_CARDS;
+    let planStepOpen = (planFirst === true && isApresentacaoPreset(requestedPresetId) && !remix && !Array.isArray(approvedPlanReview?.plan?.slides)) || carouselPlanOnlyStep;
     const generationStartProps = {
       product: isApresentacaoPreset(requestedPresetId) ? 'apresentacao' : 'carrossel',
       preset: requestedPresetId,
@@ -6319,9 +6328,12 @@ ${buildGenerationLanguageGuard(cp, effectiveMode)}`;
     // Roteiro próprio: a regra literal entra no fim do pedido (generateReviewedCarousel);
     // o bloco do roteiro explícito autoriza reescrever e fica de fora.
     const explicitCardScriptBlock = ownScript ? '' : buildExplicitCardScriptPrompt(explicitCardScript);
+    // Roteiro do carrossel aprovado: ordem, quantidade e ideia de cada card.
+    const carouselPlanBlock = carouselReviewed ? buildApprovedCarouselPlanBlock(carouselReviewed.plan) : '';
+    const carouselPlanEditedSource = carouselReviewed ? carouselPlanFactualSource(carouselReviewed.editedText) : '';
     // MF-06: o arco do modo vira uma função por card. Roteiro do usuário e
     // anúncio sem modo escolhido mantêm a estrutura própria.
-    const modeSequenceBlock = explicitCardScript || (announcement && !chosenNarrativeMode)
+    const modeSequenceBlock = explicitCardScript || carouselReviewed || (announcement && !chosenNarrativeMode)
       ? ''
       : buildNarrativeModeSequence(effectiveMode, cp, count);
 
@@ -6331,7 +6343,7 @@ ${contextoModoPerso ? `${contextoModoPerso}\n` : ''}${brandBlock}${projectContex
 ${hasPromptMaterial ? '' : `${materialBlock}${materialPriorityBlock}`}${imgParamsBlock}
 
 ${generationTaskBlock}
-${explicitCardScriptBlock}
+${explicitCardScriptBlock}${carouselPlanBlock}
 ${idiomaRegra}
 
 ${effectiveMode === 'none' || isPresentationGeneration ? '' : buildEditorialStrategyBlock(objective, cp, performanceGuidance.preferredStructureId, { narrativeMode: modeSequenceBlock ? effectiveMode : null })}
@@ -6360,6 +6372,56 @@ JSON exato a retornar (sem mais nada):
 ${jsonShapeLine}`;
 
     setGenProgress({ phase: 'text', current: 1, total: isPresentationGeneration ? planningStepTotal : 3, label: isPresentationGeneration ? `Etapa 1 de ${planningStepTotal} · Organizando o roteiro e as evidências` : 'Etapa 1 de 3 · Escrevendo o texto' });
+    // Pedido sem o contrato dos cards: base do pedido do roteiro do carrossel.
+    const promptBody = prompt.slice(0, prompt.lastIndexOf('\n\nJSON exato a retornar (sem mais nada):'));
+    // Fonte factual da geração (antes montada só no pedido da redação): o
+    // roteiro do carrossel usa a mesma, e a redação do roteiro aprovado soma o
+    // texto que a pessoa escreveu nele.
+    const generationFactualSource = [
+      topic, materialFactualSource, styleKit.contextMd, brand.bio,
+      explicitCardScript?.preamble,
+      ...(explicitCardScript?.blocks || []).map(block => block.text),
+      carouselPlanEditedSource,
+    ].filter(Boolean).join('\n');
+    // Roteiro do carrossel, 1ª etapa: só a sequência de cards (papel e ideia).
+    // Uma chamada de texto, antes da leitura da referência e de qualquer imagem;
+    // grava o roteiro no projeto e para. Nenhum card do projeto muda.
+    if (carouselPlanOnlyStep) {
+      setGenProgress({ phase: 'text', current: 1, total: 1, label: 'Etapa 1 de 1 · Organizando o roteiro dos cards' });
+      const { plan: carouselPlan } = await generateCarouselPlan({
+        prompt: buildCarouselPlanPrompt(promptBody, { count: Number(count),
+          factualBlock: buildFactualGroundingPrompt({ factualSource: generationFactualSource, userInstructions: material?.context || '' }) }),
+        count: Number(count),
+        aiOptions: { openaiKey, contentLanguage: requestedContentLanguage.code, signal: job.signal,
+          onRetry: ({ attempt, total, reason }) => {
+            checkActive();
+            setGenProgress({ phase: 'text', current: 1, total: 1, label: `Nova tentativa ${attempt} de ${total} · ${reason || 'resposta temporariamente indisponível'}` });
+          } },
+      }, callAI);
+      checkActive();
+      trackEvent('carousel_plan_success', { product: 'carrossel', slide_count: String(carouselPlan.slides.length) });
+      planStepOpen = false;
+      const carouselReview = planReviewRecord({
+        plan: carouselPlan,
+        generation: {
+          topic, count: Number(count), niche: n || '', tone, audience: audience || '', imgMode: chosenMode, imgParams: effectiveAxes,
+          mode: chosenNarrativeMode, creativePreset: presetArg ?? cp, contentObjective: objectiveArg, slideTextDensity: densityArg ?? td,
+          cardVisualStyle: cardStyleArg, visualPreset: visualPresetArg === undefined ? effectiveVisualPreset : visualPresetArg,
+          preserveBrandIdentity, brandVisualOverrides, fetchImagesNow,
+          // A escrita a partir do roteiro aprovado usa a mesma quantidade de imagens.
+          carouselImageDensity: normalizeCarouselImageDensity(carouselImageDensity),
+        },
+        sources: [],
+        userInstructions: material?.context || '',
+      });
+      if (!carouselReview) throw new Error('O roteiro do carrossel não pôde ser gravado. Tente criar de novo.');
+      // Fora do histórico, como o roteiro da apresentação: Desfazer não volta a ele.
+      history.setSilent(d => ({ ...d, presentationPlanReview: carouselReview }));
+      setCreationPreviewPlan(null);
+      setCreationPreviewTotalCount(0);
+      return { cancelled: false, planReady: true };
+    }
+
     // Orçamento de saída cresce com o número de cards (T/C 1/1 traz subtitle + bodyAfterImage por slide) — auditoria M2.
     const genMaxTokens = Math.min(8192, 3072 + Math.max(1, Number(count) || 1) * 512);
     // Teste 6, item 1: a IA do roteiro não vê a referência do kit; as cores
@@ -6446,12 +6508,8 @@ ${jsonShapeLine}`;
         densityId: td,
         narrativeMode: effectiveMode,
         explicitCardScript,
-        commercialClaimSource: [topic, materialBlock, material?.context, styleKit.contextMd].filter(Boolean).join('\n'),
-        factualSource: [
-          topic, materialFactualSource, styleKit.contextMd, brand.bio,
-          explicitCardScript?.preamble,
-          ...(explicitCardScript?.blocks || []).map(block => block.text),
-        ].filter(Boolean).join('\n'),
+        commercialClaimSource: [topic, materialBlock, material?.context, styleKit.contextMd, carouselPlanEditedSource].filter(Boolean).join('\n'),
+        factualSource: generationFactualSource,
         userInstructions: reviewContext ? String(reviewContext.userInstructions || '') : material?.context || '',
         presentationPath: presentationPathId,
         presentationTextLimits,
@@ -6466,7 +6524,8 @@ ${jsonShapeLine}`;
         // geração nova com imagens; refazer e só texto ficam como eram.
         carouselImageDensity: !isPresentationGeneration && fetchImagesNow && !remix ? normalizeCarouselImageDensity(carouselImageDensity) : 'all',
         // QA 24/11 (texto 3): refazer mantém a quantidade; card repetido não sai.
-        keepCardCount: !!remix,
+        // Roteiro do carrossel aprovado: a quantidade é a que a pessoa aprovou.
+        keepCardCount: !!remix || !!carouselReviewed,
         nativeBlocks: !effectiveVisualPresetDef?.isCustom,
         planningContext: {
           brief: planningBrief,
@@ -7014,7 +7073,7 @@ ${jsonShapeLine}`;
       ...d, brand: generationBrand, slides: newSlides, mode: effectiveMode, creativePreset: cp,
       // Roteiro revisado virou apresentação: a quantidade do projeto passa a ser a do roteiro
       // aprovado, mesmo quando a escrita para no meio e há menos slides prontos.
-      ...(reviewedPlan ? { quickCardCount: reviewedPlan.plan.slides.length } : {}),
+      ...(reviewedPlan || carouselReviewed ? { quickCardCount: (reviewedPlan || carouselReviewed).plan.slides.length } : {}),
       ...(isPresentationGeneration ? {} : { visualBible: generationVisualBible }),
       ...(isPresentationGeneration
         ? { fmt: 'apresentacao', productKind: 'apresentacao', presentationPath: presentationPathId }
@@ -7707,11 +7766,15 @@ ${jsonShapeLine}`;
     // "Revisar o roteiro"): escolha que muda o roteiro pede confirmação e faz
     // outro; tom ou identidade só atualizam as escolhas e o editor reabre.
     const awaitingReview = target ? normalizePlanReviewRecord(history.getState().presentationPlanReview) : null;
+    // O roteiro esperando é de apresentação ou de carrossel (03/12): trocar de produto o descarta.
+    const reviewKind = awaitingReview ? planReviewProductKind(awaitingReview) : null;
+    const reviewKindChanged = !!awaitingReview && reviewKind !== (isPresentation ? 'apresentacao' : 'carrossel');
     let keptReview = null;
     if (awaitingReview) {
       const { planFirst: _planFirst, ...nextChoices } = draft.generation || {};
-      if (!isPresentation || planReviewInvalidatedBy(awaitingReview, nextChoices, draft.material, history.getState().material)) {
-        const discard = await new Promise(resolve => setPlanDiscardPrompt({ resolve, toCarousel: !isPresentation }));
+      if (reviewKindChanged || planReviewInvalidatedBy(awaitingReview, nextChoices, draft.material, history.getState().material)) {
+        const discard = await new Promise(resolve => setPlanDiscardPrompt({ resolve, toCarousel: reviewKindChanged && !isPresentation,
+          toPresentation: reviewKindChanged && isPresentation, carousel: !reviewKindChanged && reviewKind === 'carrossel' }));
         // O roteiro fica; as escolhas novas não foram aplicadas (o assistente pergunta de novo na próxima vez).
         if (!discard) return { planReady: true, choicesIgnored: true };
         // A confirmação é assíncrona: outra criação, troca de conta ou de projeto prevalecem.
@@ -7803,7 +7866,7 @@ ${jsonShapeLine}`;
         projectId: targetId, readySlideId, owner: creationSession.owner,
         // Roteiro descartado pela pessoa: o novo também para na revisão.
         // Já tenho o roteiro gera direto, mesmo com um roteiro descartado.
-        sessionId: creationSession.id, generation: awaitingReview && isPresentation && draft.generation?.scriptMode !== 'own' ? { ...draft.generation, planFirst: true } : draft.generation,
+        sessionId: creationSession.id, generation: awaitingReview && !reviewKindChanged && draft.generation?.scriptMode !== 'own' ? { ...draft.generation, planFirst: true } : draft.generation,
         resolve, reject, started: false,
       };
       setCreationRequestVersion(value => value + 1);
@@ -7908,7 +7971,7 @@ ${jsonShapeLine}`;
     if (!creationSession || !target || creationRequestRef.current || getAIGenerationCount() > 0) return { cancelled: true };
     if (activeProjectRef.current !== target.id || readDataOwner() !== creationSession.owner
       || !accountLibraryReadyRef.current || areAccountDataWritesLocked()) {
-      throw new Error('A conta ainda está carregando. Aguarde antes de escrever a apresentação.');
+      throw new Error('A conta ainda está carregando. Aguarde antes de escrever a partir do roteiro.');
     }
     const record = normalizePlanReviewRecord(history.getState().presentationPlanReview);
     if (!record) throw new Error('O roteiro não está mais neste projeto. Volte às escolhas para criar outro.');
@@ -8001,7 +8064,7 @@ ${jsonShapeLine}`;
     setDrawerOpen(false);
     setModesIntroOpen(false);
     setTourOpen(false);
-    setCreationSession({ id: uid(), owner: readDataOwner(), productKind: 'apresentacao', name: activeEntry.name || '', resume });
+    setCreationSession({ id: uid(), owner: readDataOwner(), productKind: resume.productKind === 'carrossel' ? 'carrossel' : 'apresentacao', name: activeEntry.name || '', resume });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shellView, accountLibraryReady, activeEntry?.id, creationSession, accessFree, generationIdle]);
 
@@ -10864,11 +10927,15 @@ Retorne APENAS JSON: ${refineAllWantsBody
       />}
       <ConfirmDialog
         open={!!planDiscardPrompt}
-        title={planDiscardPrompt?.toCarousel ? 'Descartar o roteiro?' : 'Fazer outro roteiro?'}
+        title={planDiscardPrompt?.toCarousel || planDiscardPrompt?.toPresentation ? 'Descartar o roteiro?' : 'Fazer outro roteiro?'}
         body={planDiscardPrompt?.toCarousel
           ? 'Trocar para carrossel descarta este roteiro.'
+          : planDiscardPrompt?.toPresentation
+          ? 'Trocar para apresentação descarta este roteiro.'
+          : planDiscardPrompt?.carousel
+          ? 'Mudar o tema, a quantidade, o material ou a narrativa descarta este roteiro. O Moont fará outro.'
           : 'Mudar o tema, a quantidade, o material ou o estilo descarta este roteiro. O Moont fará outro.'}
-        confirmLabel={planDiscardPrompt?.toCarousel ? 'Descartar e continuar' : 'Fazer outro roteiro'}
+        confirmLabel={planDiscardPrompt?.toCarousel || planDiscardPrompt?.toPresentation ? 'Descartar e continuar' : 'Fazer outro roteiro'}
         cancelLabel="Manter este roteiro"
         onCancel={() => {
           planDiscardPrompt?.resolve(false);

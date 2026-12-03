@@ -68,6 +68,7 @@ function assembledPrompt(cp, density = '1_1', count = 7, performanceGuidance = {
     langLayer: prompts.buildGenerationLanguageLayer(cp, 'próximo', 'editorial'),
     imageLayer: prompts.buildGenerationImageLayer(cp, 'Reuniões sem pauta', '', ''),
     explicitCardScriptBlock: '',
+    carouselPlanBlock: '',
     modeSequenceBlock: cp === 'livre' ? buildNarrativeModeSequence('editorial', cp, count) : '',
     jsonShapeLine: prompts.buildGenerationJsonContract(cp, density, count),
   };

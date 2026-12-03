@@ -115,7 +115,8 @@ describe('QA 24/11 texto 3: carrossel repara o card repetido', () => {
 
   it('o editor avisa a geração de que refazer mantém a quantidade de cards', () => {
     const source = readFileSync(new URL('../../ViralCarrossel.jsx', import.meta.url), 'utf8');
-    expect(source).toMatch(/keepCardCount: !!remix,/);
+    // Roteiro do carrossel aprovado (03/12) também mantém a quantidade aprovada.
+    expect(source).toMatch(/keepCardCount: !!remix \|\| !!carouselReviewed,/);
   });
 });
 
