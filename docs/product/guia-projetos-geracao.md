@@ -45,7 +45,7 @@ O Moont confere a variedade: o mesmo personagem em no máximo 3 slides (2 em dec
 
 ## Revisar o roteiro antes de escrever
 
-Vale só para **apresentação**, no assistente de criar projeto (não vale para carrossel, Livre social, Criar rápido nem para o modal **Gerar de novo**).
+Vale para **apresentação** e, desde 03/12/2026, para **carrossel** (seção **No carrossel**, abaixo), no assistente de criar projeto (não vale para Criar rápido nem para o modal **Gerar de novo**).
 
 **A escolha.** No passo 7 (Revisão) aparece **Como você quer criar?** com duas opções:
 
@@ -93,6 +93,18 @@ Trocar o projeto para **carrossel** com o roteiro esperando pede outra confirma�
 - **Desfazer** logo depois de escrever volta ao projeto vazio, nunca ao roteiro, e **Refazer** traz os slides de volta. Editar o roteiro não entra no histórico de desfazer.
 - **Abrir rascunho no editor**, num projeto que já tem slides, abre esses slides e descarta o roteiro que estava esperando.
 - Escrever uma apresentação nova num projeto que já tem slides pede a confirmação de sempre, **Substituir os cards?**.
+
+
+### No carrossel
+
+Mesma escolha no passo 7: **Gerar o carrossel completo** (a primeira opção, já marcada) ou **Revisar o roteiro antes**. A escolha é lembrada neste aparelho separada da escolha das apresentações.
+
+- **O roteiro:** para cada card, o papel (**Capa**, **Desenvolvimento**, **Prova**, **Virada**, **Fecho**) e a **Ideia do card N**, além da **Ideia central** do carrossel e do que o material não traz. O botão principal vira **Criar roteiro de N cards**.
+- **O que dá para editar:** a ideia central, a ideia de cada card (até 400 caracteres), a ordem dos cards do meio e excluir cards do meio. O papel acompanha o card quando ele muda de lugar. Fatos e números que você escrever na ideia valem como fonte do texto.
+- **O que fica fixo:** capa no primeiro card e fecho no último; mínimo de 3 cards.
+- **Escrever o carrossel (N cards):** o Moont escreve os cards na ordem aprovada, um por ideia, sem refazer o roteiro. Quantidade de imagens e gráfico automático continuam valendo.
+- **Quando não aparece:** com **Já tenho o roteiro**, com blocos numerados por card reconhecidos no material (eles já são o roteiro) e com menos de 3 cards: o carrossel é gerado direto.
+- **Custo:** o roteiro é um pedido de texto a mais; escrever custa o mesmo que gerar o carrossel completo. Mudar o tema, a quantidade, o material ou a narrativa descarta o roteiro (com aviso); tom, estilo, formato e imagens o mantêm.
 
 ## Já tenho o roteiro (apresentação)
 

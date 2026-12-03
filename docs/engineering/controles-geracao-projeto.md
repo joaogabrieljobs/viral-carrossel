@@ -21,7 +21,7 @@ Publicado em 28/09/2026 no domínio oficial, commit `d2043b6`. [CI aprovado](htt
 
 ## Roteiro editável antes da redação (apresentação)
 
-Apresentação em duas etapas: "criar roteiro" gera só o roteiro, grava no projeto e para; "escrever" faz a segunda geração a partir do roteiro aprovado, sem planejar de novo. Carrossel, Livre social, Criar rápido e o modal "Gerar de novo" ficam de fora. Desenho em `docs/superpowers/specs/2026-12-01-roteiro-editavel-design.md`; uso em [guia](../product/guia-projetos-geracao.md).
+Apresentação em duas etapas: "criar roteiro" gera só o roteiro, grava no projeto e para; "escrever" faz a segunda geração a partir do roteiro aprovado, sem planejar de novo. Criar rápido e o modal "Gerar de novo" ficam de fora. Desde 03/12 o carrossel (estilos fixos e Livre social) tem a mesma etapa, com um roteiro próprio de cards: seção "Roteiro editável antes da redação (carrossel)" abaixo. Desenho em `docs/superpowers/specs/2026-12-01-roteiro-editavel-design.md`; uso em [guia](../product/guia-projetos-geracao.md).
 
 ### Registro `doc.presentationPlanReview`
 
@@ -130,6 +130,57 @@ Com "Revisar o roteiro antes" marcado e nenhum roteiro esperando, a linha de cus
 | Tela do editor: rótulos, controles de capa, fecho e meio, mínimo, rodapé, lacunas, `busy`, campo vazio (aviso e botão desligado), assistente com e sem roteiro, padrão e ordem das opções do passo 7 | `tests/unit/plan-review-editor.test.js` |
 | Eventos `carousel_plan_*` e privacidade do erro | `tests/unit/analytics-error-event-privacy.test.js` |
 | Fluxo completo no navegador (editar, reordenar, excluir, recarregar, escrever sem segundo roteiro; geração completa inalterada; falha antes do primeiro slide; Voltar às escolhas com e sem confirmação; recarga com escrita em curso; Livre com referência; abrir rascunho; Desfazer e Refazer; cancelar a escrita com rascunho parcial; escrita que para no meio; padrão do passo 7 (gerar completa), escolha lembrada após recarregar e cancelamento na etapa do roteiro; troca para carrossel) | `tests/e2e/roteiro-editavel.spec.js` |
+
+## Roteiro editável antes da redação (carrossel, 03/12)
+
+Regra geral para todo carrossel novo pelo assistente (estilos fixos, Livre social, pacotes especiais). Desenho: seção "Carrossel (03/12)" de `docs/superpowers/specs/2026-12-01-roteiro-editavel-design.md`. Código: `src/utils/carousel-plan.js` (pedido, limpeza, chamada e bloco da redação), `src/utils/plan-review.js` e `plan-review-state.js` (mesmas regras de revisão, com tipo carrossel), `PlanReviewEditor.jsx` (`kind="carousel"`).
+
+### Quando existe
+
+- Passo 7, grupo "Como você quer criar?": **Gerar o carrossel completo** (padrão, primeira opção) e **Revisar o roteiro antes**. Preferência do aparelho em chave própria, `localStorage['vc_carousel_plan_first']` (`'1'` só quando a pessoa escolhe revisar); a escolha da apresentação (`vc_plan_first`) não muda o carrossel.
+- Não aparece com **Já tenho o roteiro** (`scriptMode: 'own'`), com roteiro explícito por card reconhecido no material (blocos numerados já são o roteiro), com menos de 3 cards, no plano grátis, em remix e no Criar rápido. Em `handleGenerate` a etapa (`carouselPlanOnlyStep`) confere de novo: sem roteiro próprio, sem roteiro explícito (inclusive o confirmado na hora) e `count >= 3`.
+- Gerar completo é idêntico ao de antes: o pedido é o mesmo texto (o bloco do roteiro aprovado é `''`), a fonte factual é a mesma e nenhuma chamada nova acontece.
+
+### Forma do roteiro (`originalPlan` do registro)
+
+```
+{ kind: 'carousel_plan', version: 1, thesis: string (≤180),
+  slides: [{ index, role, visualRole, question: '', keyMessage: string (≤400) }],
+  gaps: string[] (≤4) }
+```
+
+- `role`: `cover` (capa e gancho, sempre o card 1), `development`, `proof` (prova que está no material), `turn` (virada), `closing` (fecho e CTA, sempre o último). Papel desconhecido, ou capa/fecho no meio, vira `development`. Rótulos na tela: Capa, Desenvolvimento, Prova, Virada, Fecho.
+- `visualRole`: o papel no vocabulário da apresentação (`cover`, `content`, `closing`), para quem lê o roteiro depois.
+- `keyMessage`: a ideia central do card, para a pessoa revisar; não é o texto final. `question` fica vazio (o card não tem pergunta).
+- Sem `scene`, `design` nem `presentationPlanSchema`: a cena, a composição e a imagem continuam saindo da redação, como no carrossel de sempre (`slide.scene`/`design` no Livre social, `imageQuery` nos estilos fixos). Um diretor criativo de imagens para o carrossel precisa ler a cena dos cards escritos, não deste roteiro.
+
+### Etapas e cobrança de texto
+
+1. **Roteiro** (`generateCarouselPlan`): uma chamada com `systemPrompt` próprio ("roteirista de carrossel"), `json`, `thinking: 'disabled'` e `maxTokens` = `min(8192, 1536 + 256 × cards)`: conta **1 pedido** na cota diária de texto (`api/ai/compatible.js` conta 2 só acima de 8192). O pedido é o mesmo contexto da redação (`promptBody`, o pedido sem o contrato JSON dos cards, incluindo modo narrativo, pacote, marca e material) mais a fidelidade ao material (`buildFactualGroundingPrompt`) e o contrato do roteiro. Roda antes da leitura da referência e da extração de paleta: nenhuma chamada de visão e nenhuma imagem. Se o roteiro volta com menos cards que o pedido, há **uma** segunda chamada com a correção (como o reparo do roteiro da apresentação); continuando curto, erro `carousel_plan_invalid` e nada é gravado. Mais cards que o pedido: ficam os primeiros e o fecho.
+2. **Revisão**: o registro vai para `doc.presentationPlanReview` (mesmo campo da apresentação, pelo `history.setSilent`); `planReviewProductKind(record)` devolve `'carrossel'` quando `originalPlan.kind === 'carousel_plan'`. A pessoa edita a tese e a ideia de cada card, sobe, desce e exclui (capa e fecho fixos, mínimo de 3 cards). O papel acompanha o card reordenado. O draft do carrossel leva `kind: 'carousel'` e `role` por card (só para a tela).
+3. **Escrita** (`writeReviewedPlan` → `handleGenerate` com `approvedPlanReview` e `count` do roteiro aprovado): a geração de sempre do carrossel, **sem nova chamada de roteiro**, com o bloco `ROTEIRO APROVADO PELA PESSOA` (`buildApprovedCarouselPlanBlock`: quantidade, ordem, papel e ideia de cada card em `CARDS DO ROTEIRO APROVADO: [...]`, e a ideia central). A sequência do modo narrativo sai do pedido (o roteiro prevalece), o roteiro explícito não é procurado no material e `keepCardCount` vale. O que a pessoa mudou (`editedText` de `applyPlanReview`) entra em `factualSource` e `commercialClaimSource` como "Roteiro revisado pela pessoa (fatos e números escritos por ela)", então a conferência de fatos e a revisão social não apagam um número escrito por ela. Ao gravar os cards, o registro sai e `quickCardCount` recebe a quantidade aprovada.
+
+Total de pedidos de texto: os da geração completa de antes + 1 (o roteiro), + 1 só no caso raro do roteiro curto. É a mesma regra da apresentação: o roteiro é cobrado uma vez, na etapa dele, e escrever nunca o refaz; voltar às escolhas sem mudar o que invalida, mudar tom ou identidade, recarregar ou reabrir pela biblioteca não chamam a IA.
+
+### Compatibilidade
+
+- **Quantidade de imagens:** `carouselImageDensity` vai em `context.generation` e volta na escrita e na retomada. A linha de custo usa a quantidade do roteiro revisado.
+- **Gráfico automático:** inalterado; vale na escrita (tabela de números do material no Livre social vira barras ou linha).
+- **Já tenho o roteiro:** sem revisão de roteiro, como na apresentação; escolher o modo com um roteiro esperando invalida o roteiro.
+
+### Invalidação, retomada e selo
+
+- `planReviewInvalidatedBy` no carrossel compara, além do tema, quantidade, material e `scriptMode`, a narrativa: `mode`, `creativePreset` e `contentObjective`. Tom, estilo visual, formato e imagens não invalidam. Diálogo: "Fazer outro roteiro?" com "Mudar o tema, a quantidade, o material ou a narrativa descarta este roteiro. O Moont fará outro." Trocar de produto com um roteiro esperando: "Descartar o roteiro?" ("Trocar para carrossel…" ou "Trocar para apresentação descarta este roteiro.").
+- Retomada: `creationStateFromPlanReview` devolve o estado do assistente do carrossel (formato do projeto, narrativa, objetivo, quantidade, composição, imagens e quantidade de imagens) e a sessão de criação abre como carrossel. O selo "Roteiro para revisar" da biblioteca é o mesmo.
+- Eventos: `carousel_plan_start` / `carousel_plan_success` (`product: 'carrossel'`) / `carousel_plan_error`, como na apresentação.
+
+### Testes
+
+| O quê | Onde |
+| --- | --- |
+| Limpeza do roteiro, chamada (1 pedido, uma correção), pedido, bloco da redação, fonte da pessoa, draft, mínimo de 3, papel ao reordenar, registro, invalidação pela narrativa, selo e retomada | `tests/unit/carousel-plan.test.js` |
+| Editor em cards (papel, campo de ideia, mínimo, campo vazio) | `tests/unit/plan-review-editor.test.js` |
+| Fluxo no navegador: escolher revisar, uma chamada de roteiro, reordenar, excluir, escrever um fato, recarregar, entrar pelo selo, escrever sem segundo roteiro, ordem e fato no carrossel, gráfico e imagens na maioria dos cards; gerar completo sem chamada de roteiro; trocar o tema e a narrativa | `tests/e2e/roteiro-editavel-carrossel.spec.js` |
 
 ## Já tenho o roteiro (apresentação)
 

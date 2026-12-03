@@ -118,7 +118,7 @@ da geração (quantidade, caminho, estilo, densidade, `preserveBrandIdentity`,
 
 - Adicionar slides, trocar foto, família ou quadro por slide (fica para depois, opção B).
 - Pausa no Criar rápido e no modal "Gerar de novo" (fora deste ciclo).
-- Carrossel e Livre social.
+- ~~Carrossel e Livre social.~~ Feito em 03/12/2026: ver "Carrossel (03/12)".
 - Editar cena, evidências ou citações do roteiro.
 
 ## Antiobjetivos
@@ -151,3 +151,45 @@ da geração (quantidade, caminho, estilo, densidade, `preserveBrandIdentity`,
 - Teste e2e cobrindo: escolher revisar → editar, reordenar e excluir → recarregar
   → escrever → apresentação com a ordem e as mensagens editadas, sem segunda
   chamada de roteiro.
+
+## Carrossel (03/12/2026)
+
+Pedido do João em 03/12: levar o roteiro editável a todo carrossel (estilos
+fixos, Livre social e pacotes especiais), como regra geral.
+
+O carrossel não tinha etapa de roteiro: a redação faz os cards numa chamada só,
+e o plano do Livre social (`socialPlan`) nasce **depois** da redação, a partir
+dos cards escritos. Por isso o roteiro do carrossel é um roteiro leve e novo,
+não o `socialPlan`.
+
+- **Escolha no passo 7**, igual à apresentação: "Gerar o carrossel completo"
+  (padrão, primeira opção) ou "Revisar o roteiro antes". Preferência em chave
+  própria no aparelho (`vc_carousel_plan_first`); a da apresentação não vale
+  para o carrossel.
+- **Roteiro:** uma chamada de texto devolve, para cada card, o papel (capa e
+  gancho, desenvolvimento, prova, virada, fecho e CTA) e a ideia central, mais
+  a ideia central do carrossel e o que o material não traz. Só fatos do pedido
+  e do material. Sem cena nem desenho: a imagem continua vindo da redação.
+- **Revisão:** o mesmo editor, em cards. Cada card mostra o papel e um campo,
+  "Ideia do card N". Reordenar, excluir e editar; capa e fecho ficam no lugar;
+  mínimo de 3 cards. O papel acompanha o card reordenado (no carrossel o papel
+  é o que o card faz, não a posição).
+- **Escrita:** a redação de sempre, presa à ordem, à quantidade e às ideias
+  aprovadas; o roteiro aprovado prevalece sobre a sequência do modo narrativo.
+  O texto que a pessoa mudou vale como fonte (fatos e números), como na
+  apresentação. Escrever nunca refaz o roteiro.
+- **Custo de texto:** o roteiro é um pedido a mais (teto de saída comum, conta
+  1); escrever custa o mesmo que a geração completa. Mesma regra da
+  apresentação: o roteiro é cobrado uma vez, na etapa dele.
+- **Fica de fora (decisões conservadoras):** Já tenho o roteiro (sem revisão,
+  como na apresentação); roteiro explícito por card reconhecido no material
+  (os blocos já são o roteiro); menos de 3 cards; remix e Criar rápido.
+- **Invalidação:** tema, quantidade, material, narrativa (modo, pacote e
+  objetivo) e Já tenho o roteiro descartam o roteiro com aviso; tom, estilo,
+  formato e imagens o mantêm.
+- **Estado:** o mesmo campo do projeto (`presentationPlanReview`), com o
+  roteiro marcado `kind: 'carousel_plan'`. Retomada ao abrir o projeto e selo
+  "Roteiro para revisar" da biblioteca valem como na apresentação.
+
+Contrato completo em `docs/engineering/controles-geracao-projeto.md`, seção
+"Roteiro editável antes da redação (carrossel, 03/12)".
