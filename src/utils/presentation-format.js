@@ -121,6 +121,99 @@ function restackForReading(layout, reading, titleH) {
   return { layout: next, need, fits: next.subtitle.h >= need - 0.01 };
 }
 
+// Logo das páginas recompostas (Feed, Quadrado, Stories): caixa quadrada de
+// SOCIAL_LOGO_SIZE px numa largura de 1080, afastada 4,5% da largura das
+// bordas, como desenha SlideCardInner (logoRenderPx, BrandLogoLayer).
+export const SOCIAL_LOGO_SIZE = 160;
+const LOGO_GAP = 1.2;
+const LOGO_CORNERS = ['tl', 'tr', 'br', 'bl'];
+
+function socialLogoBox(corner, format) {
+  const { w, h } = FORMAT_SPECS[format];
+  const px = SOCIAL_LOGO_SIZE * w / 1080;
+  const margin = w * 0.045;
+  const bw = px / w * 100; const bh = px / h * 100;
+  const mx = margin / w * 100; const my = margin / h * 100;
+  return { x: corner.endsWith('r') ? 100 - mx - bw : mx, y: corner.startsWith('b') ? 100 - my - bh : my, w: bw, h: bh };
+}
+
+const hits = (a, b) => spanX(a, b) > 0.3 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.3;
+const grown = r => ({ x: r.x - LOGO_GAP, y: r.y - LOGO_GAP, w: r.w + 2 * LOGO_GAP, h: r.h + 2 * LOGO_GAP });
+
+/**
+ * Canto da logo na página recomposta (03/12, prints do ZEUS 9): no Quadrado e
+ * no Feed o título começa a 6–7% da altura e a logo fixa no canto superior
+ * esquerdo caía sobre ele. A logo procura um canto vazio: primeiro um canto
+ * que não toca nenhuma zona; depois um canto de cima com o título (ou o
+ * apoio) estreitado para terminar antes dela, só quando o texto continua com
+ * o mesmo número de linhas e 60% da largura. Sem nenhum, fica onde estava.
+ * Devolve `{ position, layout }`.
+ */
+export function socialLogoPlacement(layout, { format, title = '', subtitle = '', subPx = 0, upper = false, reading = null } = {}) {
+  const { w } = FORMAT_SPECS[format] || {};
+  if (!w) return { position: 'tl', layout };
+  const zones = { title: layout.title, subtitle: layout.subtitle, evidence: layout.evidence,
+    photo: layout.photo && !isBleed(layout.photo) ? layout.photo : null };
+  const chrome = (layout.chrome || []).filter(c => c.t === 'text' && Number.isFinite(c.x) && Number.isFinite(c.y))
+    .map(c => ({ x: c.x, y: c.y, w: Number.isFinite(c.w) ? c.w : 12, h: Number.isFinite(c.h) ? c.h : 4 }));
+  const obstacles = corner => {
+    const box = grown(socialLogoBox(corner, format));
+    return { box, zones: Object.keys(zones).filter(k => zones[k] && hits(box, zones[k])), chrome: chrome.some(c => hits(box, c)) };
+  };
+  for (const corner of LOGO_CORNERS) {
+    const o = obstacles(corner);
+    if (!o.zones.length && !o.chrome) return { position: corner, layout };
+  }
+  const display = familyFont(layout.family, 'display').family;
+  const text = familyFont(layout.family, 'text').family;
+  const texts = {
+    title: { value: String(title || ''), px: layout.titlePx, font: display, role: 'display', options: { upper } },
+    subtitle: { value: String(subtitle || ''), px: subPx, font: text, role: 'text', options: {} },
+  };
+  const lines = (key, zoneW) => {
+    const t = texts[key];
+    return t.value.trim() && t.px ? freeTextLines(t.value, zoneW / 100 * w * 0.96, t.px, t.font, t.role, t.options) : 0;
+  };
+  for (const corner of ['tr', 'tl']) {
+    const o = obstacles(corner);
+    if (o.chrome || !o.zones.length || o.zones.some(k => !(k in texts))) continue;
+    const next = { ...layout };
+    const ok = o.zones.every((key) => {
+      const z = layout[key];
+      const narrowed = corner === 'tr'
+        ? { ...z, w: round2(o.box.x - z.x) }
+        : { ...z, x: round2(o.box.x + o.box.w), w: round2(z.x + z.w - (o.box.x + o.box.w)) };
+      if (narrowed.w < z.w * 0.6 || lines(key, narrowed.w) > lines(key, z.w)) return false;
+      // O apoio estreitado continua comportando a leitura no piso (ensureReadingRoom).
+      if (key === 'subtitle' && reading && readingHeightPct(narrowed, reading) > Math.max(narrowed.h, readingHeightPct(z, reading)) + 0.01) return false;
+      next[key] = narrowed;
+      return true;
+    });
+    if (ok) return { position: corner, layout: next };
+  }
+  // Título largo (ZEUS 9, "Vários provedores, nenhum ponto único de falha"):
+  // estreitado ao lado da logo ele ganha linhas. A zona do título cresce o
+  // necessário e o que vem abaixo desce junto; só o último bloco (foto ou
+  // quadro, nunca o apoio) perde essa altura, e no máximo 20% dela.
+  const o = obstacles('tr');
+  if (!o.chrome && o.zones.length === 1 && o.zones[0] === 'title' && layout.title) {
+    const t = layout.title;
+    const narrowed = { ...t, w: round2(o.box.x - t.x) };
+    const { h } = FORMAT_SPECS[format];
+    const lineH = (layout.titlePx || 0) * (familySpec(layout.family).type.titleLeading || 1.1) / h * 100;
+    const need = lines('title', narrowed.w) * lineH + 1.2;
+    const delta = round2(Math.max(0, need - t.h));
+    const below = ['subtitle', 'evidence', 'photo'].filter(k => zones[k] && zones[k].y >= t.y + t.h - 0.5);
+    const last = below.reduce((a, k) => (!a || zones[k].y + zones[k].h > zones[a].y + zones[a].h ? k : a), null);
+    if (narrowed.w >= t.w * 0.6 && lineH > 0 && last && last !== 'subtitle' && delta <= zones[last].h * 0.2) {
+      const next = { ...layout, title: { ...narrowed, h: round2(t.h + delta) } };
+      for (const k of below) next[k] = { ...zones[k], y: round2(zones[k].y + delta), ...(k === last ? { h: round2(zones[k].h - delta) } : {}) };
+      return { position: 'tr', layout: next };
+    }
+  }
+  return { position: 'tl', layout };
+}
+
 /**
  * Recomposição de Feed, Quadrado e Stories pela família: a página é redesenhada
  * para a proporção (foto ganha altura, evidência ocupa a largura, título muda de
@@ -151,7 +244,11 @@ export function familyCarouselAdaptation(source, fmt = 'carrossel') {
       family, format, subPx, bodyPx,
       subtitle: String(source.subtitle || '').trim(), body: String(source.bodyAfterImage || '').trim(),
     });
-  const { typography, ...fields } = familyPresentationFields({ ...layout, bodyPx: subPx }, { format });
+  const logo = socialLogoPlacement(layout, { format, title: source.title, subtitle: source.subtitle, subPx,
+    upper: familyFont(family, 'display').case === 'upper',
+    reading: { family, format, subPx, bodyPx,
+      subtitle: String(source.subtitle || '').trim(), body: String(source.bodyAfterImage || '').trim() } });
+  const { typography, ...fields } = familyPresentationFields({ ...logo.layout, bodyPx: subPx }, { format });
   return {
     ...source,
     ...fields,
@@ -169,7 +266,7 @@ export function familyCarouselAdaptation(source, fmt = 'carrossel') {
     presentationGlass: null,
     presentationAutofit: { enabled: true, minScale: 0.7 },
     elementOffsets: {},
-    logoPosition: 'tl', logoSize: 160,
+    logoPosition: logo.position, logoSize: SOCIAL_LOGO_SIZE,
     presentationTypographyByComposition: {
       ...source.presentationTypographyByComposition,
       'social-format': {
@@ -181,9 +278,9 @@ export function familyCarouselAdaptation(source, fmt = 'carrossel') {
       enabled: false, applied: true, variant: 'classic',
       source: 'presentation-format', preserveZones: true,
       zones: {
-        title: layout.title, subtitle: layout.subtitle,
-        photo: layout.photo || { x: 96, y: 94, w: 1, h: 1 },
-        ...(layout.evidence ? { evidence: layout.evidence } : {}),
+        title: logo.layout.title, subtitle: logo.layout.subtitle,
+        photo: logo.layout.photo || { x: 96, y: 94, w: 1, h: 1 },
+        ...(logo.layout.evidence ? { evidence: logo.layout.evidence } : {}),
       },
     },
   };
