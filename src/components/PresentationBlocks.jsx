@@ -6,7 +6,7 @@ import {
 import LegacyPresentationBlocks from './LegacyPresentationBlocks.jsx';
 import PresentationChart from './PresentationChart.jsx';
 import { blockWithChart, chartModel, chartOptionState } from '../utils/chart-data.js';
-import { comparisonVariant, normalizePresentationBlocks } from '../utils/presentation-quality.js';
+import { balancedStepGrid, comparisonVariant, normalizePresentationBlocks } from '../utils/presentation-quality.js';
 import { evidenceDetailInk, familyEvidenceStyle, familyFont, normalizeFamilyKey } from '../utils/presentation-families.js';
 import { readTypedText } from '../utils/inline-edit-text.js';
 import { accentInkOnSurface } from '../utils/brand-visuals.js';
@@ -269,6 +269,9 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
   const marker = (index) => st.stepMarker === 'roman' ? roman[index] : st.stepMarker === 'code' ? `0${index + 1}/` : String(index + 1).padStart(2, '0');
   const stepColumns = frame.h === frame.w ? Math.min(block.items?.length || 1, 2)
     : frame.h > frame.w ? ((block.items?.length || 0) > 3 ? 2 : 1) : Math.min(block.items?.length || 1, 4);
+  // Paisagem com mais etapas que colunas (5): linhas iguais e a última centralizada.
+  const stepGrid = frame.h < frame.w ? balancedStepGrid(block.items?.length, 4) : null;
+  const balancedSteps = stepGrid?.span === 2;
   const editable = !forExport && !!onChange;
   const commitBlock = (path, value) => {
     const next = JSON.parse(JSON.stringify(blocks));
@@ -425,8 +428,8 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
           {item.body && cell(item.body, ['items', index, 'body'], `linha do item ${index + 1}`, { display: 'block', marginTop: 12 * unit, fontSize: Math.max(28, st.detailPx) * unit, lineHeight: 1.4, color: stepBody.color, opacity: stepBody.opacity }, { 'data-vc-icons-body': 'true' })}
         </li>;
       })}
-    </ul> : <ol style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gridTemplateColumns: `repeat(${stepColumns}, minmax(0, 1fr))`, gap: 24 * unit }}>
-      {block.items.map((item, index) => <li key={index} style={{ minWidth: 0, borderTop: st.metricRule ? `${Math.max(1, (st.metricRule > 4 ? 6 : 2) * unit)}px solid ${ruleColor}` : 'none', padding: panel ? `${22 * unit}px` : `${16 * unit}px 0 0`, borderRadius: st.radius * unit, backgroundColor: panel ? st.panelColor : 'transparent', color: panelInk }}>
+    </ul> : <ol style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gridTemplateColumns: `repeat(${balancedSteps ? stepGrid.tracks : stepColumns}, minmax(0, 1fr))`, gap: 24 * unit }}>
+      {block.items.map((item, index) => <li key={index} style={{ minWidth: 0, ...(balancedSteps ? { gridColumn: index === stepGrid.lastRowFirst && stepGrid.lastRowStart ? `${stepGrid.lastRowStart} / span 2` : 'span 2' } : {}), borderTop: st.metricRule ? `${Math.max(1, (st.metricRule > 4 ? 6 : 2) * unit)}px solid ${ruleColor}` : 'none', padding: panel ? `${22 * unit}px` : `${16 * unit}px 0 0`, borderRadius: st.radius * unit, backgroundColor: panel ? st.panelColor : 'transparent', color: panelInk }}>
         {!/^[A-Z][.)]?$/.test(item.title) && <span aria-hidden style={{ display: st.stepMarker === 'pill' ? 'inline-block' : 'block', fontFamily: numberFont, fontSize: readable(st.stepMarker === 'pill' ? 20 : 40), lineHeight: 1, marginBottom: 14 * unit, color: minimumTextContrast > 3 ? accentInk : st.accent,
           fontStyle: st.stepMarker === 'roman' ? 'italic' : 'normal',
           ...(st.stepMarker === 'pill' ? { backgroundColor: st.accent, color: st.pillInk, borderRadius: 40 * unit, padding: `${8 * unit}px ${16 * unit}px` } : {}) }}>{marker(index)}</span>}

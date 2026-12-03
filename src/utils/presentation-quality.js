@@ -444,6 +444,22 @@ export function fitComparisonRows(raw) {
   return { blocks, moved };
 }
 
+/**
+ * Grade equilibrada das etapas (03/12, prints do ZEUS): 5 etapas em 4 colunas
+ * deixavam o "05" sozinho na segunda linha. Acima do teto, as linhas ficam com
+ * a mesma quantidade (5 = 3 + 2) e a última fica centralizada. Cada item ocupa
+ * 2 trilhas, o que permite deslocar a última linha em meia coluna.
+ */
+export function balancedStepGrid(count, maxColumns = 4) {
+  const n = Math.max(1, Number(count) || 1);
+  if (n <= maxColumns) return { columns: n, tracks: n, span: 1, lastRowFirst: n, lastRowStart: null };
+  const rows = Math.ceil(n / maxColumns);
+  const perRow = Math.ceil(n / rows);
+  const lastRowFirst = perRow * (rows - 1);
+  const lastCount = n - lastRowFirst;
+  return { columns: perRow, tracks: perRow * 2, span: 2, lastRowFirst, lastRowStart: lastCount < perRow ? perRow - lastCount + 1 : null };
+}
+
 export function iconsToSteps(raw) {
   if (!Array.isArray(raw) || raw.length !== 1 || raw[0]?.type !== 'icons' || !Array.isArray(raw[0].items)) return null;
   const items = raw[0].items;

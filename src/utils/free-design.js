@@ -33,7 +33,7 @@ import { FREE_FONT_ADVANCES, FREE_FONT_CHARSET } from './free-font-metrics.js';
 import { inkOver, mirrorChrome, mirrorTextZones, sideScrim, textOverPhoto } from './image-composition.js';
 import { reservedAreaColour, resolveSlideVisualDirection } from './visual-direction.js';
 import { nearestPaletteHex, preferredReferenceBaseHex, rgbToLab } from './reference-palette.js';
-import { comparisonVariant } from './presentation-quality.js';
+import { balancedStepGrid, comparisonVariant } from './presentation-quality.js';
 import { comparisonPairsHeight } from './comparison-pairs-layout.js';
 import { freeLogoCorner } from './free-logo-corner.js';
 
@@ -1549,7 +1549,8 @@ function blockFitsBesidePhoto(slide, ev, family, deckDesign) {
   const heightPx = 1080 * ev.h / 100;
   const longestWord = value => Math.max(0, ...String(value || '').replace(/\*\*/g, '').split(/\s+/).map(word => freeTextWidth(word, 1, text.family, 'text')));
   if (block.type === 'steps') {
-    const cols = Math.max(1, Math.min(items.length, 4));
+    // Mesma grade que PresentationBlocks desenha em paisagem (5 etapas = 3 + 2).
+    const cols = balancedStepGrid(items.length, 4).columns;
     const col = (widthPx - (cols - 1) * 24) / cols - (st.panel ? 44 : 0);
     if (items.some(item => longestWord(item.title) * 28 > col || longestWord(item.body) * Math.max(26, st.detailPx || 25) > col)) return false;
     return evidenceContentPct(block, ev, { display, text, family }) * 1080 / 100 <= heightPx * 0.96;
@@ -1580,7 +1581,8 @@ function evidenceContentPct(block, ev, { display, text, family }) {
   const items = Array.isArray(block.items) ? block.items : [];
   const bodyPx = Math.max(26, st.detailPx || 25);
   if (block.type === 'steps') {
-    const cols = Math.max(1, Math.min(items.length, 4));
+    // Mesma grade que PresentationBlocks desenha em paisagem (5 etapas = 3 + 2).
+    const cols = balancedStepGrid(items.length, 4).columns;
     const col = (widthPx - (cols - 1) * 24) / cols - (st.panel ? 44 : 0);
     const marker = st.stepMarker === 'pill' ? 20 + 16 + 14 : 40 + 14;
     const item = it => (st.panel ? 44 : 16) + (/^[A-Z][.)]?$/.test(it.title || '') ? 0 : marker)
