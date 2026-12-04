@@ -86,6 +86,14 @@ async function sendMail({ to, subject, html, text, idempotencyKey, allowDuplicat
   return 'accepted';
 }
 
+/**
+ * Envio interno da equipe (alerta de saldo da IA, 04/12) pelo mesmo ponto
+ * único de envio ao Resend. Repetição com a mesma chave devolve 'duplicate'.
+ */
+export async function sendInternalEmail({ to, subject, html, text, idempotencyKey }) {
+  return sendMail({ to, subject, html, text, idempotencyKey, allowDuplicate: true });
+}
+
 export async function sendPasswordReset(email) {
   const record = await getPasswordRecoveryRecord(email);
   if (!record) return 'no_account';

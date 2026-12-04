@@ -73,4 +73,20 @@ describe('saldo do provedor de IA (teste real 03/12)', () => {
       expect(errorLog.mock.calls.some(([tag]) => tag === '[ALERTA_EQUIPE]')).toBe(false);
     } finally { vi.useRealTimers(); }
   });
+
+  it('04/12: chave da plataforma também manda e-mail para a equipe; chave própria não', async () => {
+    const { resetTeamAlertThrottleForTests } = await import('../../api/lib/team-alert.js');
+    resetTeamAlertThrottleForTests();
+    process.env.RESEND_API_KEY = 're_fake';
+    process.env.AUTH_EMAIL_FROM = 'Moont <nao-responda@moont.ai>';
+    try {
+      vi.stubGlobal('fetch', upstream(429, zaiSemSaldo));
+      await call(body({ apiKey: 'chave-do-usuario' }));
+      expect(fetch.mock.calls.some(([url]) => String(url).includes('api.resend.com'))).toBe(false);
+      await call(body());
+      await vi.waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url).includes('api.resend.com'))).toBe(true));
+    } finally {
+      delete process.env.RESEND_API_KEY; delete process.env.AUTH_EMAIL_FROM;
+    }
+  });
 });

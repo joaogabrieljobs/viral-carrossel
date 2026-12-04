@@ -240,3 +240,31 @@ export function emailCodigoAdmin({ codigo, intent, minutos }) {
     text: `Seu código para ${acao} no console admin da Moont é ${codigo}.\n\nEle vale por ${minutos} minutos e só serve para essa ação.\n\nSe não foi você, ignore este e-mail e avise o time.`,
   };
 }
+
+/**
+ * Alerta interno: o provedor de IA recusou a chave da plataforma por saldo
+ * (docs/engineering/alerta-saldo-ia.md). Sem hora exata no corpo: o mesmo
+ * texto dentro da hora, para o Resend não reenviar entre instâncias.
+ */
+export function emailAlertaSaldoIA({ provider, upstreamCode = null, hora }) {
+  const subject = `Moont: IA de texto sem saldo (${provider})`;
+  const causa = `O provedor de IA "${provider}" recusou a chave da plataforma por falta de saldo ou cota${upstreamCode ? ` (código ${upstreamCode})` : ''}.`;
+  const efeito = 'As pessoas estão vendo "A IA de texto está indisponível no momento. Já estamos verificando."';
+  const acao = 'Recarregue o saldo do provedor na conta da plataforma (chave do ambiente na Vercel).';
+  return {
+    subject,
+    html: layoutEmailMoont({
+      titulo: subject,
+      saudacao: 'Olá, equipe,',
+      paragrafos: [causa, efeito, acao],
+      dados: [['Provedor', provider], ['Hora (UTC)', `${hora}h`]],
+      observacao: 'Detalhes nos logs da Vercel com o marcador [ALERTA_EQUIPE]. No máximo um aviso por hora.',
+      aviso: 'Mensagem automática do servidor da Moont.',
+    }),
+    text: `${causa}
+${efeito}
+${acao}
+
+Hora (UTC): ${hora}h. Detalhes nos logs da Vercel com o marcador [ALERTA_EQUIPE].`,
+  };
+}

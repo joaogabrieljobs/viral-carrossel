@@ -25,12 +25,14 @@ import {
 } from '../../shared/reference-vision.js';
 import { parseImageReferences } from '../lib/image-references.js';
 import { isProviderBalanceError, providerBalanceErrorBody } from '../../shared/ai-provider-errors.js';
+import { waitUntil } from '@vercel/functions';
+import { sendProviderBalanceAlertEmail } from '../lib/team-alert.js';
 
 /**
  * Alerta para a equipe quando o provedor recusa a chave da PLATAFORMA por
  * saldo/cota (teste real 03/12). Não há canal de alerta no servidor (o console
- * admin só lê o banco; o Resend só manda código e senha), então o alerta é um
- * log estruturado com marcador fixo, para filtrar nos logs da Vercel:
+ * admin só lê o banco), então o alerta é um log estruturado com marcador fixo,
+ * para filtrar nos logs da Vercel, e um e-mail para a equipe (04/12):
  *   [ALERTA_EQUIPE] {"event":"ai_provider_balance", ...}
  * Chave própria sem saldo é problema da conta da pessoa: não alerta.
  */
@@ -46,6 +48,9 @@ export function logProviderBalanceAlert({ provider, operation, status, upstreamC
     action: 'Recarregar o saldo do provedor na conta da plataforma (chave do ambiente).',
     at: new Date().toISOString(),
   }));
+  // 04/12: além do log, e-mail para a equipe, no máximo 1 por hora por
+  // provedor (docs/engineering/alerta-saldo-ia.md). Roda depois da resposta.
+  waitUntil(sendProviderBalanceAlertEmail({ provider, upstreamCode }));
 }
 
 /**
