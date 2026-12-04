@@ -52,7 +52,7 @@ export async function prepareProjectCloudPayload(entry, { snapshot = {}, ownerId
     ? { ...entry.doc, brand }
     : entry.doc;
   const singleEntry = document === entry.doc ? entry : { ...entry, doc: document };
-  const { manifest, assets, packingFailed } = await packLibraryForCloud({
+  const { manifest, assets, packingFailed, missingReferences = [] } = await packLibraryForCloud({
     library: [singleEntry],
     brandRoster: brand ? [brand] : [],
     libraryFolders: folder ? [folder] : [],
@@ -79,6 +79,9 @@ export async function prepareProjectCloudPayload(entry, { snapshot = {}, ownerId
     entry: packed,
     assets,
     accountContext: { brands: manifest.brands, folders: manifest.folders },
+    // Teste real 03/12: referência sem bytes neste navegador não trava o
+    // projeto; ela vai marcada como ausente e o chamador avisa a pessoa.
+    missingReferences,
   };
 }
 
@@ -123,5 +126,6 @@ export async function saveProjectEntryToCloud({
     assetsUploaded: assets.uploaded,
     assetsReused: assets.skipped,
     accountContext: prepared.accountContext,
+    missingReferences: prepared.missingReferences,
   };
 }

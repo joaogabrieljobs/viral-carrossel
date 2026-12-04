@@ -131,8 +131,9 @@ async function packReferenceListForCloud(refs, assets) {
   for (const ref of (Array.isArray(refs) ? refs : [])) {
     let dataUrl = typeof ref?.dataUrl === 'string' && ref.dataUrl.startsWith('data:image/')
       ? ref.dataUrl : null;
+    let readFailed = false;
     if (!dataUrl && ref?.imageId) {
-      try { dataUrl = await imagemComoDataUrl(ref.imageId); } catch { /* mantém o asset já conhecido */ }
+      try { dataUrl = await imagemComoDataUrl(ref.imageId); } catch { readFailed = true; }
     }
     const failuresBefore = Number(assets.packingFailed || 0);
     const assetId = await collectAsset(dataUrl, assets);
@@ -143,11 +144,25 @@ async function packReferenceListForCloud(refs, assets) {
       ...(ref?.mention ? { mention:ref.mention } : {}),
       assetId:knownAssetId,
     });
-    else if (Number(assets.packingFailed || 0) === failuresBefore) {
+    else if (Number(assets.packingFailed || 0) !== failuresBefore) {
+      // Arquivo acima do limite da nuvem: o save continua bloqueado.
+    } else if (readFailed || !ref?.imageId) {
       // Uma referência escolhida pelo usuário não pode desaparecer só porque
-      // o IndexedDB demorou, foi bloqueado por outra aba ou perdeu os bytes.
-      // O save será interrompido antes do PUT e poderá ser tentado novamente.
+      // o IndexedDB demorou ou foi bloqueado por outra aba. O save será
+      // interrompido antes do PUT e poderá ser tentado novamente.
       assets.packingFailed = failuresBefore + 1;
+    } else {
+      // Teste real 03/12: o IndexedDB respondeu e os bytes não existem mais
+      // neste navegador. Nenhuma tentativa os traz de volta; travar o save
+      // prendia o projeto inteiro. O resto segue, a referência vai marcada
+      // como ausente (nome e @menção preservados) e quem salva avisa.
+      packed.push({
+        id:ref?.id || ref?.imageId,
+        name:ref?.name,
+        ...(ref?.mention ? { mention:ref.mention } : {}),
+        missing:true,
+      });
+      assets.missingReferences = [...(assets.missingReferences || []), ref?.name || 'referência'];
     }
   }
   return packed;
@@ -349,7 +364,10 @@ export async function packLibraryForCloud(snapshot) {
     customVisualPresets,
   };
 
-  return { manifest, assets, projectCount: docs.length, packingFailed: assets.packingFailed || 0 };
+  return {
+    manifest, assets, projectCount: docs.length, packingFailed: assets.packingFailed || 0,
+    missingReferences: [...(assets.missingReferences || [])],
+  };
 }
 
 function waitForSyncRetry(ms, signal) {

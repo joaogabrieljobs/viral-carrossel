@@ -67,6 +67,8 @@ import {
   dataUrlParaBlob,
   blobParaDataUrl,
 } from './src/utils/image-store.js';
+import { imageIdsProtectedFromCleanup, setLiveImageIds } from './src/utils/image-gc-protection.js';
+import { isEmptyCreationProject } from './src/utils/creation-empty-project.js';
 import { projectCacheFingerprint, projectContentSnapshot } from './src/utils/project-content-snapshot.js';
 import { advanceReceiptAfterHydration } from './src/utils/cloud-receipts.js';
 import {
@@ -291,7 +293,7 @@ import {
 } from './src/utils/style-kit.js';
 import { buildProjectDesignInstructions, explicitBrandColorsFromKit, projectDesignBrandPatch, projectDesignWithReferencePalette, PROJECT_DESIGN_SCHEMA } from './src/utils/style-kit-design.js';
 import { buildExplicitCardScriptPrompt, canAutoApplyExplicitCardScript, parseExplicitCardScript } from './src/utils/structured-card-script.js';
-import { resolveImageReferences, migrateProjectReferences } from './src/utils/style-kit-storage.js';
+import { resolveImageReferences, migrateProjectReferences, splitAvailableKitReferences, missingKitReferencesMessage } from './src/utils/style-kit-storage.js';
 import { imageAuditRegenerationPrompt, imageGenerationAccess, importedPhotoRegenerationPrompt, slideImageGenerationState, slidesPendingImageGeneration } from './src/utils/image-generation-readiness.js';
 import { runImageAudit } from './src/utils/image-audit.js';
 import { createImagePromptCutGate } from './src/utils/image-prompt-budget.js';
@@ -1616,7 +1618,7 @@ export default function App() {
       },
     });
   }, [freeLimitBlocks, handleImportFileRaw, toast]);
-  const deleteDoc = useCallback(async (docId) => {
+  const deleteDoc = useCallback(async (docId, { silent = false } = {}) => {
     // Conta grátis não tem biblioteca na nuvem: excluir é sempre local.
     if (!PROJECTS_V2 || accessSessionRef.current?.free) return deleteDocLocal(docId);
     if (!docId || !accountLibraryReadyRef.current || areAccountDataWritesLocked()) return false;
@@ -1645,7 +1647,7 @@ export default function App() {
         deleteDocLocal(docId);
         v2BaselinesRef.current.delete(docId);
         v2VersionsRef.current.delete(docId);
-        toast('Projeto excluído da sua conta.', 'success', 3500);
+        if (!silent) toast('Projeto excluído da sua conta.', 'success', 3500);
       } catch (error) {
         toast(error?.status === 409
           ? 'Este projeto mudou na nuvem. Revise a versão atual antes de excluir novamente.'
@@ -2271,6 +2273,17 @@ export default function App() {
     }) : null;
   }, []);
 
+  // Teste real 03/12: o projeto salva sem a referência que não está neste
+  // navegador; a pessoa é avisada uma vez por projeto e conjunto ausente.
+  const missingReferenceSaveWarningsRef = useRef(new Map());
+  const warnMissingReferencesOnSave = useCallback((entry, names = []) => {
+    const key = (names || []).join('|');
+    if (!key) { missingReferenceSaveWarningsRef.current.delete(entry?.id); return; }
+    if (missingReferenceSaveWarningsRef.current.get(entry?.id) === key) return;
+    missingReferenceSaveWarningsRef.current.set(entry?.id, key);
+    const list = names.map(name => `“${name}”`).join(', ');
+    toast(`${entry?.name ? `“${entry.name}”: ` : ''}${names.length === 1 ? `a referência ${list} não está` : `as referências ${list} não estão`} neste navegador. O projeto foi salvo sem ${names.length === 1 ? 'ela' : 'elas'}; reenvie a imagem no painel do projeto.`, 'warning', 9000);
+  }, [toast]);
   const persistProjectV2 = useCallback(async (entry, pending, { owner } = {}) => {
     if (!entry?.id || v2ObservedOwnerRef.current !== owner || readDataOwner() !== owner) {
       throw new Error('Confirme a biblioteca desta conta antes de salvar. Sincronize novamente.');
@@ -2309,6 +2322,7 @@ export default function App() {
     const prepared = await prepareProjectCloudPayload(entry, {
       snapshot: pending.snapshot, ownerId: owner, isCurrent: canPersistEntry,
     });
+    warnMissingReferencesOnSave(entry, prepared.missingReferences);
     const confirmedFingerprint = projectCacheFingerprint(mergeConfirmedAssetIds(entry, prepared.entry));
     const recordProjectReceipt = () => {
       if (!canPersistEntry()) return;
@@ -3794,13 +3808,15 @@ export default function App() {
   useEffect(() => {
     const run = async () => {
       try {
-        const inUse = new Set(idsDeImagemEmUso(
-          libraryPersistRef.current,
-          brandRosterPersistRef.current,
-        ));
-        for (const id of await getAccountVaultImageIds()) inUse.add(id);
-        for (const id of idsDeImagemEmUso([{ doc: editorSyncStateRef.current.doc }], [])) inUse.add(id);
-        const removidas = await imageCleanupOrphans([...inUse]);
+        // Teste real 03/12: o "em uso" inclui o que outras abas gravaram e os
+        // IDs vivos que elas registraram (kit do assistente, geração em curso).
+        const inUse = imageIdsProtectedFromCleanup({
+          library: libraryPersistRef.current,
+          brands: brandRosterPersistRef.current,
+          editorDoc: editorSyncStateRef.current.doc,
+          vaultIds: await getAccountVaultImageIds(),
+        });
+        const removidas = await imageCleanupOrphans(inUse);
         if (removidas > 0) console.log(`[imagem] limpeza: ${removidas} imagem(ns) órfã(s) removida(s)`);
       } catch { /* IndexedDB indisponível */ }
     };
@@ -3809,6 +3825,12 @@ export default function App() {
     return () => { clearTimeout(t1); clearTimeout(t2); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Teste real 03/12: fotos de uma geração em curso entram no documento antes
+  // da biblioteca gravada. Outras abas só as enxergam por este registro.
+  const editorImageIdsKey = useMemo(() => idsDeImagemEmUso([{ doc }], []).sort().join('|'), [doc]);
+  useEffect(() => {
+    setLiveImageIds('editor', editorImageIdsKey ? editorImageIdsKey.split('|') : []);
+  }, [editorImageIdsKey]);
 
   // ── VÍDEOS — IndexedDB store + Map reativo de id → blob URL ──────────────────
   // videoId no slide referencia o blob no IndexedDB. Aqui criamos object URLs sob
@@ -5503,6 +5525,23 @@ export default function App() {
   // IA-02: aviso antes do crédito quando o gerador do plano encurta o pedido.
   const imagePromptCutGateRef = useRef(null);
   if (!imagePromptCutGateRef.current) imagePromptCutGateRef.current = createImagePromptCutGate({ ask: message => window.confirm(message) });
+  // Teste real 03/12: referência do kit ausente neste navegador não derruba a
+  // geração; ela segue com as presentes e a pessoa é avisada.
+  // Um lote chama isto por card: o mesmo aviso não se repete por 2 minutos.
+  const missingReferenceWarningRef = useRef({ key: '', at: 0 });
+  const kitWithAvailableReferences = async (kit, { warn = true } = {}) => {
+    if (!kit?.refImages?.length) return kit;
+    const { kit: available, missing } = await splitAvailableKitReferences(kit);
+    if (missing.length && warn) {
+      const key = missing.map(ref => ref.id || ref.imageId || ref.name).join('|');
+      const last = missingReferenceWarningRef.current;
+      if (last.key !== key || Date.now() - last.at > 120_000) {
+        missingReferenceWarningRef.current = { key, at: Date.now() };
+        toast(missingKitReferencesMessage(missing), 'warning', 9000);
+      }
+    }
+    return available;
+  };
   const generateSlideImageAt = useCallback(async (idx, parentSignal = null, target = null) => {
     if (accessSessionRef.current?.free) {
       openUpgradeRef.current?.('image');
@@ -5558,7 +5597,8 @@ export default function App() {
     setSlideImgGenBusy(prev => ({ ...prev, [slideId]: true }));
     const job = startAIJob(parentSignal);
     try {
-      const resolvedRefs = await runAIJob(() => resolveImageReferences(styleKit, generationSnap.refImage, generationSnap.refImageId || generationSnap.refImageAssetId, generationSnap.imageReferences), job.signal);
+      const availableKit = await runAIJob(() => kitWithAvailableReferences(styleKit), job.signal);
+      const resolvedRefs = await runAIJob(() => resolveImageReferences(availableKit, generationSnap.refImage, generationSnap.refImageId || generationSnap.refImageAssetId, generationSnap.imageReferences), job.signal);
       const savedReferenceVisual = referenceVisualAnalysisForSavedPlan(savedReferenceVisualPlan(doc, fmt), styleKit);
       // Diretor criativo (02/12): no Livre de apresentação com cena dirigida e
       // leitura gravada, a foto de estilo do kit não vai; o estilo vai escrito.
@@ -5581,7 +5621,7 @@ export default function App() {
         // Estilo, anexos, âncora, ficha visual, família e enquadramento seguem
         // separados por papel; a proporção acompanha a zona real da foto.
         imageDirection: composeImageDirection({
-          styleKit, slide: generationSnap, fmt, formatViews: resolvedSocialView ? null : doc.formatViews, visualBible: doc.visualBible,
+          styleKit: availableKit, slide: generationSnap, fmt, formatViews: resolvedSocialView ? null : doc.formatViews, visualBible: doc.visualBible,
           referenceVisualAnalysis: savedReferenceVisual,
           slideDirection: imageState.extraPrompt, anchorPlan, baseReferenceCount: baseRefs.length,
           presentationPanel: fmt === 'apresentacao' && [2, 3].includes(generationSnap.presentationCompositionVersion),
@@ -5677,7 +5717,8 @@ export default function App() {
   deckArtGenRef.current = async ({ projectId, signal, axes, deckSlides, formato = fmt, onSlides = null,
     referenceVisualAnalysis = referenceVisualAnalysisForSavedPlan(savedReferenceVisualPlan(doc, formato), styleKit) }) => {
     if (!deckNeedsArt(deckSlides)) return { ok: false, reason: 'not_needed' };
-    const baseRefs = await resolveImageReferences(styleKit, null, null, null);
+    // A geração que pede a arte já avisou das referências ausentes.
+    const baseRefs = await resolveImageReferences(await kitWithAvailableReferences(styleKit, { warn: false }), null, null, null);
     const socialArt = deckSlides.some(isFreeSocialSlide);
     const artFormat = socialArt && ['carrossel', 'quadrado', 'stories'].includes(formato) ? formato : socialArt ? 'carrossel' : 'apresentacao';
     const direction = composeDeckArtImageDirection({ slides: deckSlides, fmt: artFormat, formatViews: doc.formatViews, styleKit, baseReferenceCount: baseRefs.length, referenceVisualAnalysis });
@@ -6429,19 +6470,24 @@ ${jsonShapeLine}`;
     // Teste 6, item 1: a IA do roteiro não vê a referência do kit; as cores
     // saem da própria imagem, no navegador (sem IA, sem rede), e ficam no kit
     // do projeto, presas às referências, para refazer uma imagem depois.
+    // Teste real 03/12: referência do kit que não está neste navegador (apagada
+    // ou nunca gravada) derrubava a criação na leitura visual e cada imagem do
+    // lote. A geração segue com as referências presentes e avisa uma vez.
+    const referenceKit = await kitWithAvailableReferences(styleKit).catch(() => styleKit);
+    checkActive();
     let referenceColors = [];
     let referencePaletteField = null;
     let referenceSources = null;
     const resolvePlanningReferences = async () => {
-      if (!referenceSources) referenceSources = await resolveImageReferences(styleKit, null, null, null);
+      if (!referenceSources) referenceSources = await resolveImageReferences(referenceKit, null, null, null);
       return referenceSources;
     };
-    if ((isPresentationGeneration || isSocialFreeGeneration) && !remix && (styleKit?.refImages?.length || 0) > 0) {
-      referenceColors = kitReferencePalette(styleKit);
+    if ((isPresentationGeneration || isSocialFreeGeneration) && !remix && (referenceKit?.refImages?.length || 0) > 0) {
+      referenceColors = kitReferencePalette(referenceKit);
       if (!referenceColors.length) {
         try {
           referenceColors = await extractReferencePaletteFromSources(await resolvePlanningReferences(), { ignoreFlatBorders: true });
-          referencePaletteField = referencePaletteKitField(styleKit, referenceColors);
+          referencePaletteField = referencePaletteKitField(referenceKit, referenceColors);
         } catch { referenceColors = []; }
       }
     }
@@ -6450,13 +6496,13 @@ ${jsonShapeLine}`;
     // nem de imagem; vale onde o desenho do projeto vale (sem padrão escolhido
     // e com a identidade livre) e fica guardada no kit como na apresentação.
     let carouselReferenceColors = [];
-    if (!isPresentationGeneration && !remix && (styleKit?.refImages?.length || 0) > 0
+    if (!isPresentationGeneration && !remix && (referenceKit?.refImages?.length || 0) > 0
       && !effectiveVisualPreset && !brand.visualIdentityLocked && !preserveBrandIdentity) {
-      carouselReferenceColors = kitReferencePalette(styleKit);
+      carouselReferenceColors = kitReferencePalette(referenceKit);
       if (!carouselReferenceColors.length) {
         try {
-          carouselReferenceColors = await extractReferencePaletteFromSources(await resolveImageReferences(styleKit, null, null, null));
-          referencePaletteField = referencePaletteKitField(styleKit, carouselReferenceColors);
+          carouselReferenceColors = await extractReferencePaletteFromSources(await resolveImageReferences(referenceKit, null, null, null));
+          referencePaletteField = referencePaletteKitField(referenceKit, carouselReferenceColors);
         } catch { carouselReferenceColors = []; }
       }
     }
@@ -6485,15 +6531,15 @@ ${jsonShapeLine}`;
       // nova chamada de visão. A cópia do kit, quando traz a mesma análise, é
       // a que a sincronização mantém presa às referências.
       const savedVisual = normalizeReferenceVisualRecord(reviewContext.referenceVisualRecord);
-      const kitVisual = normalizeReferenceVisualRecord(styleKit?.referenceVisual);
-      const visualRecord = savedVisual && kitVisual && recordMatchesKit(kitVisual, styleKit)
+      const kitVisual = normalizeReferenceVisualRecord(referenceKit?.referenceVisual);
+      const visualRecord = savedVisual && kitVisual && recordMatchesKit(kitVisual, referenceKit)
         && JSON.stringify(kitVisual.analysis) === JSON.stringify(savedVisual.analysis) ? kitVisual : savedVisual;
       if (visualRecord) referenceVisual = { analysis: visualRecord.analysis, record: visualRecord, cached: true };
     } else if (readsReferenceVisuals({ presentation: isPresentationGeneration, presentationFree: !!effectiveVisualPresetDef?.isFree,
-      socialFree: isSocialFreeGeneration, remix: !!remix, referenceCount: styleKit?.refImages?.length || 0 })) {
+      socialFree: isSocialFreeGeneration, remix: !!remix, referenceCount: referenceKit?.refImages?.length || 0 })) {
       const stepTotal = isPresentationGeneration ? planningStepTotal : 3;
       setGenProgress({ phase: 'text', current: 1, total: stepTotal, label: `Etapa 1 de ${stepTotal} · Lendo a linguagem das referências visuais` });
-      referenceVisual = await analyzeReferenceVisuals({ kit: styleKit,
+      referenceVisual = await analyzeReferenceVisuals({ kit: referenceKit,
         brief: [topic, material?.context, materialFactualSource, styleKit.contextMd, planningBrief].filter(Boolean).join('\n\n'),
         application: referenceVisualApplication({ presentation: isPresentationGeneration, formato: generationFormat }),
         referenceColors, loadSources: resolvePlanningReferences, signal: job.signal });
@@ -6604,7 +6650,7 @@ ${jsonShapeLine}`;
             visualPreset: effectiveVisualPreset,
             preserveBrandIdentity, brandVisualOverrides,
             referenceVisual: referenceVisual?.record || null,
-            referenceVisualSourceKit: referenceVisual ? styleKit : null,
+            referenceVisualSourceKit: referenceVisual ? referenceKit : null,
           };
         }
         // A read-only preview is separate from history and autosave, including
@@ -6688,7 +6734,7 @@ ${jsonShapeLine}`;
         // completa: a sincronização as mantém presas às referências até a escrita.
         const reviewCommitKit = referenceVisual ? history.getState().styleKit : null;
         const reviewVisual = referenceVisual ? await resolveReferenceVisualRecordForKit(
-          referenceVisual.record, styleKit, reviewCommitKit, {
+          referenceVisual.record, referenceKit, reviewCommitKit, {
             loadSources: () => resolveImageReferences(reviewCommitKit, null, null, null), signal: job.signal,
           }) : null;
         checkActive();
@@ -7065,7 +7111,7 @@ ${jsonShapeLine}`;
     }
     const referenceVisualCommitKit = referenceVisual ? history.getState().styleKit : null;
     const verifiedReferenceVisual = referenceVisual ? await resolveReferenceVisualRecordForKit(
-      referenceVisual.record, styleKit, referenceVisualCommitKit, {
+      referenceVisual.record, referenceKit, referenceVisualCommitKit, {
         loadSources: () => resolveImageReferences(referenceVisualCommitKit, null, null, null), signal: job.signal,
       }) : null;
     checkActive();
@@ -7262,7 +7308,7 @@ ${jsonShapeLine}`;
             // 03/12, Livre social). Mesma proporção que composeImageDirection usa.
             const baseRefs = presentationStyleAttachments({
               slide: newSlides[i], fmt: isPresentationGeneration ? 'apresentacao' : (fmt && fmt !== 'apresentacao' ? fmt : 'carrossel'), referenceVisualAnalysis: generationReferenceVisualAnalysis,
-              baseRefs: await resolveImageReferences(styleKit, newSlides[i]?.refImage, newSlides[i]?.refImageId || newSlides[i]?.refImageAssetId, newSlides[i]?.imageReferences),
+              baseRefs: await resolveImageReferences(referenceKit, newSlides[i]?.refImage, newSlides[i]?.refImageId || newSlides[i]?.refImageAssetId, newSlides[i]?.imageReferences),
             });
             // Reteste T04: a âncora vai em toda imagem com pessoa na cena. Reteste
             // 0b1cb62 (E04): cena sem pessoa não recebe a âncora nem a pessoa da ficha.
@@ -7278,7 +7324,7 @@ ${jsonShapeLine}`;
               signal: job.signal,
               refImages: [...baseRefs, ...anchorPlan.refImages],
               imageDirection: composeImageDirection({
-                styleKit,
+                styleKit: referenceKit,
                 slide: newSlides[i],
                 referenceVisualAnalysis: generationReferenceVisualAnalysis,
                 fmt: isPresentationGeneration ? 'apresentacao' : (fmt && fmt !== 'apresentacao' ? fmt : 'carrossel'),
@@ -7417,6 +7463,10 @@ ${jsonShapeLine}`;
           }
         }
         // Spec 1.1 entrega 5: fim da auditoria de imagem
+      } else if (!abort.cancelled && result.slides.some(s => (s.imageQuery || '').trim())) {
+        // Teste real 03/12: "texto e imagens" sem geração de imagem disponível
+        // terminava com 0 imagens e nenhum aviso.
+        toast(`As imagens não foram geradas: a geração de imagens não está disponível nesta conta. Os ${isPresentationGeneration ? 'slides' : 'cards'} ficaram com as áreas de foto para importar ou gerar depois.`, 'warning', 8000);
       }
 
       if (!abort.cancelled && imgFailCount > 0 && !imgQuotaStop) {
@@ -7598,17 +7648,28 @@ ${jsonShapeLine}`;
   creationGenerateRef.current = handleGenerate;
 
   const leaveCreation = useCallback(() => {
+    const target = creationTargetRef.current;
+    const inFlight = !!creationRequestRef.current;
     if (creationRequestRef.current) {
       cancelGeneration();
       creationRequestRef.current.resolve({ cancelled: true });
       creationRequestRef.current = null;
+    }
+    // Teste real 03/12: criação que falhou não deixa projeto vazio na
+    // biblioteca. Só o projeto que esta criação abriu, já sem geração em voo,
+    // na mesma conta e ainda sem conteúdo; cancelar continua como antes.
+    if (target?.createdHere && target.failed && !inFlight && creationSession
+      && readDataOwner() === creationSession.owner) {
+      const entry = (libraryPersistRef.current || []).find(item => item?.id === target.id);
+      const liveDoc = activeProjectRef.current === target.id ? history.getState() : entry?.doc;
+      if (entry && isEmptyCreationProject(liveDoc)) void deleteDoc(target.id, { silent: true });
     }
     setCreationSession(null);
     creationTargetRef.current = null;
     creationValidatedDraftRef.current = null;
     setShellView('home');
     setAccountTab('projects');
-  }, [cancelGeneration, setShellView, setAccountTab]);
+  }, [cancelGeneration, setShellView, setAccountTab, creationSession, deleteDoc, history.getState]);
 
   const openCreationDraft = useCallback(async () => {
     const target = creationTargetRef.current;
@@ -7865,7 +7926,8 @@ ${jsonShapeLine}`;
           } : {}),
         }));
       }
-      creationTargetRef.current = { id: targetId, brandId, sourceBrandId: draft.brandId };
+      // createdHere: projeto aberto por esta criação (Teste real 03/12, item 5).
+      creationTargetRef.current = { id: targetId, brandId, sourceBrandId: draft.brandId, createdHere: !target || !!target.createdHere };
     });
     if (keptReview) {
       // Nenhuma chamada de IA: grava as escolhas novas e devolve a pessoa ao editor do roteiro.
@@ -7964,6 +8026,10 @@ ${jsonShapeLine}`;
         }
         request.resolve(result || { cancelled: true });
       } catch (error) {
+        // A falha fica marcada no destino: sair da criação depois disso não
+        // deixa um projeto vazio na biblioteca (Teste real 03/12).
+        const failedTarget = creationTargetRef.current;
+        if (failedTarget?.id === request.projectId) creationTargetRef.current = { ...failedTarget, failed: true };
         request.reject(error);
       } finally {
         if (creationRequestRef.current === request) creationRequestRef.current = null;
@@ -8912,6 +8978,8 @@ Retorne APENAS JSON: ${refineAllWantsBody
       const templateAnchor = { url: null };
       setGenProgress({ phase:'template_images', current:0, total:targets.length, label:`Gerando imagens do template (0/${targets.length})…` });
       try {
+        // Teste real 03/12: referência ausente não faz cada card falhar.
+        const templateKit = await kitWithAvailableReferences(styleKit).catch(() => styleKit);
         for (const { index:i, q, slideId, expectedImageIdentity } of targets) {
           if (abort.cancelled || activeProjectRef.current !== projectId) break;
           // FE-10: mesma conferência do lote da geração, antes de pagar.
@@ -8927,7 +8995,7 @@ Retorne APENAS JSON: ${refineAllWantsBody
             // não tem cena dirigida, então os anexos seguem como antes.
             const baseRefs = presentationStyleAttachments({
               slide: newSlides[i], fmt: fmt === 'apresentacao' ? 'carrossel' : fmt,
-              baseRefs: await resolveImageReferences(styleKit, newSlides[i]?.refImage, newSlides[i]?.refImageId || newSlides[i]?.refImageAssetId, newSlides[i]?.imageReferences),
+              baseRefs: await resolveImageReferences(templateKit, newSlides[i]?.refImage, newSlides[i]?.refImageId || newSlides[i]?.refImageAssetId, newSlides[i]?.imageReferences),
             });
             const anchorPlan = fmt !== 'apresentacao'
               ? planPersonAnchor({ visualBible: null, imageQuery: q, anchorUrl: templateAnchor.url, refCount: baseRefs.length })
@@ -8937,7 +9005,7 @@ Retorne APENAS JSON: ${refineAllWantsBody
               signal: templateJob.signal,
               refImages: [...baseRefs, ...anchorPlan.refImages],
               imageDirection: composeImageDirection({
-                styleKit, slide: newSlides[i], fmt: fmt === 'apresentacao' ? 'carrossel' : fmt, visualBible: null,
+                styleKit: templateKit, slide: newSlides[i], fmt: fmt === 'apresentacao' ? 'carrossel' : fmt, visualBible: null,
                 anchorPlan, baseReferenceCount: baseRefs.length,
               }),
               aspectRatio: imageAspectRatioForSlide(newSlides[i], fmt === 'apresentacao' ? 'carrossel' : fmt),

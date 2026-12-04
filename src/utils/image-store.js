@@ -35,6 +35,13 @@ const IDB_GET_TIMEOUT_MS = 8_000;
 // mais 8 s cada um. A próxima tentativa real continua possível em 3 s.
 const IDB_TIMEOUT_RETRY_MS = 3_000;
 const IDB_WIPE_TIMEOUT_MS = 2_500;
+/**
+ * Carência antes de apagar um blob sem dono. Teste real 03/12: com 5 minutos,
+ * a segunda aba apagava o kit (logo e referências) do assistente aberto na
+ * primeira, que ainda não estava em nenhum projeto salvo. Horas, como nos
+ * vídeos: protege rascunhos e gerações de abas suspensas que não avisaram.
+ */
+export const IMAGE_ORPHAN_GRACE_MS = 24 * 60 * 60_000;
 
 let _dbPromise = null;
 let _dbRetryAfter = 0;
@@ -146,6 +153,26 @@ export function newImageId() {
   return `img_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
 }
 
+/**
+ * Teste real 03/12: navegador cheio recusava a gravação com uma mensagem em
+ * inglês ou só no console. A pessoa precisa saber na hora que a imagem não
+ * ficou guardada, com o que fazer.
+ */
+export function isStorageQuotaError(error) {
+  const name = String(error?.name || '');
+  const message = String(error?.message || '');
+  return name === 'QuotaExceededError' || error?.code === 22 || error?.code === 'storage_quota'
+    || /quota/i.test(message);
+}
+
+function storageWriteError(error) {
+  if (!isStorageQuotaError(error)) return error;
+  return Object.assign(
+    new Error('O navegador ficou sem espaço para guardar imagens. Libere espaço (apague projetos antigos deste aparelho ou dados do site) e envie de novo.'),
+    { code: 'storage_quota', cause: error },
+  );
+}
+
 export async function imagePut(id, blob, meta = {}) {
   if (!id || !blob) throw new Error('imagePut: id e blob obrigatórios.');
   if (!isAccountDataWriteOwnerCurrent()) throw new Error('A conta mudou antes de salvar a imagem.');
@@ -162,7 +189,7 @@ export async function imagePut(id, blob, meta = {}) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      if (error) reject(error);
+      if (error) reject(storageWriteError(error));
       else resolve(id);
     };
     const timer = setTimeout(() => {
@@ -316,7 +343,7 @@ export async function imageListIds() {
 }
 
 /** Apaga o que nenhum slide referencia. Corre uma vez por sessão. */
-export async function imageCleanupOrphans(keepIds, { graceMs = 5 * 60_000 } = {}) {
+export async function imageCleanupOrphans(keepIds, { graceMs = IMAGE_ORPHAN_GRACE_MS } = {}) {
   const keep = new Set((keepIds || []).filter(Boolean));
   const all = await imageListIds();
   // Uploads/imports recentes ainda podem não ter chegado ao autosave (FE-011).

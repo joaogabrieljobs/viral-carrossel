@@ -72,8 +72,12 @@ describe('Spec 1.1 referência: a referência do kit vai em todas as imagens da 
     // Diretor criativo (02/12): o kit inteiro continua resolvido e passa pela
     // função única de anexos; só a cena dirigida do Livre com leitura gravada
     // sai sem a foto de estilo (tests/unit/creative-director-image.test.js).
-    expect(source).toContain('const resolvedRefs = await runAIJob(() => resolveImageReferences(styleKit, generationSnap.refImage,');
-    expect(source).toContain('baseRefs: await resolveImageReferences(styleKit, newSlides[i]?.refImage,');
+    // Teste real 03/12: o kit inteiro menos as referências que não estão neste
+    // navegador (a geração segue sem elas e avisa).
+    expect(source).toContain('const availableKit = await runAIJob(() => kitWithAvailableReferences(styleKit), job.signal);');
+    expect(source).toContain('const resolvedRefs = await runAIJob(() => resolveImageReferences(availableKit, generationSnap.refImage,');
+    expect(source).toContain('const referenceKit = await kitWithAvailableReferences(styleKit)');
+    expect(source).toContain('baseRefs: await resolveImageReferences(referenceKit, newSlides[i]?.refImage,');
     expect(source.match(/const baseRefs = presentationStyleAttachments\(/g)).toHaveLength(3);
     expect(source).toContain("deckSlides: fmt === 'apresentacao' || isFreeSocialSlide(generationSnap) ? liveSlides : null,");
     expect(source).toContain('deckSlides: isPresentationGeneration || isSocialFreeGeneration ? newSlides : null,');
