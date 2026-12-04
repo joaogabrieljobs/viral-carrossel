@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Copy, X } from 'lucide-react';
+import { Copy, Undo2, X } from 'lucide-react';
 import { useModalDialog } from '../hooks/useModalDialog.js';
 
 /**
@@ -7,7 +7,9 @@ import { useModalDialog } from '../hooks/useModalDialog.js';
  * Segue o contrato dos modais do editor: Esc fecha, o Tab fica dentro, o fundo
  * não recebe foco nem clique e o foco volta ao botão que abriu.
  */
-export default function CaptionEditorDialog({ open, onClose, isPresentation = false, slideNumber = 1, value = '', onChange, onCopy }) {
+// `onBringBack` (apresentação, teste real 03/12): devolve ao slide o texto que a
+// geração moveu para as notas; o editor aplica pelo histórico (Desfazer reverte).
+export default function CaptionEditorDialog({ open, onClose, isPresentation = false, slideNumber = 1, value = '', onChange, onCopy, onBringBack = null }) {
   const fieldRef = useRef(null);
   const { overlayRef, dialogRef, onDialogKeyDown } = useModalDialog({ open, onClose, initialFocusRef: fieldRef });
   if (!open) return null;
@@ -61,7 +63,18 @@ export default function CaptionEditorDialog({ open, onClose, isPresentation = fa
             placeholder={isPresentation ? "Notas deste slide…" : "Escreva a legenda da publicação…"}
             style={{ fontSize: 13, lineHeight: 1.5, resize: 'vertical', minHeight: 140 }}
           />
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+            {isPresentation && typeof onBringBack === 'function' && (
+              <button
+                type="button"
+                className="vc-btn vc-btn-ghost"
+                style={{ minHeight: 36, fontSize: 12, marginRight: 'auto' }}
+                onClick={onBringBack}
+                data-vc-notes-bring-back
+              >
+                <Undo2 size={13} /> Trazer de volta para o slide
+              </button>
+            )}
             <button
               type="button"
               className="vc-btn vc-btn-ghost"

@@ -62,7 +62,8 @@ describe('auditoria 23/11 FE-12: texto que sai do slide para as notas é avisado
   });
 
   it('a geração registra os slides alterados e avisa na hora', () => {
-    const start = app.indexOf('for (let step = 0; step < 2 && rendered.issues.some');
+    // Teste real 03/12: no roteiro próprio o laço vai até 8 passos (uma unidade inteira por vez).
+    const start = app.indexOf('for (let step = 0; step < (ownScript ? 8 : 2) && rendered.issues.some');
     const end = app.indexOf('} catch (renderError) {', start);
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(start);

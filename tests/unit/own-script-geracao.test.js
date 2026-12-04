@@ -50,7 +50,7 @@ describe('roteiro próprio: geração literal', () => {
     expect(ai.mock.calls[1][0]).toContain('speakerNotes guarda o texto do bloco que não couber, até 6000 caracteres.');
     expect(output.reviewStatus).toBe('literal');
     output.result.slides.forEach((slide, i) => expect(auditOwnScriptFidelity(slide, script6.blocks[i].text).ok, `slide ${i + 1}`).toBe(true));
-    expect(output.ownScriptReport).toEqual({ movedToNotes: [], composedInCode: [] });
+    expect(output.ownScriptReport).toEqual({ movedToNotes: [], composedInCode: [], arrangedInCode: [] });
   });
 
   it('lacuna do plano não vira aviso de texto fora: o texto é o da pessoa (teste real 02/12)', async () => {

@@ -9,6 +9,7 @@
 import { INSTAGRAM_CAPTION_LIMIT } from './editorial-strategy.js';
 import { socialTextLimits } from './social-generation.js';
 import { auditOwnScriptFidelity, composeOwnScriptSlide } from './own-script.js';
+import { cutPoints } from './text-units.js';
 
 const join = (parts, separator = '\n') => parts.map(part => String(part || '').trim()).filter(Boolean).join(separator);
 const chars = text => Array.from(String(text || '')).length;
@@ -34,8 +35,9 @@ export function cutToFit(text, { maxChars = Infinity, maxLines = Infinity } = {}
   let rest = allLines.slice(maxLines).join('\n');
   if (chars(kept) > maxChars) {
     const window = Array.from(kept).slice(0, maxChars + 1).join('');
+    // Fim de frase ou de linha; o "." de um item ("4.") não é fim de frase (teste real 03/12).
     let cut = -1;
-    for (const match of window.matchAll(/[.!?…](?=\s)|\n/gu)) if (match.index < maxChars) cut = match.index + (match[0] === '\n' ? 0 : 1);
+    for (const point of cutPoints(window)) if (point <= maxChars) cut = point;
     if (cut <= 0) cut = window.lastIndexOf(' ');
     if (cut <= 0) return ['', source];
     rest = join([kept.slice(cut), rest]);

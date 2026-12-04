@@ -26,7 +26,7 @@ import {
 import { buildFactualGroundingPrompt, auditDraftFactuality, materialGapNotice } from './src/utils/factual-grounding.js';
 import { normalizePresentationBlocks, repairPresentationLayouts, auditRenderedPresentationLayout } from './src/utils/presentation-quality.js';
 import { logoCornerRetryPatches } from './src/utils/free-logo-corner.js';
-import { repairRenderedPresentation, overflowFallbackPatches, movedToNotesNotice, waitForRenderedSlides } from './src/utils/presentation-render-review.js';
+import { repairRenderedPresentation, overflowFallbackPatches, movedToNotesNotice, notesBackToSlidePatch, waitForRenderedSlides } from './src/utils/presentation-render-review.js';
 import { presentationPhotoAspectRatio } from './src/utils/presentation-composition.js';
 import { buildPerformanceGuidance, savePublicationResult, removePublicationResult } from './src/utils/publication-results.js';
 import { PublicationResultsModal } from './src/components/panels/PublicationResultsModal.jsx';
@@ -279,6 +279,7 @@ import { appendToPostCaption, buildSocialChatLimitsBlock, fitSocialChatSlide, so
 import { fitSlideToLimits, forceRecompose, recomposeAfterBlockChange } from './src/utils/slide-chat-layout.js';
 import { ownScriptFromText } from './src/utils/own-script.js';
 import { ownScriptCarouselNotice } from './src/utils/own-script-carousel.js';
+import { ownScriptCapacityLimits } from './src/utils/own-script-capacity.js';
 import { freeImageGenerationSlide, reconcileFreeImageFallback, reconcileFreeImageDocument } from './src/utils/free-image-fallback.js';
 import { applyFreeSlideImageToStoredProject } from './src/utils/free-image-persistence.js';
 import { DECK_ART_SCENE, applyDeckArt, composeDeckArtImageDirection, deckNeedsArt } from './src/utils/deck-art.js';
@@ -6565,7 +6566,10 @@ ${jsonShapeLine}`;
             });
             planRhythm.push(composed);
             const limits = composed.presentationTextLimits || {};
-            return { title: limits.title, subtitle: limits.subtitle, bodyAfterImage: limits.body };
+            const planned = { title: limits.title, subtitle: limits.subtitle, bodyAfterImage: limits.body };
+            // Já tenho o roteiro (teste real 03/12): o apoio cabe até a caixa
+            // cheia com a letra no piso de leitura, antes de ir para as notas.
+            return ownScript ? ownScriptCapacityLimits(planned, composed) : planned;
           });
         },
       },
@@ -6934,6 +6938,8 @@ ${jsonShapeLine}`;
           ...(s.presentationPlan ? { presentationQualityVersion: 1, photoFraming: 'auto' } : {}),
           presentationBlocks: normalizePresentationBlocks(s.presentationBlocks),
           caption: s.speakerNotes || '',
+          // Texto que saiu do slide para as notas (botão "Trazer de volta para o slide").
+          ...(Array.isArray(s.notesFromSlide) && s.notesFromSlide.length ? { notesFromSlide: s.notesFromSlide } : {}),
           presentationStageId: stage.id || null,
           presentationStageLabel: stage.label || '',
           showSwipeCue: false,
@@ -7123,7 +7129,7 @@ ${jsonShapeLine}`;
       materialNotice: [pathMaterialNotice, materialGapNotice(materialGaps), repetitionNotice, closingCtaNotice].filter(Boolean).join(' '),
       // Já tenho o roteiro: slides montados em código entram no mesmo aviso.
       ...(isPresentationGeneration && ownScriptReport?.composedInCode?.length ? { materialNotice: [pathMaterialNotice, materialGapNotice(materialGaps), repetitionNotice, closingCtaNotice,
-        `${ownScriptReport.composedInCode.length === 1 ? 'Slide' : 'Slides'} ${ownScriptReport.composedInCode.map(index => index + 1).join(', ')}: o Moont manteve seu texto em título e apoio, sem quadro.`].filter(Boolean).join(' ') } : {}), presentationMaterialNotice: undefined,
+        `${ownScriptReport.composedInCode.length === 1 ? 'Slide' : 'Slides'} ${ownScriptReport.composedInCode.map(index => index + 1).join(', ')}: a redação mudou o seu texto, e o Moont montou o slide com as suas palavras, sem reescrever.`].filter(Boolean).join(' ') } : {}), presentationMaterialNotice: undefined,
       // Já tenho o roteiro no carrossel: texto levado para a legenda e cards montados em código.
       ...(!isPresentationGeneration && ownScriptCarouselNotice(ownScriptReport) ? { materialNotice: [pathMaterialNotice, materialGapNotice(materialGaps), repetitionNotice, closingCtaNotice,
         ownScriptCarouselNotice(ownScriptReport)].filter(Boolean).join(' ') } : {}),
@@ -7496,7 +7502,8 @@ ${jsonShapeLine}`;
           // apoio e, se preciso, a última frase do subtítulo vão para as notas.
           // Já tenho o roteiro: o texto que a redação já pôs nas notas entra no mesmo aviso.
           const movedToNotesIds = new Set((ownScriptReport?.movedToNotes || []).map(index => newSlides[index]?.id).filter(Boolean));
-          for (let step = 0; step < 2 && rendered.issues.some(issue => issue.code === 'render-overflow'); step += 1) {
+          // Já tenho o roteiro: depois do corpo, uma linha, item ou frase inteira por vez, até caber.
+          for (let step = 0; step < (ownScript ? 8 : 2) && rendered.issues.some(issue => issue.code === 'render-overflow'); step += 1) {
             const fallback = overflowFallbackPatches(slidesLiveRef.current, rendered.issues, step);
             if (!fallback.length) continue;
             history.set(d => ({ ...d, slides: d.slides.map(current => {
@@ -11132,6 +11139,12 @@ Retorne APENAS JSON: ${refineAllWantsBody
         slideNumber={(captionEditorIdx ?? 0) + 1}
         value={isPresentationProject ? (slides[captionEditorIdx]?.caption || '') : caption}
         onChange={(text) => isPresentationProject ? updateSlideAt(captionEditorIdx, { caption: text }) : setCaption(text)}
+        onBringBack={isPresentationProject && captionEditorIdx != null && notesBackToSlidePatch(slides[captionEditorIdx]) ? () => {
+          const patch = notesBackToSlidePatch(slides[captionEditorIdx]);
+          if (!patch) return;
+          updateSlideAt(captionEditorIdx, patch);
+          toast('O texto voltou para o slide. Use Desfazer para devolver às notas.', 'success', 4500);
+        } : null}
         onCopy={async () => {
           const text = String(isPresentationProject ? slides[captionEditorIdx]?.caption || '' : caption).trim();
           if (!text) { toast('Texto vazio.', 'info', 2500); return; }

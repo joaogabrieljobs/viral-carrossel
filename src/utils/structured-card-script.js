@@ -176,6 +176,25 @@ function findOrderedMarkers(source, ceiling) {
     contentStart: resolveContentStart(source, (match.index || 0) + match[0].length),
   })).filter((candidate) => wordNumberHasContentSeparator(source, candidate.match));
 
+  // Teste real 03/12 (Café Ladeira): "Tela 1", "Tela 2" no começo de linha,
+  // dentro de um roteiro dividido por "Slide N", viravam rótulos e quebravam a
+  // sequência (o roteiro inteiro deixava de ser reconhecido). O marcador de
+  // divisão é o que o roteiro usa de forma consistente: quando a sequência com
+  // todos os rótulos não fecha, vale a mais longa de um rótulo só, e os outros
+  // rótulos ficam como texto do bloco. Rótulos misturados que fecham a
+  // sequência (Card 1, Card 2, Carrosel 03) continuam valendo como antes.
+  const mixed = orderedSequence(source, candidates, ceiling);
+  const kinds = [...new Set(candidates.map((candidate) => candidate.label.kind))];
+  if (mixed.length >= 2 || kinds.length < 2) return mixed;
+  let best = mixed;
+  for (const kind of kinds) {
+    const sequence = orderedSequence(source, candidates.filter((candidate) => candidate.label.kind === kind), ceiling);
+    if (sequence.length >= 2 && sequence.length > best.length) best = sequence;
+  }
+  return best;
+}
+
+function orderedSequence(source, candidates, ceiling) {
   const first = candidates.find((candidate) => (
     candidate.number === 1 && markerHasExplicitBoundary(source, candidate.markerStart)
   ));
