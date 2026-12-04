@@ -70,7 +70,10 @@ describe('Teste 8 — intenção visual no planejamento Livre', () => {
     // intenção substitui instruções; não duplica o contrato inteiro.
     // 02/12: +284 caracteres da regra do gráfico no roteiro (antes, teto de 25.361).
     // 03/12: +82 da regra de restrição com limite (antes, teto de 25.661).
-    expect(prompt.length).toBeLessThanOrEqual(25_761);
+    // 03/12 (reteste real, branch f-apres): +771 de três regras de propósito,
+    // fato operacional uma vez no corpo e no fecho, nota do apresentador sem
+    // bastidor e pessoa nomeada sem aparência inventada (antes, teto de 25.761).
+    expect(prompt.length).toBeLessThanOrEqual(26_532);
     expect(prompt.match(/^- subject:/gm)).toHaveLength(1);
     expect(prompt.match(/DIREÇÃO VISUAL DO DECK \(/g)).toHaveLength(1);
     expect(prompt).toContain('8192 tokens');
@@ -80,12 +83,16 @@ describe('Teste 8 — intenção visual no planejamento Livre', () => {
 
 // 03/12: hashes refeitos com a regra de restrição com limite em FIDELIDADE EM
 // TODOS OS CAMPOS (reteste real GLM-4.7 × 5.2); antes e8e2ecee…, dd40519c…, 5757b977….
+// 03/12 (reteste real, branch f-apres): refeitos de propósito com duas regras
+// novas em FIDELIDADE EM TODOS OS CAMPOS (fato operacional uma vez no corpo e
+// no fecho; speakerNotes lido em voz alta, sem bastidor) e a regra da pessoa
+// nomeada sem aparência inventada na cena; antes 5b175656…, 3b66aeca…, 8823787d….
 describe('Teste 8 — prompts fixos preservados byte a byte no HEAD 7cc1106', () => {
   it.each([
-    [{}, '5b17565692a4171759ac40b18c155cdc2e874566b50efe3e1da3f6df0763a19b'],
-    [{ freeDesign: false }, '5b17565692a4171759ac40b18c155cdc2e874566b50efe3e1da3f6df0763a19b'],
-    [{ brief: 'Relatório de produto', count: 10, presentationPath: 'relatorio_executivo', sources: [{ id: 'material', text: 'A receita permanece uma hipótese.' }], userInstructions: 'Preserve as condições.', kitColors: ['#213744'], kitReferenceWithoutText: true, referenceColors }, '3b66aecae563fd2f18ee4e2a34a7a0aef19a33f7977c36cdb65184af5a2c31c0'],
-    [{ compactRepair: true, kitReferenceWithoutText: true }, '8823787dd703bd72d51d5c700699958469636e9d038d848787718b708f5ebb97'],
+    [{}, '9565f02dfeaa7482242bd826b6b6997859f858aae3c63322249ecf667d414a48'],
+    [{ freeDesign: false }, '9565f02dfeaa7482242bd826b6b6997859f858aae3c63322249ecf667d414a48'],
+    [{ brief: 'Relatório de produto', count: 10, presentationPath: 'relatorio_executivo', sources: [{ id: 'material', text: 'A receita permanece uma hipótese.' }], userInstructions: 'Preserve as condições.', kitColors: ['#213744'], kitReferenceWithoutText: true, referenceColors }, '5211108755885b4a121cc3133a9e9425a0590c03adcc433e62113e4cffefe516'],
+    [{ compactRepair: true, kitReferenceWithoutText: true }, '7ffd17f04cc61e3a8e2d495ab4ee44db81343b5af1d73f01d45bda0e42101842'],
   ])('preserva o roteiro sem opt-in: %j', (input, expected) => {
     expect(digest(buildPresentationPlanPrompt(input))).toBe(expected);
   });
