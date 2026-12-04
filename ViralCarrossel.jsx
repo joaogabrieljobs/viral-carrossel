@@ -8453,7 +8453,7 @@ Retorne exatamente: ${singleJson}`,
           const settled = applied ? (chatCarousel ? settleCarouselChat : settleChatSlides)(working, applied) : { slides: working, moved: false, confirms: [] };
           for (const [id, list] of settled.captionAdditions || []) chatCaption.set(id, [...(chatCaption.get(id) || []), ...list]);
           // Ajustes visuais (03/12): depois do texto, sobre o slide já acomodado.
-          working = applyChatVisual(settled.slides, parsed.visual || []); moved = moved || settled.moved; confirms.push(...settled.confirms);
+          working = applyChatVisual(settled.slides, parsed.visual || [], { brand }); moved = moved || settled.moved; confirms.push(...settled.confirms);
         } catch (error) {
           if (isGenerationCancelled(error) || job.signal.aborted) throw error;
           if (scope !== 'deck' || slideChatServiceError(error) || error?.code === 'text_quota_exhausted') throw error;

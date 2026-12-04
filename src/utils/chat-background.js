@@ -1,0 +1,97 @@
+/**
+ * Cor do fundo trocada depois da composição (conversa do editor e agente).
+ *
+ * Reteste 21d1877 (04/12, M1): "muda o BG para azul marinho" num card de texto
+ * escuro deixava título e apoio em rgb(43,36,32) sobre #1B2A4A (1,07:1). O
+ * pedido mudava só `customBg`; a tinta do texto e a superfície gravada pela
+ * composição (`socialFreeTextSurfaces`, contra a qual o card mede a tinta)
+ * continuavam as do fundo antigo. A miniatura media contra `customBg` e trocava
+ * para branco, por isso só ela ficava legível.
+ *
+ * Regra para todo card: quando a cor do fundo muda, o que está em cima dela
+ * passa a ser medido contra a cor nova, pela mesma régua da composição
+ * (4,5:1). A tinta que ainda lê fica, seja ela automática ou escolhida pela
+ * pessoa; a que não lê troca pela primeira legível da paleta do card (a cor do
+ * fundo antigo costuma ser a tinta clara/escura da própria paleta). Cor de
+ * texto pedida no mesmo pedido fica como a pessoa pediu. Texto sobre foto não
+ * está sobre o fundo e não muda.
+ *
+ * Função pura; sem React e sem DOM.
+ */
+import { needsLightPhotoText } from './style-kit-design.js';
+import { readableInk } from './social-chrome.js';
+import { wcagContrast } from './wcag.js';
+
+const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+const hex = value => {
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (!HEX.test(text)) return null;
+  const body = text.slice(1);
+  return `#${(body.length === 3 ? body.split('').map(c => c + c).join('') : body).toUpperCase()}`;
+};
+const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+export const BACKGROUND_READING_MIN = 4.5;
+
+/** Tintas do card: campo do slide, de onde ele herda na marca, e a cor da paleta que a composição usaria. */
+const INK_FIELDS = Object.freeze([
+  { key: 'titleColor', brand: ['titleColor'], palette: 'ink' },
+  { key: 'subtitleColor', brand: ['subtitleColor', 'textColor'], palette: 'ink' },
+  { key: 'textColor', brand: ['textColor'], palette: 'muted' },
+]);
+
+/** O texto do card fica sobre a foto (e a proteção dela), não sobre o fundo. */
+function textOnPhoto(slide) {
+  if (slide?.socialFreeDesign) return slide.socialArt?.textOnPhoto === true || slide.socialFreeDesign.ground === 'photo';
+  if (slide?.presentationFreeDesign) return slide.presentationFreeDesign.ground === 'photo';
+  return needsLightPhotoText(slide);
+}
+
+const paletteOf = slide => (slide?.socialDeckDesign || slide?.presentationDeckDesign)?.palette || {};
+
+/**
+ * Acerta o card depois de `customBg` mudar de `before` para `after`.
+ * `requested` é o patch pedido: campo de cor dele fica como veio.
+ * Devolve o mesmo objeto quando nada precisa mudar.
+ */
+export function settleBackgroundChange(before, after, { brand = {}, requested = {} } = {}) {
+  const bg = hex(after?.customBg);
+  if (!bg || bg === hex(before?.customBg)) return after;
+  if (textOnPhoto(after)) return after;
+  const next = { ...after };
+  const palette = paletteOf(after);
+  const oldBg = hex(before?.customBg);
+  const changed = [];
+  const set = (key, value) => { if (JSON.stringify(next[key]) !== JSON.stringify(value)) { next[key] = value; changed.push(key); } };
+
+  for (const field of INK_FIELDS) {
+    if (Object.hasOwn(requested, field.key)) continue;
+    const current = hex(after[field.key]) || field.brand.map(key => hex(brand?.[key])).find(Boolean) || null;
+    // Sem tinta conhecida (nem no card nem na marca) não há o que medir.
+    if (!current || wcagContrast(current, bg) >= BACKGROUND_READING_MIN) continue;
+    const candidates = [hex(palette[field.palette]), hex(palette.ink), hex(palette.inverseInk), oldBg, hex(palette.bg)]
+      .filter(Boolean);
+    set(field.key, readableInk(bg, candidates, BACKGROUND_READING_MIN));
+  }
+
+  // A composição mede a tinta contra a superfície gravada; ela passa a ser o fundo novo.
+  for (const key of ['socialFreeTextSurfaces', 'presentationFreeTextSurfaces']) {
+    const surfaces = after[key];
+    if (!isRecord(surfaces)) continue;
+    set(key, Object.fromEntries(Object.keys(surfaces).map(slot => [slot, bg])));
+  }
+
+  // Textos do desenho do card (sobretítulo, número) que sumiriam no fundo novo.
+  const chrome = after.socialArt?.chrome;
+  if (Array.isArray(chrome)) {
+    const ink = next.titleColor && hex(next.titleColor) ? next.titleColor : readableInk(bg, [hex(palette.ink), hex(palette.inverseInk)]);
+    let touched = false;
+    const recolored = chrome.map((item) => {
+      if (item?.t !== 'text' || !hex(item.color) || wcagContrast(hex(item.color), bg) >= BACKGROUND_READING_MIN) return item;
+      touched = true;
+      return { ...item, color: ink };
+    });
+    if (touched) set('socialArt', { ...after.socialArt, chrome: recolored });
+  }
+
+  return changed.length ? next : after;
+}

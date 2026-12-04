@@ -6,6 +6,7 @@
  * pessoa nomeia em português. Funções puras; o monólito grava com desfazer.
  */
 import { SLIDE_VISUAL_FIELDS, validateVisualPatch } from '../../shared/visual-patch-schema.js';
+import { settleBackgroundChange } from './chat-background.js';
 
 /** Campo → como a pessoa chama. A ordem é a do pedido à IA. */
 export const CHAT_VISUAL_FIELDS = Object.freeze({
@@ -85,8 +86,13 @@ export function validateChatVisual(value, targetIds = [], { keysFor = null } = {
   });
 }
 
-/** Aplica os ajustes; slide sem mudança volta igual (mesma referência). */
-export function applyChatVisual(slides = [], visual = []) {
+/**
+ * Aplica os ajustes; slide sem mudança volta igual (mesma referência).
+ * Fundo trocado: o que fica em cima dele é medido contra a cor nova
+ * (reteste 21d1877, M1; ver chat-background.js). `brand` é a marca do projeto,
+ * de onde o card herda a tinta quando não tem a própria.
+ */
+export function applyChatVisual(slides = [], visual = [], { brand = {} } = {}) {
   const bySlide = new Map(visual.map(item => [item.slideId, item.patch]));
   return slides.map((slide) => {
     const patch = bySlide.get(slide?.id);
@@ -102,7 +108,8 @@ export function applyChatVisual(slides = [], visual = []) {
         changed = true;
       }
     }
-    return changed ? next : slide;
+    if (!changed) return slide;
+    return Object.hasOwn(patch, 'customBg') ? settleBackgroundChange(slide, next, { brand, requested: patch }) : next;
   });
 }
 

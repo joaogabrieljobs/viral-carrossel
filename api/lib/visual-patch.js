@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { MAX_CARD_OVERLAYS, normalizeOverlay } from '../../src/utils/card-overlays.js';
 import { slideBlockType, slideBlocksView } from '../../shared/content-patch.js';
+import { settleBackgroundChange } from '../../src/utils/chat-background.js';
 import { record, own, bad, TEXT_FONT_KEYS, OFFSET_KEYS, ZONE_KEYS, OVERLAY_STYLE_FIELDS, VISUAL_PATCH_SCHEMA, SLIDE_VISUAL_FIELDS, BRAND_VISUAL_FIELDS, validateVisualPatch, validateSlideIds } from '../../shared/visual-patch-schema.js';
 
 export { VISUAL_PATCH_SCHEMA, SLIDE_VISUAL_FIELDS, BRAND_VISUAL_FIELDS, validateVisualPatch, validateSlideIds };
@@ -108,8 +109,14 @@ export function applyVisualPatchToEntry(entry, rawPatch, slideIds, { brandScope 
     if (selected) found.add(slide.id);
     if (sourceCta && slide.id === patch.copyCtaFrom.slideId) return slide;
     const result = applySlidePatch(slide, patch, sourceCta);
+    // Fundo trocado: tinta e superfície medidas contra a cor nova (reteste 21d1877, M1).
+    let next = result.slide;
+    if (result.changes.includes('customBg')) {
+      next = settleBackgroundChange(slide, result.slide, { brand: entry.doc.brand, requested: patch });
+      for (const key of Object.keys(next)) if (next[key] !== result.slide[key] && !result.changes.includes(key)) result.changes.push(key);
+    }
     if (result.changes.length) changes.push({ slideId: slide.id, index, fields: result.changes });
-    return result.slide;
+    return next;
   });
   if (selected && found.size !== selected.size) {
     throw Object.assign(new Error('Um ou mais cards não existem neste projeto.'), { code: 'visual_slide_missing', status: 404 });
