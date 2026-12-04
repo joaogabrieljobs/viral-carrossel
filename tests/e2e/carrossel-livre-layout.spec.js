@@ -28,12 +28,14 @@ const CARDS = [
 export const FORMATS = [['carrossel', 'Feed 4:5', 1350], ['quadrado', 'Quadrado', 1080], ['stories', 'Stories', 1920]];
 
 /** Carrossel Livre composto em Feed, com uma família para todos os cards. */
-export function oficinaProject(family = 'editorial') {
-  const cards = CARDS.map((c, i) => ({ id: `lu-${family}-${i + 1}`, bodyAfterImage: '', caption: '', eyebrow: '', imageQuery: '', ...c }));
+export function oficinaProject(family = 'editorial', { photoSlots = false } = {}) {
+  const source = photoSlots ? CARDS.map((c, i) => (i === 2 ? { ...c, title: '', subtitle: `${c.title}\n${c.subtitle}`, eyebrow: '' } : c)) : CARDS;
+  const cards = source.map((c, i) => ({ id: `lu-${family}-${i + 1}`, bodyAfterImage: '', caption: '', eyebrow: '',
+    imageQuery: photoSlots && i > 0 && i < CARDS.length - 1 ? 'mãos modelando argila numa oficina de cerâmica' : '', ...c }));
   const plan = { deckDesign: DECK, cards: cards.map((c, index) => ({ index,
-    design: { family, ground: index === 1 ? 'surface' : 'bg', photo: c.bgImage ? 'half' : 'none', block: 'none' } })) };
+    design: { family, ground: index === 1 ? 'surface' : 'bg', photo: c.bgImage ? 'half' : photoSlots && index > 0 && index < cards.length - 1 ? 'full' : 'none', block: 'none' } })) };
   const slides = applyFreeSocialDesign(cards, { preset: 'social_free', brand: BRAND, formato: 'carrossel', plan });
-  return { id: `oficina-${family}`, name: `Oficina da Lu ${family}`, doc: { fmt: 'carrossel', productKind: 'carrossel', creativePreset: 'livre',
+  return { id: `oficina-${family}${photoSlots ? '-foto' : ''}`, name: `Oficina da Lu ${family}`, doc: { fmt: 'carrossel', productKind: 'carrossel', creativePreset: 'livre',
     visualPreset: 'social_free', slideTextDensity: '1_5', brand: BRAND, caption: '', captionScope: 'publication', slides } };
 }
 
@@ -121,6 +123,27 @@ for (const family of ['editorial', 'executive', 'luxury']) {
         expect.soft(end, `${label}, card ${index + 1}: fim do último texto / altura do card`).toBeGreaterThanOrEqual(0.65);
         await cards.nth(index).screenshot({ path: info.outputPath(`card-0${index + 1}-${family}-${id}.png`) });
       }
+    }
+  });
+}
+
+// Reteste real 04/12 (4c1e180, "Criar o texto primeiro"): os cards 2 a 5 vêm
+// com a área da foto acima do texto, ainda sem foto. No Stories o texto
+// terminava em 60 a 63% da altura, com a lista em letra de apoio e 40% vazio.
+// Famílias com a área da foto acima do texto (no Executivo ela fica abaixo).
+for (const family of ['editorial', 'luxury']) {
+  test(`M10: card com área de foto ocupa o Stories (${family})`, async ({ page }, info) => {
+    test.setTimeout(150_000);
+    const cards = await openCarousel(page, oficinaProject(family, { photoSlots: true }));
+    const [id, label, height] = FORMATS.find(([format]) => format === 'stories');
+    await chooseFormat(page, id, label);
+    const facts = await cardBoxes(cards, height);
+    for (const index of [1, 2, 3, 4]) {
+      const texts = facts[index].texts;
+      expect(texts.length, `card ${index + 1}: sem texto medido`).toBeGreaterThan(0);
+      const end = Math.max(...texts.map(t => t.y + t.h)) / height;
+      await cards.nth(index).screenshot({ path: info.outputPath(`card-0${index + 1}-${family}-stories-foto.png`) });
+      expect.soft(end, `card ${index + 1}: fim do último texto / altura do card`).toBeGreaterThanOrEqual(0.65);
     }
   });
 }

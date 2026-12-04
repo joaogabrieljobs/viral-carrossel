@@ -248,7 +248,11 @@ function fitLayout(L, slide, design, deck, F) {
     // 144 na capa e no fecho; apoio 44 px; texto final 36 px) ou até ocupar a
     // área útil. Se o grupo ainda ocupa menos de 65% da área útil, ele fica
     // no meio dela em vez de colado no alto. Nunca diminui nem corta texto.
-    if (!P && !L.onPhoto && !String(slide.videoId || '').trim()) {
+    // Reteste real 04/12 (4c1e180): a mesma regra vale com a área da foto
+    // acima do texto (card de "Criar o texto primeiro" no Stories terminava em
+    // 60%, ou 33% no Executivo). Ali a sobra vai metade para a foto, que fica
+    // mais alta, e o texto continua logo abaixo dela.
+    if ((!P || photoAbove) && !L.onPhoto && !String(slide.videoId || '').trim()) {
       const cap = ['cover', 'closing'].includes(slide.socialFunction) ? 144 : 120;
       const roomPx = () => (F.bottom - top) / 100 * F.h;
       for (let n = 0; n < 60 && need() <= roomPx(); n += 1) {
@@ -261,7 +265,11 @@ function fitLayout(L, slide, design, deck, F) {
       }
       const group = pct(need());
       const useful = F.bottom - top;
-      if (group < useful * 0.65) top = round(top + (useful - group) / 2);
+      if (group < useful * 0.65) {
+        const shift = round((useful - group) / 2);
+        if (photoAbove) P.h = round(P.h + shift);
+        top = round(top + shift);
+      }
     }
     const over = need() > (F.bottom - top) / 100 * F.h;
     const room = F.bottom - top;
