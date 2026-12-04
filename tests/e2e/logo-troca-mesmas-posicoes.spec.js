@@ -57,7 +57,9 @@ test('trocar logo nas mesmas posições mantém posição, tamanho, opacidade e 
   const after = await saved();
   const id = after.brand.logoImageId;
   expect(after.brand).toEqual({ logoImageId: id, logoPosition: 'tr', logoSize: 260, logoOpacity: 90 });
-  await expect.poll(async () => (await saved()).slides).toEqual([
+  // Com a nuvem desligada neste teste, a gravação local passa pela tentativa
+  // na conta antes; no CI isso levou mais que os 5 s padrão (04/12).
+  await expect.poll(async () => (await saved()).slides, { timeout: 20_000 }).toEqual([
     { id: 's1', logoImageId: id, logoPosition: 'bl', logoSize: 300, logoOpacity: 70 },
     { id: 's2', logoImageId: id, logoPosition: 'tl', logoHidden: true },
     { id: 's3' },
