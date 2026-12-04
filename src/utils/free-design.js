@@ -36,6 +36,7 @@ import { nearestPaletteHex, preferredReferenceBaseHex, rgbToLab } from './refere
 import { balancedStepGrid, comparisonVariant } from './presentation-quality.js';
 import { comparisonPairsHeight } from './comparison-pairs-layout.js';
 import { freeLogoCorner } from './free-logo-corner.js';
+import { copyFitsZoneAtFloor } from './own-script-capacity.js';
 
 export { FREE_PRESENTATION_PRESET_ID };
 export { freeNeutralChrome };
@@ -805,7 +806,7 @@ export function directFreeSlideDesign(input = {}) {
  * foto trocava a demonstração (foto à esquerda) pelo conteúdo (foto à
  * direita) e o diretor nunca conseguia trocar a foto de lado.
  */
-function directFreeSlide({ slide = {}, stage = {}, index = 0, count = 1, previous = [], deckDesign } = {}) {
+function directFreeSlide({ slide = {}, stage = {}, index = 0, count = 1, previous = [], deckDesign, photoCap = null } = {}) {
   const prev = previousDesigns(previous);
   const before = prev.at(-2);
   const last = prev.at(-1);
@@ -873,6 +874,13 @@ function directFreeSlide({ slide = {}, stage = {}, index = 0, count = 1, previou
   // outro lado: o lado não troca a família que o diretor de arte escolheu.
   const familyAlternates = !proposal || alternated.some(c => c.family === proposal.family);
   if (alternated.length && familyAlternates) allowed = alternated;
+  // Já tenho o roteiro (teste real 03/12): teto de foto pedido pela
+  // composição quando o texto da pessoa não coube (foto menor; por último,
+  // sem foto). Primeiro dentro do ritmo, depois entre todos os candidatos.
+  if (photoCap) {
+    const capped = [allowed, rhythmic, candidates].map(pool => pool.filter(c => (PHOTO_RANK[c.photo] ?? 0) <= (PHOTO_RANK[photoCap] ?? 0))).find(pool => pool.length);
+    if (capped) allowed = capped;
+  }
   const context = { prev, role, visual, order: familyOrder(deckDesign), enough: count >= 6, proposal, purpose: slidePurpose(slide) };
   let best = null;
   let bestScore = Infinity;
@@ -1933,11 +1941,33 @@ export function artScrim(base, inks = []) {
  * Compõe a página no modo livre: geometria da família escolhida, fundo e
  * tinta pela paleta do deck, fontes do deck e foto no tamanho decidido.
  */
-export function freePresentationCompositionOverrides(base, {
-  slide = {}, stage = {}, index = 0, count = 1, previous = [], deckDesign = null,
+export function freePresentationCompositionOverrides(base, options = {}) {
+  const first = composeFreePage(base, options);
+  if (options.slide?.ownScriptLayout !== true || !hasVisual(options.slide)) return first;
+  // Já tenho o roteiro (teste real 03/12): 2 de 7 slides de um roteiro comum
+  // mandavam texto para as notas. Antes disso, se o apoio da pessoa não cabe
+  // na caixa com a letra no piso de leitura, a página diminui a foto e, por
+  // último, fica sem foto (outra geometria). Sem página em que caiba, fica a
+  // primeira escolha e o excesso vai para as notas.
+  const fits = composed => {
+    const copy = [options.slide.subtitle, options.slide.bodyAfterImage].map(value => String(value || '').trim()).filter(Boolean).join('\n');
+    const leading = Number(composed?.subLeading) > 0 ? Number(composed.subLeading) / 100 : 1.5;
+    return !composed?.canvas?.zones?.subtitle || copyFitsZoneAtFloor(copy, composed.canvas.zones.subtitle, { leading });
+  };
+  if (fits(first)) return first;
+  const start = PHOTO_RANK[first.presentationFreeDesign?.photo] ?? 0;
+  for (const cap of ['half', 'small', 'none'].filter(size => (PHOTO_RANK[size] ?? 0) < start)) {
+    const next = composeFreePage(base, { ...options, photoCap: cap });
+    if (fits(next)) return next;
+  }
+  return first;
+}
+
+function composeFreePage(base, {
+  slide = {}, stage = {}, index = 0, count = 1, previous = [], deckDesign = null, photoCap = null,
 } = {}) {
   const deck = resolveDeckDesign(deckDesign, slide, previous);
-  const { design: directed, kind: chosenKind, familyOverride } = directFreeSlide({ slide, stage, index, count, previous, deckDesign: deck });
+  const { design: directed, kind: chosenKind, familyOverride } = directFreeSlide({ slide, stage, index, count, previous, deckDesign: deck, photoCap });
   const visual = hasVisual(slide);
   const layoutSlide = directed.photo === 'none' || !visual ? withoutVisual(slide) : slide;
   const family = directed.family;

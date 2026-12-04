@@ -88,7 +88,9 @@ describe('roteiro próprio: montagem em código', () => {
     expect(composeOwnScriptSlide('Primeira linha\nSegunda linha.').title).toBe('Primeira linha');
     expect(composeOwnScriptSlide('Linha A\nLinha B\nTexto: X')).toMatchObject({ title: 'Linha A', subtitle: 'Linha B\nX' });
     const longTitle = composeOwnScriptSlide(`${'palavra '.repeat(30)}\nApoio.`, { title: { maxChars: 90 } });
-    expect(longTitle.title.length).toBeLessThanOrEqual(90);
+    // Teste real 03/12: a frase não é partida no último espaço; sem frase que caiba, ela vai inteira para o apoio.
+    expect(longTitle.title).toBe('');
+    expect(longTitle.subtitle.startsWith('palavra palavra')).toBe(true);
     expect(auditOwnScriptFidelity(longTitle, `${'palavra '.repeat(30)}\nApoio.`).ok).toBe(true);
     const listed = composeOwnScriptSlide(block, { subtitle: { maxChars: 220 } });
     expect(auditOwnScriptFidelity(listed, block).ok).toBe(true);

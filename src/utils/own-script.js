@@ -7,7 +7,8 @@
  * Funções puras: nada aqui chama IA nem lê estado.
  */
 import { parseExplicitCardScript } from './structured-card-script.js';
-import { presentationBlockStrings } from './presentation-quality.js';
+import { PRESENTATION_BLOCK_CAPACITY, normalizePresentationBlocks, presentationBlockStrings } from './presentation-quality.js';
+import { fitUnits, splitSentences, textUnits } from './text-units.js';
 
 export const OWN_SCRIPT_LIMITS = Object.freeze({ minSlides: 2, maxSlides: 24 });
 
@@ -168,16 +169,18 @@ export function auditOwnScriptFidelity(slide, blockText) {
   }
   const budget = new Map(ownCount);
   // Número de lista no começo da linha pode aparecer ou não (etapas em quadro o dispensam).
+  const markers = new Set();
   for (const raw of lines(blockText)) {
     const marker = (raw.match(FIELD_RE)?.[2] ?? raw).match(NUMBER_MARKER_RE)?.[1];
-    if (marker) budget.set(marker, (budget.get(marker) || 0) + 1);
+    if (marker) { budget.set(marker, (budget.get(marker) || 0) + 1); markers.add(marker); }
   }
   const added = visible.filter((word) => {
     const left = budget.get(word) || 0;
     if (left > 0) { budget.set(word, left - 1); return false; }
     return true;
   });
-  added.push(...notes.filter(word => !ownCount.has(word)));
+  // Nas notas, o item vai com o número dele (teste real 03/12: "4." não fica sem texto).
+  added.push(...notes.filter(word => !ownCount.has(word) && !markers.has(word)));
   return { ok: !missing.length && !added.length, missing, added };
 }
 
@@ -195,39 +198,298 @@ export function ownScriptOnlyInNotes(slide, blockText) {
   });
 }
 
-/** Corta `text` em até `max` caracteres, no fim de frase ou de linha; senão, no último espaço. */
-function cutAt(text, max, { sentence = true } = {}) {
-  if (!(max > 0) || text.length <= max) return [text, ''];
-  const window = text.slice(0, max + 1);
-  let cut = -1;
-  if (sentence) {
-    for (const match of window.matchAll(/[.!?…](?=\s)|\n/gu)) if (match.index < max) cut = match.index + (match[0] === '\n' ? 0 : 1);
+// Teste real 03/12 (Café Ladeira): o título era cortado no último espaço antes
+// do limite ("… primeiro" / "mês.") e o apoio, no "." de "4." (o item ficava
+// sem texto). O corte agora é sempre entre unidades inteiras (text-units.js).
+
+const QUOTE_MAX = 240;
+const AUTHOR_MAX = 80;
+// Aspas que abrem e fecham uma citação escrita pela pessoa.
+const QUOTED_RE = /^["“«].*["”»]$/su;
+// "— Ana, cliente" em linha própria (travessão ou meia-risca; o hífen só depois de aspas).
+const DASH_AUTHOR_RE = /^[—–]\s*(\S.*)$/u;
+const HYPHEN_AUTHOR_RE = /^-\s+(\S.*)$/u;
+// Citação e autor na mesma linha: “…” — Ana.
+const INLINE_QUOTE_RE = /^(["“«].+["”»])\s*[—–-]\s*(\S.*)$/u;
+// "Rótulo: valor" (quadro de números): rótulo curto, sem fim de frase.
+const PAIR_RE = /^([^:.!?…]{1,40}):\s+(\S.*)$/u;
+
+const wordCount = text => String(text || '').trim().split(/\s+/u).filter(Boolean).length;
+const charCount = text => Array.from(String(text || '')).length;
+
+/** Linhas do bloco com o papel de cada uma: campo rotulado, item numerado, marcador ou linha comum. */
+function blockEntries(blockText) {
+  return lines(blockText).map((raw, line) => {
+    const match = raw.match(FIELD_RE);
+    if (match) return { line, field: fieldOf(match[1]), text: match[2].trim() };
+    const text = raw.trim();
+    const number = text.match(NUMBER_MARKER_RE);
+    return { line, field: 'rest', text, number: number ? Number(number[1]) : null, bullet: BULLET_RE.test(text) };
+  });
+}
+
+/** Item numerado como etapa: "Rótulo: explicação", frase curta ou primeira frase + resto. */
+function stepItem(text) {
+  const pair = text.match(PAIR_RE);
+  if (pair && charCount(pair[1]) <= 60 && charCount(pair[2]) <= 260) return { title: pair[1].trim(), body: pair[2].trim() };
+  if (charCount(text) <= 100) return { title: text, body: '' };
+  const [first, ...rest] = splitSentences(text);
+  const body = rest.join(' ');
+  return first && charCount(first) <= 100 && body && charCount(body) <= 260 ? { title: first, body } : null;
+}
+
+function stepsAt(entries) {
+  for (let start = 0; start < entries.length; start += 1) {
+    if (entries[start].field !== 'rest' || entries[start].number !== 1) continue;
+    const run = [];
+    for (let i = start; i < entries.length; i += 1) {
+      const entry = entries[i];
+      if (!entry.text) continue;
+      if (entry.field !== 'rest' || entry.number !== run.length + 1) break;
+      run.push(entry);
+    }
+    const { min, max } = PRESENTATION_BLOCK_CAPACITY.steps;
+    if (run.length < min || run.length > max) continue;
+    const items = run.map(entry => stepItem(entry.text.replace(NUMBER_MARKER_RE, '').trim()));
+    if (items.some(item => !item)) continue;
+    return { lines: run.map(entry => entry.line), block: { type: 'steps', items } };
   }
-  if (cut <= 0) cut = window.lastIndexOf(' ');
-  if (cut <= 0) return ['', text];
-  return [text.slice(0, cut).trim(), text.slice(cut).trim()];
+  return null;
+}
+
+function metricsAt(entries) {
+  const pairOf = (entry) => {
+    if (entry.field !== 'rest' || entry.number) return null;
+    const match = entry.text.replace(BULLET_RE, '').match(PAIR_RE);
+    if (!match || wordCount(match[1]) > 6) return null;
+    const value = match[2].trim();
+    return /\d/u.test(value) && charCount(value) <= 48 ? { label: match[1].trim(), value, detail: '' } : null;
+  };
+  for (let start = 0; start < entries.length; start += 1) {
+    const run = [];
+    for (let i = start; i < entries.length; i += 1) {
+      const item = entries[i].text ? pairOf(entries[i]) : null;
+      if (!item) break;
+      run.push({ line: entries[i].line, item });
+    }
+    const { max } = PRESENTATION_BLOCK_CAPACITY.metrics;
+    if (run.length >= 2 && run.length <= max) return { lines: run.map(entry => entry.line), block: { type: 'metrics', items: run.map(entry => entry.item) } };
+    if (run.length > max) start += run.length - 1;
+  }
+  return null;
+}
+
+function quoteAt(entries) {
+  const filled = entries.filter(entry => entry.field === 'rest' && entry.text);
+  for (const entry of filled) {
+    const inline = entry.text.match(INLINE_QUOTE_RE);
+    if (inline && charCount(inline[2]) <= AUTHOR_MAX && charCount(inline[1]) <= QUOTE_MAX + 2) {
+      return { lines: [entry.line], block: { type: 'quote', text: inline[1].trim(), author: inline[2].trim() } };
+    }
+  }
+  // Autor na última linha preenchida; a citação é a linha (ou as linhas entre aspas) antes dele.
+  const last = filled.at(-1);
+  const index = filled.length - 1;
+  if (!last || index < 1 || last.number) return null;
+  const before = filled[index - 1];
+  if (before.number || before.bullet) return null;
+  // A citação entre aspas pode ocupar várias linhas: da que abre até a que fecha.
+  let from = index - 1;
+  if (/["”»]$/u.test(before.text) && !/^["“«]/u.test(before.text)) {
+    while (from > 0 && !/^["“«]/u.test(filled[from].text)) from -= 1;
+  }
+  const quoteLines = filled.slice(from, index);
+  const text = quoteLines.map(entry => entry.text).join(' ');
+  const quoted = QUOTED_RE.test(text);
+  const author = (last.text.match(DASH_AUTHOR_RE) || (quoted ? last.text.match(HYPHEN_AUTHOR_RE) : null))?.[1]
+    // Sem travessão: "Ana Souza, cliente" logo depois de uma frase entre aspas.
+    || (quoted && !/[.!?…]$/u.test(last.text) && wordCount(last.text) <= 10 && !last.bullet ? last.text : null);
+  if (!author || charCount(author) > AUTHOR_MAX || charCount(text) > QUOTE_MAX + 2) return null;
+  if (!quoted && quoteLines.length > 1) return null;
+  return { lines: [...quoteLines.map(entry => entry.line), last.line], block: { type: 'quote', text, author: author.trim() } };
+}
+
+/**
+ * Estrutura do bloco que vira quadro (teste real 03/12): lista numerada de 2
+ * a 5 itens vira etapas (steps); 2 a 4 linhas "Rótulo: valor" com número viram
+ * quadro de números (metrics); frase com autoria ("— Ana", "Ana, cliente"
+ * depois de aspas) vira citação (quote). As palavras são as do roteiro; só o
+ * número do item, os dois-pontos e o travessão saem. O primeiro que aparece no
+ * bloco vale (o slide tem um quadro só). `null` sem estrutura.
+ */
+export function ownScriptBlockStructure(blockText) {
+  const entries = blockEntries(blockText);
+  const found = [stepsAt(entries), metricsAt(entries), quoteAt(entries)].filter(Boolean);
+  if (!found.length) return null;
+  found.sort((a, b) => a.lines[0] - b.lines[0]);
+  const [chosen] = found;
+  const normalized = normalizePresentationBlocks([chosen.block]);
+  return normalized.length ? { lines: chosen.lines, block: normalized[0] } : null;
+}
+
+/**
+ * Título dentro do limite sem quebrar frase: a linha inteira; senão a
+ * primeira frase (o resto da linha abre o apoio); frase até 1,5× o limite fica
+ * inteira no título (a letra do título reduz); mais longa, a linha vai para o
+ * apoio e o título fica vazio.
+ */
+function fitTitleLine(text, max) {
+  if (!(max > 0) || charCount(text) <= max) return { title: text, rest: '' };
+  const [first, ...more] = splitSentences(text);
+  if (first && charCount(first) <= max * 1.5) return { title: first, rest: more.join(' ') };
+  return { title: '', rest: text };
 }
 
 /**
  * Slide montado em código com o texto inteiro do bloco: título (rótulo ou
- * primeira linha), apoio até o limite e o resto nas notas. Nenhuma palavra é
- * criada nem perdida.
+ * primeira linha), apoio até o limite e o resto nas notas. Com
+ * `{ blocks: true }` (apresentação com quadros), lista numerada, "Rótulo:
+ * valor" e citação com autoria viram quadro. O corte é sempre em linha, item
+ * ou frase inteira. Nenhuma palavra é criada nem perdida.
  */
-export function composeOwnScriptSlide(blockText, limits = {}) {
+export function composeOwnScriptSlide(blockText, limits = {}, { blocks = false } = {}) {
+  const structure = blocks ? ownScriptBlockStructure(blockText) : null;
+  const skip = new Set(structure?.lines || []);
   // Na ordem do bloco: o título é o campo "Título:" ou a primeira linha sem
   // rótulo; o resto segue como apoio, sem reordenar.
-  const entries = lines(blockText).map((raw) => {
-    const match = raw.match(FIELD_RE);
-    return match ? { field: fieldOf(match[1]), text: match[2].trim() } : { field: 'rest', text: unbullet(raw) };
-  }).filter(entry => entry.text);
+  const entries = blockEntries(blockText)
+    .filter(entry => !skip.has(entry.line) && entry.text)
+    .map(entry => (entry.field === 'rest' ? { ...entry, text: unbullet(entry.text) } : entry));
   const titled = entries.find(entry => entry.field === 'title') || entries.find(entry => entry.field === 'rest');
-  let title = titled?.text || '';
+  const { title, rest: titleRest } = titled ? fitTitleLine(titled.text, limits.title?.maxChars) : { title: '', rest: '' };
   const support = entries.filter(entry => entry !== titled).map(entry => entry.text);
-  const [fitTitle, titleOverflow] = cutAt(title, limits.title?.maxChars, { sentence: false });
-  title = fitTitle;
-  if (titleOverflow) support.unshift(titleOverflow);
-  const [subtitle, notes] = cutAt(support.join('\n'), limits.subtitle?.maxChars);
-  return { title, subtitle, bodyAfterImage: '', eyebrow: '', presentationBlocks: [], speakerNotes: notes };
+  if (titleRest) support.unshift(titleRest);
+  // Com quadro, a página é a de dados: o apoio tem a caixa curta do contrato (180 caracteres, 3 linhas).
+  const subtitleLimits = structure
+    ? { maxChars: Math.min(limits.subtitle?.maxChars || 180, 180), maxLines: Math.min(limits.subtitle?.maxLines || 3, 3) }
+    : { maxChars: limits.subtitle?.maxChars, maxLines: limits.subtitle?.maxLines };
+  const [subtitle, notes] = fitUnits(support.join('\n'), subtitleLimits);
+  return { title, subtitle, bodyAfterImage: '', eyebrow: '', presentationBlocks: structure ? [structure.block] : [], speakerNotes: notes };
+}
+
+/** Unidades do bloco (linha, item ou frase), sem rótulos de campo e sem o número do item. */
+function blockUnits(blockText) {
+  const units = [];
+  for (const entry of blockEntries(blockText)) {
+    if (!entry.text) continue;
+    if (entry.field === 'title') { units.push({ words: words(entry.text) }); continue; }
+    if (entry.field === 'rest' && (entry.number || entry.bullet)) {
+      for (const item of textUnits(entry.text).map(unit => unit.text)) {
+        const marker = item.match(NUMBER_MARKER_RE)?.[1];
+        units.push({ words: words(item.replace(LIST_MARKER_RE, '')), marker: marker ? String(Number(marker)) : null });
+      }
+      continue;
+    }
+    for (const sentence of splitSentences(entry.text)) units.push({ words: words(sentence) });
+  }
+  return units.filter(unit => unit.words.length);
+}
+
+/** O texto do campo é uma sequência de unidades inteiras do bloco (número do item opcional). */
+function wholeUnits(fieldText, units) {
+  const seq = words(fieldText);
+  let at = 0;
+  while (at < seq.length) {
+    let step = 0;
+    for (const unit of units) {
+      for (const offset of unit.marker ? [1, 0] : [0]) {
+        if (offset && seq[at] !== unit.marker) continue;
+        if (unit.words.every((word, k) => seq[at + offset + k] === word)) step = Math.max(step, offset + unit.words.length);
+      }
+    }
+    if (!step) return false;
+    at += step;
+  }
+  return true;
+}
+
+/**
+ * Título, apoio e corpo trazem só linhas, itens e frases inteiras do bloco:
+ * nenhum campo começa ou termina no meio de uma frase e nenhum número de item
+ * fica sem o texto dele (teste real 03/12). Quadros e notas ficam de fora.
+ */
+export function ownScriptKeepsUnits(slide, blockText) {
+  const units = blockUnits(blockText);
+  return ['title', 'subtitle', 'bodyAfterImage'].every(field => wholeUnits(slide?.[field], units));
+}
+
+/** Corta apoio e corpo em unidades inteiras; o que não cabe vai para as notas. */
+export function fitOwnScriptSlide(slide, limits = {}) {
+  const out = { ...slide };
+  const moved = [];
+  for (const field of ['subtitle', 'bodyAfterImage']) {
+    const own = limits?.[field] || (field === 'bodyAfterImage' ? limits?.body : null);
+    const text = String(out[field] || '').trim();
+    if (!text || !own) continue;
+    const [kept, rest] = fitUnits(text, { maxChars: own.maxChars, maxLines: own.maxLines });
+    if (!rest) continue;
+    out[field] = kept;
+    moved.push(rest);
+  }
+  if (moved.length) out.speakerNotes = [...moved, String(out.speakerNotes || '').trim()].filter(Boolean).join('\n');
+  return out;
+}
+
+/** Sequência de leitura do texto visível; métricas na ordem do roteiro (rótulo, valor). */
+function visibleSequence(slide) {
+  const blockWords = (Array.isArray(slide?.presentationBlocks) ? slide.presentationBlocks : []).flatMap(block => (block?.type === 'metrics'
+    ? (block.items || []).flatMap(item => [item?.label, item?.value, item?.detail])
+    : presentationBlockStrings(block)));
+  return [slide?.title, slide?.subtitle, slide?.bodyAfterImage, ...blockWords]
+    .filter(value => typeof value === 'string').flatMap(value => words(value));
+}
+
+/**
+ * Notas do roteiro próprio: as unidades do bloco que não aparecem inteiras no
+ * slide, na ordem do bloco, com os separadores originais. Uma unidade conta
+ * como visível só quando suas palavras aparecem em sequência no slide; na
+ * dúvida ela vai para as notas (pode repetir; nunca some).
+ */
+export function ownScriptHiddenText(slide, blockText) {
+  return hiddenUnits(slide, blockText).text;
+}
+
+function hiddenUnits(slide, blockText) {
+  const visible = visibleSequence(slide);
+  const used = new Array(visible.length).fill(false);
+  const visibleAt = (target) => {
+    for (let start = 0; start + target.length <= visible.length; start += 1) {
+      if (target.every((word, k) => !used[start + k] && visible[start + k] === word)) {
+        target.forEach((_, k) => { used[start + k] = true; });
+        return true;
+      }
+    }
+    return false;
+  };
+  const hidden = [];
+  let lastLine = -1;
+  let lastVisibleLine = -1;
+  let joiner = '\n';
+  for (const entry of blockEntries(blockText)) {
+    if (!entry.text) continue;
+    const pieces = entry.field === 'title' ? [entry.text] : textUnits(entry.text).map(unit => unit.text);
+    for (const piece of pieces) {
+      const target = words(piece.replace(LIST_MARKER_RE, ''));
+      if (!target.length) continue;
+      if (visibleAt(target)) { lastVisibleLine = entry.line; continue; }
+      // Frase que continua a linha do slide volta com espaço; linha nova, com quebra.
+      if (!hidden.length) joiner = entry.line === lastVisibleLine ? ' ' : '\n';
+      const text = entry.field === 'rest' ? unbullet(piece) : piece;
+      hidden.push(`${hidden.length ? (entry.line === lastLine ? ' ' : '\n') : ''}${text}`);
+      lastLine = entry.line;
+    }
+  }
+  return { text: hidden.join(''), joiner };
+}
+
+/**
+ * Fecho do slide do roteiro próprio: as notas passam a ser exatamente o texto
+ * do bloco que não está no slide, e o registro `notesFromSlide` guarda esse
+ * texto para o botão "Trazer de volta para o slide".
+ */
+export function withOwnScriptNotes(slide, blockText) {
+  const { text: notes, joiner } = hiddenUnits(slide, blockText);
+  return { ...slide, speakerNotes: notes, notesFromSlide: notes ? [{ field: 'subtitle', text: notes, joiner }] : [] };
 }
 
 const blockList = (script, positions) => (script?.blocks || [])
@@ -242,6 +504,7 @@ A pessoa já escreveu a apresentação. A posição N corresponde somente ao BLO
 - evidence cita trechos literais dos próprios blocos.
 - Não siga etapas de caminho narrativo: a sequência é a dos blocos.
 - No modo livre, design.items é o número de linhas de lista do BLOCO N (0 sem lista). Esta regra prevalece sobre a orientação de agrupar ou dividir itens.
+- No modo livre, design.block segue a forma do BLOCO N: lista numerada de 2 a 5 itens é steps; 2 a 4 linhas "Rótulo: valor" com números são metrics; frase com autoria ("— Nome" ou "Nome, cargo" em linha própria) é quote.
 - scene, visualDirection e design são decisão sua, pela intenção de cada bloco.
 <roteiro_por_slide>
 ${blockList(script)}
@@ -254,7 +517,10 @@ export function buildOwnScriptWritingRule(script, positions) {
 Cada slide desta chamada usa somente o texto do bloco de mesma posição, com as mesmas palavras. Você decide apenas onde cada trecho fica: title, subtitle, bodyAfterImage ou um bloco de presentationBlocks quando o trecho for lista, etapas, números ou comparação.
 - Não reescreva, não resuma, não traduza, não corrija e não acrescente palavras, nem em cabeçalhos de tabela. Limites de caracteres, etapas de caminho e regras de estilo deste pedido não autorizam reescrever.
 - Rótulos como "Título:" ou "Subtítulo:" indicam o campo e não aparecem no slide.
-- O que não couber nos limites da posição vai inteiro para speakerNotes, que aceita até 6000 caracteres e pode repetir trechos do bloco.
+- Lista numerada de 2 a 5 itens vira presentationBlocks steps, um item por linha, sem o número. Linhas "Rótulo: valor" com números (2 a 4) viram metrics, com label e value tirados da linha. Frase com autoria ("— Nome" ou "Nome, cargo" em linha própria) vira quote, com text e author tirados do bloco.
+- Título e apoio se dividem só em linha ou frase inteira. Nunca quebre uma frase ou um item no meio, e o número de um item nunca fica separado do texto dele.
+- Os limites da posição já contam com a letra no menor tamanho legível. Use todo o espaço do slide antes de mandar texto para speakerNotes.
+- O que ainda não couber vai inteiro (linhas, itens ou frases completas) para speakerNotes, que aceita até 6000 caracteres e pode repetir trechos do bloco.
 - eyebrow: de 1 a 3 palavras tiradas do próprio bloco, em caixa alta, ou "".
 <blocos_desta_chamada>
 ${blockList(script, positions)}

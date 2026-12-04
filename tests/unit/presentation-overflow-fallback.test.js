@@ -11,7 +11,9 @@ const overflow = [{ code: 'render-overflow', slideId: 'c07', severity: 'error' }
 describe('passo final quando o slide renderizado não cabe', () => {
   it('primeiro move a linha de apoio para as notas', () => {
     const [p] = overflowFallbackPatches([cover], overflow, 0);
-    expect(p.patch).toEqual({ bodyAfterImage: '', caption: 'Rio Vermelho, Salvador\n\nNota original.' });
+    // O registro do que saiu alimenta o botão "Trazer de volta para o slide" (teste real 03/12).
+    expect(p.patch).toEqual({ bodyAfterImage: '', caption: 'Rio Vermelho, Salvador\n\nNota original.',
+      notesFromSlide: [{ field: 'bodyAfterImage', text: 'Rio Vermelho, Salvador', joiner: '\n' }] });
     expect(p.before).toEqual({ bodyAfterImage: 'Rio Vermelho, Salvador', caption: 'Nota original.' });
   });
   it('depois move a última frase do subtítulo, sem tocar no título', () => {

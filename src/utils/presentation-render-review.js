@@ -1,4 +1,5 @@
 import { isGenerationCancelled, throwIfGenerationCancelled } from './generation-control.js';
+import { popLastUnit } from './text-units.js';
 import { presentationAIOptions } from './presentation.js';
 import { keepChart, normalizePresentationBlocks } from './presentation-quality.js';
 import { presentationPlanSchema } from './presentation-plan.js';
@@ -198,22 +199,50 @@ Cada edição exige slideIndex e reason, e só pode incluir os campos alterados:
 export function overflowFallbackPatches(slides, issues, step = 0) {
   const ids = new Set((issues || []).filter(issue => issue?.code === 'render-overflow').map(issue => issue.slideId));
   const notes = (moved, current) => [moved, String(current || '').trim()].filter(Boolean).join('\n\n');
+  // O que sai do slide fica registrado para o botão "Trazer de volta para o slide".
+  const record = (slide, field, text, joiner) => [...(Array.isArray(slide.notesFromSlide) ? slide.notesFromSlide : []), { field, text, joiner }];
   return (slides || []).flatMap(slide => {
     if (!slide || !ids.has(slide.id)) return [];
     const body = String(slide.bodyAfterImage || '').trim();
     const subtitle = String(slide.subtitle || '').trim();
     if (step === 0 && body) {
       return [{ slideId: slide.id, before: { bodyAfterImage: slide.bodyAfterImage || '', caption: slide.caption || '' },
-        patch: { bodyAfterImage: '', caption: notes(body, slide.caption) } }];
+        patch: { bodyAfterImage: '', caption: notes(body, slide.caption), notesFromSlide: record(slide, 'bodyAfterImage', body, '\n') } }];
     }
-    const sentences = subtitle.split(/(?<=[.!?…])\s+/u).filter(Boolean);
-    if (step >= 1 && sentences.length > 1) {
-      const last = sentences.pop();
+    // Teste real 03/12: a última linha, item ou frase sai inteira; o número de
+    // um item ("4.") nunca fica no slide sem o texto dele.
+    const last = step >= 1 ? popLastUnit(subtitle) : null;
+    if (last) {
       return [{ slideId: slide.id, before: { subtitle: slide.subtitle || '', caption: slide.caption || '' },
-        patch: { subtitle: sentences.join(' '), caption: notes(last, slide.caption) } }];
+        patch: { subtitle: last.kept, caption: notes(last.moved, slide.caption), notesFromSlide: record(slide, 'subtitle', last.moved, last.joiner) } }];
     }
     return [];
   });
+}
+
+/**
+ * "Trazer de volta para o slide" (teste real 03/12): devolve ao campo de
+ * origem o texto que a geração tirou do slide e pôs nas notas, na ordem de
+ * leitura, e o tira das notas. Só o texto que ainda está nas notas volta (a
+ * pessoa pode tê-lo editado). `null` quando não há o que devolver. O patch vai
+ * pelo histórico do editor, então o Desfazer o reverte.
+ */
+export function notesBackToSlidePatch(slide) {
+  const records = Array.isArray(slide?.notesFromSlide) ? slide.notesFromSlide : [];
+  let caption = String(slide?.caption || '');
+  const patch = {};
+  // Cada passo tirou o trecho que vinha antes do anterior: devolver do último
+  // para o primeiro reconstrói a ordem de leitura.
+  for (const item of [...records].reverse()) {
+    const text = String(item?.text || '').trim();
+    const at = text ? caption.indexOf(text) : -1;
+    if (at < 0) continue;
+    caption = `${caption.slice(0, at)}${caption.slice(at + text.length)}`.replace(/\n{3,}/g, '\n\n').trim();
+    const field = item.field === 'bodyAfterImage' ? 'bodyAfterImage' : 'subtitle';
+    const current = String(patch[field] ?? slide[field] ?? '').trim();
+    patch[field] = current ? `${current}${item.joiner === ' ' ? ' ' : '\n'}${text}` : text;
+  }
+  return Object.keys(patch).length ? { ...patch, caption, notesFromSlide: [] } : null;
 }
 
 const listaDeSlides = (numbers) => (numbers.length < 2

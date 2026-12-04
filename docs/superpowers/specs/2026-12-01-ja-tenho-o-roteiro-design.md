@@ -265,3 +265,37 @@ conferência e testes continuam os mesmos.
   aparece no desenho de barras; a palavra fica no quadro (alternar para tabela
   a mostra).
 
+
+## Teste real 03/12 (apresentação, Café Ladeira, 7 slides)
+
+Defeitos do teste em produção e a regra que entrou no código (vale para todo
+roteiro próprio de apresentação; não é ajuste de um projeto):
+
+- **Notas só para o que não cabe.** Os limites pedidos à redação e usados na
+  conferência passam a ser a capacidade da caixa de apoio com a letra no piso
+  de leitura (24 px num slide de 1920), quando ela é maior que o contrato
+  (`own-script-capacity.js`). No Livre, se o apoio ainda não cabe no piso, a
+  página diminui a foto e, por último, fica sem foto (`free-design.js`). Se a
+  montagem em código deixa mais texto no slide do que a redação deixou, ela
+  vale. No fim, o passo do render tira uma linha, item ou frase inteira por vez.
+- **Corte só em unidade inteira** (`text-units.js`): parágrafo ou item inteiro;
+  frase inteira só quando o primeiro parágrafo sozinho não cabe. O "." de um
+  número de item ("4.") não é fim de frase, e o número vai junto do texto para
+  as notas. Vale também para a geração comum, o passo do render e o carrossel.
+- **Título e apoio só se dividem em frase inteira.** Título que quebra frase
+  ou item é remontado em código (`ownScriptKeepsUnits`).
+- **Quadro pela forma do bloco**, com as palavras do roteiro: lista numerada
+  de 2 a 5 itens vira etapas; 2 a 4 linhas "Rótulo: valor" com número viram
+  números; frase com autoria ("— Nome", ou "Nome, cargo" depois de aspas) vira
+  citação, com o autor em linha própria (título fica vazio se o bloco é só a
+  citação). Isso substitui o "sem quadro" do item 7 dos objetivos na montagem
+  em código; o carrossel continua sem quadro.
+- **Rótulo consistente.** Quando a sequência com todos os rótulos não fecha,
+  vale a mais longa de um rótulo só ("Tela 1" dentro de "Slide 2" fica texto).
+- **Notas:** o slide guarda `notesFromSlide`; o diálogo de notas mostra
+  **Trazer de volta para o slide**, que devolve o texto ao apoio (ou ao corpo)
+  na ordem de leitura e o tira das notas, pelo histórico do editor (Desfazer
+  reverte). Projetos gerados antes não têm o registro e não mostram o botão.
+
+**Não confirmado:** geração com IA real; estilos fixos não trocam foto nem
+geometria por causa do texto (só a leitura longa que já existia).

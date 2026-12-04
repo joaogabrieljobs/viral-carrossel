@@ -14,9 +14,10 @@ import { planReviewSource } from './plan-review.js';
 import { generatePresentationPlan, parsePresentationPlanResponse, presentationResponseMetadata } from './presentation-planning.js';
 import { PRESENTATION_BLOCK_CAPACITY, buildPresentationBlocksPrompt, keepChart, describePresentationBlockProblem, fitComparisonRows, iconsToSteps, mapPresentationBlockStrings, normalizePresentationBlocks, presentationBlockTextForNotes } from './presentation-quality.js';
 import { finishFreeDraft, purposeLabel } from './free-draft.js';
+import { textUnits } from './text-units.js';
 import { generatedTableChart, withGeneratedTableCharts } from './chart-data.js';
 import { applyCarouselImageDensity, carouselImageDensityPrompt, normalizeCarouselImageDensity } from './carousel-image-density.js';
-import { auditOwnScriptFidelity, buildOwnScriptWritingRule, composeOwnScriptSlide, ownScriptOnlyInNotes } from './own-script.js';
+import { auditOwnScriptFidelity, buildOwnScriptWritingRule, composeOwnScriptSlide, fitOwnScriptSlide, ownScriptBlockStructure, ownScriptKeepsUnits, ownScriptOnlyInNotes, withOwnScriptNotes } from './own-script.js';
 import { buildOwnScriptCarouselRule, composeOwnScriptCard, fitOwnScriptCard, ownScriptPostCaption } from './own-script-carousel.js';
 import { requiresSocialTitles, recoverSocialTitle, recoverSocialTitleForEditing, missingSocialTitleIndexes, auditSocialTextDensity, buildSocialTextLimitsPrompt } from './social-generation.js';
 import { auditDraftFactuality, auditUnsupportedCommercialClaims, buildFactualGroundingPrompt, cleanSpeakerNotes, buildReviewFactCheckPrompt, goalTitleAsFactSlides, groundPresentationBlocks, replaceEmDashes, splitBriefingNotes } from './factual-grounding.js';
@@ -1972,7 +1973,7 @@ async function writePresentationBatches({ prompt, plan, config, textOptions, onS
   const ownLimits = slideIndex => normalizePresentationTextLimits(config.presentationTextLimits, plan.slides.length)[slideIndex] || {};
   // Slide reprovado na conferência vira o texto inteiro do bloco, montado em
   // código; presentationPlan e imageQuery vindos do roteiro ficam.
-  const composeOwn = (slide, slideIndex) => ({ ...slide, ...composeOwnScriptSlide(ownText(slideIndex), ownLimits(slideIndex)) });
+  const composeOwn = (slide, slideIndex) => ownScriptComposed(slide, ownText(slideIndex), ownLimits(slideIndex), config);
   const slides = [];
   const diagnostics = [];
   const batchSize = 3;
@@ -2155,30 +2156,83 @@ ${attempt > 1 ? `A resposta anterior deste lote não pôde ser utilizada. Refaç
 }
 
 /**
+ * Slide do roteiro próprio montado em código (teste real 03/12): lista
+ * numerada vira etapas, "Rótulo: valor" vira números e citação com autoria
+ * vira citação quando o padrão aceita quadros. Plano, cena e rótulo acima do
+ * título ficam. Nos estilos fixos, página com quadro não pede foto (como na
+ * redação); no Livre, só a foto que o roteiro pediu fica.
+ */
+function ownScriptComposed(slide, blockText, limits, config) {
+  const composed = composeOwnScriptSlide(blockText, limits || {}, { blocks: config.nativeBlocks !== false });
+  const next = { ...slide, ...composed, eyebrow: typeof slide?.eyebrow === 'string' ? slide.eyebrow : '' };
+  if (composed.presentationBlocks.length) {
+    const plannedPhoto = config.freeDesign === true
+      && ['small', 'half', 'full'].includes(next.presentationPlan?.design?.photo)
+      && typeof next.presentationPlan?.scene?.subject === 'string' && next.presentationPlan.scene.subject.trim();
+    if (!plannedPhoto) next.imageQuery = '';
+  }
+  return next;
+}
+
+/**
  * Já tenho o roteiro, depois da redação: nada reescreve o texto da pessoa.
  * Sem revisão, sem reparos de repetição, sem limpezas de lacuna ou eco e sem
- * queda de citação ou número (o texto é a fonte). Só o excesso de apoio vai
- * para as notas e, no Livre, entram negrito e rótulo. Uma conferência final
- * monta em código o slide que ainda não traz o bloco inteiro.
+ * queda de citação ou número (o texto é a fonte). Teste real 03/12:
+ * - lista numerada, "Rótulo: valor" e citação com autoria que a redação
+ *   deixou como texto corrido viram quadro, montado em código;
+ * - título ou apoio que quebra uma frase ou um item no meio é remontado em
+ *   código, com corte só em linha, item ou frase inteira;
+ * - os limites (pedidos pelo assistente) já contam com a letra no piso de
+ *   leitura e com a página que cabe o texto; só o que ainda não cabe vai
+ *   para as notas, em unidades inteiras.
+ * Uma conferência final monta em código o slide que ainda não traz o bloco
+ * inteiro. As notas ficam sendo exatamente o texto do bloco fora do slide,
+ * com o registro para o botão "Trazer de volta para o slide".
  */
 function finishOwnScriptPresentation({ written, plan, config, plannedConfig, planningDiagnostics, writingDiagnostics, reviewDiagnostics, aiOptions, onDraft }) {
   const own = config.ownScript;
-  const finished = config.freeDesign === true ? finishFreeDraft(written.draft, { literal: true }) : written.draft;
+  const textAt = index => own.blocks[index]?.text || '';
   const limitsFor = slides => (typeof config.presentationLimitsForPlan === 'function'
     ? config.presentationLimitsForPlan(plan, slides) : plannedConfig.presentationTextLimits);
-  const fitted = moveOverflowToSpeakerNotes(finished.slides, limitsFor(finished.slides)).slides;
-  const limits = normalizePresentationTextLimits(limitsFor(fitted), fitted.length);
   const composedInCode = writingDiagnostics.filter(item => item?.outcome === 'own_script_composed').flatMap(item => item.slideIndexes || []);
-  const slides = fitted.map((slide, index) => {
-    const text = own.blocks[index]?.text || '';
-    if (auditOwnScriptFidelity(slide, text).ok) return slide;
-    composedInCode.push(index);
-    return { ...slide, ...composeOwnScriptSlide(text, limits[index] || {}) };
+  const arrangedInCode = [];
+  // O assistente usa a marca para escolher, no Livre, a página em que o texto cabe.
+  const marked = written.draft.slides.map(slide => ({ ...slide, ownScriptLayout: true }));
+  const draftLimits = normalizePresentationTextLimits(limitsFor(marked), marked.length);
+  const arranged = marked.map((slide, index) => {
+    if (composedInCode.includes(index)) return slide;
+    const text = textAt(index);
+    const structured = config.nativeBlocks !== false && !(Array.isArray(slide.presentationBlocks) && slide.presentationBlocks.length)
+      && !!ownScriptBlockStructure(text);
+    if (!structured && ownScriptKeepsUnits(slide, text)) return slide;
+    arrangedInCode.push(index);
+    return ownScriptComposed(slide, text, draftLimits[index], config);
+  });
+  const draft = { ...written.draft, slides: arranged };
+  const finished = config.freeDesign === true ? finishFreeDraft(draft, { literal: true }) : draft;
+  const limits = normalizePresentationTextLimits(limitsFor(finished.slides), finished.slides.length);
+  const slides = finished.slides.map((slide, index) => {
+    const text = textAt(index);
+    let next = fitOwnScriptSlide(slide, limits[index] || {});
+    if (!auditOwnScriptFidelity(next, text).ok || !ownScriptKeepsUnits(next, text)) {
+      composedInCode.push(index);
+      next = ownScriptComposed(slide, text, limits[index] || {}, config);
+    }
+    const noted = withOwnScriptNotes(next, text);
+    if (!noted.speakerNotes || composedInCode.includes(index)) return noted;
+    // Só o que não cabe vai para as notas (teste real 03/12: 2 de 7 slides de
+    // um roteiro comum foram para as notas): se a montagem em código deixa
+    // mais texto no slide do que a redação deixou, ela vale.
+    const composed = withOwnScriptNotes(ownScriptComposed(slide, text, limits[index] || {}, config), text);
+    if (composed.speakerNotes.length >= noted.speakerNotes.length) return noted;
+    if (!arrangedInCode.includes(index)) arrangedInCode.push(index);
+    return composed;
   });
   const result = { ...finished, slides };
   const ownScriptReport = {
-    movedToNotes: slides.flatMap((slide, index) => (ownScriptOnlyInNotes(slide, own.blocks[index]?.text || '') ? [index] : [])),
+    movedToNotes: slides.flatMap((slide, index) => (slide.speakerNotes ? [index] : [])),
     composedInCode: [...new Set(composedInCode)].sort((a, b) => a - b),
+    arrangedInCode: [...new Set(arrangedInCode)].filter(index => !composedInCode.includes(index)).sort((a, b) => a - b),
   };
   throwIfGenerationCancelled(aiOptions?.signal);
   onDraft?.(result, { phase: 'reviewing', plan, completedCount: slides.length, totalCount: plan.slides.length });
@@ -2763,7 +2817,8 @@ export function moveOverflowToSpeakerNotes(slides, limits) {
       const max = normalized[slideIndex]?.[field]?.maxChars;
       const text = String(copy[field] || '').trim();
       if (!max || text.length <= max) continue;
-      let sentences = text.split(/(?<=[.!?…])\s+/u);
+      // Teste real 03/12: o "." de um item ("4.") não termina frase; item vai inteiro.
+      let sentences = textUnits(text).map(unit => unit.text);
       // Frase única longa: a oração depois de travessão ou ponto e vírgula
       // também pode ir para as notas (lote B 21/11, Aula).
       if (sentences[0].length > max) {
