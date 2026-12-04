@@ -2334,7 +2334,11 @@ async function directPresentationScenes(output, { config, aiOptions }, onStage, 
     ...(Array.isArray(planning.sources) ? planning.sources : []).flatMap(source => (!isObject(source) ? []
       : Array.isArray(source.chunks) && source.chunks.length ? source.chunks.map(chunk => chunk?.text) : [source.text]))]
     .filter(text => typeof text === 'string').join('\n') });
-  const scrubbed = withoutNamedPersonAppearance(directed, material);
+  // Reteste 21d1877 (M4): o texto escrito dos slides também nomeia a pessoa
+  // ("Marina Souza, fundadora" no fecho), e o slide que a nomeia é dela.
+  const writtenText = (result.slides || []).filter(isObject)
+    .map(slide => [slide.eyebrow, slide.title, slide.subtitle, slide.bodyAfterImage].filter(text => typeof text === 'string').join('\n')).join('\n');
+  const scrubbed = withoutNamedPersonAppearance(directed, [material, writtenText].filter(Boolean).join('\n'), { slides: result.slides });
   return { ...output, plan: scrubbed, result: applyCreativeDirectionToDraft(result, scrubbed), planningDiagnostics: record(diagnostics) };
 }
 

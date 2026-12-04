@@ -161,7 +161,8 @@ describe('item 3: pessoa nomeada do material sem aparência inventada', () => {
     const out = withoutNamedPersonAppearance(plan, material);
     expect(out.slides[0].scene.subject).toBe('Marta Sales, a woman, opening the bakery door');
     expect(out.slides[1]).toBe(plan.slides[1]);
-    expect(out.slides[2].scene.subject).toBe('founder: kneading dough');
+    // Reteste 21d1877 (M4): sem aparência, mas com o gênero que o papel diz ("fundadora").
+    expect(out.slides[2].scene.subject).toBe('A woman, founder: kneading dough');
     expect(out.cast[0]).toEqual({ id: 'c1', role: 'bakery founder', age: '', look: '', wardrobe: 'linen apron' });
     expect(withoutNamedPersonAppearance(plan, 'A fundadora Marta Sales tem pele morena e 45 anos.')).toBe(plan);
   });

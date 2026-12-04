@@ -35,6 +35,7 @@ const ROLE_GROUPS = Object.freeze([
   { pt: 'coordenador(?:a)?', en: ['coordinator'] },
   { pt: 'presidente', en: ['president'] },
   { pt: 'designer', en: ['designer'] },
+  { pt: 'alun[oa]s?', en: ['student'] },
 ]);
 // O nome precisa de maiúscula (regex sem /i) e o papel não: "Fundadora", "CEO".
 // Cada letra do papel vira classe com as duas caixas.
@@ -57,35 +58,61 @@ function caseless(pattern) {
 const ROLE_ANY = caseless(ROLE_GROUPS.map(group => `${group.pt}|${group.en.map(word => word.replace(/-/g, '[-\\s]?')).join('|')}`).join('|'));
 const NAME = "\\p{Lu}[\\p{Ll}'’]+(?:\\s+(?:d[aeo]s?\\s+)?\\p{Lu}[\\p{Ll}'’]+){0,3}";
 // "Marta Sales, fundadora" · "Marta Sales (fundadora)" · "Marta Sales é a fundadora" · "Marta Sales, our founder".
-const NAME_THEN_ROLE = new RegExp(`(${NAME})\\s*(?:,|\\(|–|—|-|é(?![\\p{L}])|\\bis\\b|\\bwas\\b|\\bfoi\\b)\\s*(?:(?:a|o|the|our|nossa|nosso|sua|seu|its|their)\\s+)?(?:[\\p{L}-]+\\s+)?(${ROLE_ANY})(?![\\p{L}])`, 'gu');
+const NAME_THEN_ROLE = new RegExp(`(${NAME})\\s*(?:,|\\(|–|—|-|é(?![\\p{L}])|\\bis\\b|\\bwas\\b|\\bfoi\\b)\\s*(?:(a|o|the|our|nossa|nosso|sua|seu|its|their)\\s+)?(?:[\\p{L}-]+\\s+)?(${ROLE_ANY})(?![\\p{L}])`, 'gu');
 // "fundadora Marta Sales" · "a fundadora da padaria, Marta Sales" · "founder Marta Sales".
-const ROLE_THEN_NAME = new RegExp(`(?<![\\p{L}])(${ROLE_ANY})(?:\\s+(?:d[aeo]s?|of|at)\\s+(?:[\\p{L}-]+\\s+){0,3}?[\\p{L}-]+)?\\s*,?\\s+(${NAME})`, 'gu');
+const ROLE_THEN_NAME = new RegExp(`(?<![\\p{L}])(?:([AaOo]|[Nn]oss[ao]|[Ss]u[ao]|[Ss]eu)\\s+)?(${ROLE_ANY})(?:\\s+(?:d[aeo]s?|of|at)\\s+(?:[\\p{L}-]+\\s+){0,3}?[\\p{L}-]+)?\\s*,?\\s+(${NAME})`, 'gu');
 const APPEARANCE_WORDS = /\b(?:pele|cabel\p{L}*|olhos|barba|loir\p{L}*|ruiv\p{L}*|moren\p{L}*|negr[oa]|branc[oa]|pard[oa]|asi[áa]tic\p{L}*|ind[íi]gena|alt[oa]|baix[oa]|magr[oa]|gord[oa]|\d{2}\s+anos|anos\s+de\s+idade|skin|hair|eyes|beard|blond\p{L}*|years?\s+old|tall|slim)\b/iu;
 const STOP_NAMES = new Set(['O', 'A', 'Os', 'As', 'The', 'Nossa', 'Nosso', 'Our']);
 
 const groupOf = role => ROLE_GROUPS.find(group => new RegExp(`^(?:${group.pt}|${group.en.map(word => word.replace(/-/g, '[-\\s]?')).join('|')})$`, 'iu').test(role));
 const sentencesOf = text => String(text || '').split(/(?<=[.!?…\n])\s+/u);
 
+// Reteste 21d1877 (M4): "Marina Souza, fundadora" saiu como foto de um homem.
+// O papel em português costuma dizer o gênero (fundadora, sócio, aluna); os
+// invariáveis (CEO, gerente, chef) só dizem pelo artigo ("a CEO"). Plural
+// masculino é genérico em português e não decide.
+const INVARIANT_ROLE = /^(?:ceo|gerente|chef|presidente|nutricionista|designer)$/u;
+const FEMININE_ARTICLE = /^(?:a|nossa|sua)$/u;
+const MASCULINE_ARTICLE = /^(?:o|nosso|seu)$/u;
+function roleGender(role, article) {
+  const word = String(role || '').trim().toLowerCase().split(/[\s-]+/).pop();
+  const art = String(article || '').trim().toLowerCase();
+  const portuguese = ROLE_GROUPS.some(group => new RegExp(`^(?:${group.pt})$`, 'u').test(word));
+  if (portuguese && !INVARIANT_ROLE.test(word)) {
+    if (/as?$/u.test(word)) return 'woman';
+    if (/(?:es|os)$/u.test(word)) return '';
+    if (/(?:o|or)$/u.test(word)) return 'man';
+  }
+  if (FEMININE_ARTICLE.test(art)) return 'woman';
+  if (MASCULINE_ARTICLE.test(art)) return 'man';
+  return '';
+}
+
 /** Pessoas nomeadas no material: { name, firstName, roles, described }. */
 export function materialNamedPeople(text) {
   const source = String(text || '');
   const found = new Map();
-  const add = (rawName, role) => {
+  const add = (rawName, role, article) => {
     const name = String(rawName || '').trim();
     const words = name.split(/\s+/);
     if (!name || STOP_NAMES.has(words[0])) return;
     const group = groupOf(String(role || '').trim());
     if (!group) return;
-    const entry = found.get(name) || { name, firstName: words[0], groups: new Set() };
+    const entry = found.get(name) || { name, firstName: words[0], groups: new Set(), genders: new Set() };
     entry.groups.add(group);
+    entry.genders.add(roleGender(role, article));
     found.set(name, entry);
   };
-  for (const match of source.matchAll(NAME_THEN_ROLE)) add(match[1], match[2]);
-  for (const match of source.matchAll(ROLE_THEN_NAME)) add(match[2], match[1]);
+  for (const match of source.matchAll(NAME_THEN_ROLE)) add(match[1], match[3], match[2]);
+  for (const match of source.matchAll(ROLE_THEN_NAME)) add(match[3], match[2], match[1]);
   return [...found.values()].map((entry) => {
     const mentions = sentencesOf(source).filter(sentence => sentence.includes(entry.firstName));
+    const genders = [...entry.genders].filter(Boolean);
     return {
       name: entry.name, firstName: entry.firstName,
+      // Reteste 21d1877 (M4): gênero só do papel em português ou do artigo
+      // ("fundadora", "a CEO"); nunca do nome. Conflito ou nada explícito: ''.
+      gender: genders.length === 1 ? genders[0] : '',
       roles: [...entry.groups].flatMap(group => group.en),
       rolePatterns: [...entry.groups].map(group => group.pt),
       described: mentions.some(sentence => APPEARANCE_WORDS.test(sentence)),
@@ -145,11 +172,41 @@ export function withoutAppearance(text) {
   return /^\p{Lu}/u.test(text.trim()) ? value.charAt(0).toUpperCase() + value.slice(1) : value;
 }
 
+// Reteste 21d1877 (M4): sujeito de cena que é a pessoa do slide (dono,
+// fundadora, barista...), mesmo sem citar o nome.
+const HOST_NOUN = /\b(?:woman|man|person|founder|co-?founder|owner|host|hostess|barista|baker|chef|cook|entrepreneur|manager|proprietor|partner|director|ceo|student|teacher|instructor)\b/iu;
+const GENDER_WORDS = {
+  woman: { own: /\b(?:woman|women|female|lady|girl|she)\b/iu, swap: [[/\bgentleman\b/giu, 'woman'], [/\bman\b/giu, 'woman'], [/\bmale\b/giu, 'female'], [/\bboy\b/giu, 'girl'], [/\bhe\b/giu, 'she']] },
+  man: { own: /\b(?:man|men|male|gentleman|boy|he)\b/iu, swap: [[/\blady\b/giu, 'man'], [/\bwoman\b/giu, 'man'], [/\bfemale\b/giu, 'male'], [/\bgirl\b/giu, 'boy'], [/\bshe\b/giu, 'he']] },
+};
+const keepCase = (from, to) => (/^\p{Lu}/u.test(from) ? to.charAt(0).toUpperCase() + to.slice(1) : to);
+const NO_FACE_NOTE = 'only through hands, tools, the place or the product; no face or full figure in frame';
+
+/**
+ * Gênero do papel no sujeito: troca o gênero oposto e, sem palavra de gênero,
+ * abre com "A woman," / "A man,". Sem gênero explícito no material, a cena não
+ * mostra a pessoa (mãos, lugar, produto): o gerador não escolhe por conta.
+ */
+export function withNamedPersonGender(subject, gender, role = 'person') {
+  const value = String(subject || '').trim();
+  if (!value) return subject;
+  const words = GENDER_WORDS[gender];
+  if (!words) return value.includes(NO_FACE_NOTE) ? value : `${value.replace(/[.\s]+$/, '')}. Show the ${role} ${NO_FACE_NOTE}`;
+  let next = value;
+  for (const [pattern, to] of words.swap) next = next.replace(pattern, match => keepCase(match, to));
+  if (words.own.test(next)) return next;
+  const head = /^(?:The|A|An)\b/u.test(next) ? next.charAt(0).toLowerCase() + next.slice(1) : next;
+  return `A ${gender}, ${head}`;
+}
+
 /**
  * Plano com as cenas e o elenco sem aparência inventada para as pessoas
- * nomeadas no material. Devolve o mesmo objeto quando nada muda.
+ * nomeadas no material, e com o gênero que o papel diz (M4, 04/12). `slides`
+ * (opcional) traz o texto escrito de cada posição: o slide que nomeia a pessoa
+ * vale como referência à pessoa quando a cena mostra alguém nesse papel.
+ * Devolve o mesmo objeto quando nada muda.
  */
-export function withoutNamedPersonAppearance(plan, materialText) {
+export function withoutNamedPersonAppearance(plan, materialText, { slides: written = null } = {}) {
   if (!isObject(plan) || !Array.isArray(plan.slides)) return plan;
   const people = materialNamedPeople(materialText).filter(person => !person.described);
   if (!people.length) return plan;
@@ -161,13 +218,27 @@ export function withoutNamedPersonAppearance(plan, materialText) {
     changed = true;
     return { ...item, age: '', look: '' };
   }) : plan.cast;
-  const namedCast = new Set((Array.isArray(cast) ? cast : []).filter(item => isObject(item) && refers(item.role)).map(item => item.id));
-  const slides = plan.slides.map((entry) => {
+  const castList = (Array.isArray(cast) ? cast : []).filter(isObject);
+  const slideText = (entry, position) => {
+    const page = Array.isArray(written) ? written[position] : null;
+    return [entry?.title, entry?.keyMessage, entry?.question, page?.eyebrow, page?.title, page?.subtitle, page?.bodyAfterImage]
+      .filter(value => typeof value === 'string').join('\n');
+  };
+  const slides = plan.slides.map((entry, position) => {
     const scene = entry?.scene;
     if (!isObject(scene) || typeof scene.subject !== 'string') return entry;
-    const aboutPerson = refers(scene.subject) || (Array.isArray(scene.cast) && scene.cast.some(id => namedCast.has(id)));
-    if (!aboutPerson) return entry;
-    const subject = withoutAppearance(scene.subject);
+    const sceneCast = Array.isArray(scene.cast) ? castList.filter(item => scene.cast.includes(item.id)) : [];
+    const text = slideText(entry, position);
+    const about = people.filter(person => refersToPerson(scene.subject, person)
+      || sceneCast.some(item => refersToPerson(item.role, person))
+      || (text.includes(person.name) && HOST_NOUN.test(scene.subject)));
+    if (!about.length) return entry;
+    let subject = withoutAppearance(scene.subject);
+    const genders = new Set(about.map(person => person.gender));
+    if (genders.size === 1) {
+      const role = about[0].roles[0] || 'person';
+      subject = withNamedPersonGender(subject, [...genders][0], role);
+    }
     if (subject === scene.subject) return entry;
     changed = true;
     return { ...entry, scene: { ...scene, subject } };
