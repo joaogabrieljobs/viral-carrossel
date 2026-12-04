@@ -246,6 +246,14 @@ conferência e testes continuam os mesmos.
   separados por "---" ou parágrafos numerados "1.", "2."… De 2 a 24 blocos. Na
   apresentação, isso só faz o botão **Usar como roteiro** aparecer também para
   esses dois formatos; nada liga sozinho.
+- **Texto antes do primeiro "---"** (reteste 04/12, M16): é o bloco 1, salvo
+  quando a primeira linha é uma frase só de instrução ou contexto sobre a
+  própria peça: cita o formato (carrossel, post, apresentação, roteiro, cards,
+  slides, stories) ou para que ela serve ("pra mandar pros alunos novos", "para
+  postar"). Essa linha vira contexto do roteiro, como o texto antes do "Slide
+  1", e não aparece em card; o resto do trecho, se houver, é o bloco 1. Linha
+  com "Título:", item de lista, mais de uma frase ou sem essa referência
+  continua sendo texto do card 1. Se sobrar menos de dois blocos, nada muda.
 - **Assistente:** **Já tenho o roteiro** no topo do passo Narrativa do
   carrossel e **Usar como roteiro** no passo Conteúdo. O modo grava
   `scriptMode: 'own'`, sem modo narrativo (`mode: 'none'`) nem estrutura pronta

@@ -3,7 +3,7 @@
 // reproduz um defeito do relatório; a regra corrigida vale para todo roteiro.
 import { describe, expect, it, vi } from 'vitest';
 import { auditOwnScriptFidelity, ownScriptFromText, ownScriptKeepsUnits } from '../../src/utils/own-script.js';
-import { composeOwnScriptCard, fitOwnScriptCard } from '../../src/utils/own-script-carousel.js';
+import { buildOwnScriptCarouselRule, composeOwnScriptCard, fitOwnScriptCard } from '../../src/utils/own-script-carousel.js';
 import { generateReviewedCarousel } from '../../src/utils/editorial-review.js';
 
 // Roteiro do projeto E como a pessoa colou (blocos separados por "---").
@@ -93,5 +93,37 @@ describe('M11: itens paralelos ficam no mesmo nível', () => {
     const composed = composeOwnScriptCard({ imageQuery: '' }, block, { densityId: '1_1' });
     expect(composed.title).toBe('Como são os encontros');
     expect(composed.subtitle).toBe(ENCONTROS);
+  });
+});
+
+describe('M16: a linha de contexto antes do primeiro "---" não vira card', () => {
+  it('linha de contexto em parágrafo próprio, antes do texto do card 1: vira contexto do roteiro', () => {
+    const script = ownScriptFromText({ content: `${CONTEXTO}\n\n${CARDS_E.join('\n---\n')}` });
+    // Hoje: o card 1 começa por "Oficina de cerâmica da Lu, pra mandar pros alunos novos".
+    expect(script.preamble).toBe(CONTEXTO);
+    expect(script.count).toBe(6);
+    expect(script.blocks[0].text).toBe(CARDS_E[0]);
+    const rule = buildOwnScriptCarouselRule(script);
+    expect(rule).toContain(`CONTEXTO ANTES DO ROTEIRO (não é texto de card):\n${CONTEXTO}`);
+    expect(rule).not.toContain(`BLOCO 1\n${CONTEXTO}`);
+  });
+
+  it('frase de instrução sozinha antes do primeiro "---" (com ou sem linha em branco) não conta como card', () => {
+    const alone = ownScriptFromText({ content: `Carrossel pra mandar pros alunos novos.\n---\n${CARDS_E.join('\n---\n')}` });
+    expect(alone).toMatchObject({ count: 6, preamble: 'Carrossel pra mandar pros alunos novos.' });
+    const glued = ownScriptFromText({ content: `${CONTEXTO}\n${CARDS_E.join('\n---\n')}` });
+    expect(glued).toMatchObject({ count: 6, preamble: CONTEXTO });
+    expect(glued.blocks[0].text).toBe(CARDS_E[0]);
+  });
+
+  it('primeira linha que é texto de card (sem instrução sobre a peça) continua sendo o card 1', () => {
+    const cover = ownScriptFromText({ content: `Sua primeira peça em 4 encontros\n---\n${CARDS_E.slice(1).join('\n---\n')}` });
+    expect(cover).toMatchObject({ count: 6, preamble: '' });
+    expect(cover.blocks[0].text).toBe('Sua primeira peça em 4 encontros');
+    // Duas frases não são uma linha de contexto.
+    const two = ownScriptFromText({ content: `Carrossel novo. Ele mostra a oficina.\n---\n${CARDS_E.slice(1).join('\n---\n')}` });
+    expect(two.preamble).toBe('');
+    // Sem blocos suficientes depois da linha, nada muda.
+    expect(ownScriptFromText({ content: 'Carrossel pra mandar pros alunos.\n---\nSó um card.' })).toMatchObject({ count: 2, preamble: '' });
   });
 });

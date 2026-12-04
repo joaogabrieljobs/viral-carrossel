@@ -39,6 +39,30 @@ const SEPARATOR_LINE_RE = /^[ \t]*(?:-{3,}|\*{3,}|_{3,}|={3,})[ \t]*$/u;
 // antes, não abre bloco; "2026. Foi" e "1.299,90" também não.
 const PARAGRAPH_NUMBER_RE = /^[ \t]*(\d{1,2})[.)][ \t]+(?=\S)/u;
 
+// Linha de instrução ou contexto sobre a própria peça (reteste 04/12, M16):
+// cita o formato ("carrossel", "post", "slides"…) ou para que ela serve
+// ("pra mandar pros alunos", "para postar"). Sem acento e em minúsculas.
+const CONTEXT_LINE_RE = /\b(?:carross?el|carousel|apresentacao|deck|roteiro|post|postagem|publicacao|stories|story|cards?|slides?)\b|\b(?:pra|para)\s+(?:mandar|enviar|postar|publicar|compartilhar|divulgar)\b/u;
+const plain = text => String(text || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/**
+ * Texto antes do primeiro "---" (M16): é bloco, salvo quando a primeira linha
+ * é uma frase só de instrução ou contexto sobre a peça ("Carrossel pra mandar
+ * pros alunos novos."). Essa linha vira contexto do roteiro (preamble), como
+ * o texto antes do "Slide 1"; o resto do trecho, se houver, é o bloco 1.
+ * Precisa sobrar ao menos dois blocos; senão nada muda.
+ */
+function splitContextLine(blocks) {
+  const [first, ...rest] = blocks;
+  const [line, ...after] = lines(first);
+  const head = line.trim();
+  if (!head || /:$/u.test(head) || FIELD_RE.test(head) || LIST_MARKER_RE.test(head)) return null;
+  if (splitSentences(head).length !== 1 || !CONTEXT_LINE_RE.test(plain(head))) return null;
+  const remainder = after.join('\n').trim();
+  const next = remainder ? [remainder, ...rest] : rest;
+  return next.length >= 2 ? { blocks: next, preamble: head } : null;
+}
+
 /** Blocos separados por linha "---"; trechos vazios (moldura de markdown) não contam. */
 function separatedScript(source) {
   const all = lines(source);
@@ -50,7 +74,8 @@ function separatedScript(source) {
   }
   blocks.push(current.join('\n').trim());
   const texts = blocks.filter(Boolean);
-  return texts.length >= 2 ? { blocks: texts, preamble: '' } : null;
+  if (texts.length < 2) return null;
+  return splitContextLine(texts) || { blocks: texts, preamble: '' };
 }
 
 /** Parágrafos numerados 1, 2, 3… em sequência; numeração quebrada não vale como roteiro. */
