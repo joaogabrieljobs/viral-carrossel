@@ -4,7 +4,8 @@
  * BYOK (chave do utilizador no body) não passa por esta lista.
  */
 export const PLATFORM_TEXT_MODELS = Object.freeze({
-  zai: Object.freeze(['glm-4.7', 'glm-4.7-flashx', 'glm-4.7-flash', 'glm-5.2']),
+  // 04/12: glm-5.3-flash liberado para teste real (não é padrão nem reserva).
+  zai: Object.freeze(['glm-4.7', 'glm-4.7-flashx', 'glm-4.7-flash', 'glm-5.2', 'glm-5.3-flash']),
   kimi: Object.freeze(['kimi-k2.6', 'kimi-k3']),
 });
 
