@@ -398,7 +398,11 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
         ...(col === 0 && key === 'technical' ? { fontFamily: numberFont, fontSize: readable(23) } : {}) }}>
         {cell(value, ['rows', rowIndex, col], `linha ${rowIndex + 1}, coluna ${col + 1}`)}
       </td>)}</tr>)}</tbody>
-    </table> : block.type === 'metrics' ? <div style={{ display: 'grid', gridTemplateColumns: `repeat(${metricsGridColumns(block.items.length, frame.h > frame.w)}, minmax(0, 1fr))`, gap: 28 * unit }}>
+    </table> : block.type === 'metrics' ? <div style={{ display: 'grid', gridTemplateColumns: `repeat(${metricsGridColumns(block.items.length, frame.h > frame.w)}, minmax(0, 1fr))`, gap: 28 * unit,
+      // Reteste real 04/12 (M8): com mais de uma linha de números, as linhas
+      // dividem a altura da zona do quadro em vez de ficarem coladas no topo
+      // (5 números terminavam em 54% da zona, com o resto vazio).
+      ...(Math.ceil(block.items.length / metricsGridColumns(block.items.length, frame.h > frame.w)) > 1 ? { height: '100%', gridAutoRows: 'minmax(min-content, 1fr)' } : {}) }}>
       {block.items.map((item, index) => <div key={index} style={{ minWidth: 0, padding: panel ? `${26 * unit}px` : `${22 * unit}px 0 0`, borderTop: st.metricRule ? `${st.metricRule * unit}px solid ${ruleColor}` : 'none', borderRadius: st.radius * unit, backgroundColor: panel ? st.panelColor : 'transparent', color: panelInk }}>
         {(() => {
           const weight = numericTypography?.weight || familyFont(key, 'numeric').weight || 600;

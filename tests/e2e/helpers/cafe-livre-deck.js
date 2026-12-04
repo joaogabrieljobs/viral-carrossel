@@ -41,11 +41,11 @@ export function cafeFamilies(round = 0) {
   return CAFE_SLIDES.map((_, i) => (i === 5 ? 'editorial' : FAMILY_KEYS[(i + round * 3) % FAMILY_KEYS.length]));
 }
 
-export function cafeProject({ round = 0, id = `cafe-livre-${round}`, families = cafeFamilies(round) } = {}) {
+export function cafeProject({ round = 0, id = `cafe-livre-${round}`, families = cafeFamilies(round), script = CAFE_SLIDES } = {}) {
   const grounds = ['bg', 'surface', 'bg', 'bg', 'bg'];
-  const count = CAFE_SLIDES.length;
+  const count = script.length;
   const slides = [];
-  CAFE_SLIDES.forEach((item, index) => {
+  script.forEach((item, index) => {
     const design = { family: families[index], ground: index === 0 || index === count - 1 ? 'bg' : grounds[(index + round) % grounds.length],
       photo: 'none', block: item.blocks?.[0]?.type || 'none', emphasis: [], icons: [], items: item.blocks?.[0]?.items?.length || 0 };
     const slide = { ...mkSlide(index + 1, DEFAULT_BRAND), id: `${id}-s${index + 1}`, title: item.title, subtitle: item.subtitle || '',
