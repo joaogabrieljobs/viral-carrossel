@@ -295,6 +295,29 @@ function inksFor(design, deck, onPhoto) {
   return { bg, ink, muted, accent: readableInk(surface, [p.accent, ink]), surface, art };
 }
 
+/**
+ * Cruzamento que conta a espessura de adornos finos: a tolerância de 0,1% de
+ * `overlaps` vale até metade da menor dimensão do adorno (M7).
+ */
+function crossesThin(z, r) {
+  if (!z || !r) return false;
+  const tx = Math.min(0.1, r.w / 2), ty = Math.min(0.1, r.h / 2);
+  return Math.min(z.x + z.w, r.x + r.w) > Math.max(z.x, r.x) + tx && Math.min(z.y + z.h, r.y + r.h) > Math.max(z.y, r.y) + ty;
+}
+
+/** Topo do fio horizontal no vão logo acima do texto que ele cruza, ou null. */
+function liftRuleAboveText(r, zones, photo, F, opens = null) {
+  // Um salto só, e o fio que abre o apoio só sobe acima do apoio: nunca
+  // passa para cima do título nem dobra o fio que abre o título.
+  const hit = zones.filter(z => crossesThin(z, r)).sort((a, b) => a.y - b.y)[0];
+  if (!hit) return round(r.y);
+  if (opens && hit !== opens) return null;
+  const y = hit.y - 18 / F.h * 100 - r.h;
+  const placed = { ...r, y };
+  if (y < F.top - 0.01 || zones.some(z => crossesThin(z, placed)) || (photo && crossesThin(photo, placed))) return null;
+  return round(y);
+}
+
 function resolvedChrome(raw, fit, F, inks, slide, deck) {
   const eyebrow = F.eyebrow ? { t: 'text', text: '{eyebrow}', requires: 'eyebrow', x: fit.title.x,
     y: round(fit.eyebrowY ?? Math.max(F.top, fit.title.y - (28 * 1.3 + 16) / F.h * 100)), w: fit.title.w,
@@ -311,7 +334,15 @@ function resolvedChrome(raw, fit, F, inks, slide, deck) {
     const h = d.t === 'text' ? size * 1.3 / F.h * 100 : d.h || (d.d ? d.d * F.w / F.h : 0);
     const r = { x: d.x || 0, y: d.y || 0, w: d.w || d.d || 30, h };
     if (d.t === 'text' && (r.y < F.top || r.y + r.h > F.bottom || textZones.some(z => overlaps(z, r)))) return [];
-    if (['rule', 'block', 'circle'].includes(d.t) && textZones.some(z => overlaps(z, r))) return [];
+    if (['rule', 'block', 'circle'].includes(d.t) && textZones.some(z => crossesThin(z, r))) {
+      // Reteste 21d1877, M7: o fio horizontal do Editorial (0,08% de altura)
+      // nunca passava da tolerância de 0,1% de `overlaps` e, no Quadrado, a
+      // foto encolhe e o título sobe para cima dele. O fio que abre o texto
+      // sobe para o vão logo acima do texto que cruza; sem vão livre (foto,
+      // outro texto ou fora da área útil), sai. O texto nunca muda.
+      const lifted = d.t === 'rule' && r.w >= r.h ? liftRuleAboveText(r, textZones, fit.photo, F, d.follow === 'subtitle' ? fit.subtitle : null) : null;
+      return lifted == null ? [] : [{ ...d, y: lifted, color: colors[d.color] || inks.muted }];
+    }
     if (d.t === 'text') textZones.push(r);
     return [{ ...d, color: colors[d.color] || inks.muted, ...(d.t === 'text' ? { size, role: d.role === 'display' ? 'title' : 'body', opacity: 1, z: 'over' } : {}) }];
   });
