@@ -122,6 +122,27 @@ export function photoInkFor(token, photoInks = {}) {
   return null;
 }
 
+/**
+ * Reteste real 04/12: o fundo do card pode não ser o da marca (`customBg`,
+ * trocado pela conversa ou pelo painel). No chão `bg` o desenho da família
+ * (fios, molduras, textos de cor simbólica) usa a tinta da marca; se ela não
+ * lê na cor do card (3:1, contraste de elemento gráfico), as tintas passam a
+ * ser medidas contra a cor do card, preferindo as que o próprio card usa.
+ * Quando a tinta da marca ainda lê, a marca fica como está (visual aprovado).
+ */
+export function socialChromeBrand(brand = {}, slide = {}) {
+  const raw = typeof slide?.customBg === 'string' ? slide.customBg.trim() : '';
+  if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(raw)) return brand;
+  const ground = slide?.socialArt?.ground;
+  if (ground && ground !== 'bg') return brand;
+  if (contrastRatio(raw, brand.titleColor || '#111111') >= 3) return brand;
+  const ink = readableInk(raw, [slide.titleColor, brand.bg, '#FFFFFF', '#111111']);
+  const body = readableInk(raw, [slide.subtitleColor, ink]);
+  const muted = readableInk(raw, [slide.textColor, body]);
+  const accent = brand.accent && contrastRatio(raw, brand.accent) >= 3 ? brand.accent : ink;
+  return { ...brand, bg: raw, titleColor: ink, subtitleColor: body, textColor: muted, accent };
+}
+
 function colorFor(token, inks) {
   if (token === 'ink') return inks.ink;
   if (token === 'body') return inks.body;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { socialChromeElements, socialChromeTokens } from '../../utils/social-chrome.js';
+import { socialChromeBrand, socialChromeElements, socialChromeTokens } from '../../utils/social-chrome.js';
 import { ContentLabelLanguageContext } from '../../utils/content-label-language.js';
 
 /**
@@ -12,7 +12,7 @@ export default function SocialArtChrome({ slide, brand, frame, titleFont, bodyFo
   const art = slide?.socialArt;
   if (!art || slide.socialCompositionVersion < 4) return null;
   const elements = socialChromeElements(art, {
-    frame, brand, lang,
+    frame, brand: socialChromeBrand(brand, slide), lang,
     // Foto no card, lida ou ainda a caminho; pedido de foto sozinho não conta.
     hasPhoto: !!(slide.bgImage || slide.bgImageId || slide.bgImageAssetId || slide.videoId),
     tokens: socialChromeTokens(brand, { index, total, slide }),
