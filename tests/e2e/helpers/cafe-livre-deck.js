@@ -26,7 +26,7 @@ export const CAFE_SLIDES = [
     blocks: [{ type: 'metrics', items: [{ value: '320', label: 'cafés por dia' }, { value: 'R$ 18', label: 'ticket médio' }, { value: '1.200', label: 'clientes fiéis' }, { value: '18%', label: 'margem' }] }] },
   { title: 'O que dizem', purpose: 'evidence', blocks: [{ type: 'quote', text: 'Foi o melhor café que tomei na vida, e voltei todos os dias do primeiro mês.', author: 'Ana Souza, cliente desde 2021' }] },
   { title: 'Como vamos abrir a segunda loja', eyebrow: 'Plano', purpose: 'plan',
-    blocks: [{ type: 'steps', items: STEPS.map((text, i) => ({ title: String(i + 1).padStart(2, '0'), body: text })) }] },
+    blocks: [{ type: 'steps', items: STEPS.map(text => ({ title: text })) }] },
   { title: 'Loja atual e loja nova', eyebrow: 'Comparação', purpose: 'comparison',
     subtitle: 'Loja atual: 40 lugares, só manhã e tarde, 6 pessoas na equipe.\nLoja nova: 70 lugares, manhã, almoço e tarde, 11 pessoas na equipe.' },
   { title: 'O pedido', eyebrow: 'Investimento', purpose: 'decision',

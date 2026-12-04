@@ -73,4 +73,20 @@ describe('biblioteca de famílias', () => {
       expect(rule.y + rule.h).toBeLessThan(layout.subtitle.y);
     }
   });
+  // Reteste 21d1877, M9: quadro sem apoio não fica ao lado de uma coluna vazia.
+  it('quadro sem texto de apoio ocupa a largura da leitura, sem fio entre colunas', () => {
+    for (const key of FAMILY_KEYS) {
+      const withCopy = familyLayout(key, 'data', { structured: true, title: 'Como vamos abrir a segunda loja', reading: 40 });
+      const empty = familyLayout(key, 'data', { structured: true, title: 'Como vamos abrir a segunda loja', reading: 0 });
+      const t = empty.title, e = empty.evidence;
+      // Quadro abaixo do título começa na margem do título (no máximo 1% para dentro).
+      if (e.y >= t.y + t.h - 0.5) expect(e.x, `${key}: coluna vazia à esquerda do quadro`).toBeLessThanOrEqual(t.x + 1);
+      expect(e.x + e.w, `${key}: borda direita do quadro`).toBeGreaterThanOrEqual(withCopy.evidence.x + withCopy.evidence.w - 0.01);
+      const vertical = empty.chrome.filter(c => c.t === 'rule' && c.h > c.w && c.x > e.x && c.x < e.x + e.w && c.y < e.y + e.h && c.y + c.h > e.y);
+      expect(vertical, `${key}: fio vertical dentro do quadro`).toEqual([]);
+    }
+    // Com apoio, o Editorial continua em duas colunas.
+    const editorial = familyLayout('editorial', 'data', { structured: true, title: 'Plano', reading: 40 });
+    expect(editorial.evidence.x).toBeGreaterThan(editorial.subtitle.x + editorial.subtitle.w - 0.5);
+  });
 });
