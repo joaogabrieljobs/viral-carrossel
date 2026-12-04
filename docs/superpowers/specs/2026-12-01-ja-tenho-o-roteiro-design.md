@@ -298,7 +298,12 @@ roteiro próprio de apresentação; não é ajuste de um projeto):
   como "1º lugar no bairro em café da manhã", entra no mesmo quadro, com o
   número no valor e o resto no rótulo; o quadro de números aceita 5 itens,
   em grade 3 + 2 na paisagem, e o quadro da redação com menos itens que o
-  bloco é remontado em código); frase com autoria ("— Nome", ou "Nome, cargo" depois de aspas) vira
+  bloco é remontado em código); 2 a 4 linhas "Rótulo: valor" com rótulos
+  paralelos ("Loja atual" / "Loja nova", mesma primeira ou última palavra, ou
+  antes/depois) que não cabem como números (valor sem número ou acima dos 48
+  caracteres do valor de uma métrica) viram tabela de colunas: o rótulo é o
+  cabeçalho e o valor, a célula abaixo (reteste 04/12, M6; rótulo que termina
+  em número, como "Tela 1:", é item de lista); frase com autoria ("— Nome", ou "Nome, cargo" depois de aspas) vira
   citação, com o autor em linha própria (título fica vazio se o bloco é só a
   citação). Isso substitui o "sem quadro" do item 7 dos objetivos na montagem
   em código; o carrossel continua sem quadro.

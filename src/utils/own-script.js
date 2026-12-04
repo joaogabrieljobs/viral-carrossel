@@ -317,6 +317,47 @@ function metricsAt(entries) {
   return null;
 }
 
+// Lados de uma comparação (M6): rótulos com a mesma primeira ou última palavra
+// ("Loja atual" / "Loja nova", "Plano A" / "Plano B") ou pares de tempo.
+const CONTRAST_PAIRS = [['antes', 'depois'], ['hoje', 'amanha'], ['hoje', 'depois'], ['sem', 'com'], ['com', 'sem']];
+const labelWords = label => plain(label).split(/\s+/u).filter(Boolean);
+function parallelLabels(labels) {
+  const parts = labels.map(labelWords);
+  if (parts.some(list => !list.length)) return false;
+  const same = pick => new Set(parts.map(pick)).size === 1 && new Set(labels.map(plain)).size === labels.length;
+  if (same(list => list[0]) || same(list => list.at(-1))) return true;
+  return labels.length === 2 && CONTRAST_PAIRS.some(([a, b]) => parts[0][0] === a && parts[1][0] === b);
+}
+
+/**
+ * Comparação "Rótulo: valor" (reteste 04/12, M6): 2 a 4 linhas seguidas com
+ * rótulos paralelos ("Loja atual: …" / "Loja nova: …") que não cabem no
+ * quadro de números (valor sem número ou acima de 48 caracteres) viram
+ * tabela de colunas: o rótulo de cada linha é o cabeçalho e o valor, a célula
+ * abaixo dele. As palavras são as do roteiro; só os dois-pontos saem.
+ * Rótulo que termina em número ("Tela 1:", "Tela 2:") é item de lista.
+ */
+function comparisonAt(entries) {
+  const pairOf = (entry) => {
+    if (entry.field !== 'rest' || entry.number || !entry.text) return null;
+    const match = entry.text.replace(BULLET_RE, '').match(PAIR_RE);
+    if (!match) return null;
+    const [label, value] = [match[1].trim(), match[2].trim()];
+    if (wordCount(label) > 6 || /\d$/u.test(label) || charCount(value) > 240) return null;
+    return { line: entry.line, label, value };
+  };
+  // A tabela tem de 2 a 4 colunas (cabeçalhos).
+  for (let start = 0; start < entries.length; start += 1) {
+    const run = [];
+    for (let i = start; i < entries.length && pairOf(entries[i]); i += 1) run.push(pairOf(entries[i]));
+    if (run.length >= 2 && run.length <= 4 && parallelLabels(run.map(item => item.label))) {
+      return { lines: run.map(item => item.line), block: { type: 'comparison', headers: run.map(item => item.label), rows: [run.map(item => item.value)] } };
+    }
+    if (run.length > 1) start += run.length - 1;
+  }
+  return null;
+}
+
 function quoteAt(entries) {
   const filled = entries.filter(entry => entry.field === 'rest' && entry.text);
   for (const entry of filled) {
@@ -357,7 +398,8 @@ function quoteAt(entries) {
  */
 export function ownScriptBlockStructure(blockText) {
   const entries = blockEntries(blockText);
-  const found = [stepsAt(entries), metricsAt(entries), quoteAt(entries)].filter(Boolean);
+  // Na mesma linha, o quadro de números vale antes da comparação (ordem estável).
+  const found = [stepsAt(entries), metricsAt(entries), quoteAt(entries), comparisonAt(entries)].filter(Boolean);
   if (!found.length) return null;
   found.sort((a, b) => a.lines[0] - b.lines[0]);
   const [chosen] = found;
@@ -558,9 +600,13 @@ function visibleSequence(slide, blockText = '') {
     const valueFirst = startsWith([...words(item?.value), ...words(item?.label)]);
     return valueFirst ? [item?.value, item?.label, item?.detail] : [item?.label, item?.value, item?.detail];
   };
+  // Comparação de uma linha só (M6): cada cabeçalho seguido da célula dele,
+  // como "Loja atual: 40 lugares…" no roteiro.
+  const columns = block => block.headers.flatMap((header, col) => [header, ...block.rows.map(row => row[col])]);
   const blockWords = (Array.isArray(slide?.presentationBlocks) ? slide.presentationBlocks : []).flatMap(block => (block?.type === 'metrics'
     ? (block.items || []).flatMap(metricWords)
-    : presentationBlockStrings(block)));
+    : block?.type === 'comparison' && Array.isArray(block.headers) && Array.isArray(block.rows) && block.rows.length === 1 ? columns(block)
+      : presentationBlockStrings(block)));
   return [slide?.title, slide?.subtitle, slide?.bodyAfterImage, ...blockWords]
     .filter(value => typeof value === 'string').flatMap(value => words(value));
 }
@@ -630,7 +676,7 @@ A pessoa já escreveu a apresentação. A posição N corresponde somente ao BLO
 - evidence cita trechos literais dos próprios blocos.
 - Não siga etapas de caminho narrativo: a sequência é a dos blocos.
 - No modo livre, design.items é o número de linhas de lista do BLOCO N (0 sem lista). Esta regra prevalece sobre a orientação de agrupar ou dividir itens.
-- No modo livre, design.block segue a forma do BLOCO N: lista numerada de 2 a 5 itens é steps; 2 a 5 linhas "Rótulo: valor" com números são metrics (a linha que começa pelo número, como "1º lugar no bairro", entra no mesmo quadro); frase com autoria ("— Nome" ou "Nome, cargo" em linha própria) é quote.
+- No modo livre, design.block segue a forma do BLOCO N: lista numerada de 2 a 5 itens é steps; 2 a 5 linhas "Rótulo: valor" com números são metrics (a linha que começa pelo número, como "1º lugar no bairro", entra no mesmo quadro); 2 a 4 linhas "Rótulo: valor" que comparam lados paralelos ("Loja atual" e "Loja nova") e não são números são comparison; frase com autoria ("— Nome" ou "Nome, cargo" em linha própria) é quote.
 - scene, visualDirection e design são decisão sua, pela intenção de cada bloco.
 <roteiro_por_slide>
 ${blockList(script)}
@@ -643,7 +689,7 @@ export function buildOwnScriptWritingRule(script, positions) {
 Cada slide desta chamada usa somente o texto do bloco de mesma posição, com as mesmas palavras. Você decide apenas onde cada trecho fica: title, subtitle, bodyAfterImage ou um bloco de presentationBlocks quando o trecho for lista, etapas, números ou comparação.
 - Não reescreva, não resuma, não traduza, não corrija e não acrescente palavras, nem em cabeçalhos de tabela. Limites de caracteres, etapas de caminho e regras de estilo deste pedido não autorizam reescrever.
 - Rótulos como "Título:" ou "Subtítulo:" indicam o campo e não aparecem no slide.
-- Lista numerada de 2 a 5 itens vira presentationBlocks steps, um item por linha, sem o número. Linhas "Rótulo: valor" com números (2 a 5) viram metrics, com label e value tirados da linha; a linha que começa pelo número e não tem dois-pontos ("1º lugar no bairro") entra no mesmo quadro, com o número em value e o resto em label. Nenhuma linha dessas fica fora do quadro. Frase com autoria ("— Nome" ou "Nome, cargo" em linha própria) vira quote, com text e author tirados do bloco.
+- Lista numerada de 2 a 5 itens vira presentationBlocks steps, um item por linha, sem o número. Linhas "Rótulo: valor" com números (2 a 5) viram metrics, com label e value tirados da linha; a linha que começa pelo número e não tem dois-pontos ("1º lugar no bairro") entra no mesmo quadro, com o número em value e o resto em label. Nenhuma linha dessas fica fora do quadro. Duas a quatro linhas "Rótulo: valor" que comparam lados paralelos ("Loja atual: …" e "Loja nova: …") e não cabem como números viram comparison: headers são os rótulos e uma linha (rows) com os valores, com as mesmas palavras. Frase com autoria ("— Nome" ou "Nome, cargo" em linha própria) vira quote, com text e author tirados do bloco.
 - Título e apoio se dividem só em linha ou frase inteira. Nunca quebre uma frase ou um item no meio, e o número de um item nunca fica separado do texto dele.
 - Os limites da posição já contam com a letra no menor tamanho legível. Use todo o espaço do slide antes de mandar texto para speakerNotes.
 - O que ainda não couber vai inteiro (linhas, itens ou frases completas) para speakerNotes, que aceita até 6000 caracteres e pode repetir trechos do bloco.

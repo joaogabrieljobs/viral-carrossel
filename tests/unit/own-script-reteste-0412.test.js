@@ -172,3 +172,30 @@ describe('M8: o quadro de números leva as 5 linhas do slide 4', () => {
   });
 });
 
+const LOJAS = 'Loja atual e loja nova\nLoja atual: 40 lugares, só manhã e tarde, 6 pessoas na equipe.\nLoja nova: 70 lugares, manhã, almoço e tarde, 11 pessoas na equipe.';
+
+describe('M6: comparação "Rótulo: valor" de 2 linhas paralelas vira quadro de comparação', () => {
+  it('os valores passam de 48 caracteres (limite do valor no quadro de números): vira tabela de duas colunas com as mesmas palavras', () => {
+    // "40 lugares, só manhã e tarde, 6 pessoas na equipe." tem 51 caracteres.
+    const found = ownScriptBlockStructure(LOJAS);
+    // Hoje: nenhum quadro, e o slide sai como parágrafo.
+    expect(found?.block).toEqual({ type: 'comparison', headers: ['Loja atual', 'Loja nova'],
+      rows: [['40 lugares, só manhã e tarde, 6 pessoas na equipe.', '70 lugares, manhã, almoço e tarde, 11 pessoas na equipe.']] });
+  });
+
+  it('slide montado: título, quadro e nada solto no apoio nem nas notas; o parágrafo da redação é remontado', () => {
+    const slide = composeOwnScriptSlide(LOJAS, {}, { blocks: true });
+    expect(slide).toMatchObject({ title: 'Loja atual e loja nova', subtitle: '' });
+    expect(slide.presentationBlocks[0].type).toBe('comparison');
+    expect(auditOwnScriptFidelity(slide, LOJAS).ok).toBe(true);
+    expect(ownScriptHiddenText(slide, LOJAS)).toBe('');
+    const paragraph = { title: 'Loja atual e loja nova', subtitle: LOJAS.split('\n').slice(1).join('\n'), presentationBlocks: [] };
+    expect(ownScriptBlockMissesItems(paragraph, LOJAS)).toBe(true);
+    expect(buildOwnScriptWritingRule({ blocks: [{ number: 1, text: LOJAS }] }, [1])).toContain('viram comparison');
+  });
+
+  it('rótulos sem paralelo ou numerados ("Tela 1:", "Tela 2:") não viram comparação', () => {
+    expect(ownScriptBlockStructure('Quem somos\nTela 1: o cardápio do dia aparece no app.\nTela 2: o pedido chega pronto no balcão.')).toBeNull();
+    expect(ownScriptBlockStructure('Missão: servir café honesto a quem passa pela ladeira.\nHorário: das sete da manhã às sete da noite, todos os dias.')).toBeNull();
+  });
+});
