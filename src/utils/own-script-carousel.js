@@ -8,7 +8,7 @@
  */
 import { INSTAGRAM_CAPTION_LIMIT } from './editorial-strategy.js';
 import { socialTextLimits } from './social-generation.js';
-import { auditOwnScriptFidelity, composeOwnScriptSlide } from './own-script.js';
+import { auditOwnScriptFidelity, composeOwnScriptSlide, ownScriptParallelRuns } from './own-script.js';
 import { cutPoints, splitSentences } from './text-units.js';
 
 const join = (parts, separator = '\n') => parts.map(part => String(part || '').trim()).filter(Boolean).join(separator);
@@ -88,7 +88,11 @@ export function fitOwnScriptCard(slide, { densityId, bodyAllowed = true } = {}) 
   const [title, titleRest] = fitTitle(slide?.title, limits);
   const rawBody = String(slide?.bodyAfterImage || '').trim();
   const support = join([titleRest, slide?.subtitle, bodyAllowed ? '' : rawBody]);
-  const [subtitle, subtitleRest] = cutToFit(support, { maxChars: Math.min(limits.subtitle, limits.support), maxLines: limits.maxLines });
+  // Lista de itens paralelos no apoio (M11): um item por linha, todos no mesmo
+  // nível; a lista conta como uma linha do contrato, e o limite de caracteres
+  // continua valendo.
+  const listExtra = Math.max(0, ...ownScriptParallelRuns(support).map(run => run.length - 1));
+  const [subtitle, subtitleRest] = cutToFit(support, { maxChars: Math.min(limits.subtitle, limits.support), maxLines: limits.maxLines + listExtra });
   let body = '';
   let bodyRest = '';
   if (bodyAllowed && rawBody) {

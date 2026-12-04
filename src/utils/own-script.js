@@ -327,6 +327,65 @@ export function ownScriptBlockStructure(blockText) {
   return normalized.length ? { lines: chosen.lines, block: normalized[0] } : null;
 }
 
+// Itens paralelos (reteste 04/12, M11): "Encontro 1 …", "Encontro 2 …" — a
+// mesma palavra seguida de números em sequência — ou linhas de lista ("1.",
+// "-", "•") seguidas. "Tela 1: …" também é série; ela só não abre quadro.
+const SERIES_RE = /^(\p{L}+)\s+(\d{1,2})(?=[\s:.)–—-])/u;
+const seriesKey = text => {
+  const match = String(text || '').match(SERIES_RE);
+  return match ? { word: match[1].normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(), number: Number(match[2]) } : null;
+};
+
+/**
+ * Sequências de itens paralelos do texto, em índices de linha (só linhas
+ * preenchidas, sem rótulo de campo). Duas a oito linhas seguidas: lista com
+ * marcador, numeração 1, 2, 3… ou "Palavra 1", "Palavra 2"… com a mesma
+ * palavra e números em sequência.
+ */
+export function ownScriptParallelRuns(text) {
+  const entries = blockEntries(text).filter(entry => entry.text);
+  const runs = [];
+  let run = [];
+  const close = () => { if (run.length >= 2 && run.length <= 8) runs.push(run.map(entry => entry.line)); run = []; };
+  const continues = (prev, entry) => {
+    if (entry.line !== prev.line + 1 || entry.field !== 'rest' || prev.field !== 'rest') return false;
+    if (prev.bullet && entry.bullet) return true;
+    if (prev.number && entry.number) return entry.number === prev.number + 1;
+    const [a, b] = [seriesKey(prev.text), seriesKey(entry.text)];
+    return !!a && !!b && a.word === b.word && b.number === a.number + 1;
+  };
+  for (const entry of entries) {
+    if (run.length && continues(run.at(-1), entry)) { run.push(entry); continue; }
+    close();
+    run = [entry];
+  }
+  close();
+  return runs;
+}
+
+/**
+ * Itens paralelos no mesmo nível (M11): o título não leva só uma parte dos
+ * itens de uma sequência ("Encontro 1" no título e "Encontro 2 a 4" no
+ * apoio). Título com todos os itens, ou com nenhum, vale.
+ */
+export function ownScriptKeepsLevels(slide, blockText) {
+  const title = words(slide?.title);
+  if (!title.length) return true;
+  const all = lines(blockText);
+  const inTitle = (line) => {
+    const target = words(unmark(all[line].match(FIELD_RE)?.[2] ?? all[line]));
+    if (!target.length) return false;
+    for (let start = 0; start + target.length <= title.length; start += 1) {
+      if (target.every((word, k) => title[start + k] === word)) return true;
+    }
+    return false;
+  };
+  return ownScriptParallelRuns(blockText).every((run) => {
+    const count = run.filter(inTitle).length;
+    return count === 0 || count === run.length;
+  });
+}
+
 /**
  * Título dentro do limite sem quebrar frase: a linha inteira; senão a
  * primeira frase (o resto da linha abre o apoio); frase até 1,5× o limite fica
@@ -355,7 +414,12 @@ export function composeOwnScriptSlide(blockText, limits = {}, { blocks = false }
   const entries = blockEntries(blockText)
     .filter(entry => !skip.has(entry.line) && entry.text)
     .map(entry => (entry.field === 'rest' ? { ...entry, text: unbullet(entry.text) } : entry));
-  const titled = entries.find(entry => entry.field === 'title') || entries.find(entry => entry.field === 'rest');
+  // Linha que abre uma sequência de itens paralelos não vira título sozinha
+  // (M11): sem "Título:" nem linha antes da lista, o título fica vazio e os
+  // itens seguem juntos no apoio.
+  const inRun = new Set(ownScriptParallelRuns(blockText).flat());
+  const firstRest = entries.find(entry => entry.field === 'rest');
+  const titled = entries.find(entry => entry.field === 'title') || (firstRest && !inRun.has(firstRest.line) ? firstRest : null);
   const { title, rest: titleRest } = titled ? fitTitleLine(titled.text, limits.title?.maxChars) : { title: '', rest: '' };
   const support = entries.filter(entry => entry !== titled).map(entry => entry.text);
   if (titleRest) support.unshift(titleRest);

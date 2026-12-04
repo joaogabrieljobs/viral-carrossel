@@ -65,3 +65,33 @@ describe('M5: citação do carrossel nunca é partida no meio', () => {
     expect(output.ownScriptReport.composedInCode).toContain(3);
   });
 });
+
+describe('M11: itens paralelos ficam no mesmo nível', () => {
+  const items = ENCONTROS.split('\n');
+
+  it('montagem em código: os 4 encontros ficam juntos no apoio, nenhum vira título sozinho', () => {
+    const composed = composeOwnScriptCard({ imageQuery: '' }, ENCONTROS, { densityId: '1_2' });
+    // Hoje: "Encontro 1 modelagem à mão" vira título e os outros três, apoio.
+    expect(composed.title).toBe('');
+    expect(composed.subtitle).toBe(ENCONTROS);
+    expect(composed.speakerNotes).toBe('');
+    expect(auditOwnScriptFidelity(composed, ENCONTROS).ok).toBe(true);
+  });
+
+  it('geração: a redação que põe só o primeiro encontro no título é remontada com os 4 no mesmo nível', async () => {
+    const promoted = CARDS_E.map((text, index) => (index === 2 ? card('**Encontro 1** modelagem à mão', items.slice(1).join('\n')) : literal(text)));
+    const ai = vi.fn().mockResolvedValue({ caption: 'Legenda.', slides: promoted });
+    const output = await generateReviewedCarousel({ prompt: 'PEDIDO', config: carouselConfig(CARDS_E) }, ai);
+    const list = output.result.slides[2];
+    const level = field => items.filter(item => String(list[field]).replace(/\*\*/g, '').includes(item)).length;
+    expect([level('title'), level('subtitle')]).toEqual([0, 4]);
+    expect(output.ownScriptReport.movedToCaption).not.toContain(2);
+  });
+
+  it('o título com a linha que abre a lista continua valendo (a lista não começa nele)', () => {
+    const block = `Como são os encontros\n${ENCONTROS}`;
+    const composed = composeOwnScriptCard({ imageQuery: '' }, block, { densityId: '1_1' });
+    expect(composed.title).toBe('Como são os encontros');
+    expect(composed.subtitle).toBe(ENCONTROS);
+  });
+});
