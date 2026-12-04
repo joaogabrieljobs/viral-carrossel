@@ -42,7 +42,12 @@ const PARAGRAPH_NUMBER_RE = /^[ \t]*(\d{1,2})[.)][ \t]+(?=\S)/u;
 // Linha de instrução ou contexto sobre a própria peça (reteste 04/12, M16):
 // cita o formato ("carrossel", "post", "slides"…) ou para que ela serve
 // ("pra mandar pros alunos", "para postar"). Sem acento e em minúsculas.
-const CONTEXT_LINE_RE = /\b(?:carross?el|carousel|apresentacao|deck|roteiro|post|postagem|publicacao|stories|story|cards?|slides?)\b|\b(?:pra|para)\s+(?:mandar|enviar|postar|publicar|compartilhar|divulgar)\b/u;
+// Revisão do pacote 04/12 (P1): citar o formato no meio da frase não basta,
+// porque título de capa fala de post e stories ("Por que seu post não
+// engaja?"). A linha é contexto quando começa pelo formato seguido de
+// para/pra/sobre/de… ("Carrossel para os alunos novos.") ou diz para que a
+// peça serve ("…, pra mandar pros alunos"). Pergunta nunca é contexto.
+const CONTEXT_LINE_RE = /^(?:(?:um|uma|o|a|meu|minha|este|esta|esse|essa|nosso|nossa)\s+)?(?:carross?el|carousel|apresentacao|deck|roteiro|post|postagem|publicacao|stories|story|slides?)\b(?:\s+(?:pra|para|sobre|de|do|da|dos|das|com)\b|[.:]?$)|\b(?:pra|para)\s+(?:mandar|enviar|postar|publicar|compartilhar|divulgar)\b/u;
 const plain = text => String(text || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /**
@@ -57,7 +62,7 @@ function splitContextLine(blocks) {
   const [line, ...after] = lines(first);
   const head = line.trim();
   if (!head || /:$/u.test(head) || FIELD_RE.test(head) || LIST_MARKER_RE.test(head)) return null;
-  if (splitSentences(head).length !== 1 || !CONTEXT_LINE_RE.test(plain(head))) return null;
+  if (/\?\s*$/u.test(head) || splitSentences(head).length !== 1 || !CONTEXT_LINE_RE.test(plain(head))) return null;
   const remainder = after.join('\n').trim();
   const next = remainder ? [remainder, ...rest] : rest;
   return next.length >= 2 ? { blocks: next, preamble: head } : null;
@@ -312,6 +317,8 @@ function metricsAt(entries) {
     if (entry.field !== 'rest' || entry.number) return null;
     const match = entry.text.replace(BULLET_RE, '').match(HIGHLIGHT_RE);
     if (!match || wordCount(match[2]) > 12 || charCount(match[2]) > 100) return null;
+    // Revisão 04/12 (P2): "2025 foi o melhor ano" começa por um ano, não por um indicador.
+    if (/^(?:1[89]|20)\d{2}$/u.test(match[1])) return null;
     return { label: match[2].trim(), value: match[1], detail: '' };
   };
   const { max } = PRESENTATION_BLOCK_CAPACITY.metrics;
@@ -690,7 +697,7 @@ A pessoa já escreveu a apresentação. A posição N corresponde somente ao BLO
 - evidence cita trechos literais dos próprios blocos.
 - Não siga etapas de caminho narrativo: a sequência é a dos blocos.
 - No modo livre, design.items é o número de linhas de lista do BLOCO N (0 sem lista). Esta regra prevalece sobre a orientação de agrupar ou dividir itens.
-- No modo livre, design.block segue a forma do BLOCO N: lista numerada de 2 a 5 itens é steps; 2 a 5 linhas "Rótulo: valor" com números são metrics (a linha que começa pelo número, como "1º lugar no bairro", entra no mesmo quadro); 2 a 4 linhas "Rótulo: valor" que comparam lados paralelos ("Loja atual" e "Loja nova") e não são números são comparison; frase com autoria ("— Nome" ou "Nome, cargo" em linha própria) é quote.
+- No modo livre, design.block segue a forma do BLOCO N: lista numerada de 2 a 5 itens é steps; 2 a 5 linhas "Rótulo: valor" com números são metrics (a linha que começa pelo número, como "1º lugar no bairro", entra no mesmo quadro; ano sozinho, como "2025 foi…", não); 2 a 4 linhas "Rótulo: valor" que comparam lados paralelos ("Loja atual" e "Loja nova") e não são números são comparison; frase com autoria ("— Nome" ou "Nome, cargo" em linha própria) é quote.
 - scene, visualDirection e design são decisão sua, pela intenção de cada bloco.
 <roteiro_por_slide>
 ${blockList(script)}

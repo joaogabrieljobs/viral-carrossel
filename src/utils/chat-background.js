@@ -53,10 +53,23 @@ const paletteOf = slide => (slide?.socialDeckDesign || slide?.presentationDeckDe
  * `requested` é o patch pedido: campo de cor dele fica como veio.
  * Devolve o mesmo objeto quando nada precisa mudar.
  */
+/**
+ * Revisão 04/12 (P2): página da família com fundo próprio (inverso, acento,
+ * superfície) é pintada pela camada da família; customBg não aparece nela.
+ * Mesma condição do SlideCardInner (familyGround).
+ */
+export function familyGroundCovers(slide) {
+  return slide?.presentationArtDirectionVersion === 2 && !!slide?.presentationChrome?.family
+    && !!slide.presentationChrome.ground && slide.presentationChrome.ground !== 'bg';
+}
+
 export function settleBackgroundChange(before, after, { brand = {}, requested = {} } = {}) {
   const bg = hex(after?.customBg);
   if (!bg || bg === hex(before?.customBg)) return after;
   if (textOnPhoto(after)) return after;
+  // A cor nova não aparece (fundo da família) ou o texto fica sobre a caixa
+  // atrás dele: medir a tinta contra customBg escureceria texto que lê bem.
+  if (familyGroundCovers(after) || after?.textBg === true) return after;
   const next = { ...after };
   const palette = paletteOf(after);
   const oldBg = hex(before?.customBg);
@@ -116,6 +129,13 @@ export function backgroundCoveredByPhoto(slide) {
   return (slide.photoRegion == null || slide.photoRegion === 'full') && (!zone || (zone.w >= 99 && zone.h >= 99));
 }
 export const BACKGROUND_COVERED_LINE = 'a foto cobre o fundo inteiro; a cor nova só aparece se a foto sair ou ficar menor.';
+export const BACKGROUND_FAMILY_LINE = 'o fundo desta página vem do estilo da apresentação; a cor nova não aparece aqui.';
+/** Por que a cor nova do fundo não aparece: 'photo', 'family' ou null. */
+export function backgroundHiddenReason(slide) {
+  if (backgroundCoveredByPhoto(slide)) return 'photo';
+  if (familyGroundCovers(slide)) return 'family';
+  return null;
+}
 
 /**
  * Reteste 21d1877 (04/12, M3): card 4 laranja (#C25B3F), sem área branca.
@@ -127,7 +147,8 @@ export const BACKGROUND_COVERED_LINE = 'a foto cobre o fundo inteiro; a cor nova
  * Devolve null quando a resposta da conversa pode ficar.
  */
 const fold = value => String(value || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-const WHITE_AREA_WORDS = /\b(?:area|parte|regiao|faixa)\s+(?:branca|clara)\b|\bfundo\s+(?:branco|claro)\b/u;
+// Revisão 04/12 (P2): "fundo branco" é o pedido de uma cor, não de uma área.
+const WHITE_AREA_WORDS = /\b(?:area|parte|regiao|faixa)\s+(?:branca|clara)\b/u;
 /** Luminância relativa a partir da qual o fundo é "branco/claro" para quem olha (creme #F5F0EB ≈ 0,87). */
 export const LIGHT_BACKGROUND_LUMINANCE = 0.5;
 const luminance = color => {

@@ -83,6 +83,9 @@ function roleGender(role, article) {
     if (/(?:es|os)$/u.test(word)) return '';
     if (/(?:o|or)$/u.test(word)) return 'man';
   }
+  // Revisão 04/12 (P2): "a"/"o" só são artigo de gênero em português; em
+  // "John Smith, a founder" o "a" é artigo indefinido do inglês.
+  if (!portuguese) return '';
   if (FEMININE_ARTICLE.test(art)) return 'woman';
   if (MASCULINE_ARTICLE.test(art)) return 'man';
   return '';

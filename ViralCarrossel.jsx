@@ -278,7 +278,7 @@ import { preserveSocialFreeRemix } from './src/utils/social-free-remix.js';
 import { clearSocialFreeDocumentState } from './src/utils/social-free-state.js';
 import { finishFreeDraft } from './src/utils/free-draft.js';
 import { CHAT_VISUAL_KEYS, applyChatVisual, summarizeChatVisual } from './src/utils/slide-chat-visual.js';
-import { BACKGROUND_COVERED_LINE, backgroundAreaReply, backgroundCoveredByPhoto } from './src/utils/chat-background.js';
+import { BACKGROUND_COVERED_LINE, BACKGROUND_FAMILY_LINE, backgroundAreaReply, backgroundHiddenReason } from './src/utils/chat-background.js';
 import { SLIDE_CHAT_BATCH, SLIDE_CHAT_TURNS, applySlideChatEdits, buildSlideChatPrompt, parseSlideChatResponse, slideChatShortcuts, summarizeSlideChatChanges, slideChatServiceError } from './src/utils/slide-chat.js';
 import { appendToPostCaption, buildSocialChatLimitsBlock, fitSocialChatSlide, socialChatBlocksAllowed, socialChatRecompose, socialChatVisualKeys } from './src/utils/slide-chat-social.js';
 import { fitSlideToLimits, forceRecompose, recomposeAfterBlockChange } from './src/utils/slide-chat-layout.js';
@@ -8467,7 +8467,9 @@ Retorne exatamente: ${singleJson}`,
       // Reteste 21d1877 (M2): fundo trocado num card que a foto cobre inteiro
       // não aparece; a resposta avisa em vez de dar a troca como feita.
       working.forEach((item, index) => {
-        if (item !== base[index] && item?.customBg !== base[index]?.customBg && backgroundCoveredByPhoto(item)) lines.push(`${chatLabel} ${index + 1}: ${BACKGROUND_COVERED_LINE}`);
+        if (item === base[index] || item?.customBg === base[index]?.customBg) return;
+        const hidden = backgroundHiddenReason(item);
+        if (hidden) lines.push(`${chatLabel} ${index + 1}: ${hidden === 'photo' ? BACKGROUND_COVERED_LINE : BACKGROUND_FAMILY_LINE}`);
       });
       // Reteste 21d1877 (M3): "área branca" num card sem área branca. A
       // resposta diz o que mudou de verdade, não o que a IA repetiu do pedido.
