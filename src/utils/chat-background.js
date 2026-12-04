@@ -73,6 +73,14 @@ export function settleBackgroundChange(before, after, { brand = {}, requested = 
     set(field.key, readableInk(bg, candidates, BACKGROUND_READING_MIN));
   }
 
+  // Reteste 21d1877 (M2): na página de arte, a proteção sobre a imagem foi
+  // calculada na cor do fundo antigo (creme a 81-90%) e cobre o lado do texto;
+  // a cor nova ficava por baixo dela. A proteção passa a ser a cor pedida,
+  // opaca até o alcance do texto; o grafismo da arte continua na borda.
+  if (isRecord(after.presentationArtScrim)) {
+    set('presentationArtScrim', { ...after.presentationArtScrim, color: bg, opacity: 100, surface: bg });
+  }
+
   // A composição mede a tinta contra a superfície gravada; ela passa a ser o fundo novo.
   for (const key of ['socialFreeTextSurfaces', 'presentationFreeTextSurfaces']) {
     const surfaces = after[key];
@@ -95,3 +103,16 @@ export function settleBackgroundChange(before, after, { brand = {}, requested = 
 
   return changed.length ? next : after;
 }
+
+/**
+ * A foto cobre o card inteiro, opaca: a cor do fundo não aparece em lugar
+ * nenhum. A conversa avisa em vez de dizer que o fundo mudou (M2).
+ */
+export function backgroundCoveredByPhoto(slide) {
+  const photo = !!(slide?.bgImage || slide?.bgImageId || slide?.bgImageAssetId) && !slide?.bgImageFailed && slide?.presentationSuppressPhoto !== true;
+  if (!photo || (slide.bgOpacity ?? 100) < 100) return false;
+  if (slide.socialFreeDesign) return slide.socialFreeDesign.photo === 'full';
+  const zone = slide.canvas?.zones?.photo;
+  return (slide.photoRegion == null || slide.photoRegion === 'full') && (!zone || (zone.w >= 99 && zone.h >= 99));
+}
+export const BACKGROUND_COVERED_LINE = 'a foto cobre o fundo inteiro; a cor nova só aparece se a foto sair ou ficar menor.';

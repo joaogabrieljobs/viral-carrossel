@@ -138,3 +138,33 @@ test('M1: fundo azul marinho e verde escuro pela conversa deixam título e apoio
     expect(rgbToHex(thumbInk), `${c.id}: miniatura`).toBe(rgbToHex((await zoneInks(card, 'title'))[0]));
   }
 });
+test('M2: fundo marrom pela conversa vale no card com arte e proteção creme, no editor e no PNG', async ({ page }, info) => {
+  test.setTimeout(150_000);
+  const BROWN = '#5C4033';
+  await open(page, [{ reply: 'Mudei o fundo para marrom.', edits: [], visual: [{ slideId: 'c2', patch: { customBg: BROWN } }], outOfScope: '' }]);
+  const chat = await ask(page, 1, 'deixe o fundo marrom');
+  await expect(chat.getByText('Mudei o fundo para marrom.')).toBeVisible();
+  await expect.poll(async () => (await docSlide(page, 'c2')).customBg).toBe(BROWN);
+  const card = page.locator('main [data-vc-card-surface="c2"]');
+  await expect(card).toBeVisible();
+  const notices = page.getByRole('button', { name: 'Fechar notificação', exact: true });
+  while (await notices.count()) await notices.first().click();
+  await page.mouse.move(5, 5);
+  const preview = await card.screenshot({ path: info.outputPath('editor.png'), style: '[data-vc-card-surface] button{visibility:hidden!important}' });
+  const editorMiddle = await middleColor(page, preview);
+  expect(near(editorMiddle, BROWN), `editor: meio do card ${editorMiddle}, pedido ${BROWN}`).toBe(true);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Baixar card 2', exact: true }).first().click(),
+  ]);
+  const png = await read(download);
+  await download.saveAs(info.outputPath('exportado.png'));
+  const pngMiddle = await middleColor(page, png);
+  expect(near(pngMiddle, BROWN), `PNG: meio do card ${pngMiddle}, pedido ${BROWN}`).toBe(true);
+  // Miniatura com o mesmo fundo; título e apoio legíveis sobre ele.
+  const thumb = page.locator('[data-vc-card-thumbnail][data-vc-slide-id="c2"]').first();
+  expect(rgbToHex(await thumb.evaluate(node => getComputedStyle(node).backgroundColor))).toBe(BROWN);
+  for (const zone of ['title', 'subtitle']) {
+    for (const ink of await zoneInks(card, zone)) expect(wcagContrast(rgbToHex(ink), BROWN), `${zone} ${ink}`).toBeGreaterThanOrEqual(4.5);
+  }
+});
