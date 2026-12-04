@@ -19,6 +19,7 @@ import { SOCIAL_VISUAL_PRESET_CATALOG, applyVisualPreset } from '../styles/visua
 import { PRESENTATION_VISUAL_PRESETS } from '../styles/presentation-presets.jsx';
 import { normalizeStyleKit, MAX_REF_IMAGES, CONTEXT_MD_MAX, STYLE_PROMPT_MAX } from '../utils/style-kit.js';
 import { storeProjectReference } from '../utils/style-kit-storage.js';
+import { clearLiveImageIds, draftImageIds, setLiveImageIds } from '../utils/image-gc-protection.js';
 import { projectLogoFromStored, storeSlideLogo } from '../utils/slide-logo.js';
 import { canAutoApplyExplicitCardScript, parseExplicitCardScript } from '../utils/structured-card-script.js';
 import { ownScriptFromText } from '../utils/own-script.js';
@@ -240,6 +241,15 @@ export default function CreateProjectFlow({
   const imageConsumption = creationImageConsumptionLabel({ wantImages, hasImageAI: hasOpenAI, count: imageCount, imageQuota, useOwnImageKey });
   const imageShortfall = creationImageShortfall({ wantImages, hasImageAI: hasOpenAI, count: imageCount, imageQuota, useOwnImageKey });
   useEffect(() => { alive.current = true; return () => { alive.current = false; asyncVersion.current++; }; }, []);
+  // Teste real 03/12: logo e referências do rascunho só existem aqui até
+  // "Criar". Registradas para nenhuma limpeza (desta ou de outra aba) as apagar.
+  const draftScope = useRef(null);
+  if (!draftScope.current) draftScope.current = `creation-draft:${Math.random().toString(36).slice(2)}`;
+  const draftImageIdsKey = draftImageIds({ styleKit, brand }).sort().join('|');
+  useEffect(() => {
+    setLiveImageIds(draftScope.current, draftImageIdsKey ? draftImageIdsKey.split('|') : []);
+  }, [draftImageIdsKey]);
+  useEffect(() => () => { clearLiveImageIds(draftScope.current); }, []);
   useEffect(() => {
     mainRef.current?.focus({ preventScroll:true });
     if (mainRef.current) mainRef.current.scrollTop = 0;

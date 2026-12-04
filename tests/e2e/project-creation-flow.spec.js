@@ -69,6 +69,16 @@ function accountMock(withProject, onboarding, shared) {
         projects: [...cloud.rows.values()].map(row => ({ id: row.entry.id, version: row.version, deleted: false,
           entry: { id: row.entry.id, name: row.entry.name, status: row.entry.status || 'draft' } })),
       } });
+      // Como a API real: DELETE com a versão observada grava a exclusão (versão + 1).
+      if (request.method() === 'DELETE') {
+        const body = request.postDataJSON(), previous = cloud.rows.get(body.id);
+        if (body.baseVersion !== (previous?.version || 0)) return route.fulfill({ status: 409, json: {
+          code: 'project_conflict', cloudVersion: previous?.version || 0, error: 'Conflito de versão.',
+        } });
+        cloud.rows.delete(body.id); cloud.revision++;
+        (cloud.deletes ||= []).push(body.id);
+        return route.fulfill({ json: { ok: true, project: { id: body.id, version: body.baseVersion + 1, deleted: true } } });
+      }
       if (request.method() !== 'PUT') return route.fulfill({ status: 405, json: { error: 'Método não esperado neste teste.' } });
       // Sem rede: o pedido nem chega à conta.
       if (cloud.offline) return route.abort('failed');
@@ -1070,4 +1080,142 @@ test('gerar de novo depois de falha de rede não abre a tela de duas versões qu
   expect(puts.filter(item => item.startsWith('origem') && !item.endsWith('sem rede')).map(item => item.replace(/"[^"]*" /, ''))).toEqual([
     'origem base=0 409', 'origem base=1 200',
   ]);
+});
+
+// ── Teste real 03/12 ─────────────────────────────────────────────────────────
+// Mídia do assistente, referência ausente e criação que falha.
+
+const IMG_DB = 'viral-carrossel-img';
+async function openKitStep(page, name) {
+  await page.getByRole('button', { name: 'Criar um projeto', exact: true }).click();
+  const wizard = flow(page);
+  await wizard.getByLabel(/^Nome do projeto/).fill(name);
+  await next(page);
+  await wizard.getByRole('radio', { name: /^Personalizar agora/ }).click();
+  await wizard.getByRole('combobox', { name: /^Marca deste projeto/ }).selectOption('__new__');
+  await wizard.getByLabel(/^Nome da nova marca/).fill('Marca do kit');
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas'); canvas.width = 240; canvas.height = 120;
+    const ctx = canvas.getContext('2d'); ctx.fillStyle = '#c0392b'; ctx.fillRect(20, 20, 200, 80);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  await wizard.getByLabel('Enviar logo da marca', { exact: true }).setInputFiles({
+    name: 'logo-kit.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
+  });
+  await expect(wizard.getByText(/logo-kit\.png/)).toBeVisible();
+  await wizard.getByLabel('Adicionar referências visuais', { exact: true }).setInputFiles({
+    name: 'referencia-kit.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
+  });
+  await expect(wizard.getByRole('button', { name: 'Remover referência referencia-kit.png', exact: true })).toBeVisible();
+  return wizard;
+}
+/** Envelhece os blobs e grava uma órfã antiga da mesma conta (prova que a limpeza rodou). */
+async function ageImagesAndAddOrphan(page, ms) {
+  return page.evaluate(({ db: name, ms }) => new Promise((resolve, reject) => {
+    const open = indexedDB.open(name);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction('images', 'readwrite');
+      const store = tx.objectStore('images');
+      const all = store.getAll();
+      all.onsuccess = () => {
+        const rows = all.result;
+        for (const row of rows) store.put({ ...row, savedAt: Date.now() - ms });
+        const owner = rows[0]?.owner;
+        store.put({ id: 'img_orfa_antiga', blob: new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }),
+          mime: 'image/png', size: 3, savedAt: Date.now() - ms, owner });
+        tx.oncomplete = () => { db.close(); resolve(rows.map(row => row.id)); };
+      };
+      tx.onerror = () => reject(tx.error);
+    };
+  }), { db: IMG_DB, ms });
+}
+async function imageIds(page) {
+  return page.evaluate((name) => new Promise((resolve, reject) => {
+    const open = indexedDB.open(name);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const req = db.transaction('images', 'readonly').objectStore('images').getAllKeys();
+      req.onsuccess = () => { db.close(); resolve(req.result); };
+      req.onerror = () => reject(req.error);
+    };
+  }), IMG_DB);
+}
+
+test('Teste real 03/12: outra aba roda a limpeza de órfãs e o kit do assistente continua', async ({ page }) => {
+  test.setTimeout(90_000);
+  await setup(page);
+  await openKitStep(page, 'Kit em duas abas');
+  // Kit enviado "há mais de um dia": nem a carência protege; só o registro das abas.
+  const kitIds = await ageImagesAndAddOrphan(page, 25 * 60 * 60_000);
+  expect(kitIds.length).toBe(2);
+  const live = await page.evaluate(() => JSON.parse(localStorage.getItem('vc_image_live_refs') || '{}'));
+  expect(Object.values(live).flatMap(entry => entry.ids)).toEqual(expect.arrayContaining(kitIds));
+
+  const other = await page.context().newPage();
+  await setup(other, { seed: false });
+  // A primeira passagem da limpeza roda 8 s depois do boot da outra aba.
+  await expect.poll(async () => (await imageIds(page)).includes('img_orfa_antiga'), { timeout: 30_000 }).toBe(false);
+  expect(await imageIds(page)).toEqual(expect.arrayContaining(kitIds));
+  await other.close();
+});
+
+test('Teste real 03/12: criação que falha e é abandonada não deixa projeto vazio na biblioteca', async ({ page }) => {
+  test.setTimeout(60_000);
+  const cloud = await setup(page, { ai: route => route.fulfill({ status: 400, json: { error: 'Falha simulada: tente novamente.' } }) });
+  const wizard = await configure(page, { name: 'Criação que falhou' });
+  await wizard.getByRole('button', { name: 'Criar e gerar 5 cards', exact: true }).click();
+  await expect(wizard.getByRole('alert')).toBeVisible();
+  await expect.poll(async () => (await library(page)).some(p => p.name === 'Criação que falhou')).toBe(true);
+  const failedId = (await library(page)).find(p => p.name === 'Criação que falhou').id;
+  await wizard.getByRole('button', { name: 'Sair da criação', exact: true }).click();
+  await expect.poll(async () => (await library(page)).some(p => p.name === 'Criação que falhou')).toBe(false);
+  if (projectsV2) {
+    // Na conta, a exclusão vai pela fila de projetos e não fica nada na nuvem.
+    await expect.poll(() => cloud.rows.has(failedId)).toBe(false);
+    await expect(page.getByText('Exclusão pendente. O projeto permanece visível até a conta confirmar.')).toHaveCount(0);
+  }
+  // O projeto que já existia fica intacto.
+  expect((await library(page)).find(p => p.id === originalProject.id).doc.slides).toMatchObject(originalProject.doc.slides);
+});
+
+test('Teste real 03/12: referência do kit ausente não derruba a criação; segue sem ela e avisa', async ({ page }) => {
+  test.setTimeout(90_000);
+  await setup(page, { ai: route => {
+    const prompt = route.request().postDataJSON().payload.messages.find(m => m.role === 'user').content;
+    return route.fulfill({ json: completion(/^(REVISÃO|REPARO)/.test(prompt) ? { edits: [] } : generated(5, 'Sem a referência')) });
+  } });
+  const wizard = await configure(page, { name: 'Referência ausente', defaultIdentity: true, livre: true });
+  await wizard.getByRole('button', { name: 'Alterar identidade', exact: true }).click();
+  await wizard.getByRole('radio', { name: /^Personalizar agora/ }).click();
+  await wizard.getByRole('combobox', { name: /^Marca deste projeto/ }).selectOption('__new__');
+  await wizard.getByLabel(/^Nome da nova marca/).fill('Marca com referência');
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas'); canvas.width = 200; canvas.height = 120;
+    const ctx = canvas.getContext('2d'); ctx.fillStyle = '#2d6a4f'; ctx.fillRect(10, 10, 180, 100);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  await wizard.getByLabel('Adicionar referências visuais', { exact: true }).setInputFiles({
+    name: 'referencia-sumida.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
+  });
+  await expect(wizard.getByRole('button', { name: 'Remover referência referencia-sumida.png', exact: true })).toBeVisible();
+  // Os bytes somem deste navegador antes da geração (o defeito do teste real).
+  await page.evaluate((name) => new Promise((resolve, reject) => {
+    const open = indexedDB.open(name);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction('images', 'readwrite');
+      tx.objectStore('images').clear();
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => reject(tx.error);
+    };
+  }), IMG_DB);
+  await wizard.getByRole('navigation', { name: 'Etapas da criação' }).getByRole('button', { name: '7. Revisão', exact: true }).click();
+  await wizard.getByRole('button', { name: 'Criar e gerar 5 cards', exact: true }).click();
+  await expect(page.getByText(/“referencia-sumida\.png” não está neste navegador\. A geração segue sem ela/)).toBeVisible({ timeout: 30_000 });
+  await expect(wizard).toHaveCount(0, { timeout: 30_000 });
+  await expect.poll(async () => (await library(page)).find(p => p.name === 'Referência ausente')?.doc?.slides?.[0]?.title).toBe('Sem a referência 1');
 });

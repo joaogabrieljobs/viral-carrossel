@@ -184,7 +184,8 @@ describe('item 1: a geração passa as cores extraídas ao roteiro', () => {
     expect(review).toMatch(/generatePresentationPlan\(\{[\s\S]*?referenceColors: Array\.isArray\(planning\.referenceColors\)/);
   });
   it('a geração de apresentação extrai a paleta da referência e guarda no kit', () => {
-    expect(app).toMatch(/extractReferencePaletteFromSources\(await resolveImageReferences\(styleKit/);
+    // Teste real 03/12: referenceKit é o kit sem as referências ausentes deste navegador.
+    expect(app).toMatch(/extractReferencePaletteFromSources\(await resolveImageReferences\(referenceKit/);
     expect(app).toMatch(/planningContext: \{[\s\S]*?referenceColors,/);
     expect(app).toMatch(/referencePalette: referencePaletteField/);
   });

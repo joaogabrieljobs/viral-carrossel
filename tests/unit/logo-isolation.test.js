@@ -58,7 +58,8 @@ describe('isolamento das logos de marca, projeto e card', () => {
     const library = source('src/hooks/useLibrary.js');
     expect(app).toContain('legacyBrandLogoJobsRef');
     expect(app).toContain('brandRosterPersistRef.current');
-    expect(app).toContain('idsDeImagemEmUso(\n          libraryPersistRef.current,\n          brandRosterPersistRef.current');
+    // Teste real 03/12: o conjunto em uso passou a reunir também o que outras abas gravaram e registraram.
+    expect(app).toContain('imageIdsProtectedFromCleanup({\n          library: libraryPersistRef.current,\n          brands: brandRosterPersistRef.current');
     expect(app).toContain("profile.logo.startsWith('data:image/png;base64,')");
     expect(library).toContain('const hasPortableProfiles = Array.isArray(parsed.brands)');
     expect(library).toContain('const mappedBrandId = hasPortableProfiles');
