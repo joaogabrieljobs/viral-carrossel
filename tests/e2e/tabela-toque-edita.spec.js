@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test, expect as baseExpect } from '@playwright/test';
 import { mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
 import { enterEditorFromHome } from './helpers/project-entry.js';
+import { stableBox } from './helpers/stable-box.js';
 
 const expect = baseExpect.configure({ timeout: 15_000 });
 // Apoteose 10, slide 8 no Stories, como estava gravado em 28/11 02:19.
@@ -36,7 +37,8 @@ test('celular: tocar numa célula da tabela edita o texto dela', async ({ page, 
   await expect(card).toBeVisible();
   const celula = card.locator('[data-vc-evidence-cell]', { hasText: 'Brasileira' }).first();
   await expect(celula).toBeVisible();
-  const b = await celula.boundingBox();
+  // Medida depois do layout parar: o slide ainda se ajusta à tela (CI 04/12).
+  const b = await stableBox(celula);
   await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
   await expect(celula).toHaveAttribute('contenteditable', 'true');
   await expect(celula).toBeFocused();

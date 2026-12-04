@@ -6,6 +6,7 @@ import { test, expect as baseExpect } from '@playwright/test';
 const expect = baseExpect.configure({ timeout: 15_000 });
 import { mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
 import { enterEditorFromHome } from './helpers/project-entry.js';
+import { stableBox } from './helpers/stable-box.js';
 
 const fx = JSON.parse(readFileSync(new URL('../fixtures/apoteose10-slide9.json', import.meta.url), 'utf8'));
 const OUT = process.env.QA_FOTO_MOLDURA_DIR;
@@ -60,23 +61,26 @@ test('toque: tocar seleciona, um dedo move, duplo toque recorta, pinça dá zoom
       zoom: Math.abs(scale) * 100,
     };
   });
-  const b = await card.boundingBox();
+  // Medida depois do layout parar e refeita antes de cada gesto: o card ainda
+  // se ajusta à tela do celular depois de aparecer (CI 04/12).
+  let b = await stableBox(card);
   const at = (px, py) => ({ x: b.x + b.width * px, y: b.y + b.height * py });
 
   await tap(at(0.5, 0.45));
   const editor = card.locator('[data-vc-photo-frame-editor]');
   await expect(editor).toHaveAttribute('data-vc-photo-frame-editor', 'frame');
   // Alça inferior direita com o dedo.
-  const se = await card.locator('[data-vc-photo-handle="se"]').boundingBox();
+  const se = await stableBox(card.locator('[data-vc-photo-handle="se"]'));
   await swipe({ x: se.x + se.width / 2, y: se.y + se.height / 2 }, { x: se.x - b.width * 0.35, y: se.y - b.height * 0.45 });
   await expect.poll(async () => (await shown()).zone.w).toBeLessThan(80);
   // Um dedo move a moldura e não troca de card.
+  b = await stableBox(card);
   await swipe(at(0.3, 0.45), at(0.45, 0.5));
   await expect.poll(async () => (await shown()).zone.x).toBeGreaterThan(8);
   await expect(card).toBeVisible();
   // Duplo toque: recorte.
   // Ponto pela moldura na tela (o armazenamento local grava com atraso).
-  const eb = await editor.boundingBox();
+  const eb = await stableBox(editor);
   // Altura de 45% do card: dentro da moldura e sem texto por cima.
   const p = { x: eb.x + eb.width / 2, y: b.y + b.height * 0.45 };
   expect(p.y).toBeGreaterThan(eb.y); expect(p.y).toBeLessThan(eb.y + eb.height * 0.8);
