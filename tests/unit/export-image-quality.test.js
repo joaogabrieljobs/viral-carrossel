@@ -179,6 +179,27 @@ describe('clone só é entregue ao html2canvas com as imagens inseridas já carr
     expect(wrapper.children[0]).toMatchObject({ src: 'data:image/png;base64,dark', complete: true, naturalWidth: 4000 });
   });
 
+  // Teste real 03/12: logo escura que o editor clareia sobre fundo escuro saía
+  // no PDF na cor original (html2canvas ignora o filter) e sumia no fundo.
+  it('logo clara: troca o RGB por branco no clone, como o editor mostra', async () => {
+    const { doc, root, node } = environment({}, { imageLoad: 'macrotask' });
+    const logo = node('img', { width: '200px', height: '100px', objectFit: 'contain', objectPosition: '50% 50%', position: 'absolute', display: 'block' });
+    logo.src = 'blob:logo-original';
+    logo['data-vc-logo-tone'] = 'light';
+    const parent = { replaceChild: vi.fn() };
+    logo.parentElement = parent;
+    root.querySelectorAll = () => [logo];
+    const ctx = { drawImage: vi.fn(), fillRect: vi.fn(), fillStyle: '', globalCompositeOperation: '' };
+    const canvas = { getContext: () => ctx, toDataURL: () => 'data:image/png;base64,light' };
+    const create = doc.createElement;
+    doc.createElement = tag => tag === 'canvas' ? canvas : create(tag);
+    await vcFixHtml2CanvasImages(doc, root);
+    expect(ctx.globalCompositeOperation).toBe('source-in');
+    expect(ctx.fillStyle).toBe('#ffffff');
+    const [wrapper] = parent.replaceChild.mock.calls[0];
+    expect(wrapper.children[0]).toMatchObject({ src: 'data:image/png;base64,light', complete: true });
+  });
+
   it('falha com mensagem clara em vez de exportar o card sem a foto', async () => {
     const { doc, root } = environment(photoStyles(), { imageLoad: 'error' });
     withFilterCanvas(doc);

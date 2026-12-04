@@ -4,6 +4,17 @@ const listeners = new Set();
 const notify = () => listeners.forEach(listener => listener());
 export const subscribeAIGeneration = listener => { listeners.add(listener); return () => listeners.delete(listener); };
 export const getAIGenerationCount = () => jobs.size;
+/**
+ * Teste real 03/12: clicar em gerar durante outra geração às vezes não fazia
+ * nada (geração do projeto em curso), às vezes avisava (outra operação de IA)
+ * e no assistente aparecia "Geração interrompida". O app não tem fila de
+ * geração (cada pedido gasta cota e grava no projeto aberto), e o padrão dos
+ * outros pontos de IA (série, tom de voz, leitura de imagens, conversa) é
+ * recusar e avisar. Toda entrada de geração usa agora esta mesma frase.
+ */
+export const AI_BUSY_MESSAGE = 'Há outra operação de IA em andamento. Conclua ou cancele antes de iniciar uma nova geração.';
+/** Resultado de uma geração recusada por outra em curso: nada começou nem foi gasto. */
+export const aiBusyResult = () => ({ cancelled: true, busy: true, message: AI_BUSY_MESSAGE });
 export const isGenerationCancelled = error => error?.code === 'generation_cancelled' || error?.name === 'AbortError';
 
 function cancelledError() {

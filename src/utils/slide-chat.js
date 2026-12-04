@@ -282,3 +282,22 @@ export function summarizeSlideChatChanges(beforeSlides = [], afterSlides = [], {
     return parts.length ? [`${label} ${index + 1}: ${parts.join('; ')}.`] : [];
   });
 }
+
+/**
+ * Falha do serviço de IA, não do pedido (teste real 03/12): provedor sem
+ * saldo, chave recusada, sobrecarga, limite ou rede. A conversa mostra a frase
+ * do próprio erro em vez de "Tente pedir de outro jeito", que culpava a pessoa,
+ * e o deck inteiro para no primeiro lote em vez de repetir a recusa em todos.
+ * Devolve a frase para a tela, ou '' quando o problema foi a resposta.
+ */
+const SLIDE_CHAT_SERVICE_CODES = new Set([
+  'ai_provider_unavailable', 'ai_own_key_no_balance', 'provider_key_rejected', 'ai_overloaded', 'rate_limited',
+  'session_required', 'subscription_inactive', 'upstream_timeout', 'upstream_error',
+]);
+export function slideChatServiceError(error) {
+  if (!error) return '';
+  const service = SLIDE_CHAT_SERVICE_CODES.has(error.code) || error.isNetwork === true
+    || (Number.isInteger(error.status) && error.status >= 500);
+  const message = String(error.message || '').trim();
+  return service && message ? message : '';
+}
