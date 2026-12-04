@@ -2207,6 +2207,24 @@ function ownScriptComposed(slide, blockText, limits, config) {
 }
 
 /**
+ * Aviso do projeto sobre os slides do roteiro próprio montados em código
+ * (reteste 21d1877, M14). Antes: "a redação mudou o seu texto, e o Moont
+ * montou o slide com as suas palavras, sem reescrever", que dizia mudou e não
+ * reescreveu ao mesmo tempo. O que aconteceu: a versão da redação não manteve
+ * o texto do bloco (mudou palavras ou não veio aproveitável) e ficou de fora;
+ * o slide saiu com as palavras exatas da pessoa.
+ */
+export function ownScriptPresentationNotice(report) {
+  const indexes = Array.isArray(report?.composedInCode) ? report.composedInCode : [];
+  if (!indexes.length) return '';
+  const numbers = indexes.map(index => String(index + 1));
+  const list = numbers.length > 1 ? `${numbers.slice(0, -1).join(', ')} e ${numbers.at(-1)}` : numbers[0];
+  return numbers.length === 1
+    ? `Slide ${list}: a redação não manteve o seu texto, então o Moont montou este slide com as suas palavras exatas.`
+    : `Slides ${list}: a redação não manteve o seu texto, então o Moont montou esses slides com as suas palavras exatas.`;
+}
+
+/**
  * Já tenho o roteiro, depois da redação: nada reescreve o texto da pessoa.
  * Sem revisão, sem reparos de repetição, sem limpezas de lacuna ou eco e sem
  * queda de citação ou número (o texto é a fonte). Teste real 03/12:
