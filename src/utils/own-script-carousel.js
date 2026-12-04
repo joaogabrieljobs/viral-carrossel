@@ -61,18 +61,44 @@ const wordsOf = text => (text ? text.split(/\s+/u) : []);
  * - só um título de uma frase só, mais longo que o limite, é cortado em
  *   palavra (não há fim de frase onde cortar).
  */
+// Citação seguida da autoria na mesma linha, com ou sem travessão:
+// '"…" Ana, aluna de março' ou '"…" — Ana' (reteste real 04/12).
+const QUOTE_AUTHOR_RE = /^(["“«][^"“”«»]+["”»])\s*(?:[—–-]\s*)?([^"“”«»\s][^"“”«»]*)$/u;
+const AUTHOR_MAX_CHARS = 80;
+// Aspas abertas no fim do trecho: o corte cairia dentro da citação.
+const openQuote = value => {
+  const straight = (value.match(/"/g) || []).length % 2 === 1;
+  const curly = (value.match(/“/g) || []).length > (value.match(/”/g) || []).length;
+  const guillemet = (value.match(/«/g) || []).length > (value.match(/»/g) || []).length;
+  return straight || curly || guillemet;
+};
+
 function fitTitle(title, limits) {
   const text = String(title || '').trim();
   const fits = value => chars(value) <= limits.title && wordsOf(value).length <= limits.titleWords;
   if (fits(text)) return [text, ''];
-  if (QUOTED_TITLE_RE.test(text) && chars(text) <= limits.title && wordsOf(text).length <= Math.ceil(limits.titleWords * 1.5)) return [text, ''];
+  const quoteFits = value => QUOTED_TITLE_RE.test(value) && chars(value) <= limits.title && wordsOf(value).length <= Math.ceil(limits.titleWords * 1.5);
+  if (quoteFits(text)) return [text, ''];
+  // Reteste real 04/12 (M5): autoria na mesma linha da citação. A citação
+  // inteira fica no título e a autoria abre o apoio.
+  const attributed = text.match(QUOTE_AUTHOR_RE);
+  if (attributed && quoteFits(attributed[1].trim()) && chars(attributed[2]) <= AUTHOR_MAX_CHARS
+    && wordsOf(attributed[2].trim()).length <= 10 && !/[.!?…]$/u.test(attributed[2].trim())) {
+    return [attributed[1].trim(), attributed[2].trim()];
+  }
   const sentences = splitSentences(text);
   let count = 0;
   while (count < sentences.length && fits(sentences.slice(0, count + 1).join(' '))) count += 1;
+  // Nunca cortar com aspas abertas: o título termina fora da citação.
+  while (count > 0 && openQuote(sentences.slice(0, count).join(' '))) count -= 1;
   if (count) return balance(sentences.slice(0, count).join(' '), sentences.slice(count).join(' '));
   const words = wordsOf(text);
   count = Math.min(words.length, limits.titleWords);
   while (count > 1 && chars(words.slice(0, count).join(' ')) > limits.title) count -= 1;
+  // Também em palavra: o corte fica antes das aspas que abrem.
+  let outside = count;
+  while (outside > 1 && openQuote(words.slice(0, outside).join(' '))) outside -= 1;
+  if (!openQuote(words.slice(0, outside).join(' '))) count = outside;
   return balance(words.slice(0, count).join(' '), words.slice(count).join(' '));
 }
 

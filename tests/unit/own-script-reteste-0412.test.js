@@ -210,3 +210,33 @@ describe('M15: o passo Conteúdo reconhece roteiro sem marcação', () => {
     expect(ownScriptLooksUnmarked({ content: Array.from({ length: 4 }, () => 'Frase longa de artigo. '.repeat(20)).join('\n\n') })).toBe(false);
   });
 });
+
+// Reteste real 04/12 (moont.ai, 4c1e180): no roteiro da Ingrid a autora vem na
+// mesma linha da citação, sem travessão. A redação devolveu a linha inteira no
+// título e o encaixe cortou na primeira frase, dentro das aspas:
+// título '"Eu achava que não tinha jeito pra isso.' e apoio 'Saí com seis
+// canecas." Ana, aluna de março'.
+describe('M5 (real): citação com autoria na mesma linha', () => {
+  const line = '"Eu achava que não tinha jeito pra isso. Saí com seis canecas." Ana, aluna de março';
+  const quote = '"Eu achava que não tinha jeito pra isso. Saí com seis canecas."';
+
+  it('a citação fica inteira no título e a autora abre o apoio', () => {
+    const fitted = fitOwnScriptCard({ title: line, subtitle: '', bodyAfterImage: '' }, { densityId: '1_2', bodyAllowed: false });
+    expect(fitted.title).toBe(quote);
+    expect(fitted.subtitle).toBe('Ana, aluna de março');
+    expect(ownScriptKeepsUnits(fitted, line)).toBe(true);
+  });
+
+  it('com travessão também', () => {
+    const fitted = fitOwnScriptCard({ title: `${quote} — Ana, aluna de março`, subtitle: '', bodyAfterImage: '' }, { densityId: '1_2', bodyAllowed: false });
+    expect(fitted.title).toBe(quote);
+    expect(fitted.subtitle).toBe('Ana, aluna de março');
+  });
+
+  it('nenhum corte de título fica dentro de aspas abertas', () => {
+    const text = 'Ela disse: "Eu achava que não tinha jeito pra isso. Saí com seis canecas." E voltou na semana seguinte com duas amigas da escola.';
+    const fitted = fitOwnScriptCard({ title: text, subtitle: '', bodyAfterImage: '' }, { densityId: '1_2', bodyAllowed: false });
+    const open = (fitted.title.match(/["“”]/g) || []).length;
+    expect(open % 2, `título: ${fitted.title}`).toBe(0);
+  });
+});
