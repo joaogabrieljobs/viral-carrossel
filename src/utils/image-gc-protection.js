@@ -135,7 +135,9 @@ function registry() {
     defaultRegistry = createLiveImageRegistry();
     try {
       if (typeof window !== 'undefined') {
-        window.addEventListener('pagehide', () => defaultRegistry?.dispose());
+        // Página guardada no cache do navegador (bfcache) pode voltar: mantém o
+        // registro; o carimbo de tempo expira se ela não voltar.
+        window.addEventListener('pagehide', (event) => { if (!event?.persisted) defaultRegistry?.dispose(); });
       }
     } catch { /* ambiente sem window */ }
   }

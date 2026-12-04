@@ -86,4 +86,14 @@ describe('Teste real 03/12: referência ausente não trava o salvamento do proje
       { id: 'c1', name: 'Mascote', mention: 'mascote', missing: true },
     ]);
   });
+
+  it('revisão 03/12: referência que voltou da nuvem já marcada como ausente salva de novo sem travar', async () => {
+    const roundTrip = { id: 'projeto-volta', name: 'Volta', updatedAt: 2, doc: {
+      slides: [{ id: 's1', title: 'Editado em outro aparelho' }],
+      styleKit: { refImages: [{ id: 'r2', name: 'Ambiente', missing: true }] },
+    } };
+    const packed = await packLibraryForCloud({ library: [roundTrip], brandRoster: [], libraryFolders: [] });
+    expect(packed.packingFailed).toBe(0);
+    expect(packed.manifest.docs[0].doc.styleKit.refImages).toEqual([{ id: 'r2', name: 'Ambiente', missing: true }]);
+  });
 });

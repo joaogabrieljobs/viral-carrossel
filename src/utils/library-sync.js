@@ -129,6 +129,19 @@ async function collectAsset(dataUrl, bag) {
 async function packReferenceListForCloud(refs, assets) {
   const packed = [];
   for (const ref of (Array.isArray(refs) ? refs : [])) {
+    // Referência que já veio da nuvem marcada como ausente (sem bytes, sem
+    // imageId e sem assetId) é regravada como ausente. Sem isto, o próximo
+    // save desse doc, em qualquer aparelho, caía em packingFailed para sempre
+    // (revisão independente do pacote de 03/12).
+    if (ref?.missing && !ref?.imageId && !ref?.assetId && !ref?.dataUrl) {
+      packed.push({
+        id:ref?.id,
+        name:ref?.name,
+        ...(ref?.mention ? { mention:ref.mention } : {}),
+        missing:true,
+      });
+      continue;
+    }
     let dataUrl = typeof ref?.dataUrl === 'string' && ref.dataUrl.startsWith('data:image/')
       ? ref.dataUrl : null;
     let readFailed = false;

@@ -1013,7 +1013,15 @@ export function withoutRepeatedFactSentences(slides, { signatures = deckSignatur
       const titleStems = contentStems(next[index]?.title);
       for (const field of ['bodyAfterImage', 'subtitle']) {
         const text = String(next[index]?.[field] || '');
-        const sentences = text.split(/(?<=[.!?…])\s+/u).filter(Boolean);
+        // Separador original guardado: remover uma frase não achata as linhas.
+        const parts = text.split(/(?<=[.!?…])(\s+)/u);
+        const sepOf = new Map();
+        const sentences = [];
+        for (let i = 0; i < parts.length; i += 2) {
+          if (!parts[i]) continue;
+          sentences.push(parts[i]);
+          sepOf.set(parts[i], i ? parts[i - 1] : '');
+        }
         const kept = sentences.filter((sentence) => {
           if (!has(sentence, item)) return true;
           // Frase que desenvolve o título do slide (2+ radicais do título) é o assunto dele e fica.
@@ -1027,7 +1035,7 @@ export function withoutRepeatedFactSentences(slides, { signatures = deckSignatur
         const otherText = field === 'bodyAfterImage'
           ? String(next[index]?.subtitle || '').trim() || blockText(next[index]?.presentationBlocks).trim() : '';
         if (!kept.length && !otherText) continue;
-        next[index][field] = kept.join(' ');
+        next[index][field] = kept.map((sentence, i) => `${i ? (/\n/.test(sepOf.get(sentence) || '') ? sepOf.get(sentence) : ' ') : ''}${sentence}`).join('');
         removed.push({ slideIndex: index, field, fact: item.fact, sentences: sentences.filter(sentence => !kept.includes(sentence)) });
       }
     }
@@ -2818,22 +2826,25 @@ export function moveOverflowToSpeakerNotes(slides, limits) {
       const text = String(copy[field] || '').trim();
       if (!max || text.length <= max) continue;
       // Teste real 03/12: o "." de um item ("4.") não termina frase; item vai inteiro.
-      let sentences = textUnits(text).map(unit => unit.text);
+      // Revisão independente (03/12): cada unidade guarda o separador original
+      // ("\n" entre itens de lista); juntar com espaço achatava listas.
+      let units = textUnits(text).map(unit => ({ text: unit.text, sep: unit.sep }));
       // Frase única longa: a oração depois de travessão ou ponto e vírgula
       // também pode ir para as notas (lote B 21/11, Aula).
-      if (sentences[0].length > max) {
-        const [first, ...rest] = sentences;
-        const clauses = first.split(/\s+[—–]\s+|;\s+/u);
-        if (clauses.length > 1) sentences = [`${clauses[0].trim().replace(/[,;:]$/, '')}.`, `${clauses.slice(1).join('; ').replace(/^./, c => c.toUpperCase())}`, ...rest];
+      if (units[0].text.length > max) {
+        const [first, ...rest] = units;
+        const clauses = first.text.split(/\s+[—–]\s+|;\s+/u);
+        if (clauses.length > 1) units = [{ text: `${clauses[0].trim().replace(/[,;:]$/, '')}.`, sep: '' }, { text: `${clauses.slice(1).join('; ').replace(/^./, c => c.toUpperCase())}`, sep: ' ' }, ...rest];
       }
+      const joinUnits = list => list.map((unit, index) => `${index ? unit.sep || ' ' : ''}${unit.text}`).join('');
       const keep = [];
-      for (const sentence of sentences) {
-        if ([...keep, sentence].join(' ').length > max) break;
-        keep.push(sentence);
+      for (const unit of units) {
+        if (joinUnits([...keep, unit]).length > max) break;
+        keep.push(unit);
       }
       if (!keep.length) continue;
-      const rest = sentences.slice(keep.length).join(' ');
-      copy[field] = keep.join(' ');
+      const rest = joinUnits(units.slice(keep.length));
+      copy[field] = joinUnits(keep);
       copy.speakerNotes = [rest, String(copy.speakerNotes || '').trim()].filter(Boolean).join('\n\n');
       fits.push({ slideIndex, field, max, movedToNotes: true });
     }

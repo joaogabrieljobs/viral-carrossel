@@ -1621,12 +1621,15 @@ export default function App() {
     });
   }, [freeLimitBlocks, handleImportFileRaw, toast]);
   const deleteDoc = useCallback(async (docId, { silent = false } = {}) => {
+    // silent: limpeza que a pessoa não pediu (criação que falhou). Nenhum
+    // aviso de exclusão aparece; se não der para excluir agora, o projeto fica.
+    const say = silent ? () => {} : toast;
     // Conta grátis não tem biblioteca na nuvem: excluir é sempre local.
     if (!PROJECTS_V2 || accessSessionRef.current?.free) return deleteDocLocal(docId);
     if (!docId || !accountLibraryReadyRef.current || areAccountDataWritesLocked()) return false;
     const owner = readDataOwner();
     if (!owner || v2ObservedOwnerRef.current !== owner) {
-      toast('A biblioteca desta conta ainda não foi confirmada. Sincronize antes de excluir.', 'warning', 5500);
+      say('A biblioteca desta conta ainda não foi confirmada. Sincronize antes de excluir.', 'warning', 5500);
       return false;
     }
     try {
@@ -1639,19 +1642,19 @@ export default function App() {
         await flushProjectOutbox(owner, { reviewConflicts: true });
         const pending = await getPendingProjectOp(owner, docId);
         if (pending?.kind === 'review_delete') {
-          toast('Este projeto mudou em outro dispositivo. A exclusão não foi feita. Revise a versão atual e exclua novamente se desejar.', 'warning', 7000);
+          say('Este projeto mudou em outro dispositivo. A exclusão não foi feita. Revise a versão atual e exclua novamente se desejar.', 'warning', 7000);
           return false;
         }
         if (pending) {
-          toast('Exclusão pendente. O projeto permanece visível até a conta confirmar.', 'warning', 5500);
+          say('Exclusão pendente. O projeto permanece visível até a conta confirmar.', 'warning', 5500);
           return false;
         }
         deleteDocLocal(docId);
         v2BaselinesRef.current.delete(docId);
         v2VersionsRef.current.delete(docId);
-        if (!silent) toast('Projeto excluído da sua conta.', 'success', 3500);
+        if (!silent) say('Projeto excluído da sua conta.', 'success', 3500);
       } catch (error) {
-        toast(error?.status === 409
+        say(error?.status === 409
           ? 'Este projeto mudou na nuvem. Revise a versão atual antes de excluir novamente.'
           : 'Exclusão pendente. O projeto permanece visível até a conta confirmar.',
         'warning', 7000);
@@ -1659,7 +1662,7 @@ export default function App() {
       }
       return true;
     } catch (error) {
-      toast(error?.message || 'Não foi possível proteger esta exclusão. O projeto foi mantido.', 'warning', 6000);
+      say(error?.message || 'Não foi possível proteger esta exclusão. O projeto foi mantido.', 'warning', 6000);
       return false;
     }
   }, [deleteDocLocal, toast]);
