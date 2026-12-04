@@ -6,7 +6,7 @@ import {
 import LegacyPresentationBlocks from './LegacyPresentationBlocks.jsx';
 import PresentationChart from './PresentationChart.jsx';
 import { blockWithChart, chartModel, chartOptionState } from '../utils/chart-data.js';
-import { balancedStepGrid, comparisonVariant, normalizePresentationBlocks } from '../utils/presentation-quality.js';
+import { balancedStepGrid, comparisonVariant, metricsGridColumns, normalizePresentationBlocks } from '../utils/presentation-quality.js';
 import { evidenceDetailInk, familyEvidenceStyle, familyFont, normalizeFamilyKey } from '../utils/presentation-families.js';
 import { readTypedText } from '../utils/inline-edit-text.js';
 import { accentInkOnSurface } from '../utils/brand-visuals.js';
@@ -281,7 +281,7 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
   const roman = ['I', 'II', 'III', 'IV', 'V'];
   // Valor da métrica cabe numa linha da coluna (mesmo cálculo da galeria).
   const metricColumnPx = (count) => {
-    const cols = Math.min(count, frame.h > frame.w ? 2 : 4);
+    const cols = metricsGridColumns(count, frame.h > frame.w);
     return ((rect.w / 100) * frame.w - (cols - 1) * 28 * unit) / cols - (panel ? 52 * unit : 0);
   };
   const marker = (index) => st.stepMarker === 'roman' ? roman[index] : st.stepMarker === 'code' ? `0${index + 1}/` : String(index + 1).padStart(2, '0');
@@ -398,7 +398,7 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
         ...(col === 0 && key === 'technical' ? { fontFamily: numberFont, fontSize: readable(23) } : {}) }}>
         {cell(value, ['rows', rowIndex, col], `linha ${rowIndex + 1}, coluna ${col + 1}`)}
       </td>)}</tr>)}</tbody>
-    </table> : block.type === 'metrics' ? <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(block.items.length, frame.h > frame.w ? 2 : 4)}, minmax(0, 1fr))`, gap: 28 * unit }}>
+    </table> : block.type === 'metrics' ? <div style={{ display: 'grid', gridTemplateColumns: `repeat(${metricsGridColumns(block.items.length, frame.h > frame.w)}, minmax(0, 1fr))`, gap: 28 * unit }}>
       {block.items.map((item, index) => <div key={index} style={{ minWidth: 0, padding: panel ? `${26 * unit}px` : `${22 * unit}px 0 0`, borderTop: st.metricRule ? `${st.metricRule * unit}px solid ${ruleColor}` : 'none', borderRadius: st.radius * unit, backgroundColor: panel ? st.panelColor : 'transparent', color: panelInk }}>
         {(() => {
           const weight = numericTypography?.weight || familyFont(key, 'numeric').weight || 600;

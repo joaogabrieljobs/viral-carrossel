@@ -33,7 +33,7 @@ import { FREE_FONT_ADVANCES, FREE_FONT_CHARSET } from './free-font-metrics.js';
 import { inkOver, mirrorChrome, mirrorTextZones, sideScrim, textOverPhoto } from './image-composition.js';
 import { reservedAreaColour, resolveSlideVisualDirection } from './visual-direction.js';
 import { nearestPaletteHex, preferredReferenceBaseHex, rgbToLab } from './reference-palette.js';
-import { balancedStepGrid, comparisonVariant } from './presentation-quality.js';
+import { balancedStepGrid, comparisonVariant, metricsGridColumns } from './presentation-quality.js';
 import { comparisonPairsHeight } from './comparison-pairs-layout.js';
 import { freeLogoCorner } from './free-logo-corner.js';
 import { copyFitsZoneAtFloor } from './own-script-capacity.js';
@@ -1599,12 +1599,14 @@ function evidenceContentPct(block, ev, { display, text, family }) {
     return (rows * Math.max(0, ...items.map(item)) + (rows - 1) * 24) / 1080 * 100;
   }
   if (block.type === 'metrics') {
-    const cols = Math.max(1, Math.min(items.length, 4));
+    // Mesma grade que PresentationBlocks desenha (5 números = 3 + 2, M8).
+    const cols = metricsGridColumns(items.length);
     const col = (widthPx - (cols - 1) * 28) / cols - (st.panel ? 52 : 0);
     const value = (cols > 3 ? 72 : 96) * 1.18;
     const item = it => (st.panel ? 52 : 22) + value + 18 + lines(it.label, col, 26) * 26 * 1.4
       + (it.detail ? 8 + lines(it.detail, col, st.detailPx || 25) * (st.detailPx || 25) * 1.4 : 0);
-    return Math.max(0, ...items.map(item)) / 1080 * 100;
+    const rows = Math.ceil(items.length / cols);
+    return (rows * Math.max(0, ...items.map(item)) + (rows - 1) * 28) / 1080 * 100;
   }
   if (block.type === 'comparison') {
     const headers = Array.isArray(block.headers) ? block.headers : [];

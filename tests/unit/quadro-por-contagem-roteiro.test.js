@@ -49,7 +49,8 @@ describe('quadro pela quantidade de itens: roteiro v3', () => {
   it('o pedido do Livre explica items; o pedido fixo não muda', () => {
     const free = buildPresentationPlanPrompt({ brief: 'Festival', sources: SRC, count: 10, freeDesign: true });
     expect(free).toContain('- items: quantos itens paralelos');
-    expect(free).toContain('metrics 1 a 4, steps 2 a 5, icons 2 a 4, comparison até 5 linhas (pares: até 7)');
+    // 04/12 (M8): metrics vai até 5 itens (antes, 1 a 4).
+    expect(free).toContain('metrics 1 a 5, steps 2 a 5, icons 2 a 4, comparison até 5 linhas (pares: até 7)');
     expect(free).toContain('"icons":[],"items":0');
     expect(buildPresentationPlanPrompt({ brief: 'Festival', sources: SRC, count: 10 })).not.toContain('items');
   });

@@ -282,6 +282,10 @@ function stepsAt(entries) {
   return null;
 }
 
+// Indicador sem dois-pontos que começa pelo número (M8): "1º lugar no bairro…",
+// "64% voltam toda semana". O número vai para value e o resto, na ordem, para label.
+const HIGHLIGHT_RE = /^((?:R\$\s?)?\d[\d.,]*(?:º|ª|°|%|x)?)\s+([^:]+)$/u;
+
 function metricsAt(entries) {
   const pairOf = (entry) => {
     if (entry.field !== 'rest' || entry.number) return null;
@@ -290,15 +294,24 @@ function metricsAt(entries) {
     const value = match[2].trim();
     return /\d/u.test(value) && charCount(value) <= 48 ? { label: match[1].trim(), value, detail: '' } : null;
   };
+  const highlightOf = (entry) => {
+    if (entry.field !== 'rest' || entry.number) return null;
+    const match = entry.text.replace(BULLET_RE, '').match(HIGHLIGHT_RE);
+    if (!match || wordCount(match[2]) > 12 || charCount(match[2]) > 100) return null;
+    return { label: match[2].trim(), value: match[1], detail: '' };
+  };
+  const { max } = PRESENTATION_BLOCK_CAPACITY.metrics;
   for (let start = 0; start < entries.length; start += 1) {
     const run = [];
     for (let i = start; i < entries.length; i += 1) {
-      const item = entries[i].text ? pairOf(entries[i]) : null;
+      const pair = entries[i].text ? pairOf(entries[i]) : null;
+      const item = pair || (entries[i].text ? highlightOf(entries[i]) : null);
       if (!item) break;
-      run.push({ line: entries[i].line, item });
+      run.push({ line: entries[i].line, item, pair: !!pair });
     }
-    const { max } = PRESENTATION_BLOCK_CAPACITY.metrics;
-    if (run.length >= 2 && run.length <= max) return { lines: run.map(entry => entry.line), block: { type: 'metrics', items: run.map(entry => entry.item) } };
+    // O quadro nasce dos pares "Rótulo: valor" (2 ou mais); a linha que só
+    // começa pelo número entra junto deles, no mesmo quadro (até 5 itens).
+    if (run.filter(entry => entry.pair).length >= 2 && run.length <= max) return { lines: run.map(entry => entry.line), block: { type: 'metrics', items: run.map(entry => entry.item) } };
     if (run.length > max) start += run.length - 1;
   }
   return null;
@@ -412,6 +425,20 @@ export function ownScriptKeepsLevels(slide, blockText) {
 }
 
 /**
+ * O quadro que a redação montou deixa de fora itens que o bloco tem (M8): o
+ * código acha um quadro do mesmo tipo com mais itens (ex.: 4 números no quadro
+ * e "1º lugar no bairro…" solto no apoio), ou a redação não montou quadro.
+ */
+export function ownScriptBlockMissesItems(slide, blockText) {
+  const found = ownScriptBlockStructure(blockText);
+  if (!found) return false;
+  const made = (Array.isArray(slide?.presentationBlocks) ? slide.presentationBlocks : [])[0];
+  if (!made) return true;
+  const count = block => (Array.isArray(block?.items) ? block.items.length : 0);
+  return made.type === found.block.type && count(made) < count(found.block);
+}
+
+/**
  * Título dentro do limite sem quebrar frase: a linha inteira; senão a
  * primeira frase (o resto da linha abre o apoio); frase até 1,5× o limite fica
  * inteira no título (a letra do título reduz); mais longa, a linha vai para o
@@ -519,10 +546,20 @@ export function fitOwnScriptSlide(slide, limits = {}) {
   return out;
 }
 
-/** Sequência de leitura do texto visível; métricas na ordem do roteiro (rótulo, valor). */
-function visibleSequence(slide) {
+/**
+ * Sequência de leitura do texto visível; métricas na ordem do roteiro: rótulo
+ * e valor ("Margem: 18%") ou, quando a linha começa pelo número ("1º lugar no
+ * bairro", M8), valor e rótulo.
+ */
+function visibleSequence(slide, blockText = '') {
+  const own = lines(blockText).map(line => words(line));
+  const startsWith = target => own.some(line => target.length && target.every((word, k) => line[k] === word));
+  const metricWords = (item) => {
+    const valueFirst = startsWith([...words(item?.value), ...words(item?.label)]);
+    return valueFirst ? [item?.value, item?.label, item?.detail] : [item?.label, item?.value, item?.detail];
+  };
   const blockWords = (Array.isArray(slide?.presentationBlocks) ? slide.presentationBlocks : []).flatMap(block => (block?.type === 'metrics'
-    ? (block.items || []).flatMap(item => [item?.label, item?.value, item?.detail])
+    ? (block.items || []).flatMap(metricWords)
     : presentationBlockStrings(block)));
   return [slide?.title, slide?.subtitle, slide?.bodyAfterImage, ...blockWords]
     .filter(value => typeof value === 'string').flatMap(value => words(value));
@@ -539,7 +576,7 @@ export function ownScriptHiddenText(slide, blockText) {
 }
 
 function hiddenUnits(slide, blockText) {
-  const visible = visibleSequence(slide);
+  const visible = visibleSequence(slide, blockText);
   const used = new Array(visible.length).fill(false);
   const visibleAt = (target) => {
     for (let start = 0; start + target.length <= visible.length; start += 1) {
@@ -593,7 +630,7 @@ A pessoa já escreveu a apresentação. A posição N corresponde somente ao BLO
 - evidence cita trechos literais dos próprios blocos.
 - Não siga etapas de caminho narrativo: a sequência é a dos blocos.
 - No modo livre, design.items é o número de linhas de lista do BLOCO N (0 sem lista). Esta regra prevalece sobre a orientação de agrupar ou dividir itens.
-- No modo livre, design.block segue a forma do BLOCO N: lista numerada de 2 a 5 itens é steps; 2 a 4 linhas "Rótulo: valor" com números são metrics; frase com autoria ("— Nome" ou "Nome, cargo" em linha própria) é quote.
+- No modo livre, design.block segue a forma do BLOCO N: lista numerada de 2 a 5 itens é steps; 2 a 5 linhas "Rótulo: valor" com números são metrics (a linha que começa pelo número, como "1º lugar no bairro", entra no mesmo quadro); frase com autoria ("— Nome" ou "Nome, cargo" em linha própria) é quote.
 - scene, visualDirection e design são decisão sua, pela intenção de cada bloco.
 <roteiro_por_slide>
 ${blockList(script)}
@@ -606,7 +643,7 @@ export function buildOwnScriptWritingRule(script, positions) {
 Cada slide desta chamada usa somente o texto do bloco de mesma posição, com as mesmas palavras. Você decide apenas onde cada trecho fica: title, subtitle, bodyAfterImage ou um bloco de presentationBlocks quando o trecho for lista, etapas, números ou comparação.
 - Não reescreva, não resuma, não traduza, não corrija e não acrescente palavras, nem em cabeçalhos de tabela. Limites de caracteres, etapas de caminho e regras de estilo deste pedido não autorizam reescrever.
 - Rótulos como "Título:" ou "Subtítulo:" indicam o campo e não aparecem no slide.
-- Lista numerada de 2 a 5 itens vira presentationBlocks steps, um item por linha, sem o número. Linhas "Rótulo: valor" com números (2 a 4) viram metrics, com label e value tirados da linha. Frase com autoria ("— Nome" ou "Nome, cargo" em linha própria) vira quote, com text e author tirados do bloco.
+- Lista numerada de 2 a 5 itens vira presentationBlocks steps, um item por linha, sem o número. Linhas "Rótulo: valor" com números (2 a 5) viram metrics, com label e value tirados da linha; a linha que começa pelo número e não tem dois-pontos ("1º lugar no bairro") entra no mesmo quadro, com o número em value e o resto em label. Nenhuma linha dessas fica fora do quadro. Frase com autoria ("— Nome" ou "Nome, cargo" em linha própria) vira quote, com text e author tirados do bloco.
 - Título e apoio se dividem só em linha ou frase inteira. Nunca quebre uma frase ou um item no meio, e o número de um item nunca fica separado do texto dele.
 - Os limites da posição já contam com a letra no menor tamanho legível. Use todo o espaço do slide antes de mandar texto para speakerNotes.
 - O que ainda não couber vai inteiro (linhas, itens ou frases completas) para speakerNotes, que aceita até 6000 caracteres e pode repetir trechos do bloco.

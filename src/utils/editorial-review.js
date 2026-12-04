@@ -17,7 +17,7 @@ import { finishFreeDraft, purposeLabel } from './free-draft.js';
 import { textUnits } from './text-units.js';
 import { generatedTableChart, withGeneratedTableCharts } from './chart-data.js';
 import { applyCarouselImageDensity, carouselImageDensityPrompt, normalizeCarouselImageDensity } from './carousel-image-density.js';
-import { auditOwnScriptFidelity, buildOwnScriptWritingRule, composeOwnScriptSlide, fitOwnScriptSlide, ownScriptBlockStructure, ownScriptKeepsLevels, ownScriptKeepsUnits, ownScriptOnlyInNotes, withOwnScriptNotes } from './own-script.js';
+import { auditOwnScriptFidelity, buildOwnScriptWritingRule, composeOwnScriptSlide, fitOwnScriptSlide, ownScriptBlockMissesItems, ownScriptKeepsLevels, ownScriptKeepsUnits, ownScriptOnlyInNotes, withOwnScriptNotes } from './own-script.js';
 import { buildOwnScriptCarouselRule, composeOwnScriptCard, fitOwnScriptCard, ownScriptPostCaption } from './own-script-carousel.js';
 import { requiresSocialTitles, recoverSocialTitle, recoverSocialTitleForEditing, missingSocialTitleIndexes, auditSocialTextDensity, buildSocialTextLimitsPrompt } from './social-generation.js';
 import { auditDraftFactuality, auditUnsupportedCommercialClaims, buildFactualGroundingPrompt, cleanSpeakerNotes, buildReviewFactCheckPrompt, goalTitleAsFactSlides, groundPresentationBlocks, replaceEmDashes, splitBriefingNotes } from './factual-grounding.js';
@@ -2214,8 +2214,9 @@ function finishOwnScriptPresentation({ written, plan, config, plannedConfig, pla
   const arranged = marked.map((slide, index) => {
     if (composedInCode.includes(index)) return slide;
     const text = textAt(index);
-    const structured = config.nativeBlocks !== false && !(Array.isArray(slide.presentationBlocks) && slide.presentationBlocks.length)
-      && !!ownScriptBlockStructure(text);
+    // Sem quadro, ou com quadro do mesmo tipo e menos itens que o bloco (M8:
+    // 4 números no quadro e o 5º solto), o slide é montado em código.
+    const structured = config.nativeBlocks !== false && ownScriptBlockMissesItems(slide, text);
     if (!structured && ownScriptKeepsUnits(slide, text)) return slide;
     arrangedInCode.push(index);
     return ownScriptComposed(slide, text, draftLimits[index], config);

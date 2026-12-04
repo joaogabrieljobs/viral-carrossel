@@ -2,7 +2,8 @@
 // cerâmica (projeto E, blocos "---") e deck do Café Ladeira. Cada bloco abaixo
 // reproduz um defeito do relatório; a regra corrigida vale para todo roteiro.
 import { describe, expect, it, vi } from 'vitest';
-import { auditOwnScriptFidelity, ownScriptFromText, ownScriptKeepsUnits } from '../../src/utils/own-script.js';
+import { auditOwnScriptFidelity, buildOwnScriptWritingRule, composeOwnScriptSlide, ownScriptBlockMissesItems, ownScriptBlockStructure, ownScriptFromText, ownScriptHiddenText, ownScriptKeepsUnits } from '../../src/utils/own-script.js';
+import { normalizePresentationBlocks } from '../../src/utils/presentation-quality.js';
 import { buildOwnScriptCarouselRule, composeOwnScriptCard, fitOwnScriptCard } from '../../src/utils/own-script-carousel.js';
 import { generateReviewedCarousel } from '../../src/utils/editorial-review.js';
 
@@ -127,3 +128,47 @@ describe('M16: a linha de contexto antes do primeiro "---" não vira card', () =
     expect(ownScriptFromText({ content: 'Carrossel pra mandar pros alunos.\n---\nSó um card.' })).toMatchObject({ count: 2, preamble: '' });
   });
 });
+
+// Deck do Café Ladeira (10 slides): slide 4 com 5 linhas e slide 6 com a comparação.
+const NUMEROS = 'Os números de 2025\nFaturamento: R$ 1,2 milhão\nMargem: 18%\nClientes que voltam toda semana: 64%\nAvaliação no Google: 4,9 com 1.840 notas\n1º lugar no bairro em café da manhã';
+
+describe('M8: o quadro de números leva as 5 linhas do slide 4', () => {
+  it('os 4 números continuam iguais e o 5º entra no mesmo quadro, com o número no valor', () => {
+    const found = ownScriptBlockStructure(NUMEROS);
+    // Hoje: 4 itens no quadro e "1º lugar no bairro em café da manhã" fora dele.
+    expect(found.block.type).toBe('metrics');
+    expect(found.block.items).toHaveLength(5);
+    expect(found.block.items.slice(0, 4)).toEqual([
+      { label: 'Faturamento', value: 'R$ 1,2 milhão', detail: '' },
+      { label: 'Margem', value: '18%', detail: '' },
+      { label: 'Clientes que voltam toda semana', value: '64%', detail: '' },
+      { label: 'Avaliação no Google', value: '4,9 com 1.840 notas', detail: '' },
+    ]);
+    expect(found.block.items[4]).toEqual({ label: 'lugar no bairro em café da manhã', value: '1º', detail: '' });
+  });
+
+  it('slide montado: título, quadro com 5 itens, nada solto no apoio nem nas notas', () => {
+    const slide = composeOwnScriptSlide(NUMEROS, {}, { blocks: true });
+    expect(slide.title).toBe('Os números de 2025');
+    expect(slide.subtitle).toBe('');
+    expect(slide.presentationBlocks[0].items).toHaveLength(5);
+    expect(auditOwnScriptFidelity(slide, NUMEROS).ok).toBe(true);
+    expect(ownScriptHiddenText(slide, NUMEROS)).toBe('');
+    // O bloco de 5 números é válido no contrato do quadro.
+    expect(normalizePresentationBlocks(slide.presentationBlocks)).toHaveLength(1);
+  });
+
+  it('redação com 4 números no quadro e o 5º no apoio é remontada; o pedido manda os 5 no quadro', () => {
+    const made = composeOwnScriptSlide(NUMEROS, {}, { blocks: true });
+    const four = { ...made, subtitle: '1º lugar no bairro em café da manhã', presentationBlocks: [{ ...made.presentationBlocks[0], items: made.presentationBlocks[0].items.slice(0, 4) }] };
+    expect(ownScriptBlockMissesItems(four, NUMEROS)).toBe(true);
+    expect(ownScriptBlockMissesItems(made, NUMEROS)).toBe(false);
+    expect(buildOwnScriptWritingRule({ blocks: [{ number: 1, text: NUMEROS }] }, [1])).toContain('Nenhuma linha dessas fica fora do quadro.');
+  });
+
+  it('linha comum sem número ao lado dos pares continua fora do quadro', () => {
+    const found = ownScriptBlockStructure('Faturamento: R$ 1,2 milhão\nMargem: 18%\nObrigado a toda a equipe');
+    expect(found.block.items).toHaveLength(2);
+  });
+});
+

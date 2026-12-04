@@ -293,8 +293,12 @@ roteiro próprio de apresentação; não é ajuste de um projeto):
 - **Título e apoio só se dividem em frase inteira.** Título que quebra frase
   ou item é remontado em código (`ownScriptKeepsUnits`).
 - **Quadro pela forma do bloco**, com as palavras do roteiro: lista numerada
-  de 2 a 5 itens vira etapas; 2 a 4 linhas "Rótulo: valor" com número viram
-  números; frase com autoria ("— Nome", ou "Nome, cargo" depois de aspas) vira
+  de 2 a 5 itens vira etapas; 2 a 5 linhas "Rótulo: valor" com número viram
+  números (reteste 04/12, M8: a linha sem dois-pontos que começa pelo número,
+  como "1º lugar no bairro em café da manhã", entra no mesmo quadro, com o
+  número no valor e o resto no rótulo; o quadro de números aceita 5 itens,
+  em grade 3 + 2 na paisagem, e o quadro da redação com menos itens que o
+  bloco é remontado em código); frase com autoria ("— Nome", ou "Nome, cargo" depois de aspas) vira
   citação, com o autor em linha própria (título fica vazio se o bloco é só a
   citação). Isso substitui o "sem quadro" do item 7 dos objetivos na montagem
   em código; o carrossel continua sem quadro.
