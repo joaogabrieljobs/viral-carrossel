@@ -16,6 +16,7 @@ export const CHAT_VISUAL_FIELDS = Object.freeze({
   bgY: 'ponto de foco vertical da foto, 0 a 100 (50 é o centro)',
   bgMirror: 'espelhar a foto (true ou false)',
   photoRegion: 'área da foto: full (tela cheia), inset_h_top, inset_h_middle, inset_h_bottom ou inset_h_narrow_mid',
+  customBg: 'cor do fundo do card, a área sem foto (#RRGGBB); é o que a pessoa chama de fundo, BG, background ou área branca/vazia',
   layout: 'posição do texto: tl, tc, tr, ml, mc, mr, bl, bc, br (t topo, m meio, b base; l esquerda, c centro, r direita)',
   align: 'alinhamento do texto: left, center, right ou justify',
   textBlockWidth: 'largura do bloco de texto em %, 20 a 90',
@@ -59,11 +60,11 @@ export function chatVisualPromptBlock({ keys = KEYS, carousel = false } = {}) {
   if (!carousel) {
     return `AJUSTES VISUAIS: para pedidos de aparência (degradê ou escurecimento da foto, enquadramento, posição e tamanho do texto, cores, fontes, logo), devolva em "visual" um item por slide com "patch" só dos campos que mudam:
 ${keys.map(key => `- ${key}: ${CHAT_VISUAL_FIELDS[key]}`).join('\n')}
-O estado atual de cada slide está em "visual" de SLIDES DESTE PEDIDO. Mudança visual não mexe no texto: edits fica [] quando o pedido é só visual.`;
+O estado atual de cada slide está em "visual" de SLIDES DESTE PEDIDO. Pedido de fundo, BG, background ou área branca/vazia muda só customBg: não troque a cor do texto, não ligue a caixa atrás do texto nem mexa no degradê para atender esse pedido. Se nenhum campo faz o que a pessoa pediu, devolva outOfScope "visual" e diga isso na resposta, sem trocar por outro ajuste. Mudança visual não mexe no texto: edits fica [] quando o pedido é só visual.`;
   }
   return `AJUSTES VISUAIS: para pedidos de aparência (degradê ou escurecimento da foto, enquadramento, tamanho do texto, cores, fontes, logo), devolva em "visual" um item por card com "patch" só dos campos que mudam:
 ${keys.map(key => `- ${key}: ${CAROUSEL_FIELD_TEXT[key] || CHAT_VISUAL_FIELDS[key]}`).join('\n')}
-Cada card aceita só os campos listados em "visualFields" dele; o estado atual está em "visual". Área da foto, posição e largura do texto de um card com estilo aplicado ficam na aba Layout: se o pedido for só isso, devolva outOfScope "visual". Mudança visual não mexe no texto: edits fica [] quando o pedido é só visual.`;
+Cada card aceita só os campos listados em "visualFields" dele; o estado atual está em "visual". Área da foto, posição e largura do texto de um card com estilo aplicado ficam na aba Layout: se o pedido for só isso, devolva outOfScope "visual". Pedido de fundo, BG, background ou área branca/vazia muda só customBg: não troque a cor do texto, não ligue a caixa atrás do texto nem mexa no degradê para atender esse pedido. Se nenhum campo faz o que a pessoa pediu, devolva outOfScope "visual" e diga isso na resposta, sem trocar por outro ajuste. Mudança visual não mexe no texto: edits fica [] quando o pedido é só visual.`;
 }
 
 /** Confere cada item: slide do pedido, um por slide, e patch só com campos da conversa e valores válidos. */
@@ -111,7 +112,7 @@ const LABELS = Object.freeze({
   titleSize: 'tamanho do título', subSize: 'tamanho do apoio', bodyAfterSize: 'tamanho do texto abaixo', titleWeight: 'peso do título',
   bodyWeight: 'peso do texto', titleColor: 'cor do título', subtitleColor: 'cor do apoio', textShadow: 'sombra no texto', textBg: 'caixa atrás do texto',
   textBgOpacity: 'opacidade da caixa', logoHidden: 'logo escondido', logoPosition: 'posição do logo', logoSize: 'tamanho do logo', logoOpacity: 'opacidade do logo',
-  textFonts: 'fontes',
+  textFonts: 'fontes', customBg: 'cor do fundo',
 });
 const show = value => (value === undefined || value === null ? '—' : typeof value === 'boolean' ? (value ? 'sim' : 'não')
   : isRecord(value) ? Object.values(value).join(', ').replace(/"/g, '').replace(/,\s*sans-serif|,\s*serif/g, '') : String(value));
@@ -127,3 +128,20 @@ export function summarizeChatVisual(beforeSlides = [], afterSlides = [], { label
     return parts.length ? [`${label} ${index + 1}: ${parts.join('; ')}.`] : [];
   });
 }
+
+/**
+ * Teste real 04/12: "deixe o fundo marrom", "deixe o BG marrom" e "deixe a
+ * area branca marrom" viraram cor do título, degradê 100 e caixa cinza atrás
+ * do texto. Pedido que só fala do fundo (sem citar texto, caixa, degradê, foto,
+ * logo ou sombra) só pode mudar a cor do fundo.
+ */
+const fold = value => String(value || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const BACKGROUND_WORDS = /\b(?:fundo|bg|background|area\s+(?:branca|vazia|livre|clara|sem\s+foto))\b/u;
+const OTHER_TARGET_WORDS = /\b(?:texto|titulo|letra|letras|fonte|apoio|caixa|degrade|escurec\w*|clare\w*|foto|imagem|logo|logotipo|sombra|legenda)\b/u;
+export function isBackgroundOnlyRequest(instruction) {
+  const textValue = fold(instruction);
+  return BACKGROUND_WORDS.test(textValue) && !OTHER_TARGET_WORDS.test(textValue);
+}
+export const BACKGROUND_ONLY_KEYS = Object.freeze(['customBg']);
+export const BACKGROUND_NOT_APPLIED_REPLY = 'Não mudei nada: não consegui aplicar a cor no fundo deste card. Diga qual parte quer mudar (fundo, texto ou caixa atrás do texto).';
+

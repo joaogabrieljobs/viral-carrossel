@@ -7,7 +7,7 @@
 import { applyContentPatchToEntry } from '../../shared/content-patch.js';
 import { auditDraftFactuality, groundPresentationBlocks } from './factual-grounding.js';
 import { buildPresentationBlocksPrompt, normalizePresentationBlocks, presentationBlockStrings } from './presentation-quality.js';
-import { CHAT_VISUAL_KEYS, chatVisualPromptBlock, chatVisualState, validateChatVisual } from './slide-chat-visual.js';
+import { BACKGROUND_NOT_APPLIED_REPLY, BACKGROUND_ONLY_KEYS, CHAT_VISUAL_KEYS, chatVisualPromptBlock, chatVisualState, isBackgroundOnlyRequest, validateChatVisual } from './slide-chat-visual.js';
 import { socialChatBlocksAllowed, socialChatVisualKeys } from './slide-chat-social.js';
 
 export const SLIDE_CHAT_BATCH = 6;
@@ -129,7 +129,7 @@ const plainReply = (value, words = FIELD_WORDS) => words.reduce((reply, [field, 
  * `carousel` troca o contrato: sem rótulo e sem notas; o quadro só nos cards
  * do Livre social (`blockIds`) e os campos visuais de cada card (`visualKeysFor`).
  */
-export function parseSlideChatResponse(raw, { targetIds = [], carousel = false, blockIds = [], visualKeysFor = null } = {}) {
+export function parseSlideChatResponse(raw, { targetIds = [], carousel = false, blockIds = [], visualKeysFor = null, instruction = '' } = {}) {
   let value = raw;
   if (typeof raw === 'string') {
     try { value = JSON.parse(raw); } catch { throw fail('slide_chat_invalid', 'Resposta fora do formato.'); }
@@ -149,8 +149,24 @@ export function parseSlideChatResponse(raw, { targetIds = [], carousel = false, 
     }
     seen.add(edit.slideId);
   }
-  const visual = validateChatVisual(value.visual, targetIds, { keysFor: visualKeysFor });
-  return { reply: plainReply(value.reply, carousel ? CAROUSEL_FIELD_WORDS : FIELD_WORDS), edits: outOfScope ? [] : edits, visual: outOfScope ? [] : visual, outOfScope };
+  // Teste real 04/12: pedido só de fundo não pode virar cor do texto, caixa
+  // atrás do texto ou degradê. O que não for a cor do fundo sai do patch.
+  const backgroundOnly = isBackgroundOnlyRequest(instruction);
+  let rawVisual = value.visual;
+  let droppedBackgroundSwap = false;
+  if (backgroundOnly && Array.isArray(rawVisual)) {
+    rawVisual = rawVisual.map((item) => {
+      if (!isRecord(item) || !isRecord(item.patch)) return item;
+      const patch = Object.fromEntries(Object.entries(item.patch).filter(([key]) => BACKGROUND_ONLY_KEYS.includes(key)));
+      if (Object.keys(patch).length !== Object.keys(item.patch).length) droppedBackgroundSwap = true;
+      return { ...item, patch };
+    }).filter(item => !isRecord(item) || !isRecord(item.patch) || Object.keys(item.patch).length);
+  }
+  const visual = validateChatVisual(rawVisual, targetIds, { keysFor: visualKeysFor });
+  const finalVisual = outOfScope ? [] : visual;
+  const nothingApplied = backgroundOnly && droppedBackgroundSwap && !finalVisual.length && !(outOfScope ? [] : edits).length;
+  const reply = nothingApplied ? BACKGROUND_NOT_APPLIED_REPLY : plainReply(value.reply, carousel ? CAROUSEL_FIELD_WORDS : FIELD_WORDS);
+  return { reply, edits: outOfScope ? [] : edits, visual: finalVisual, outOfScope };
 }
 
 const blockKind = (blocks) => {

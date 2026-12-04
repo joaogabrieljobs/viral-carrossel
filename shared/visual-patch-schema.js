@@ -30,6 +30,9 @@ export const SLIDE_VISUAL_FIELDS = Object.freeze({
   titleLeading: number(60, 250), subLeading: number(60, 250), bodyLeading: number(60, 250),
   titleWeight: number(100, 900), bodyWeight: number(100, 900),
   titleColor: color, subtitleColor: color,
+  // Cor do fundo do card (área sem foto). Teste real 04/12: a conversa não
+  // tinha este campo e trocava a cor do texto ou criava a caixa atrás dele.
+  customBg: color,
   logoHidden: boolean, logoPosition,
   logoSize: number(48, 900), logoOpacity: number(0, 100),
   logoTone: choice(['original', 'dark']),

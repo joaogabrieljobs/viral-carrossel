@@ -8436,7 +8436,7 @@ Retorne exatamente: ${singleJson}`,
             try {
               const raw = await callAI(chatPrompt, { json: true, openaiKey, signal: job.signal, ...presentationAIOptions(creativePreset, presentationPath), thinking: 'disabled', maxTokens: 8192 });
               throwIfGenerationCancelled(job.signal);
-              parsed = parseSlideChatResponse(raw, { targetIds: batch, ...parseOptions });
+              parsed = parseSlideChatResponse(raw, { targetIds: batch, ...parseOptions, instruction });
             } catch (attemptError) {
               const retry = attempt === 1 && !isGenerationCancelled(attemptError) && !job.signal.aborted
                 && (['slide_chat_invalid', 'ai_output_truncated', 'ai_invalid_json'].includes(attemptError?.code) || attemptError?.name === 'SyntaxError');
