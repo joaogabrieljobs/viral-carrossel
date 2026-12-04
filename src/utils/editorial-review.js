@@ -1535,7 +1535,10 @@ async function generateOwnScriptCarousel({ generationPrompt, config, textOptions
   const overflow = [];
   const finished = draft.slides.map((slide, index) => {
     let card = fitOwnScriptCard(slide, { densityId, bodyAllowed: allowBody(index) });
-    if (!auditOwnScriptFidelity(card, texts[index]).ok) {
+    // Reteste 04/12 (M5): a redação partia a citação entre título e apoio
+    // ("… Saí com" / "seis canecas."). Campo que começa ou termina no meio de
+    // uma frase ou de um item é remontado em código, como na apresentação.
+    if (!auditOwnScriptFidelity(card, texts[index]).ok || !ownScriptKeepsUnits(card, texts[index])) {
       composed.add(index);
       card = composeOwnScriptCard(slide, texts[index], { densityId });
     }
