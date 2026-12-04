@@ -168,3 +168,17 @@ test('M2: fundo marrom pela conversa vale no card com arte e proteção creme, n
     for (const ink of await zoneInks(card, zone)) expect(wcagContrast(rgbToHex(ink), BROWN), `${zone} ${ink}`).toBeGreaterThanOrEqual(4.5);
   }
 });
+
+// M3: card 4 laranja (#C25B3F), sem área branca. "pinta a área branca de
+// vinho" pintava o fundo inteiro e a resposta dizia "Pintei a área branca de
+// vinho". A resposta passa a dizer o que foi feito de verdade.
+test('M3: área branca que não existe: a resposta diz que o fundo inteiro mudou', async ({ page }) => {
+  test.setTimeout(120_000);
+  const WINE = '#6B1F2A';
+  await open(page, [{ reply: 'Pintei a área branca de vinho.', edits: [], visual: [{ slideId: 'c3', patch: { customBg: WINE } }], outOfScope: '' }]);
+  expect((await docSlide(page, 'c3')).customBg).toBe('#C25B3F');
+  const chat = await ask(page, 2, 'pinta a área branca de vinho');
+  await expect(chat.getByText('O card 3 não tem área branca: mudei o fundo inteiro de #C25B3F para #6B1F2A.')).toBeVisible();
+  await expect(chat.getByText('Pintei a área branca de vinho.')).toHaveCount(0);
+  await expect.poll(async () => (await docSlide(page, 'c3')).customBg).toBe(WINE);
+});

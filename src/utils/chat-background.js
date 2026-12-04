@@ -116,3 +116,31 @@ export function backgroundCoveredByPhoto(slide) {
   return (slide.photoRegion == null || slide.photoRegion === 'full') && (!zone || (zone.w >= 99 && zone.h >= 99));
 }
 export const BACKGROUND_COVERED_LINE = 'a foto cobre o fundo inteiro; a cor nova só aparece se a foto sair ou ficar menor.';
+
+/**
+ * Reteste 21d1877 (04/12, M3): card 4 laranja (#C25B3F), sem área branca.
+ * "pinta a área branca de vinho" pintava o fundo inteiro e a resposta dizia
+ * "Pintei a área branca de vinho". Regra no código, sem depender da IA dizer
+ * certo: quando o pedido fala de área/parte branca ou clara e o fundo que
+ * mudou não era claro, a resposta diz o que foi feito de verdade.
+ * `changes`: [{ index, before, after }] com a cor do fundo antes e depois.
+ * Devolve null quando a resposta da conversa pode ficar.
+ */
+const fold = value => String(value || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const WHITE_AREA_WORDS = /\b(?:area|parte|regiao|faixa)\s+(?:branca|clara)\b|\bfundo\s+(?:branco|claro)\b/u;
+/** Luminância relativa a partir da qual o fundo é "branco/claro" para quem olha (creme #F5F0EB ≈ 0,87). */
+export const LIGHT_BACKGROUND_LUMINANCE = 0.5;
+const luminance = color => {
+  const value = hex(color);
+  if (!value) return null;
+  const ch = i => { const v = parseInt(value.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * ch(1) + 0.7152 * ch(3) + 0.0722 * ch(5);
+};
+export function backgroundAreaReply({ instruction = '', changes = [], label = 'Card' } = {}) {
+  if (!WHITE_AREA_WORDS.test(fold(instruction))) return null;
+  const dark = changes.filter(item => hex(item?.after) && hex(item?.before) && hex(item.before) !== hex(item.after)
+    && luminance(item.before) < LIGHT_BACKGROUND_LUMINANCE);
+  if (!dark.length) return null;
+  const noun = String(label || 'Card').toLowerCase();
+  return dark.map(item => `O ${noun} ${item.index + 1} não tem área branca: mudei o fundo inteiro de ${hex(item.before)} para ${hex(item.after)}.`).join(' ');
+}

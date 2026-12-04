@@ -277,7 +277,7 @@ import { preserveSocialFreeRemix } from './src/utils/social-free-remix.js';
 import { clearSocialFreeDocumentState } from './src/utils/social-free-state.js';
 import { finishFreeDraft } from './src/utils/free-draft.js';
 import { CHAT_VISUAL_KEYS, applyChatVisual, summarizeChatVisual } from './src/utils/slide-chat-visual.js';
-import { BACKGROUND_COVERED_LINE, backgroundCoveredByPhoto } from './src/utils/chat-background.js';
+import { BACKGROUND_COVERED_LINE, backgroundAreaReply, backgroundCoveredByPhoto } from './src/utils/chat-background.js';
 import { SLIDE_CHAT_BATCH, SLIDE_CHAT_TURNS, applySlideChatEdits, buildSlideChatPrompt, parseSlideChatResponse, slideChatShortcuts, summarizeSlideChatChanges, slideChatServiceError } from './src/utils/slide-chat.js';
 import { appendToPostCaption, buildSocialChatLimitsBlock, fitSocialChatSlide, socialChatBlocksAllowed, socialChatRecompose, socialChatVisualKeys } from './src/utils/slide-chat-social.js';
 import { fitSlideToLimits, forceRecompose, recomposeAfterBlockChange } from './src/utils/slide-chat-layout.js';
@@ -8468,6 +8468,12 @@ Retorne exatamente: ${singleJson}`,
       working.forEach((item, index) => {
         if (item !== base[index] && item?.customBg !== base[index]?.customBg && backgroundCoveredByPhoto(item)) lines.push(`${chatLabel} ${index + 1}: ${BACKGROUND_COVERED_LINE}`);
       });
+      // Reteste 21d1877 (M3): "área branca" num card sem área branca. A
+      // resposta diz o que mudou de verdade, não o que a IA repetiu do pedido.
+      const areaReply = backgroundAreaReply({ instruction, label: chatLabel, changes: working.flatMap((item, index) => (
+        item !== base[index] && item?.customBg && item.customBg !== base[index]?.customBg
+          ? [{ index, before: resolveSlideBrandBg(brand, index, base[index]), after: item.customBg }] : [])) });
+      if (areaReply) reply = areaReply;
       const baseById = new Map(base.map(item => [item.id, item]));
       const changed = new Map(working.filter((item, index) => item !== base[index]).map(item => [item.id, item]));
       const summary = [...summarizeSlideChatChanges(base, working, { label: chatLabel }), ...summarizeChatVisual(base, working, { label: chatLabel }), ...lines,
