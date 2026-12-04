@@ -39,6 +39,20 @@ export function OwnScriptNotice({ count, active, onUse, onDrop, unit = 'slides',
   </div>;
 }
 
+/**
+ * Aviso no passo Conteúdo quando o texto não foi reconhecido como roteiro
+ * (reteste 04/12, M15). O modo é escolhido depois, no passo Narrativa; por
+ * isso o aviso aparece na hora em que o texto parece um roteiro sem marcação
+ * e, mais forte, quando a pessoa volta ao Conteúdo com o modo já escolhido.
+ */
+export function OwnScriptUnmarkedNotice({ chosen = false, carousel = false }) {
+  const label = carousel ? 'Card' : 'Slide';
+  const how = `Comece cada bloco com "${label} 1", "${label} 2" e assim por diante, ou separe os blocos com uma linha "---".`;
+  return <div className="vc-create-note" role={chosen ? 'alert' : 'status'} data-vc-own-script-unmarked>
+    <p><strong>{chosen ? 'Você escolheu "Já tenho o roteiro", mas não reconheci os blocos no Texto de apoio.' : 'Se este texto é o seu roteiro, ainda não reconheci os blocos.'}</strong>{` ${how} ${chosen ? 'Sem isso, o passo Narrativa não continua.' : 'Sem marcação, ele vale como material de apoio, e o Moont pode reescrever.'}`}</p>
+  </div>;
+}
+
 /** Nota do passo Quantidade: o número é o de blocos. */
 export function OwnScriptCountNote({ count, carousel = false }) {
   return <p role="status" className="vc-create-note"><strong>{`Roteiro reconhecido: ${count} ${carousel ? 'cards' : 'slides'}.`}</strong>{carousel ? ' Para mudar a quantidade, adicione ou remova blocos no conteúdo.' : ' Para mudar a quantidade, adicione ou remova blocos "Slide" no conteúdo.'}</p>;

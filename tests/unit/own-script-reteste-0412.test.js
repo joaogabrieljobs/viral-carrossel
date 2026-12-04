@@ -199,3 +199,14 @@ describe('M6: comparação "Rótulo: valor" de 2 linhas paralelas vira quadro de
     expect(ownScriptBlockStructure('Missão: servir café honesto a quem passa pela ladeira.\nHorário: das sete da manhã às sete da noite, todos os dias.')).toBeNull();
   });
 });
+
+describe('M15: o passo Conteúdo reconhece roteiro sem marcação', () => {
+  it('parágrafos curtos sem "Card N" nem "---" parecem roteiro; marcado, texto corrido ou longo, não', async () => {
+    const { ownScriptLooksUnmarked } = await import('../../src/utils/own-script.js');
+    const unmarked = CARDS_E.join('\n\n');
+    expect(ownScriptLooksUnmarked({ content: unmarked })).toBe(true);
+    expect(ownScriptLooksUnmarked({ content: CARDS_E.join('\n---\n') })).toBe(false);
+    expect(ownScriptLooksUnmarked({ content: 'Um parágrafo só de material.' })).toBe(false);
+    expect(ownScriptLooksUnmarked({ content: Array.from({ length: 4 }, () => 'Frase longa de artigo. '.repeat(20)).join('\n\n') })).toBe(false);
+  });
+});

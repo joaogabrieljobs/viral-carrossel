@@ -22,8 +22,8 @@ import { storeProjectReference } from '../utils/style-kit-storage.js';
 import { clearLiveImageIds, draftImageIds, setLiveImageIds } from '../utils/image-gc-protection.js';
 import { projectLogoFromStored, storeSlideLogo } from '../utils/slide-logo.js';
 import { canAutoApplyExplicitCardScript, parseExplicitCardScript } from '../utils/structured-card-script.js';
-import { ownScriptFromText } from '../utils/own-script.js';
-import { OWN_SCRIPT_OPTION, OWN_SCRIPT_CAROUSEL_OPTION, OWN_SCRIPT_REVIEW_LABEL, OwnScriptCountNote, OwnScriptGuide, OwnScriptNotice } from './OwnScriptParts.jsx';
+import { ownScriptFromText, ownScriptLooksUnmarked } from '../utils/own-script.js';
+import { OWN_SCRIPT_OPTION, OWN_SCRIPT_CAROUSEL_OPTION, OWN_SCRIPT_REVIEW_LABEL, OwnScriptCountNote, OwnScriptGuide, OwnScriptNotice, OwnScriptUnmarkedNotice } from './OwnScriptParts.jsx';
 import { CREATION_STEPS, NARRATIVE_CHOICES, CREATION_DENSITIES, creationImageConsumptionLabel, creationImageShortfall, cloneCreationBrand, validCreationCount, creationMinCount, ownScriptGeneration, creationMaterialHasContent, readCreationTextFile, neutralCreationIdentity, creationIdentitySummary, captureCreationVisualIdentity, applyCreationVisualChoice, freeStyleIdentityNotice, creationMaterialForSubmission, creationMaterialLimits, creationMaterialOverageMessage, CREATION_FALLBACK_TOPIC } from '../utils/create-project-flow.js';
 import { resolveCreationVisualSelection } from '../utils/generation-visual-choice.js';
 import { DEFAULT_PRESENTATION_IMAGE_DENSITY, normalizePresentationImageDensity } from '../utils/presentation-image-density.js';
@@ -188,6 +188,8 @@ export default function CreateProjectFlow({
   const countBeforeOwn = useRef(null);
   const ownScript = useMemo(() => ownScriptFromText(material, topic), [material, topic]);
   const ownActive = ownScriptMode && !!ownScript;
+  // M15: roteiro colado sem marcação; o Conteúdo avisa na hora como marcar.
+  const ownScriptUnmarked = useMemo(() => !ownScript && ownScriptLooksUnmarked(material), [ownScript, material]);
   const countLocked = explicitCardCount > 0 || ownActive;
   // Roteiro próprio gera direto, sem a pausa de revisão do roteiro. No
   // carrossel, a revisão pede pelo menos 3 cards (capa, meio e fecho).
@@ -596,6 +598,7 @@ export default function CreateProjectFlow({
         <Field label="Texto de apoio" hint={`${material.content.length.toLocaleString('pt-BR')} de ${materialLimits.content.toLocaleString('pt-BR')} caracteres usados pela geração.`}><textarea className="vc-input" rows={7} value={material.content} onChange={e => updateMaterial('content', e.target.value)}/></Field>
         {explicitCardCount > 0 && <p role="status" className="vc-create-note"><strong>Roteiro reconhecido: {explicitCardCount} cards.</strong> A quantidade e a ordem serão mantidas na geração.</p>}
         {ownScript && <OwnScriptNotice count={ownScript.count} unit={item} heading={isPresentation || explicitCardCount !== ownScript.count} active={ownScriptMode} onUse={useOwnScript} onDrop={() => dropOwnScript()}/>}
+        {!ownScript && (ownScriptMode || ownScriptUnmarked) && <OwnScriptUnmarkedNotice chosen={ownScriptMode} carousel={!isPresentation}/>}
         <label className="vc-create-upload">Adicionar arquivo de texto (.txt ou .md)<input type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" aria-label="Importar texto de apoio" disabled={pending} onChange={importText}/><span className="vc-create-note">O texto é acrescentado ao apoio. Para PDF ou Word, cole o conteúdo no campo acima.</span>{importedNames.length > 0 && <span>{importedNames.join(' · ')}</span>}</label>
         <Field label="Links e fontes" hint={`${material.sources.length.toLocaleString('pt-BR')} de ${materialLimits.sources.toLocaleString('pt-BR')} caracteres. Cole referências que sustentam o conteúdo.`}><textarea className="vc-input" rows={3} value={material.sources} onChange={e => updateMaterial('sources', e.target.value)} placeholder="https://…"/></Field>
         <Field label="Instruções adicionais" hint={`${material.context.length.toLocaleString('pt-BR')} de ${materialLimits.context.toLocaleString('pt-BR')} caracteres. Idioma, palavras a evitar, informações obrigatórias ou convite final.`}><textarea className="vc-input" rows={3} value={material.context} onChange={e => updateMaterial('context', e.target.value)}/></Field>

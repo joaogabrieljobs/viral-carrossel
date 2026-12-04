@@ -131,6 +131,20 @@ export function ownScriptFromText(material, topic = '') {
   return null;
 }
 
+/**
+ * O Texto de apoio parece um roteiro sem marcação (reteste 04/12, M15): de 3
+ * a 24 parágrafos curtos (até 300 caracteres) separados por linha em branco,
+ * sem "Card N", "Slide N", "---" nem parágrafos numerados reconhecidos. O
+ * passo Conteúdo usa isso para avisar na hora como marcar os blocos.
+ */
+export function ownScriptLooksUnmarked(material) {
+  const text = typeof material?.content === 'string' ? material.content.replace(/\r\n?/g, '\n').trim() : '';
+  if (!text || ownScriptFromText({ content: text })) return false;
+  const paragraphs = text.split(/\n[ \t]*\n/u).map(part => part.trim()).filter(Boolean);
+  return paragraphs.length >= 3 && paragraphs.length <= OWN_SCRIPT_LIMITS.maxSlides
+    && paragraphs.every(part => Array.from(part).length <= 300);
+}
+
 /** Nome mantido para a apresentação: a regra é a mesma de `ownScriptFromText`. */
 export function presentationOwnScript(material, topic = '') {
   return ownScriptFromText(material, topic);
