@@ -91,12 +91,24 @@ describe('aceite: Teste 4 com reparo simulado bom', () => {
 });
 
 describe('caminho 1: chamada falhou ou editou slide fora da lista', () => {
-  it('edição em slide fora da lista: repetition_out_of_scope com os índices, deck segue como estava', async () => {
+  // Reteste real 03/12: a edição fora da lista sai e as da lista entram (antes,
+  // uma edição fora derrubava o reparo inteiro). O slide de fora não muda.
+  it('edição em slide fora da lista: sai só ela, as da lista entram e outOfScope fica registrado', async () => {
     const ai = deckAI({ repetition: () => ({ edits: [...goodRepair.edits, { slideIndex: 3, reason: 'Melhoria.', subtitle: 'Outra coisa.' }] }) });
     const output = await generate(ai);
+    expect(promiseSlides(output.result.slides)).toEqual([9]);
+    expect(output.result.slides[3].subtitle).toBe(writtenSlides()[3].subtitle);
+    const [entry] = repetitionEntries(output);
+    expect(entry).toMatchObject({ outcome: 'repetition_repaired', outOfScope: [3], targets: [1, 5, 8], attempts: 1 });
+  });
+
+  it('só edições fora da lista: nova tentativa; sem aproveitável, repetition_out_of_scope e deck como estava', async () => {
+    const ai = deckAI({ repetition: () => ({ edits: [{ slideIndex: 3, reason: 'Melhoria.', subtitle: 'Outra coisa.' }] }) });
+    const output = await generate(ai);
+    expect(ai.mock.calls.filter(call => call[0].includes('REPARO DE REPETIÇÃO'))).toHaveLength(2);
     expect(promiseSlides(output.result.slides)).toEqual([1, 8, 9]);
     const [entry] = repetitionEntries(output);
-    expect(entry).toMatchObject({ outcome: 'repetition_out_of_scope', outOfScope: [3], targets: [1, 5, 8] });
+    expect(entry).toMatchObject({ outcome: 'repetition_out_of_scope', outOfScope: [3], attempts: 2 });
     expect(entry.sizeAfter).toBe(entry.sizeBefore);
   });
 
@@ -108,10 +120,51 @@ describe('caminho 1: chamada falhou ou editou slide fora da lista', () => {
     expect(entry.sizeAfter).toBe(entry.sizeBefore);
   });
 
-  it('resposta sem edits: repetition_invalid_response', async () => {
+  it('resposta sem edits: nova tentativa com a regra do formato; as duas inválidas dão repetition_invalid_response', async () => {
     const ai = deckAI({ repetition: () => ({ texto: 'não sei' }) });
     const output = await generate(ai);
-    expect(repetitionEntries(output)[0]).toMatchObject({ outcome: 'repetition_invalid_response' });
+    const repairs = ai.mock.calls.map(call => call[0]).filter(prompt => prompt.includes('REPARO DE REPETIÇÃO'));
+    expect(repairs).toHaveLength(2);
+    expect(repairs[0]).not.toContain('FORMATO — a resposta anterior veio fora do contrato');
+    expect(repairs[1]).toContain('FORMATO — a resposta anterior veio fora do contrato');
+    expect(repetitionEntries(output)[0]).toMatchObject({ outcome: 'repetition_invalid_response', attempts: 2 });
+  });
+});
+
+describe('reteste real 03/12: resposta inválida do reparo de repetição não derruba o reparo', () => {
+  it('resposta fora do formato e depois válida: a segunda tentativa repara', async () => {
+    let calls = 0;
+    const ai = deckAI({ repetition: () => { calls += 1; return calls === 1 ? { slides: [] } : goodRepair; } });
+    const output = await generate(ai);
+    expect(promiseSlides(output.result.slides)).toEqual([9]);
+    expect(repetitionEntries(output)[0]).toMatchObject({ outcome: 'repetition_repaired', attempts: 2, sizeAfter: 0 });
+  });
+
+  it('edições ruins misturadas às boas (sem reason, campo fora do contrato, índice repetido, chave extra no topo): as boas entram', async () => {
+    const ai = deckAI({ repetition: () => ({
+      notes: 'raciocínio que não devia vir',
+      edits: [
+        { slideIndex: 1, bodyAfterImage: '' },
+        { slideIndex: 5, reason: 'O apoio repete o título.', bodyAfterImage: '', imageQuery: 'algo' },
+        { slideIndex: 5, reason: 'De novo.', subtitle: 'Outra.' },
+        { slideIndex: 8, reason: 'A frase fica no fecho.', subtitle: goodRepair.edits[2].subtitle, presentationBlocks: 'quebrado' },
+        'lixo',
+      ],
+    }) });
+    const output = await generate(ai);
+    expect(promiseSlides(output.result.slides)).toEqual([9]);
+    expect(output.result.slides[5].bodyAfterImage).toBe('');
+    expect(output.result.slides[8].subtitle).toBe(goodRepair.edits[2].subtitle);
+    const [entry] = repetitionEntries(output);
+    expect(entry).toMatchObject({ outcome: 'repetition_repaired', attempts: 1, invalidDropped: [5, null] });
+  });
+
+  it('usableRepetitionEdits: edits [] é resposta válida; nenhuma aproveitável devolve review null', () => {
+    const result = { caption: '', slides: writtenSlides() };
+    const config = { presetId: 'apresentacao', presentationPlan: planFor(), count: 10, freeDesign: true };
+    expect(review.usableRepetitionEdits(result, { edits: [] }, [1], config)).toEqual({ review: { edits: [] }, outOfScope: [], invalid: [] });
+    expect(review.usableRepetitionEdits(result, { edits: [{ slideIndex: 2, reason: 'x', title: 'y' }] }, [1], config)).toMatchObject({ review: null, outOfScope: [2] });
+    expect(review.usableRepetitionEdits(result, { texto: 'x' }, [1], config)).toBeNull();
   });
 });
 

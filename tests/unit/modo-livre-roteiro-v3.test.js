@@ -31,9 +31,12 @@ describe('modo livre, fase 2: roteiro v2 inalterado para os outros presets', () 
   // dd161a18a566df9b. Parte 2: a cena virou briefing de foto (5a510b9f7d8c8020
   // e bbf64c4a546a423b só com a parte 1). 03/12: regra de restrição com
   // limite na fidelidade (antes 987e46b9649fa96d e a5968190cbb52576).
+  // 03/12 (reteste real, branch f-apres): fato operacional uma vez no corpo e
+  // no fecho, nota do apresentador sem bastidor e pessoa nomeada sem aparência
+  // inventada na cena (antes 116834c027080600 e 40893f91fb608972).
   it('o pedido v2 é byte a byte o esperado (hash medido depois da cena como briefing)', () => {
-    expect(h(buildPresentationPlanPrompt({ brief: 'Festival', sources: SRC, count: 10, presentationPath: 'auto' }))).toBe('116834c027080600');
-    expect(h(buildPresentationPlanPrompt({ brief: 'Festival', sources: SRC, count: 8, presentationPath: 'pitch', compactRepair: true }))).toBe('40893f91fb608972');
+    expect(h(buildPresentationPlanPrompt({ brief: 'Festival', sources: SRC, count: 10, presentationPath: 'auto' }))).toBe('8f17e819b4b3fa96');
+    expect(h(buildPresentationPlanPrompt({ brief: 'Festival', sources: SRC, count: 8, presentationPath: 'pitch', compactRepair: true }))).toBe('d276284a82c3cc8e');
   });
 
   it('o pedido v2 não fala em direção de arte, deckDesign ou design', () => {

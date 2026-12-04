@@ -8,6 +8,7 @@ import { presentationAIOptions, buildPresentationReviewRules, getPresentationPat
 import { buildPresentationPlanBlock, attachPresentationPlan, presentationPlanSchema } from './presentation-plan.js';
 import { applyCreativeDirectionToDraft, creativeDirectorSlides, runCarouselCreativeDirector, runCreativeDirector } from './creative-director.js';
 import { normalizeVisualBible, visualBibleHasPerson } from './visual-bible.js';
+import { withoutNamedPersonAppearance } from './named-person-appearance.js';
 import { planReviewSource } from './plan-review.js';
 import { generatePresentationPlan, parsePresentationPlanResponse, presentationResponseMetadata } from './presentation-planning.js';
 import { PRESENTATION_BLOCK_CAPACITY, buildPresentationBlocksPrompt, keepChart, describePresentationBlockProblem, fitComparisonRows, iconsToSteps, mapPresentationBlockStrings, normalizePresentationBlocks, presentationBlockTextForNotes } from './presentation-quality.js';
@@ -17,7 +18,7 @@ import { applyCarouselImageDensity, carouselImageDensityPrompt, normalizeCarouse
 import { auditOwnScriptFidelity, buildOwnScriptWritingRule, composeOwnScriptSlide, ownScriptOnlyInNotes } from './own-script.js';
 import { buildOwnScriptCarouselRule, composeOwnScriptCard, fitOwnScriptCard, ownScriptPostCaption } from './own-script-carousel.js';
 import { requiresSocialTitles, recoverSocialTitle, recoverSocialTitleForEditing, missingSocialTitleIndexes, auditSocialTextDensity, buildSocialTextLimitsPrompt } from './social-generation.js';
-import { auditDraftFactuality, auditUnsupportedCommercialClaims, buildFactualGroundingPrompt, buildReviewFactCheckPrompt, goalTitleAsFactSlides, groundPresentationBlocks, replaceEmDashes, splitBriefingNotes } from './factual-grounding.js';
+import { auditDraftFactuality, auditUnsupportedCommercialClaims, buildFactualGroundingPrompt, cleanSpeakerNotes, buildReviewFactCheckPrompt, goalTitleAsFactSlides, groundPresentationBlocks, replaceEmDashes, splitBriefingNotes } from './factual-grounding.js';
 import { buildSocialFreePrompt, buildSocialFreeReviewRules } from './social-free-prompt.js';
 import { normalizeSocialFreePlan, socialPlanAfterReview } from './social-free-plan.js';
 export { auditUnsupportedCommercialClaims } from './factual-grounding.js';
@@ -912,6 +913,12 @@ function promptSignatures(slides, plan, measured) {
  * - repetition_partially_salvaged: mesmo caso, com parte das edições mantida
  *   slide a slide (kept, dropped). Desfecho próprio porque o deck mudou; é a
  *   convenção da revisão ('salvaged').
+ * Reteste real 03/12: attempts (1 ou 2) diz se houve a nova tentativa com a
+ * regra do formato; invalidDropped e outOfScope listam as edições descartadas
+ * sem derrubar as outras; repetition_invalid_response e
+ * repetition_out_of_scope só ficam quando nenhuma edição se aproveitou nas
+ * duas tentativas. deterministic e sizeAfterDeterministic registram as frases
+ * tiradas sem IA depois do reparo (withoutRepeatedFactSentences).
  */
 export const REPETITION_REPAIR_OUTCOMES = Object.freeze([
   'repetition_none', 'repetition_repaired', 'repetition_request_failed', 'repetition_invalid_response', 'repetition_out_of_scope',
@@ -921,6 +928,109 @@ export const REPETITION_REPAIR_OUTCOMES = Object.freeze([
 export function factsOutsideSignatures(facts, signatures) {
   const runs = (Array.isArray(signatures) ? signatures : []).map(tokensOf).filter(run => run.length);
   return runs.length ? facts.filter(item => !runs.some(run => containsRun(run, tokensOf(item.fact)))) : facts;
+}
+
+const REPETITION_EDIT_FIELDS = Object.freeze(['title', 'subtitle', 'bodyAfterImage', 'speakerNotes', 'eyebrow', 'presentationBlocks']);
+
+/**
+ * Reteste real 03/12 (GLM-4.7, "Vender uma solução — Proposta"): o reparo de
+ * repetição devolveu resposta fora do contrato (repetition_invalid_response,
+ * tamanho 24 antes e depois) e a repetição inteira ficou. Uma edição ruim
+ * (slide fora da lista, índice repetido, campo fora do contrato, sem reason,
+ * bloco inválido) não derruba mais as boas: cada edição é conferida sozinha,
+ * como no salvage da revisão. Devolve null quando nada se aproveita (a
+ * resposta conta como inválida e ganha uma nova tentativa com a regra do
+ * formato). `{ edits: [] }` é resposta válida (texto igual).
+ */
+export function usableRepetitionEdits(result, response, targets, config) {
+  const value = unwrapEditorialReview(response);
+  if (!isObject(value) || !Array.isArray(value.edits)) return null;
+  const allowed = new Set(Array.isArray(targets) ? targets : []);
+  const outOfScope = [];
+  const invalid = [];
+  const seen = new Set();
+  const edits = [];
+  const applies = edit => leniently(() => { applyEditorialReview(result, { edits: [edit] }, config, { deferQualityChecks: true }); return true; }, false);
+  for (const raw of value.edits) {
+    const slideIndex = isObject(raw) && Number.isInteger(raw.slideIndex) ? raw.slideIndex : null;
+    if (slideIndex === null) { invalid.push(null); continue; }
+    if (!allowed.has(slideIndex)) { outOfScope.push(slideIndex); continue; }
+    if (seen.has(slideIndex)) { invalid.push(slideIndex); continue; }
+    const fields = Object.fromEntries(REPETITION_EDIT_FIELDS.filter(field => hasOwn(raw, field)).map(field => [field, raw[field]]));
+    if (!Object.keys(fields).length) { invalid.push(slideIndex); continue; }
+    // reason é registro, não texto do slide: falta dele não descarta a edição.
+    const edit = { slideIndex, reason: typeof raw.reason === 'string' && raw.reason.trim() ? raw.reason : 'Repetição.', ...fields };
+    if (applies(edit)) { seen.add(slideIndex); edits.push(edit); continue; }
+    // Bloco fora do contrato: a edição perde só o bloco e mantém o texto.
+    const { presentationBlocks: _invalidBlocks, ...textOnly } = edit;
+    if (hasOwn(edit, 'presentationBlocks') && Object.keys(textOnly).length > 2 && applies(textOnly)) { seen.add(slideIndex); edits.push(textOnly); continue; }
+    invalid.push(slideIndex);
+  }
+  if (value.edits.length && !edits.length) return { review: null, outOfScope: [...new Set(outOfScope)], invalid };
+  return { review: { edits }, outOfScope: [...new Set(outOfScope)], invalid };
+}
+
+/**
+ * Reteste real 03/12: "WhatsApp com 1 dia de antecedência" em 5 slides depois
+ * do reparo. Último recurso sem IA, conservador: a frase do apoio (subtitle ou
+ * bodyAfterImage) que repete um fato já dito sai quando
+ * - o fato não é o assunto do slide (o título não o traz);
+ * - o slide não é o que guarda o fato: fica o primeiro slide em que ele é o
+ *   assunto (título), ou o primeiro em que aparece, e o fecho;
+ * - tudo o que a frase diz já está no slide que guarda o fato (80% dos
+ *   radicais e todos os números), ou seja, nada se perde;
+ * - a frase não desenvolve o título do próprio slide (2+ radicais dele);
+ * - o slide não repete outro inteiro (esse vai para o reparo e o aviso);
+ * - o campo não fica vazio (o bodyAfterImage pode esvaziar quando o slide
+ *   mantém subtitle ou bloco).
+ * Título, blocos e notas não mudam. Devolve { slides, removed }.
+ */
+export function withoutRepeatedFactSentences(slides, { signatures = deckSignatures(slides) } = {}) {
+  const list = Array.isArray(slides) ? slides : [];
+  const closing = list.length - 1;
+  const items = [...factsOutsideSignatures(repeatedFactSlides(list), signatures).map(item => ({ ...item, kind: 'fact' })),
+    ...repeatedPhraseSlides(list, { signatures }).map(item => ({ fact: item.phrase, slideIndexes: item.slideIndexes, kind: 'phrase' }))];
+  if (!items.length) return { slides: list, removed: [] };
+  const factText = text => String(text || '').replace(/[*_]/g, '').toLowerCase()
+    .replace(/\b(um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez)\s+(dias?|horas?|semanas?|m[eê]s|meses|anos?)\b/gu,
+      (_, word, unit) => `${NUMBER_WORDS[word] ?? NUMBER_WORDS[word.normalize('NFD').replace(/\p{M}/gu, '')]} ${unit}`).replace(/\s+/g, ' ');
+  const has = (text, item) => (item.kind === 'fact' ? factText(text).includes(item.fact)
+    : containsRun(tokensOf(text).filter(isContentWord), item.fact.split(' ')));
+  const next = list.map(slide => ({ ...slide }));
+  const removed = [];
+  // Slide que repete outro inteiro (repeatedContentSlides, como ou outro lado
+  // do par) pede reescrita e aviso, não corte de frase: aparar escondia a
+  // repetição do aviso (RT24, Relatório 5 e 7).
+  const duplicates = new Set(repeatedContentSlides(list).flatMap(entry => [entry.slideIndex, entry.duplicateOf]));
+  for (const item of items) {
+    const subject = item.slideIndexes.find(index => has(list[index]?.title, item));
+    const keepers = new Set([subject ?? item.slideIndexes[0], ...(item.slideIndexes.includes(closing) ? [closing] : [])]);
+    const keeperStems = new Set([...keepers].flatMap(index => [...contentStems(visibleText(list[index]))]));
+    for (const index of item.slideIndexes) {
+      if (keepers.has(index) || duplicates.has(index) || has(next[index]?.title, item)) continue;
+      const titleStems = contentStems(next[index]?.title);
+      for (const field of ['bodyAfterImage', 'subtitle']) {
+        const text = String(next[index]?.[field] || '');
+        const sentences = text.split(/(?<=[.!?…])\s+/u).filter(Boolean);
+        const kept = sentences.filter((sentence) => {
+          if (!has(sentence, item)) return true;
+          // Frase que desenvolve o título do slide (2+ radicais do título) é o assunto dele e fica.
+          if ([...contentStems(sentence)].filter(stem => titleStems.has(stem)).length >= 2) return true;
+          const stems = [...contentStems(sentence)];
+          const covered = stems.filter(stem => keeperStems.has(stem)).length;
+          const numbersCovered = stems.filter(stem => /\d/.test(stem)).every(stem => keeperStems.has(stem));
+          return !(stems.length && numbersCovered && covered / stems.length >= 0.8);
+        });
+        if (kept.length === sentences.length) continue;
+        const otherText = field === 'bodyAfterImage'
+          ? String(next[index]?.subtitle || '').trim() || blockText(next[index]?.presentationBlocks).trim() : '';
+        if (!kept.length && !otherText) continue;
+        next[index][field] = kept.join(' ');
+        removed.push({ slideIndex: index, field, fact: item.fact, sentences: sentences.filter(sentence => !kept.includes(sentence)) });
+      }
+    }
+  }
+  return removed.length ? { slides: next, removed } : { slides: list, removed };
 }
 
 function repeatedFactRule(slides, plan, measured) {
@@ -2153,7 +2263,14 @@ async function directPresentationScenes(output, { config, aiOptions }, onStage, 
     aiOptions: { ...aiOptions, ...presentationAIOptions('apresentacao', config.presentationPath) }, onStage,
   }, callAI);
   if (!diagnostics) return output;
-  return { ...output, plan: directed, result: applyCreativeDirectionToDraft(result, directed), planningDiagnostics: record(diagnostics) };
+  // Reteste real 03/12: o elenco do diretor também não inventa aparência para
+  // pessoa nomeada no material sem descrição física.
+  const material = namedPersonMaterial(config, { factualSource: [config.factualSource ?? config.commercialClaimSource,
+    ...(Array.isArray(planning.sources) ? planning.sources : []).flatMap(source => (!isObject(source) ? []
+      : Array.isArray(source.chunks) && source.chunks.length ? source.chunks.map(chunk => chunk?.text) : [source.text]))]
+    .filter(text => typeof text === 'string').join('\n') });
+  const scrubbed = withoutNamedPersonAppearance(directed, material);
+  return { ...output, plan: scrubbed, result: applyCreativeDirectionToDraft(result, scrubbed), planningDiagnostics: record(diagnostics) };
 }
 
 export async function generatePlannedPresentation(input, callAI) {
@@ -2207,8 +2324,12 @@ async function writePlannedPresentation({ prompt, config, aiOptions, onStage, on
   // Roteiro próprio fica fora (reteste 37ef9da, M2): o pedido já não manda a
   // regra (buildPresentationPlanPrompt) e o texto literal não é encurtado
   // para caber na foto.
-  const plan = config.freeDesign === true && config.withImages === true && !isObject(config.ownScript)
+  const photoPlan = config.freeDesign === true && config.withImages === true && !isObject(config.ownScript)
     ? applyFullPhotoPages(densityPlan) : densityPlan;
+  // Reteste real 03/12: a cena deu idade e tom de pele à fundadora citada no
+  // material, que não a descreve. Pessoa nomeada sem descrição física fica só
+  // com papel, ação e roupa (withoutNamedPersonAppearance).
+  const plan = withoutNamedPersonAppearance(photoPlan, namedPersonMaterial(config, factualConfig));
   // Roteiro editável, 1ª etapa: só o roteiro validado, sem redação nem revisão.
   if (config.planOnly === true) return { planOnly: true, plan, planningDiagnostics };
   let writingDiagnostics = [];
@@ -2252,8 +2373,11 @@ async function writePlannedPresentation({ prompt, config, aiOptions, onStage, on
     // genérico e a pessoa precisa saber que o original saiu.
     const fallbackTitles = new Map(isObject(config.ownScript) ? [] : emptied.map(index => [index,
       emptyTitleFallback(moved.draft.slides[index], plan.slides?.[index], aiOptions?.contentLanguage || 'pt-BR')]).filter(([, title]) => title));
-    const result = emptied.length ? { ...moved.draft, slides: moved.draft.slides.map((slide, index) => (emptied.includes(index)
+    const titled = emptied.length ? { ...moved.draft, slides: moved.draft.slides.map((slide, index) => (emptied.includes(index)
       ? { ...slide, title: fallbackTitles.get(index) || '' } : slide)) } : moved.draft;
+    // Reteste real 03/12: nota do apresentador é fala para o público; o
+    // bastidor da geração sai (cleanSpeakerNotes), o resto da nota fica.
+    const result = withCleanSpeakerNotes(titled);
     const facts = [...emptied.map(slideIndex => ({ kind: 'missing_title', slideIndex, field: 'title',
       ...(fallbackTitles.has(slideIndex) ? { fallbackTitle: fallbackTitles.get(slideIndex) } : {}) })), ...factsOf(result)];
     const materialGaps = [...(Array.isArray(plan.gaps) ? plan.gaps : []), ...moved.gaps];
@@ -2398,21 +2522,39 @@ async function writePlannedPresentation({ prompt, config, aiOptions, onStage, on
       ...(Number.isInteger(error?.status) ? { status: error.status } : {}), message: String(error?.message || '').slice(0, 160) });
     let repair;
     onStage?.('repairing');
-    try {
-      repair = await callAI(`${buildEditorialReviewPrompt(briefing, result, plannedConfig)}
-REPARO DE REPETIÇÃO: edite somente os slides com slideIndex ${targets.join(', ')}.${repetition.facts.length ? ` Fatos que se repetem: ${repetition.facts.map(item => `"${item.fact}" nos slideIndex ${item.slideIndexes.join(', ')}`).join('; ')}. Mantenha cada fato só nos slides em que ele é o assunto; nos outros, troque por outra informação do material ou condense.` : ''}${repetition.titles.length ? ` Títulos que repetem um anterior: slideIndex ${repetition.titles.join(', ')}; reescreva com a ideia própria do slide.` : ''}${repetition.contents.length ? ` Slides que repetem outro com outras palavras: ${repetition.contents.map(item => `slideIndex ${item.slideIndex} (repete o ${item.duplicateOf})`).join('; ')}; reescreva com a contribuição própria da posição no roteiro.` : ''}${repetition.steps.map(item => ` Mesmo bloco de passos nos slideIndex ${item.duplicateOf} e ${item.slideIndex}: mantenha o bloco só no primeiro; no slideIndex ${item.slideIndex}, devolva presentationBlocks [] ou um bloco com outra informação do material.`).join('')}${repetition.metrics.map(item => ` Mesmo bloco de métricas nos slideIndex ${item.duplicateOf} e ${item.slideIndex}: mantenha o bloco só no primeiro; no slideIndex ${item.slideIndex}, devolva presentationBlocks [] ou um bloco com outra informação do material.`).join('')}${repetition.sentences.length ? ` Frase repetida em dois slides: ${repetition.sentences.map(item => `"${item.phrase}" nos slideIndex ${item.slideIndexes.join(' e ')}`).join('; ')}; mantenha a frase só no slide em que ela é o assunto e, no outro, escreva outra informação do material.` : ''}${repetition.echoes.length ? ` Apoio que termina repetindo o título do próprio slide: slideIndex ${repetition.echoes.join(', ')}; tire essa linha ou troque por uma informação nova do material.` : ''}${repetition.titleEchoes.length ? ` Título igual ao bloco ou ao apoio do próprio slide: slideIndex ${repetition.titleEchoes.join(', ')}; reescreva só o title (curto, de autor, com a ideia própria da posição) e mantenha o bloco e o apoio como estão.` : ''} ${closingNote}${signatureNote} Inclua presentationBlocks quando a repetição estiver no bloco. Não acrescente fatos, não mude quantidade nem ordem.`, reviewOptions);
-      throwIfGenerationCancelled(aiOptions?.signal);
-    } catch (error) {
-      if (isGenerationCancelled(error) || aiOptions?.signal?.aborted) throw error;
-      failure('repetition_request_failed', error);
+    const repairPrompt = `${buildEditorialReviewPrompt(briefing, result, plannedConfig)}
+REPARO DE REPETIÇÃO: edite somente os slides com slideIndex ${targets.join(', ')}.${repetition.facts.length ? ` Fatos que se repetem: ${repetition.facts.map(item => `"${item.fact}" nos slideIndex ${item.slideIndexes.join(', ')}`).join('; ')}. Mantenha cada fato só nos slides em que ele é o assunto; nos outros, troque por outra informação do material ou condense.` : ''}${repetition.titles.length ? ` Títulos que repetem um anterior: slideIndex ${repetition.titles.join(', ')}; reescreva com a ideia própria do slide.` : ''}${repetition.contents.length ? ` Slides que repetem outro com outras palavras: ${repetition.contents.map(item => `slideIndex ${item.slideIndex} (repete o ${item.duplicateOf})`).join('; ')}; reescreva com a contribuição própria da posição no roteiro.` : ''}${repetition.steps.map(item => ` Mesmo bloco de passos nos slideIndex ${item.duplicateOf} e ${item.slideIndex}: mantenha o bloco só no primeiro; no slideIndex ${item.slideIndex}, devolva presentationBlocks [] ou um bloco com outra informação do material.`).join('')}${repetition.metrics.map(item => ` Mesmo bloco de métricas nos slideIndex ${item.duplicateOf} e ${item.slideIndex}: mantenha o bloco só no primeiro; no slideIndex ${item.slideIndex}, devolva presentationBlocks [] ou um bloco com outra informação do material.`).join('')}${repetition.sentences.length ? ` Frase repetida em dois slides: ${repetition.sentences.map(item => `"${item.phrase}" nos slideIndex ${item.slideIndexes.join(' e ')}`).join('; ')}; mantenha a frase só no slide em que ela é o assunto e, no outro, escreva outra informação do material.` : ''}${repetition.echoes.length ? ` Apoio que termina repetindo o título do próprio slide: slideIndex ${repetition.echoes.join(', ')}; tire essa linha ou troque por uma informação nova do material.` : ''}${repetition.titleEchoes.length ? ` Título igual ao bloco ou ao apoio do próprio slide: slideIndex ${repetition.titleEchoes.join(', ')}; reescreva só o title (curto, de autor, com a ideia própria da posição) e mantenha o bloco e o apoio como estão.` : ''} ${closingNote}${signatureNote} Inclua presentationBlocks quando a repetição estiver no bloco. Não acrescente fatos, não mude quantidade nem ordem.`;
+    // Reteste real 03/12: resposta fora do formato derrubava o reparo inteiro.
+    // As edições válidas entram e as inválidas saem (usableRepetitionEdits);
+    // sem nenhuma aproveitável, uma nova tentativa com a regra do formato.
+    const formatRetry = `\nFORMATO — a resposta anterior veio fora do contrato e foi descartada. Devolva somente {"edits":[{"slideIndex":${targets[0]},"reason":"o que repetia","subtitle":"texto corrigido"}]}: cada slideIndex uma vez e só entre ${targets.join(', ')}; reason obrigatório; campos permitidos: title, subtitle, bodyAfterImage, speakerNotes, eyebrow e presentationBlocks. Nada de slides, deck, plano ou texto fora do JSON.`;
+    let usable = null;
+    let outOfScope = [];
+    for (let attempt = 1; attempt <= 2 && !usable && !diagnostic.outcome; attempt += 1) {
+      diagnostic.attempts = attempt;
+      let response;
+      try {
+        response = await callAI(attempt === 1 ? repairPrompt : `${repairPrompt}${formatRetry}`, reviewOptions);
+        throwIfGenerationCancelled(aiOptions?.signal);
+      } catch (error) {
+        if (isGenerationCancelled(error) || aiOptions?.signal?.aborted) throw error;
+        failure('repetition_request_failed', error);
+        break;
+      }
+      const checked = usableRepetitionEdits(result, response, targets, plannedConfig);
+      if (checked?.outOfScope.length) outOfScope = [...new Set([...outOfScope, ...checked.outOfScope])];
+      if (checked?.review) {
+        usable = checked;
+        repair = checked.review;
+      }
     }
-    const outOfScope = Array.isArray(repair?.edits) ? [...new Set(repair.edits.map(edit => edit?.slideIndex).filter(index => !targets.includes(index)))] : [];
+    if (usable?.invalid.length) diagnostic.invalidDropped = usable.invalid;
+    if (outOfScope.length) diagnostic.outOfScope = outOfScope;
     if (diagnostic.outcome) {
       // A chamada falhou: o deck segue como estava.
-    } else if (!Array.isArray(repair?.edits)) {
-      failure('repetition_invalid_response', new Error('Resposta sem a lista edits'));
-    } else if (outOfScope.length) {
-      Object.assign(diagnostic, { outcome: 'repetition_out_of_scope', outOfScope });
+    } else if (!usable) {
+      if (outOfScope.length) diagnostic.outcome = 'repetition_out_of_scope';
+      else failure('repetition_invalid_response', new Error('Resposta sem edição aproveitável'));
     } else {
       let applyError = null;
       let repaired = null;
@@ -2453,7 +2595,15 @@ REPARO DE REPETIÇÃO: edite somente os slides com slideIndex ${targets.join(', 
     }
     diagnostic.sizeAfter = current === result ? repetition.size : repetitionOf(current.slides).size;
     reviewDiagnostics.push(diagnostic);
-    const deduped = dedupeWithoutAI(current);
+    // Reteste real 03/12: a frase que repete um fato já dito, fora do slide em
+    // que ele é o assunto, sai sem IA quando nada se perde (withoutRepeatedFactSentences).
+    const sentenceDedupe = withoutRepeatedFactSentences(current.slides, { signatures });
+    const withoutRepeatedSentences = sentenceDedupe.removed.length ? { ...current, slides: sentenceDedupe.slides } : current;
+    if (sentenceDedupe.removed.length) {
+      Object.assign(diagnostic, { deterministic: sentenceDedupe.removed.map(({ slideIndex, field, fact }) => ({ slideIndex, field, fact })),
+        sizeAfterDeterministic: repetitionOf(withoutRepeatedSentences.slides).size });
+    }
+    const deduped = dedupeWithoutAI(withoutRepeatedSentences);
     // Teste 4, item 2: o que sobrou depois do reparo vai para o bloco de
     // revisão com os números dos slides, como o card removido.
     // Repetição é qualidade, não fato sem fonte: o status não muda e o deck
@@ -2573,6 +2723,24 @@ REPARO DE FATOS: edite somente os slides com slideIndex ${indexes.join(', ')}.${
   const afterMove = overLimits(moved.slides);
   if (!afterMove.length) return settle({ ...current, slides: moved.slides }, 'fitted', { fits: moved.fits });
   return settle(current, 'needs_attention', { violations: remaining });
+}
+
+/** Texto do material onde se procuram pessoas nomeadas (fontes, briefing e instruções). */
+function namedPersonMaterial(config, factualConfig) {
+  return [factualConfig?.factualSource, config?.planningContext?.brief, config?.userInstructions].filter(text => typeof text === 'string' && text).join('\n');
+}
+
+/** Notas do apresentador sem frase de bastidor da geração (cleanSpeakerNotes). */
+export function withCleanSpeakerNotes(draft) {
+  if (!Array.isArray(draft?.slides)) return draft;
+  let changed = false;
+  const slides = draft.slides.map((slide) => {
+    const { text, removed } = cleanSpeakerNotes(slide?.speakerNotes);
+    if (!removed.length) return slide;
+    changed = true;
+    return { ...slide, speakerNotes: text };
+  });
+  return changed ? { ...draft, slides } : draft;
 }
 
 function leniently(task, fallback) {

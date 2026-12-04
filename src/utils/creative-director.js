@@ -210,7 +210,7 @@ COMO PENSAR, NESTA ORDEM:
 3. Escreva visualMetaphor: como a cena mostra a pageIdea (situação, gesto ou objeto concreto).
 4. A cena ilustra a pageIdea sem sair da centralIdea. Use pessoas, lugares, objetos e situações do tema deste carrossel; nada genérico que serviria para qualquer carrossel.
 
-ELENCO (cast): 0 a 5 personagens, cada um com id (c1, c2...), role, age, look e wardrobe, diferentes da pessoa da referência. role, age, look e wardrobe descrevem a mesma pessoa: gênero e idade coerentes entre eles. Quando o carrossel acompanha alguém de card para card (a pessoa do relato, o cliente, o protagonista), use o MESMO id nesses cards para a pessoa ser a mesma; fora disso, varie as pessoas.
+ELENCO (cast): 0 a 5 personagens, cada um com id (c1, c2...), role, age, look e wardrobe, diferentes da pessoa da referência. role, age, look e wardrobe descrevem a mesma pessoa: gênero e idade coerentes entre eles. Quando o carrossel acompanha alguém de card para card (a pessoa do relato, o cliente, o protagonista), use o MESMO id nesses cards para a pessoa ser a mesma; fora disso, varie as pessoas. Pessoa nomeada no material (fundador, dono, cliente ou equipe citados pelo nome) que o material não descreve fisicamente entra com role (o papel), age "" e look "" e wardrobe de trabalho genérica: sem idade, etnia, tom de pele, cabelo nem corpo.
 
 REGRAS CONFERIDAS PELO CÓDIGO:
 - Uma cena por card com foto, com exatamente estes index: ${JSON.stringify(pages.map(page => page.index))}. Nenhum index a mais ou a menos.
@@ -265,7 +265,7 @@ COMO PENSAR, NESTA ORDEM:
 3. Escreva visualMetaphor: como a cena mostra a pageIdea (situação, gesto ou objeto concreto).
 4. A cena ilustra a pageIdea sem sair da centralIdea. Use pessoas, lugares, objetos e situações do tema deste deck; nada genérico que serviria para qualquer apresentação.
 
-ELENCO (cast): 4 a 6 personagens com idades, aparências, profissões e roupas diferentes entre si e diferentes da pessoa da referência. Cada um com id (c1, c2...), role, age, look e wardrobe. role, age, look e wardrobe descrevem a mesma pessoa: gênero e idade coerentes entre eles (nada de "shop owner, she" com "man with a beard").
+ELENCO (cast): 4 a 6 personagens com idades, aparências, profissões e roupas diferentes entre si e diferentes da pessoa da referência. Cada um com id (c1, c2...), role, age, look e wardrobe. role, age, look e wardrobe descrevem a mesma pessoa: gênero e idade coerentes entre eles (nada de "shop owner, she" com "man with a beard"). Pessoa nomeada no material (fundador, dono, cliente ou equipe citados pelo nome) que o material não descreve fisicamente entra com role (o papel), age "" e look "" e wardrobe de trabalho genérica: sem idade, etnia, tom de pele, cabelo nem corpo.
 
 REGRAS CONFERIDAS PELO CÓDIGO:
 - Uma cena por página com foto, com exatamente estes index: ${JSON.stringify(pages.map(page => page.index))}. Nenhum index a mais ou a menos.

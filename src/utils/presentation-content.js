@@ -20,7 +20,9 @@ export const PRESENTATION_FIELD_GROUNDING_RULES = `FIDELIDADE EM TODOS OS CAMPOS
 ${PRESENTATION_GAP_RULE}
 - ${MARKET_COMPARISON_RULE}
 - ${RESTRICTION_SCOPE_RULE}
-- speakerNotes aprofunda a fala com informações sustentadas; não contém instruções para o gerador nem corrige silenciosamente uma omissão essencial do slide.`;
+- Um fato operacional (condição de pedido, canal de contato, prazo ou antecedência, forma de entrega ou retirada, horário) aparece no texto visível de um slide só, aquele em que ele é o assunto, e no máximo mais uma vez no fecho. Nos outros slides, não o repita: avance com a informação própria da posição.
+- speakerNotes aprofunda a fala com informações sustentadas; não contém instruções para o gerador nem corrige silenciosamente uma omissão essencial do slide.
+- speakerNotes é lido em voz alta para o público: escreva só a fala. Sem nomes de campo (title, subtitle, bloco, célula, keyMessage), sem comentar o slide ou a geração ("este slide apresenta", "esta capa mostra", "fatos documentados na fonte", "fonte base") e sem notas de produção do material, como "fictício" junto do nome da empresa.`;
 
 // Redação, revisão e refinamento aceitam cenário didático fornecido ou pedido;
 // o resumo só reaproveita o que já está no deck (catálogo final 22/11).

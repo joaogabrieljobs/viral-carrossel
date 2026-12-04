@@ -637,6 +637,42 @@ export function stripBriefingNotes(text) {
   return splitBriefingNotes(text).text;
 }
 
+/**
+ * Reteste real 03/12 (GLM-4.7, "Vender uma solução — Proposta"): as notas do
+ * apresentador, lidas em voz alta para o público, traziam bastidor da geração:
+ * "Os três pães e seus preços são fatos documentados na fonte base.", "O
+ * bloco de comparação apresenta os preços de forma editável; o subtitle
+ * contextualiza sem repetir cada célula.", "Esta capa apresenta a padaria e
+ * seu posicionamento", "... são os dois fatos centrais deste resumo de valor"
+ * e "padaria fictícia" copiado da nota de produção do material.
+ * Limpeza conservadora, só nas notas: sai a frase inteira que tem nome de
+ * campo do contrato, cita a fonte/documentação como bastidor ou descreve o que
+ * o slide faz; o resto da nota fica. "fictício(a)" logo depois de um nome
+ * (padaria, empresa, marca) sai só como palavra; "caso fictício", "exemplo
+ * fictício" e afins ficam, porque dizem a natureza do exemplo ao público.
+ */
+const NOTE_FIELD_NAME = /\b(?:bodyAfterImage|keyMessage|speakerNotes|presentationBlocks|evidenceIds?|imageQuery|visualRole|subtitle)\b|\b(?:o|no|do|ao|pelo)\s+(?:title|caption)\b|\b(?:o|este|esse|no|do|um)\s+bloco\s+(?:de\s+)?(?:compara[çc][ãa]o|m[ée]tricas?|passos|cita[çc][ãa]o|n[úu]mero|[íi]cones|tabela|nativo|visual)\b|\bc[ée]lulas?\s+d[aoe]s?\s+(?:tabela|bloco|compara[çc][ãa]o)\b|\bcada\s+c[ée]lula\b/iu;
+const NOTE_SOURCE_META = /\bfonte\s+(?:base|original|fornecida)\b|\b(?:documentad|registrad|citad|listad)[oa]s?\s+(?:na|pela|nas)\s+fontes?\b|\b(?:source\s+(?:base|material)|(?:documented|stated|listed)\s+in\s+the\s+source)\b/iu;
+const NOTE_SLIDE_META = /^\s*(?:est[ea]|ess[ea])\s+(?:slide|capa|p[áa]gina|card|fecho|abertura|se[çc][ãa]o|tela|bloco)\s+(?:\p{L}+\s+){0,2}?(?:apresenta|mostra|traz|resume|introduz|re[úu]ne|contextualiza|destaca|abre|fecha|organiza|exibe|lista|cumpre|serve|funciona)\b|\b(?:deste|desta)\s+(?:slide|capa|p[áa]gina|card|resumo|se[çc][ãa]o)\b|^\s*(?:this|the)\s+(?:slide|cover|page|closing\s+slide|section)\s+(?:presents|shows|introduces|summarizes|highlights|lists|opens|closes|sets\s+up|serves)\b|\bof\s+this\s+(?:slide|cover|page|summary)\b/iu;
+const isNoteMeta = sentence => NOTE_FIELD_NAME.test(sentence) || NOTE_SOURCE_META.test(sentence) || NOTE_SLIDE_META.test(sentence);
+const FICTIONAL_AFTER_NAME = /(\p{L}+)\s+fict[íi]ci[oa]s?\b/giu;
+const FICTIONAL_DISCLOSURE = /^(?:caso|casos|exemplo|exemplos|cen[áa]rio|cen[áa]rios|dado|dados|resultado|resultados|depoimento|depoimentos|situa[çc][ãa]o|situa[çc][õo]es|n[úu]mero|n[úu]meros|personagem|personagens|hist[óo]ria|hist[óo]rias|simula[çc][ãa]o|valores?)$/iu;
+
+export function cleanSpeakerNotes(text) {
+  if (typeof text !== 'string' || !text.trim()) return { text, removed: [] };
+  const removed = [];
+  const kept = text.split(/\n/).map(line => line.split(/(?<=[.!?…])\s+/u).filter((sentence) => {
+    if (!sentence.trim() || !isNoteMeta(sentence)) return true;
+    removed.push(sentence.trim());
+    return false;
+  }).map(sentence => sentence.replace(FICTIONAL_AFTER_NAME, (match, noun) => {
+    if (FICTIONAL_DISCLOSURE.test(noun)) return match;
+    removed.push(match.trim());
+    return noun;
+  })).join(' ')).join('\n').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  return removed.length ? { text: kept, removed } : { text, removed };
+}
+
 /** Texto do aviso "Sobre o material" com as lacunas que ficaram fora do slide. */
 export function materialGapNotice(gaps) {
   const seen = new Set();
