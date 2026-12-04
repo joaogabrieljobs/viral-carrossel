@@ -104,3 +104,23 @@ for (const family of ['editorial', 'executive', 'luxury']) {
     expect(measured, 'nenhum fio medido').toBeGreaterThan(0);
   });
 }
+
+// M10: nos cards de texto (2 a 5) o texto terminava entre 36 e 40% da altura
+// no Feed e 34 a 41% no Stories, com o resto do card vazio.
+for (const family of ['editorial', 'executive', 'luxury']) {
+  test(`M10: cards de texto ocupam o card em Feed e Stories (${family})`, async ({ page }, info) => {
+    test.setTimeout(150_000);
+    const cards = await openCarousel(page, oficinaProject(family));
+    for (const [id, label, height] of FORMATS.filter(([id]) => id !== 'quadrado')) {
+      await chooseFormat(page, id, label);
+      const facts = await cardBoxes(cards, height);
+      for (const index of [1, 2, 3, 4]) {
+        const texts = facts[index].texts;
+        expect(texts.length, `${label}, card ${index + 1}: sem texto medido`).toBeGreaterThan(1);
+        const end = Math.max(...texts.map(t => t.y + t.h)) / height;
+        expect.soft(end, `${label}, card ${index + 1}: fim do último texto / altura do card`).toBeGreaterThanOrEqual(0.65);
+        await cards.nth(index).screenshot({ path: info.outputPath(`card-0${index + 1}-${family}-${id}.png`) });
+      }
+    }
+  });
+}
