@@ -10,6 +10,7 @@ import { buildPresentationPlanBlock, attachPresentationPlan, presentationPlanSch
 import { applyCreativeDirectionToDraft, creativeDirectorSlides, runCarouselCreativeDirector, runCreativeDirector } from './creative-director.js';
 import { normalizeVisualBible, visualBibleHasPerson } from './visual-bible.js';
 import { withoutNamedPersonAppearance } from './named-person-appearance.js';
+import { AI_INVALID_FORMAT } from './parsers.js';
 import { planReviewSource } from './plan-review.js';
 import { generatePresentationPlan, parsePresentationPlanResponse, presentationResponseMetadata } from './presentation-planning.js';
 import { PRESENTATION_BLOCK_CAPACITY, buildPresentationBlocksPrompt, keepChart, describePresentationBlockProblem, fitComparisonRows, iconsToSteps, mapPresentationBlockStrings, normalizePresentationBlocks, presentationBlockTextForNotes } from './presentation-quality.js';
@@ -1308,7 +1309,7 @@ export async function generateReviewedCarousel({ prompt, config, aiOptions, onRe
   // Recover complete opening sentences without losing copy, then send missing
   // titles and excessive text through the same editorial review.
   throwIfGenerationCancelled(aiOptions?.signal);
-  const rawDraft = await callAI(generationPrompt, textOptions);
+  const rawDraft = await callDraftWithFormatRetry(callAI, generationPrompt, textOptions, aiOptions?.signal);
   throwIfGenerationCancelled(aiOptions?.signal);
   let draft = validateCarouselDraft(rawDraft, { ...config, allowMissingSocialTitles: true, allowLongSocialSupport: true, allowIncompleteDraft: true });
   let socialPlan = null;
@@ -1439,6 +1440,22 @@ function carouselRequiredImages(config, count, socialFree) {
  * social nem reparos (eles reescrevem). Densidade de imagens e gráfico
  * automático continuam. O que não cabe no card vai para a legenda da publicação.
  */
+// Reteste 21d1877 (M13): "Formato de resposta inválido" na etapa 1 de 3, uma
+// vez em três criações iguais. Resposta sem JSON aproveitável ganha uma nova
+// tentativa com a regra do formato; a segunda falha mostra o erro.
+const FORMAT_RETRY_RULE = '\n\nFORMATO DA RESPOSTA — NOVA TENTATIVA: a resposta anterior não veio no formato pedido. Responda SOMENTE com o objeto JSON pedido acima, completo, começando em { e terminando em }, sem texto, comentário ou markdown antes ou depois.';
+const isInvalidFormat = error => error?.code === AI_INVALID_FORMAT;
+
+async function callDraftWithFormatRetry(callAI, prompt, options, signal) {
+  try {
+    return await callAI(prompt, options);
+  } catch (error) {
+    if (!isInvalidFormat(error) || isGenerationCancelled(error) || signal?.aborted) throw error;
+    throwIfGenerationCancelled(signal);
+    return callAI(`${prompt}${FORMAT_RETRY_RULE}`, options);
+  }
+}
+
 async function generateOwnScriptCarousel({ generationPrompt, config, textOptions, aiOptions, freeOptions, carouselDensity, onDraft, onReview }, callAI) {
   const own = config.ownScript;
   const texts = own.blocks.map(item => String(item?.text || ''));
@@ -1470,7 +1487,14 @@ async function generateOwnScriptCarousel({ generationPrompt, config, textOptions
       raw = await callAI(text, textOptions);
       throwIfGenerationCancelled(aiOptions?.signal);
     } catch (error) {
-      if (!tolerateRequestFailure || isGenerationCancelled(error) || aiOptions?.signal?.aborted) throw error;
+      if (isGenerationCancelled(error) || aiOptions?.signal?.aborted) throw error;
+      // Reteste 21d1877 (M13): resposta fora do formato na 1ª vez é resposta
+      // inválida (a 2ª tentativa vem com a regra do JSON), não falha de rede.
+      if (isInvalidFormat(error) && number === 1) {
+        diagnostics.push({ stage: 'writing', attempt: number, outcome: 'invalid_response', message: String(error?.message || '').slice(0, 160) });
+        return null;
+      }
+      if (!tolerateRequestFailure) throw error;
       diagnostics.push({ stage: 'writing', attempt: number, outcome: 'request_failed', message: String(error?.message || '').slice(0, 160) });
       return null;
     }
