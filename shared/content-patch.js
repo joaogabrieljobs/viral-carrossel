@@ -1,8 +1,12 @@
 /**
  * Allowlisted text edits for the Moont agent. Media and visual fields are never accepted here.
- * Editar por conversa (01/12): o editor usa o mesmo validador com `{ app: true }`,
- * que aceita a mais o rótulo (`eyebrow`) e o quadro (`presentationBlocks`). Sem a
- * opção, o contrato do MCP público fica idêntico.
+ * Editar por conversa (01/12): o editor usa o mesmo validador com `{ app: true }`.
+ * Relato de 03/12: o MCP também lê e edita o rótulo (`eyebrow`) e o quadro
+ * (`presentationBlocks`), mas só por dentro da estrutura que o card já tem.
+ * Pôr, tirar ou trocar o tipo do quadro (ou pôr e tirar o rótulo) muda a
+ * composição, que só o app recompõe; o MCP recusa. Texto mudado em card com
+ * quadro exige o quadro conferido no mesmo pedido, para nunca ficar
+ * desatualizado no slide.
  */
 import { normalizePresentationBlocks } from '../src/utils/presentation-quality.js';
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -23,6 +27,11 @@ export const CONTENT_PATCH_SCHEMA = Object.freeze({
       bodyAfterImage: { type: 'string', maxLength: 6000 },
       caption: { type: 'string', maxLength: 8000 },
       imageQuery: { type: 'string', maxLength: 1000 },
+      eyebrow: { type: 'string', maxLength: 60, note: 'Rótulo acima do título. Só troca o texto de um rótulo que o card já tem.' },
+      presentationBlocks: {
+        type: 'array', maxItems: 1,
+        note: 'Quadro do card (comparison, metrics, steps, quote, bignumber ou icons), no formato devolvido por get_project_content. Só atualiza o conteúdo do quadro que o card já tem, com o mesmo tipo.',
+      },
     },
   },
   overlayEdits: {
@@ -37,6 +46,8 @@ export const CONTENT_PATCH_SCHEMA = Object.freeze({
     'Only the explicitly supplied text fields change.',
     'Photos, logos, visual styles, order and project identity are preserved.',
     'Use preview_text_edit before apply_text_edit. Version conflicts require a new preview.',
+    'Card com quadro (presentationBlocks não vazio): ao mudar title, subtitle ou bodyAfterImage, envie também presentationBlocks conferido (o mesmo, se continua certo, ou atualizado). Sem isso a edição é recusada (content_block_stale).',
+    'Pôr, tirar ou trocar o tipo do quadro, pôr ou tirar o rótulo e escrever corpo em card com quadro mudam a composição: são recusados (content_layout_change). Use Editar por conversa no app.',
   ],
 });
 
@@ -54,7 +65,7 @@ function cleanId(value, path, maxLength) {
   return cleanString(value, path, maxLength, { required: true });
 }
 
-export function validateContentPatch(value, { app = false } = {}) {
+export function validateContentPatch(value) {
   if (!record(value)) bad('patch');
   const allowed = new Set(['projectName', 'caption', 'slideEdits', 'overlayEdits']);
   if (Object.keys(value).some(key => dangerous(key) || !allowed.has(key))) bad('patch');
@@ -67,7 +78,7 @@ export function validateContentPatch(value, { app = false } = {}) {
     patch.slideEdits = value.slideEdits.map((edit, index) => {
       const path = `patch.slideEdits.${index}`;
       if (!record(edit)) bad(path);
-      const fields = new Set(['slideId', 'title', 'subtitle', 'bodyAfterImage', 'caption', 'imageQuery', ...(app ? ['eyebrow', 'presentationBlocks'] : [])]);
+      const fields = new Set(['slideId', 'title', 'subtitle', 'bodyAfterImage', 'caption', 'imageQuery', 'eyebrow', 'presentationBlocks']);
       if (Object.keys(edit).some(key => dangerous(key) || !fields.has(key))) bad(path);
       const slideId = cleanId(edit.slideId, `${path}.slideId`, 500);
       if (seen.has(slideId)) bad(`${path}.slideId`, 'Cada card pode aparecer uma única vez no patch.');
@@ -77,8 +88,8 @@ export function validateContentPatch(value, { app = false } = {}) {
       for (const [field, maxLength] of Object.entries(limits)) {
         if (own(edit, field)) clean[field] = cleanString(edit[field], `${path}.${field}`, maxLength);
       }
-      if (app && own(edit, 'eyebrow')) clean.eyebrow = cleanString(edit.eyebrow, `${path}.eyebrow`, 60);
-      if (app && own(edit, 'presentationBlocks')) {
+      if (own(edit, 'eyebrow')) clean.eyebrow = cleanString(edit.eyebrow, `${path}.eyebrow`, 60);
+      if (own(edit, 'presentationBlocks')) {
         if (!Array.isArray(edit.presentationBlocks)) bad(`${path}.presentationBlocks`);
         const blocks = normalizePresentationBlocks(edit.presentationBlocks);
         // Quadro fora do contrato é recusado inteiro, nunca gravado pela metade.
@@ -107,15 +118,71 @@ export function validateContentPatch(value, { app = false } = {}) {
   return patch;
 }
 
-function previewText(value) {
-  return String(value ?? '').replace(/data:[^\s"']+/gi, '[mídia]').slice(0, 500);
+export const PREVIEW_TEXT_MAX = 500;
+
+/**
+ * Trecho para antes/depois. Texto cortado termina em "…" e diz o total de
+ * caracteres, para a prévia nunca parecer o texto inteiro (relato de 03/12).
+ */
+export function previewText(value) {
+  const text = String(value ?? '').replace(/data:[^\s"']+/gi, '[mídia]');
+  if (text.length <= PREVIEW_TEXT_MAX) return text;
+  return `${text.slice(0, PREVIEW_TEXT_MAX)}… (${text.length} caracteres no total)`;
+}
+
+const BLOCK_TYPES = ['comparison', 'metrics', 'steps', 'quote', 'bignumber', 'icons'];
+/** O quadro que o card desenha: o da apresentação ou, no Livre social, o do card (como social-free-design). */
+function rawSlideBlocks(slide) {
+  if (Array.isArray(slide?.presentationBlocks)) return slide.presentationBlocks;
+  return Array.isArray(slide?.socialBlocks) ? slide.socialBlocks : [];
+}
+/** Tipo do quadro do card, com a mesma leitura do desenho (hasBlocks); 'none' sem quadro. */
+export function slideBlockType(slide) {
+  return rawSlideBlocks(slide).find(block => BLOCK_TYPES.includes(block?.type))?.type || 'none';
+}
+/** Quadro do card no contrato do patch, sem mídia embutida. */
+export function slideBlocksView(slide) {
+  const blocks = normalizePresentationBlocks(rawSlideBlocks(slide));
+  return blocks.length ? JSON.parse(JSON.stringify(blocks).replace(/data:[^\s"'\\]+/gi, '[mídia]')) : [];
+}
+
+function layoutChange(slideId, message) {
+  throw Object.assign(new Error(message), { code: 'content_layout_change', status: 409, slideIds: [slideId] });
+}
+
+/**
+ * Regras do MCP para o rótulo e o quadro: só edição por dentro da estrutura
+ * atual do card. O app (`app: true`) recompõe o slide e não passa por aqui.
+ */
+function guardAgentStructure(slide, edit) {
+  const changed = field => own(edit, field) && !same(slide[field] ?? '', edit[field]);
+  const beforeType = slideBlockType(slide);
+  if (own(edit, 'presentationBlocks')) {
+    const afterType = edit.presentationBlocks[0]?.type || 'none';
+    if (afterType !== beforeType) {
+      layoutChange(slide.id, beforeType === 'none'
+        ? 'Este card não tem quadro. Pôr um quadro muda a composição do slide: use Editar por conversa no app.'
+        : afterType === 'none'
+          ? `Tirar o quadro (${beforeType}) muda a composição do slide: use Editar por conversa no app.`
+          : `Trocar o quadro de ${beforeType} para ${afterType} muda a composição do slide: use Editar por conversa no app ou envie um quadro ${beforeType}.`);
+    }
+  } else if (beforeType !== 'none' && ['title', 'subtitle', 'bodyAfterImage'].some(changed)) {
+    throw Object.assign(new Error(`Este card tem um quadro (${beforeType}) que repete o conteúdo do texto. Ao mudar o texto, envie também presentationBlocks conferido no mesmo pedido: o mesmo quadro, se continua certo, ou o quadro atualizado, com o mesmo tipo.`),
+      { code: 'content_block_stale', status: 409, slideIds: [slide.id] });
+  }
+  if (beforeType !== 'none' && changed('bodyAfterImage') && edit.bodyAfterImage.trim()) {
+    layoutChange(slide.id, 'Card com quadro não tem corpo: o texto ficaria fora do slide. Ponha o conteúdo no quadro ou no apoio.');
+  }
+  if (own(edit, 'eyebrow') && Boolean(String(slide.eyebrow ?? '').trim()) !== Boolean(edit.eyebrow.trim())) {
+    layoutChange(slide.id, 'Pôr ou tirar o rótulo muda a composição do slide: use Editar por conversa no app. O MCP só troca o texto de um rótulo que já existe.');
+  }
 }
 
 export function applyContentPatchToEntry(entry, rawPatch, options = {}) {
   if (!record(entry) || !record(entry.doc) || !Array.isArray(entry.doc.slides)) {
     throw Object.assign(new Error('Documento do projeto inválido.'), { code: 'content_project_invalid', status: 409 });
   }
-  const patch = validateContentPatch(rawPatch, options);
+  const patch = validateContentPatch(rawPatch);
   const slideEdits = new Map((patch.slideEdits || []).map(edit => [edit.slideId, edit]));
   const overlayEdits = new Map((patch.overlayEdits || []).map(edit => [`${edit.slideId}\u0000${edit.overlayId}`, edit]));
   const foundSlides = new Set();
@@ -128,13 +195,14 @@ export function applyContentPatchToEntry(entry, rawPatch, options = {}) {
     const fields = {};
     if (edit) {
       foundSlides.add(slide.id);
+      if (!options.app) guardAgentStructure(slide, edit);
       next = { ...slide };
-      for (const field of ['title', 'subtitle', 'bodyAfterImage', 'caption', 'imageQuery', ...(options.app ? ['eyebrow'] : [])]) {
+      for (const field of ['title', 'subtitle', 'bodyAfterImage', 'caption', 'imageQuery', 'eyebrow']) {
         if (!own(edit, field) || same(slide[field] ?? '', edit[field])) continue;
         next[field] = edit[field];
         fields[field] = { before: previewText(slide[field]), after: previewText(edit[field]) };
       }
-      if (options.app && own(edit, 'presentationBlocks') && !same(slide.presentationBlocks ?? [], edit.presentationBlocks)) {
+      if (own(edit, 'presentationBlocks') && !same(slide.presentationBlocks ?? [], edit.presentationBlocks)) {
         next.presentationBlocks = edit.presentationBlocks;
         fields.presentationBlocks = { before: previewText(JSON.stringify(slide.presentationBlocks ?? [])), after: previewText(JSON.stringify(edit.presentationBlocks)) };
       }

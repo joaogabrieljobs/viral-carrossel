@@ -1,6 +1,7 @@
 /** A small, explicit vocabulary for visual-only edits made by the Moont agent. */
 import { createHash } from 'node:crypto';
 import { MAX_CARD_OVERLAYS, normalizeOverlay } from '../../src/utils/card-overlays.js';
+import { slideBlockType, slideBlocksView } from '../../shared/content-patch.js';
 import { record, own, bad, TEXT_FONT_KEYS, OFFSET_KEYS, ZONE_KEYS, OVERLAY_STYLE_FIELDS, VISUAL_PATCH_SCHEMA, SLIDE_VISUAL_FIELDS, BRAND_VISUAL_FIELDS, validateVisualPatch, validateSlideIds } from '../../shared/visual-patch-schema.js';
 
 export { VISUAL_PATCH_SCHEMA, SLIDE_VISUAL_FIELDS, BRAND_VISUAL_FIELDS, validateVisualPatch, validateSlideIds };
@@ -198,6 +199,11 @@ export function projectDesignView(project, { includeText = false, includeShare =
         bodyAfterImage: safeText(slide.bodyAfterImage, 6000),
         caption: safeText(slide.caption, 8000),
         imageQuery: safeText(slide.imageQuery, 1000),
+        // Relato de 03/12: rótulo e quadro também são texto do slide; sem eles a
+        // edição do apoio deixava o quadro antigo à vista.
+        eyebrow: safeText(slide.eyebrow, 60),
+        presentationBlocks: slideBlocksView(slide),
+        blockType: slideBlockType(slide),
       } : {}),
       visual: pickVisual(slide, SLIDE_VISUAL_FIELDS),
       overlays: Array.isArray(slide.overlays) ? slide.overlays.map(overlay => ({
