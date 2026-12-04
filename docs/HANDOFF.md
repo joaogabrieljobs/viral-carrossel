@@ -2,6 +2,23 @@
 
 Uma entrada por sessão, a mais nova no topo.
 
+## 2026-12-04 (tarde) — agente/deps-emails-alerta-2026-12-04
+
+Decisões do dono no questionário de 04/12, executadas e publicadas (main `0cea839`, no ar às 11:52):
+- **Dependências:** dompurify 3.5.1 e cross-spawn 7.1.2 por override; `npm audit --omit=dev` com 0 vulnerabilidades.
+- **E-mails:** links dos e-mails de senha sempre em moont.ai (cherry-pick de 20833be, branch `claude/emails-identidade-2711`).
+- **Alerta de saldo da IA:** e-mail para a equipe, no máximo 1 por hora por provedor (`docs/engineering/alerta-saldo-ia.md`).
+- **render_slide:** spec para aprovação em `docs/engineering/render-slide-mcp.md` (nada implementado).
+- **Worktrees:** mais 23 removidas (já na main por cópia); relatórios de QA de 11 delas movidos para `_arquivo-qa/` (551 MB). Restam 37.
+- **Checkout principal:** de volta à main; os arquivos soltos (auditorias de outubro, revisão de redes, launch.json) estão na branch local `arquivo/auditorias-locais-2026-12-04`.
+- **Teste real em produção:** roteiro de 10 slides do Café Ladeira em "Já tenho o roteiro" (nada nas notas, números e etapas viraram quadro, conferência visual passou) e carrossel com referência e "texto e imagens" (3 de 3 imagens, referência salva na nuvem).
+- **Mantidos por decisão:** foto 1×1 no Livre de apresentação; GLM-5.3-Flash na lista do servidor; sem ESLint.
+- **Pendente:** decidir as 4 worktrees com trabalho novo:
+  - `moont-export-placa`: juntar só bc4a999 com cherry-pick, depois de conferir os PNG de Feed, Quadrado e Stories;
+  - `moont-frentes`: descartar, já está na main;
+  - `moont-biblioteca-2`: arquivar;
+  - `moont-qa2411-editor`: descartar, o estado já está na main.
+
 ## 2026-12-04 — agente/semana-2026-12-04
 
 - **Base:** `checkpoint/2026-12-04` = `ffa87a5` (main no ar). A branch vive no worktree `_worktrees/agente-semana-2026-12-04`; o checkout principal (`viral-carrossel/viral-carrossel`) está em `codex/apoteose8-visual-fix`, 167 commits atrás da main, com 15 mudanças sem commit de outra sessão (patch salvo em `~/Projects/prompt-vault/_relatorios/checkpoints/viral-carrossel-2026-12-04.patch`).
