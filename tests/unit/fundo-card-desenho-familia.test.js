@@ -44,3 +44,32 @@ describe('resposta quando a cor nova do fundo não aparece', () => {
     expect(backgroundHiddenReply('Fundo alterado.', { hidden: [] })).toBe('Fundo alterado.');
   });
 });
+
+import { settleBackgroundChange } from '../../src/utils/chat-background.js';
+
+// Reteste real 04/12 (M2, card 2 do "QA-0412 reteste Oficina Lu carrossel 2"):
+// no Livre social a cor do fio é gravada em hex pela composição. "deixe o
+// fundo marrom" deixou os dois fios em #3A2E25 sobre #5C4033 (1,6:1).
+describe('fios gravados em hex acompanham o fundo novo', () => {
+  const before = { customBg: '#F5EFE6', titleColor: '#3A2E25', subtitleColor: '#3A2E25',
+    socialFreeDesign: { family: 'editorial', ground: 'bg', photo: 'none' },
+    socialArt: { ground: 'art', chrome: [
+      { t: 'rule', x: 7, y: 5.5, w: 86, h: 0.08, color: '#3A2E25' },
+      { t: 'rule', x: 7, y: 65.6, w: 20, h: 0.25, color: '#3A2E25', follow: 'subtitle' },
+      { t: 'rule', x: 7, y: 90, w: 20, h: 0.25, color: '#C25B3F' },
+    ] } };
+  it('fio que some na cor nova troca para a tinta legível; o que lê fica', () => {
+    const after = settleBackgroundChange(before, { ...before, customBg: '#5C4033' }, { requested: { customBg: '#5C4033' } });
+    const [top, under, accent] = after.socialArt.chrome;
+    expect(contrastRatio(top.color, '#5C4033')).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(under.color, '#5C4033')).toBeGreaterThanOrEqual(3);
+    expect(under.follow).toBe('subtitle');
+    // Acento que já lia (≥ 3:1? não: #C25B3F sobre #5C4033 é baixo) também troca.
+    expect(contrastRatio(accent.color, '#5C4033')).toBeGreaterThanOrEqual(3);
+  });
+  it('fio que já lia no fundo novo fica como estava', () => {
+    const light = { ...before, socialArt: { ...before.socialArt, chrome: [{ t: 'rule', x: 7, y: 5, w: 86, h: 0.08, color: '#F5EFE6' }] } };
+    const after = settleBackgroundChange(light, { ...light, customBg: '#5C4033' }, { requested: { customBg: '#5C4033' } });
+    expect(after.socialArt.chrome[0].color).toBe('#F5EFE6');
+  });
+});

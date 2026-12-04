@@ -101,13 +101,19 @@ export function settleBackgroundChange(before, after, { brand = {}, requested = 
     set(key, Object.fromEntries(Object.keys(surfaces).map(slot => [slot, bg])));
   }
 
-  // Textos do desenho do card (sobretítulo, número) que sumiriam no fundo novo.
+  // Desenho do card (sobretítulo, número, fios) que sumiria no fundo novo.
   const chrome = after.socialArt?.chrome;
   if (Array.isArray(chrome)) {
     const ink = next.titleColor && hex(next.titleColor) ? next.titleColor : readableInk(bg, [hex(palette.ink), hex(palette.inverseInk)]);
     let touched = false;
+    // Reteste real 04/12 (M2): no Livre social fios, blocos e molduras também
+    // têm a cor gravada em hex; abaixo de 3:1 (contraste de elemento gráfico)
+    // eles sumiam no fundo novo e passam para a mesma tinta do texto.
     const recolored = chrome.map((item) => {
-      if (item?.t !== 'text' || !hex(item.color) || wcagContrast(hex(item.color), bg) >= BACKGROUND_READING_MIN) return item;
+      const color = hex(item?.color);
+      if (!color) return item;
+      const min = item.t === 'text' ? BACKGROUND_READING_MIN : 3;
+      if (wcagContrast(color, bg) >= min) return item;
       touched = true;
       return { ...item, color: ink };
     });
