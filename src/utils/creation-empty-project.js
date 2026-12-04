@@ -12,11 +12,14 @@ export function isEmptyCreationProject(doc) {
   if (!doc || typeof doc !== 'object') return false;
   // Roteiro esperando revisão é trabalho da criação: o projeto fica.
   if (doc.presentationPlanReview) return false;
-  // Revisão independente (03/12): material colado (inclusive "Já tenho o
-  // roteiro"), contexto, pedido rápido, referências e logo do kit são trabalho
-  // da pessoa. Com qualquer um deles o projeto fica, para tentar de novo.
+  // Revisão independente (03/12): texto de apoio colado (inclusive o roteiro
+  // de "Já tenho o roteiro"), links e fontes, contexto do projeto,
+  // referências e logo do kit são trabalho da pessoa: com qualquer um deles o
+  // projeto fica, para tentar de novo. O tema de uma linha (quickPromptDraft)
+  // e o contexto que vem da marca não seguram o projeto.
   const filled = value => typeof value === 'string' && value.trim().length > 0;
-  if (filled(doc.material) || filled(doc.contextMd) || filled(doc.quickPromptDraft)) return false;
+  const material = doc.material && typeof doc.material === 'object' ? doc.material : { content: doc.material };
+  if (filled(material.content) || filled(material.sources) || filled(doc.contextMd)) return false;
   const kit = doc.styleKit && typeof doc.styleKit === 'object' ? doc.styleKit : null;
   if (kit && ((Array.isArray(kit.refImages) && kit.refImages.length) || kit.logo)) return false;
   const slides = Array.isArray(doc.slides) ? doc.slides : [];

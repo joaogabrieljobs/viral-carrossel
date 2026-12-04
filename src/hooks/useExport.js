@@ -210,7 +210,10 @@ export async function waitForExportReadiness({
   slides = [],
   roots = [],
   fontsReady = typeof document !== 'undefined' ? document.fonts?.ready : null,
+  // Aba em segundo plano não roda requestAnimationFrame (reteste real 03/12):
+  // a conferência pós-geração ficava parada até a pessoa voltar à aba.
   waitForFrames = () => new Promise((resolve) => {
+    if (typeof document !== 'undefined' && document.hidden) { setTimeout(resolve, 60); return; }
     requestAnimationFrame(() => requestAnimationFrame(resolve));
   }),
   waitForAssets = waitForExportAssets,

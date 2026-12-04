@@ -7506,7 +7506,15 @@ ${jsonShapeLine}`;
           slides: newSlides,
           getRoot: id => slideRefs.current[id],
           isCommitted: () => slidesLiveRef.current === history.getState().slides,
-          nextFrame: () => new Promise(resolve => requestAnimationFrame(resolve)),
+          // Aba em segundo plano não roda requestAnimationFrame: a espera não
+          // via o desenho e a conferência que encolhe texto estourado era
+          // pulada (reteste real 03/12: título do fecho cortado). O React
+          // desenha mesmo escondido; um temporizador basta para seguir.
+          nextFrame: () => new Promise(resolve => {
+            if (typeof document !== 'undefined' && document.hidden) setTimeout(resolve, 60);
+            else requestAnimationFrame(resolve);
+          }),
+          timeoutMs: typeof document !== 'undefined' && document.hidden ? 10_000 : 3_000,
         });
         const roots = await renderedRoots();
         checkActive();
