@@ -56,7 +56,7 @@ async function dispatch(message) {
   } catch (error) {
     // Never forward raw network errors, headers, or credentials over the protocol.
     const publicError = error instanceof MoontApiError
-      ? { ok: false, code: error.code, status: error.status, message: error.message, cloudVersion: error.cloudVersion }
+      ? { ok: false, code: error.code, status: error.status, message: error.message, cloudVersion: error.cloudVersion, ...(error.details || {}) }
       : { ok: false, code: 'internal_error', message: 'Falha inesperada no plugin Moont. Tente novamente.' };
     send({ jsonrpc: '2.0', id, result: toolResult(publicError) });
   }

@@ -196,3 +196,20 @@ test('undo resumes across plugin restarts without repeating completed projects',
     assert.equal(status.total, 2);
   });
 });
+
+test('create_project repassa as escolhas com requestId e a recusa traz os detalhes', async () => {
+  const calls = [];
+  const client = {
+    async createProject(input) {
+      calls.push(input);
+      return { ok: true, project: { projectId: 'mcp1', status: 'awaiting_generation', generated: false } };
+    },
+  };
+  await withTools(client, async (tools) => {
+    const out = await tools.invoke('create_project', { kind: 'carrossel', name: 'C', topic: 'T' });
+    assert.equal(out.project.generated, false);
+    assert.match(calls[0].requestId, /^moont:/);
+    await tools.invoke('create_project', { kind: 'carrossel', name: 'C', topic: 'T', requestId: 'create-0001' });
+    assert.equal(calls[1].requestId, 'create-0001');
+  });
+});

@@ -53,6 +53,12 @@ No macOS, `sh plugins/moont/bin/setup.sh add` grava a mesma chave no Chaves. Em 
 4. `apply_text_edit` aplica exatamente a prévia, com controle de versão e ID idempotente.
 5. `undo_project_change` reverte alterações textuais ou visuais enquanto o projeto ainda estiver na versão produzida pelo MCP.
 
+O rótulo (`eyebrow`) e o quadro (`presentationBlocks`, com `blockType`) aparecem em `get_project_content` e podem ser editados por dentro da estrutura que o card já tem: trocar o texto do rótulo e o conteúdo do quadro, com o mesmo tipo. Em card com quadro, mudar título, apoio ou corpo exige mandar também o quadro conferido no mesmo patch (`content_block_stale`), para o quadro nunca ficar desatualizado. Pôr, tirar ou trocar o tipo do quadro, pôr ou tirar o rótulo e escrever corpo em card com quadro mudam a composição e são recusados (`content_layout_change`): isso é feito pelo Editar por conversa no app. Na prévia, texto cortado termina em "…" e informa o total de caracteres.
+
+### Criar projeto
+
+`create_project` cria um carrossel ou uma apresentação com as escolhas do assistente de criação: `kind`, `name`, `topic`, `material` (`content`, `sources`, `context`), `narrative` (inclusive `own_script`, o "Já tenho o roteiro", com um bloco por slide ou card em `material.content`), `count`, `format`, `density`, `brandId` e `withImages`. A geração (roteiro, textos, composição e imagens) roda só no app; a ferramenta não gera nada e não usa crédito. O projeto nasce vazio e, ao ser aberto em moont.ai, o assistente abre na Revisão com tudo preenchido; a geração começa quando a pessoa clica em Gerar. O mesmo `requestId` devolve o mesmo projeto.
+
 ### Imagens
 
 1. `get_project_content` mostra `imageQuery` e `hasPhoto` em cada card.

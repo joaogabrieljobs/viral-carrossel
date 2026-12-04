@@ -33,3 +33,21 @@ test('backend errors redact a token before reaching tools', async () => {
     return true;
   });
 });
+
+test('create_project usa a ação própria e a recusa conserva campo e marcas', async () => {
+  let body;
+  const client = new MoontApiClient({
+    getToken: async () => 'moont_pat_secret-test',
+    fetchImpl: async (_url, options) => {
+      body = JSON.parse(options.body);
+      return { ok: false, status: 400, json: async () => ({ ok: false, code: 'create_brand_missing', error: 'Marca não encontrada.', path: 'brandId', brands: [{ id: 'b1', name: 'Sol' }] }) };
+    },
+  });
+  await assert.rejects(() => client.createProject({ kind: 'carrossel', name: 'C', brandId: 'x', requestId: 'create-0001' }), (error) => {
+    assert.equal(error.code, 'create_brand_missing');
+    assert.deepEqual(error.details, { path: 'brandId', brands: [{ id: 'b1', name: 'Sol' }] });
+    return true;
+  });
+  assert.equal(body.action, 'create_project');
+  assert.equal(body.requestId, 'create-0001');
+});

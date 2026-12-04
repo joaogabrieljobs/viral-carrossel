@@ -5,13 +5,15 @@ import {
   listAgentProjects, previewAgentTextEdit, previewAgentVisualBatch, undoAgentVisualBatch,
 } from './lib/agent-visual-batch.js';
 import { getAgentChangeStatus, startAgentImageJob } from './lib/agent-image-generation.js';
+import { createAgentProject } from './lib/agent-create-project.js';
+import { CREATE_PROJECT_INPUT_PROPERTIES } from '../shared/agent-create-project.js';
 import { CONTENT_PATCH_SCHEMA } from './lib/content-patch.js';
 import { VISUAL_PATCH_SCHEMA } from './lib/visual-patch.js';
 import { consumeRateLimit, rateLimitResponse } from './lib/rate-limit.js';
 
 export const config = { maxDuration: 300 };
 const PROTOCOL_VERSION = '2025-06-18';
-const SERVER = { name: 'moont', version: '0.3.0' };
+const SERVER = { name: 'moont', version: '0.4.0' };
 const object = { type: 'object', additionalProperties: true };
 
 const tools = [
@@ -55,6 +57,9 @@ const tools = [
     slideIds: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 8 },
     requestId: { type: 'string', minLength: 8, maxLength: 128 },
   }, ['projectId', 'baseVersion', 'requestId'], false),
+  tool('create_project', 'Cria um projeto (carrossel ou apresentação) com as mesmas escolhas do assistente de criação do app: nome, tema, material de apoio, narrativa (ou own_script = "Já tenho o roteiro", um bloco por slide/card em material.content), quantidade, formato, densidade de texto e identidade. NÃO gera texto nem imagem e não usa crédito: a geração roda no app. O projeto nasce vazio; ao abri-lo em moont.ai, o assistente abre na Revisão com tudo preenchido e a pessoa clica em Gerar. Use requestId único; repetir o mesmo devolve o mesmo projeto.', {
+    ...CREATE_PROJECT_INPUT_PROPERTIES, requestId: { type: 'string', minLength: 8, maxLength: 128 },
+  }, ['kind', 'name', 'requestId'], false),
   tool('undo_project_change', 'Desfaz uma alteração do MCP quando o projeto continua na versão produzida por ela.', {
     requestId: { type: 'string' }, undoRequestId: { type: 'string' },
   }, ['requestId', 'undoRequestId'], false),
@@ -100,6 +105,7 @@ async function call(name, args, agent) {
     case 'get_change_status': return getAgentChangeStatus(agent.ownerId, args.requestId);
     case 'generate_slide_image': return startAgentImageJob(agent.ownerId, agent.tokenId, args);
     case 'undo_project_change': return undoAgentVisualBatch(agent.ownerId, args);
+    case 'create_project': return createAgentProject(agent.ownerId, args);
     default: throw Object.assign(new Error('Ferramenta desconhecida.'), { code: 'mcp_tool_unknown', status: 404 });
   }
 }
@@ -118,7 +124,7 @@ export default async function handler(req, res) {
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = null; } }
   if (!body || typeof body !== 'object' || Array.isArray(body)) return res.status(400).json(rpcError(null, -32700, 'JSON inválido.'));
-  const writeNames = new Set(['apply_text_edit', 'apply_visual_edit', 'generate_slide_image', 'undo_project_change']);
+  const writeNames = new Set(['apply_text_edit', 'apply_visual_edit', 'generate_slide_image', 'undo_project_change', 'create_project']);
   const requestedTool = body?.method === 'tools/call' ? body?.params?.name : '';
   const scope = writeNames.has(requestedTool) ? 'projects:write' : 'projects:read';
   let agent;
@@ -134,7 +140,7 @@ export default async function handler(req, res) {
   if (method?.startsWith('notifications/')) return res.status(202).end();
   if (method === 'initialize') return res.status(200).json(rpc(id, {
     protocolVersion: PROTOCOL_VERSION, capabilities: { tools: { listChanged: false } }, serverInfo: SERVER,
-    instructions: 'Leia o projeto antes de editar. Faça preview antes de apply para texto e design. Para imagens, use generate_slide_image com a versão atual: consome 1 crédito por card, responde pending e termina em minutos; acompanhe com get_change_status. Use requestId único; em conflito, leia novamente.',
+    instructions: 'Leia o projeto antes de editar. Faça preview antes de apply para texto e design. Para imagens, use generate_slide_image com a versão atual: consome 1 crédito por card, responde pending e termina em minutos; acompanhe com get_change_status. create_project só cria o projeto com as escolhas; a geração roda no app, quando a pessoa abre o projeto e clica em Gerar. Use requestId único; em conflito, leia novamente.',
   }));
   if (method === 'ping') return res.status(200).json(rpc(id, {}));
   if (method === 'tools/list') return res.status(200).json(rpc(id, { tools }));
@@ -145,7 +151,7 @@ export default async function handler(req, res) {
   } catch (cause) {
     const safe = { error: cause?.message || 'Não foi possível executar a ferramenta.', code: cause?.code || 'mcp_tool_error' };
     if (cause?.cloudVersion) safe.cloudVersion = cause.cloudVersion;
-    for (const key of ['slideIds', 'needed', 'remaining', 'limit', 'max']) if (cause?.[key] !== undefined) safe[key] = cause[key];
+    for (const key of ['slideIds', 'needed', 'remaining', 'limit', 'max', 'path', 'brands', 'projectId', 'count']) if (cause?.[key] !== undefined) safe[key] = cause[key];
     return res.status(200).json(rpc(id, content(safe, true)));
   }
 }

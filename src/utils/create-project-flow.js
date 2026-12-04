@@ -284,3 +284,54 @@ export function creationStateFromPlanReview({ name = '', doc = {}, generation = 
     brandVisualOverrides: { ...(choices.brandVisualOverrides || {}) },
   };
 }
+
+/**
+ * Projeto criado pelo MCP (create_project, 03/12): vazio, com as escolhas do
+ * assistente em `doc.pendingCreation` (shared/agent-create-project.js). Ao
+ * abrir, o assistente começa na Revisão com essas escolhas; "Gerar" roda a
+ * geração de sempre. Os padrões do app que dependem da conta (imagens com a
+ * IA de imagem e o estilo Livre) continuam valendo: `freshDefaults`.
+ */
+export function creationStateFromPendingCreation({ name = '', doc = {}, record, brandRoster = [], defaultBrand = {} } = {}) {
+  const project = doc && typeof doc === 'object' ? doc : {};
+  const isPresentation = record.productKind === 'apresentacao';
+  const ownScript = record.narrative === 'own_script';
+  const roster = Array.isArray(brandRoster) ? brandRoster : [];
+  const projectBrand = record.brandId && project.brand?.id === record.brandId ? project.brand : null;
+  let identity;
+  if (projectBrand) {
+    const { brand } = cloneCreationBrand(projectBrand);
+    const saved = roster.some(item => item?.id === brand.id);
+    identity = {
+      identityPath: saved ? 'saved' : 'custom', brandId: saved ? brand.id : '__local__', brand,
+      styleKit: normalizeStyleKit(JSON.parse(JSON.stringify(project.styleKit || projectBrand.styleKit || {}))),
+    };
+  } else {
+    identity = { identityPath: 'moont', ...neutralCreationIdentity(defaultBrand) };
+  }
+  const material = project.material || {};
+  return {
+    name: String(name || ''),
+    productKind: record.productKind,
+    formatId: record.formatId,
+    ...identity,
+    topic: String(record.topic || ''),
+    material: {
+      content: String(material.content || ''), sources: String(material.sources || ''),
+      context: String(material.context || ''), refProfileId: null,
+    },
+    narrative: !isPresentation && !ownScript ? record.narrative : 'editorial',
+    path: isPresentation && !ownScript ? normalizePresentationPath(record.narrative) : 'auto',
+    objective: 'auto',
+    count: String(record.count),
+    density: record.density,
+    cardStyle: 'full',
+    visualPreset: 'auto',
+    wantImages: record.withImages !== false,
+    params: { fidelity: 50, creativity: 50, irreverence: 50, objectivity: 50 },
+    identityVisualEdited: false,
+    brandVisualOverrides: {},
+    ownScriptMode: ownScript,
+    freshDefaults: true,
+  };
+}

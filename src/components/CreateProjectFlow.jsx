@@ -142,8 +142,10 @@ export default function CreateProjectFlow({
   const [wantImages, setWantImages] = useState(resume?.wantImages === true);
   // Pedido do João (27/11): "Gerar texto e imagens" e o Livre já vêm marcados.
   // Só valem enquanto a pessoa não escolheu outra coisa.
-  const [imagesTouched, setImagesTouched] = useState(!!resume);
-  const [visualTouched, setVisualTouched] = useState(!!resume);
+  // Projeto criado pelo MCP (freshDefaults): imagens e Livre seguem o padrão do
+  // app, salvo quando o pedido desligou as imagens.
+  const [imagesTouched, setImagesTouched] = useState(!!resume && !(resume.freshDefaults && resume.wantImages !== false));
+  const [visualTouched, setVisualTouched] = useState(!!resume && !resume.freshDefaults);
   const [planFirstChoice, setPlanFirstChoice] = useState(readPlanFirst);
   const [carouselPlanFirstChoice, setCarouselPlanFirstChoice] = useState(readCarouselPlanFirst);
   const [imageDensity, setImageDensity] = useState(() => (resume?.imageDensity ? normalizePresentationImageDensity(resume.imageDensity) : readImageDensity()));
@@ -178,7 +180,7 @@ export default function CreateProjectFlow({
   // por card (blocos numerados no material) já é o roteiro e gera direto.
   const offersPlanFirst = !freePlan && (isPresentation || !explicitCardCount);
   // Já tenho o roteiro: apresentação e carrossel (03/12); o modo liga só com o clique da pessoa.
-  const [ownScriptMode, setOwnScriptMode] = useState(false);
+  const [ownScriptMode, setOwnScriptMode] = useState(resume?.ownScriptMode === true);
   // Caminho (apresentação) e quantidade (carrossel) escolhidos antes do modo:
   // voltam quando a pessoa desiste dele. A narrativa do carrossel não muda.
   const pathBeforeOwn = useRef(null);

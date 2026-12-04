@@ -9,12 +9,13 @@ export const KEYCHAIN_SERVICE = 'br.com.viralcarrossel.moont.agent';
 export const KEYCHAIN_ACCOUNT = 'default';
 
 export class MoontApiError extends Error {
-  constructor(message, { status = 0, code = 'request_failed', cloudVersion } = {}) {
+  constructor(message, { status = 0, code = 'request_failed', cloudVersion, details } = {}) {
     super(message);
     this.name = 'MoontApiError';
     this.status = status;
     this.code = code;
     if (cloudVersion !== undefined) this.cloudVersion = cloudVersion;
+    if (details && Object.keys(details).length) this.details = details;
   }
 }
 
@@ -141,6 +142,9 @@ export class MoontApiClient {
         status: response.status,
         code,
         cloudVersion: payload?.cloudVersion,
+        // Detalhes que ajudam a corrigir o pedido: campo, cards, marcas e projeto já criado.
+        details: Object.fromEntries(['path', 'slideIds', 'brands', 'projectId']
+          .filter(key => payload?.[key] !== undefined).map(key => [key, payload[key]])),
       });
     }
     return payload;
@@ -184,6 +188,10 @@ export class MoontApiClient {
 
   generateImage({ projectId, baseVersion, slideIds, requestId }) {
     return this.request('POST', {}, { action: 'generate_image', projectId, baseVersion, slideIds, requestId });
+  }
+
+  createProject(input) {
+    return this.request('POST', {}, { ...input, action: 'create_project' });
   }
 
   undo({ requestId, undoRequestId }) {

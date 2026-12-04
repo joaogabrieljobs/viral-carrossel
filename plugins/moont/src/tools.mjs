@@ -68,8 +68,33 @@ export const TOOL_DEFINITIONS = [
     },
   },
   {
+    name: 'create_project',
+    description: 'Cria um projeto (carrossel ou apresentação) com as escolhas do assistente de criação do app: nome, tema, material, narrativa (ou own_script = "Já tenho o roteiro", um bloco por slide/card em material.content), quantidade, formato, densidade e identidade. NÃO gera texto nem imagem e não usa crédito: o projeto nasce vazio e a geração roda no app. Ao abrir o projeto em moont.ai, o assistente abre na Revisão com tudo preenchido e a pessoa clica em Gerar. O requestId é criado pelo plugin quando omitido; repetir o mesmo devolve o mesmo projeto.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['carrossel', 'apresentacao'] },
+        name: { type: 'string', minLength: 1, maxLength: 160 },
+        topic: { type: 'string', description: 'Tema ou pedido (até 1500 caracteres). Pode ficar vazio quando o material basta.' },
+        material: {
+          type: 'object', additionalProperties: false,
+          properties: { content: { type: 'string' }, sources: { type: 'string' }, context: { type: 'string' } },
+          description: 'Material de apoio. Carrossel: content 8000, sources 2000, context 1500. Apresentação: content 200000, sources 50000.',
+        },
+        narrative: { type: 'string', description: 'Carrossel: none, editorial, how_to, storytelling, viral, pain, deep, jornalistico, sensacionalista. Apresentação: auto, pitch, aula_workshop, proposta_comercial, relatorio_executivo, estudo_de_caso, keynote_manifesto. Ambos: own_script.' },
+        count: { type: 'integer', minimum: 1, maximum: 24 },
+        format: { type: 'string', enum: ['carrossel', 'quadrado', 'stories', 'apresentacao'] },
+        density: { type: 'string', enum: ['1_5', '1_4', '1_3', '1_2', '1_1'] },
+        brandId: { type: 'string' },
+        withImages: { type: 'boolean' },
+        requestId: { type: 'string', minLength: 8, maxLength: 128 },
+      },
+      required: ['kind', 'name'], additionalProperties: false,
+    },
+  },
+  {
     name: 'preview_text_edit',
-    description: 'Cria uma prévia de edição textual em um projeto. Pode editar nome, legenda, títulos, apoios, texto inferior, direção de imagem e texto de áreas adicionais. Não altera o projeto.',
+    description: 'Cria uma prévia de edição textual em um projeto. Pode editar nome, legenda, títulos, apoios, texto inferior, direção de imagem, texto de áreas adicionais, o rótulo (eyebrow) e o conteúdo do quadro (presentationBlocks) que o card já tem. Card com quadro: ao mudar o texto, envie também o quadro conferido. Não altera o projeto.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -587,6 +612,10 @@ export function createMoontTools(client, { plans = new FilePlanStore(), timeBudg
             slideIds = args.slideIds;
           }
           return client.generateImage({ projectId, baseVersion, slideIds, requestId });
+        }
+        case 'create_project': {
+          const requestId = args.requestId === undefined ? `moont:${randomUUID()}` : requireString(args.requestId, 'requestId');
+          return client.createProject({ ...args, requestId });
         }
         case 'preview_text_edit':
           return previewTextEdit(args);

@@ -253,7 +253,8 @@ import {
 import { mergeGeneratedSlidesWithConcurrentMedia } from './src/utils/generation-media-merge.js';
 import { createLatestRequestGate, isSameOpenProject, resolveOpenDocTarget, summaryNotesPatchForSlide, teamPullDestination } from './src/utils/operation-target.js';
 import { applyImportedTextToSlides } from './src/utils/import-text.js';
-import { creationMaterialOverages, creationStateFromPlanReview } from './src/utils/create-project-flow.js';
+import { creationMaterialOverages, creationStateFromPendingCreation, creationStateFromPlanReview } from './src/utils/create-project-flow.js';
+import { pendingCreationToResume } from './shared/agent-create-project.js';
 import { applyPlanReview, remapPlanBlockFits } from './src/utils/plan-review.js';
 import { planningBlockFits } from './src/utils/presentation-planning.js';
 import { isNewVersionAvailable, newVersionDeclined, declineNewVersion, NEW_VERSION_PROMPT } from './src/utils/app-version.js';
@@ -7824,6 +7825,8 @@ ${jsonShapeLine}`;
       quickPromptDraft: draft.generation.topic,
       quickNarrativeMode: draft.generation.mode,
       quickGenerationScope: draft.generation.fetchImagesNow ? 'text_images' : 'text',
+      // As escolhas do create_project (MCP) viram a criação de agora: não reabrem o assistente.
+      pendingCreation: null,
     };
     let targetId;
     let readySlideId;
@@ -8056,14 +8059,18 @@ ${jsonShapeLine}`;
     // Lê o documento vivo: na troca de projeto, `doc` deste render ainda pode ser o anterior.
     const opened = history.getState();
     const record = planReviewToResume(opened, { hasContent: projectHasCarouselContent(opened.slides) });
-    if (!record) return;
-    if (opened.presentationPlanReview?.status === 'writing') {
+    // Projeto criado pelo MCP (create_project): vazio, com as escolhas esperando o Gerar.
+    const pendingCreation = record ? null : pendingCreationToResume(opened, { hasContent: projectHasCarouselContent(opened.slides) });
+    if (!record && !pendingCreation) return;
+    if (record && opened.presentationPlanReview?.status === 'writing') {
       history.setSilent(current => (current.presentationPlanReview
         ? { ...current, presentationPlanReview: withPlanReviewStatus(current.presentationPlanReview, 'awaiting') }
         : current));
     }
-    const resume = creationStateFromPlanReview({
+    const resume = record ? creationStateFromPlanReview({
       name: activeEntry.name, doc: opened, generation: record.context.generation, brandRoster,
+    }) : creationStateFromPendingCreation({
+      name: activeEntry.name, doc: opened, record: pendingCreation, brandRoster, defaultBrand: DEFAULT_BRAND,
     });
     creationTargetRef.current = { id: activeEntry.id, brandId: resume.brand.id || brand.id, sourceBrandId: resume.brandId };
     creationValidatedDraftRef.current = null;

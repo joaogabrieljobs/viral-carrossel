@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocked = vi.hoisted(() => ({
   auth: vi.fn(), limit: vi.fn(), list: vi.fn(), project: vi.fn(), job: vi.fn(),
   previewText: vi.fn(), applyText: vi.fn(), previewVisual: vi.fn(), applyVisual: vi.fn(), undo: vi.fn(),
-  image: vi.fn(),
+  image: vi.fn(), create: vi.fn(),
 }));
+vi.mock('../../api/lib/agent-create-project.js', () => ({ createAgentProject: mocked.create }));
 vi.mock('../../api/lib/agent-image-generation.js', () => ({ startAgentImageJob: mocked.image, getAgentChangeStatus: mocked.job }));
 vi.mock('../../api/lib/agent-token-store.js', async () => {
   class AgentTokenError extends Error { constructor(status, code, message) { super(message); this.status = status; this.code = code; } }
@@ -100,6 +101,23 @@ describe('remote MCP endpoint', () => {
     } });
     expect(result.body.result.isError).toBe(true);
     expect(result.body.result.structuredContent).toEqual({ error: 'Quota insuficiente.', code: 'quota_exhausted', needed: 3, remaining: 1 });
+  });
+
+  it('create_project pede escopo de escrita, repassa as escolhas e explica que a geração fica no app', async () => {
+    const listed = await send({ jsonrpc: '2.0', id: 40, method: 'tools/list', params: {} });
+    const tool = listed.body.result.tools.find(item => item.name === 'create_project');
+    expect(tool).toMatchObject({ annotations: { readOnlyHint: false }, securitySchemes: [{ scopes: ['projects:write'] }] });
+    expect(tool.inputSchema.required).toEqual(['kind', 'name', 'requestId']);
+    expect(tool.description).toMatch(/NÃO gera/);
+    mocked.create.mockResolvedValue({ projectId: 'mcp1', status: 'awaiting_generation', generated: false, creditsUsed: 0 });
+    const args = { kind: 'apresentacao', name: 'Deck', narrative: 'own_script', material: { content: 'Slide 1\nA\n\nSlide 2\nB' }, requestId: 'create-0001' };
+    const result = await send({ jsonrpc: '2.0', id: 41, method: 'tools/call', params: { name: 'create_project', arguments: args } });
+    expect(result.body.result.structuredContent).toMatchObject({ projectId: 'mcp1', generated: false });
+    expect(mocked.create).toHaveBeenCalledWith('cus_test', args);
+    expect(mocked.auth.mock.calls.at(-1)[1]).toEqual({ scope: 'projects:write' });
+    mocked.create.mockRejectedValue(Object.assign(new Error('Marca não encontrada.'), { code: 'create_brand_missing', path: 'brandId', brands: [{ id: 'b1', name: 'Sol' }] }));
+    const refused = await send({ jsonrpc: '2.0', id: 42, method: 'tools/call', params: { name: 'create_project', arguments: { ...args, brandId: 'x' } } });
+    expect(refused.body.result.structuredContent).toEqual({ error: 'Marca não encontrada.', code: 'create_brand_missing', path: 'brandId', brands: [{ id: 'b1', name: 'Sol' }] });
   });
 
   it('responde 401 com descoberta OAuth quando a credencial falta', async () => {

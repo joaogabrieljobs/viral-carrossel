@@ -9,6 +9,7 @@ import {
 import { VISUAL_PATCH_SCHEMA } from './lib/visual-patch.js';
 import { CONTENT_PATCH_SCHEMA } from './lib/content-patch.js';
 import { getAgentChangeStatus, startAgentImageJob } from './lib/agent-image-generation.js';
+import { createAgentProject } from './lib/agent-create-project.js';
 
 export const config = { maxDuration: 300 };
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -43,6 +44,8 @@ function errorResponse(res, cause) {
     ...(Array.isArray(cause?.slideIds) ? { slideIds: cause.slideIds } : {}),
     ...(Number.isSafeInteger(cause?.needed) ? { needed: cause.needed, remaining: cause.remaining ?? null } : {}),
     ...(status === 400 && cause?.path ? { path: cause.path } : {}),
+    ...(Array.isArray(cause?.brands) ? { brands: cause.brands } : {}),
+    ...(typeof cause?.projectId === 'string' ? { projectId: cause.projectId } : {}),
   });
 }
 
@@ -121,6 +124,11 @@ export default async function handler(req, res) {
     if (body.action === 'generate_image') {
       const job = await startAgentImageJob(agent.ownerId, agent.tokenId, body);
       return res.status(200).json({ ok: true, job });
+    }
+    if (body.action === 'create_project') {
+      const { action: _action, ...input } = body;
+      const project = await createAgentProject(agent.ownerId, input);
+      return res.status(200).json({ ok: true, project });
     }
     if (body.action === 'undo') {
       const job = await undoAgentVisualBatch(agent.ownerId, body);

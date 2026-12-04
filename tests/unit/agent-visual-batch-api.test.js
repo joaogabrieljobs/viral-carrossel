@@ -4,8 +4,9 @@ const mocked = vi.hoisted(() => ({
   auth: vi.fn(), limit: vi.fn(), rateResponse: vi.fn(),
   list: vi.fn(), project: vi.fn(), job: vi.fn(), preview: vi.fn(), apply: vi.fn(), undo: vi.fn(),
   previewText: vi.fn(), applyText: vi.fn(),
-  image: vi.fn(),
+  image: vi.fn(), create: vi.fn(),
 }));
+vi.mock('../../api/lib/agent-create-project.js', () => ({ createAgentProject: mocked.create }));
 vi.mock('../../api/lib/agent-image-generation.js', () => ({ startAgentImageJob: mocked.image, getAgentChangeStatus: mocked.job }));
 vi.mock('../../api/lib/agent-token-store.js', () => ({ authenticateAgentRequest: mocked.auth }));
 vi.mock('../../api/lib/rate-limit.js', () => ({
@@ -42,6 +43,17 @@ beforeEach(() => {
 });
 
 describe('/api/agent-visual-batch', () => {
+  it('create_project (plugin) usa escopo de escrita e devolve marca e campo na recusa', async () => {
+    mocked.create.mockResolvedValue({ projectId: 'mcp1', generated: false });
+    const ok = await request('POST', { body: { action: 'create_project', kind: 'carrossel', name: 'C', topic: 'T', requestId: 'create-0001' } });
+    expect(ok).toMatchObject({ status: 200, body: { ok: true, project: { projectId: 'mcp1' } } });
+    expect(mocked.create).toHaveBeenCalledWith('cus_alice', { kind: 'carrossel', name: 'C', topic: 'T', requestId: 'create-0001' });
+    expect(mocked.auth).toHaveBeenLastCalledWith(expect.anything(), { scope: 'projects:write' });
+    mocked.create.mockRejectedValue(Object.assign(new Error('Marca não encontrada.'), { status: 400, code: 'create_brand_missing', path: 'brandId', brands: [{ id: 'b1', name: 'Sol' }] }));
+    const refused = await request('POST', { body: { action: 'create_project', kind: 'carrossel', name: 'C', brandId: 'x', requestId: 'create-0002' } });
+    expect(refused).toMatchObject({ status: 400, body: { code: 'create_brand_missing', path: 'brandId', brands: [{ id: 'b1', name: 'Sol' }] } });
+  });
+
   it('autentica leitura/lista/preview e escrita/apply/undo com escopos distintos', async () => {
     mocked.list.mockResolvedValue({ projects: [], nextCursor: null, total: 0 });
     mocked.project.mockResolvedValue({ id: 'p', version: 1, slides: [] });
