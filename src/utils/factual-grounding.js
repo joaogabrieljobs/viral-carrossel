@@ -138,7 +138,7 @@ const ABSOLUTES = /\b(?:a maioria d(?:e|as|os) [a-z]+|most (?:people|customers|v
 // todos os dias" e "pão fresco toda manhã" (MF-04). Só vale quando o material
 // não traz a expressão. "à mão" sozinho saiu (auditoria 23/11, IA-04): "tenha o
 // contato sempre à mão" não fala de feitura.
-const ROUTINES = /\b(?:feit[oa]s? a mao|todos os dias|todo dia|toda manha|todas as manhas|diariamente|producao diaria|quentinh[oa]s?|fresquinh[oa]s?|saindo do forno|recem-said[oa]s? do forno)\b/gu;
+const ROUTINES = /\b(?:feit[oa]s? a mao|todos os dias|todo dia|toda manha|todas as manhas|diariamente|producao diaria|quentinh[oa]s?|fresquinh[oa]s?|saindo do forno|recem-said[oa]s? do forno|sa(?:i|em) do forno|sa(?:iu|iram) do forno)\b/gu;
 // Escassez, disponibilidade e superioridade que o material não traz (MF-16,
 // reteste 21/11: "quem pede no dia pode ficar sem", "pode não encontrar o
 // pão", "no horário que você escolher", "nenhuma prensa industrial consegue
@@ -369,7 +369,9 @@ function broadenedRestriction(sentence, restrictions) {
 }
 // Mesmo reteste: retirada no balcão aparecia sem que o material falasse em
 // retirar ou buscar o pedido. A forma de receber só entra quando informada.
-const PICKUP = /\b(?:retiradas?|retirem?\s+(?:na|no|nos|nas|em|o|a|os|as|seu|sua)|retirar\s+(?:na|no|nos|nas|em|o|a|os|as|seu|sua)|busquem?\s+(?:na|no|o|a|seu|sua)|buscar\s+(?:na|no|o|a|seu|sua)|pick[- ]?up|take[- ]?away)\b/g;
+// Reteste depois da correção: "você reserva o pão antes de buscar." passava
+// (verbo sem objeto no fim da frase).
+const PICKUP = /\b(?:(?:retirar|buscar|busque|busquem|retire|retirem)(?=\s*(?:[.!?,;:]|$))|antes\s+de\s+(?:retirar|buscar)|retiradas?|retirem?\s+(?:na|no|nos|nas|em|o|a|os|as|seu|sua)|retirar\s+(?:na|no|nos|nas|em|o|a|os|as|seu|sua)|busquem?\s+(?:na|no|o|a|seu|sua)|buscar\s+(?:na|no|o|a|seu|sua)|pick[- ]?up|take[- ]?away)\b/g;
 const SOURCE_PICKUP = /\b(?:retir|busc|pick[- ]?up|take[- ]?away|balcao)/;
 
 export function auditDraftFactuality(draft, config = {}) {

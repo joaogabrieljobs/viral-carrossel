@@ -46,3 +46,15 @@ describe('notas do apresentador sem comentário sobre o material', () => {
     expect(result.gaps.join(' ')).toMatch(/não foi informado/);
   });
 });
+
+describe('reteste real depois da correção (03/12, 21:15)', () => {
+  it('"antes de buscar" sem objeto também é forma de receber sem fonte', () => {
+    expect(categories('Pelo WhatsApp, você reserva o pão antes de buscar.')).toContain('forma de receber sem fonte');
+    expect(categories('Encomende e busque.')).toContain('forma de receber sem fonte');
+    expect(categories('Use o site para buscar receitas.')).not.toContain('forma de receber sem fonte');
+  });
+
+  it('horário de abertura não vira horário de forno', () => {
+    expect(categories('Camponês, integral e brioche saem do forno de terça a domingo, das 7h às 13h.')).toContain('rotina ou feitura sem fonte');
+  });
+});
