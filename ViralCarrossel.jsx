@@ -21,6 +21,7 @@ import {
   assertSocialRefinement,
   buildPresentationLimitsBlock,
   generateReviewedCarousel,
+  ownScriptPresentationNotice,
   presentationTextLimitsFromSlides,
 } from './src/utils/editorial-review.js';
 import { buildFactualGroundingPrompt, auditDraftFactuality, materialGapNotice } from './src/utils/factual-grounding.js';
@@ -7180,7 +7181,7 @@ ${jsonShapeLine}`;
       materialNotice: [pathMaterialNotice, materialGapNotice(materialGaps), repetitionNotice, closingCtaNotice].filter(Boolean).join(' '),
       // Já tenho o roteiro: slides montados em código entram no mesmo aviso.
       ...(isPresentationGeneration && ownScriptReport?.composedInCode?.length ? { materialNotice: [pathMaterialNotice, materialGapNotice(materialGaps), repetitionNotice, closingCtaNotice,
-        `${ownScriptReport.composedInCode.length === 1 ? 'Slide' : 'Slides'} ${ownScriptReport.composedInCode.map(index => index + 1).join(', ')}: a redação mudou o seu texto, e o Moont montou o slide com as suas palavras, sem reescrever.`].filter(Boolean).join(' ') } : {}), presentationMaterialNotice: undefined,
+        ownScriptPresentationNotice(ownScriptReport)].filter(Boolean).join(' ') } : {}), presentationMaterialNotice: undefined,
       // Já tenho o roteiro no carrossel: texto levado para a legenda e cards montados em código.
       ...(!isPresentationGeneration && ownScriptCarouselNotice(ownScriptReport) ? { materialNotice: [pathMaterialNotice, materialGapNotice(materialGaps), repetitionNotice, closingCtaNotice,
         ownScriptCarouselNotice(ownScriptReport)].filter(Boolean).join(' ') } : {}),
