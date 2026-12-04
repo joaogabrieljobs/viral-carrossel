@@ -833,7 +833,11 @@ function keepRulesOffText(layout) {
   const texts = [layout.title, layout.subtitle, layout.evidence].filter(Boolean);
   if (!texts.length || !layout.chrome?.length) return layout;
   const gap = layout.format === '16:9' ? 4.2 : 2.6;
-  const xIn = (c, r) => Math.min(c.x + c.w, r.x + r.w) - Math.max(c.x, r.x) > 0.3;
+  // Fio vertical tem 0,06% de largura: a sobreposição horizontal dele nunca
+  // passava de 0,3 e o fio entre colunas ficava no meio do apoio alargado
+  // (reteste 21d1877, M6: "manhã e tarde" e "almoço" cortados). A tolerância
+  // vale até a espessura do próprio fio.
+  const xIn = (c, r) => Math.min(c.x + c.w, r.x + r.w) - Math.max(c.x, r.x) > Math.min(0.3, c.w / 2);
   const yIn = (c, r) => Math.min(c.y + c.h, r.y + r.h) - Math.max(c.y, r.y) > 0.05;
   // Tolerância de 1%: a borda da zona é respiro/padding, não tinta.
   const deep = (c, r) => c.y + c.h > r.y + 1 && c.y < r.y + r.h - 1;

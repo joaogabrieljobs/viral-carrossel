@@ -2104,8 +2104,12 @@ function composeFreePage(base, {
     })].filter(Boolean);
   const returnedZones = reading ? { ...zones, title: reading.titleZone, subtitle: reading.zone, ...(reading.evidence ? { evidence: reading.evidence } : {}) } : (composed.canvas?.zones || zones);
   // Altura medida do apoio (com o corpo final) e, na leitura equilibrada, do bloco.
+  // Mais uma linha de folga: a medida não prevê toda quebra do navegador
+  // (e-mail ou palavra longa numa coluna estreita) e a grade encostava na
+  // última linha do apoio (reteste 21d1877, M6).
+  const supportLine = subPxOf(subSize) * readingInput.leading / 10.8;
   const supportH = supportCopy(layoutSlide) && returnedZones.subtitle
-    ? supportHeightPct(layoutSlide, returnedZones.subtitle.w, subPxOf(subSize), text, readingInput.leading) + 3 : null;
+    ? supportHeightPct(layoutSlide, returnedZones.subtitle.w, subPxOf(subSize), text, readingInput.leading) + 3 + supportLine : null;
   const chrome = freeGridTexture(chromeWithEyebrow, { zones: returnedZones, page: artProtection ? artProtection.surface : inks.bg,
     supportH, evidenceH: reading?.evidenceContentH });
   // A logo é invariante da marca: fica no canto que não toca texto (ZEUS 5).

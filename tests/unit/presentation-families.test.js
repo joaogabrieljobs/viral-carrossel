@@ -50,7 +50,8 @@ describe('biblioteca de famílias', () => {
     for (const c of (l.chrome || []).filter(c => c.t === 'rule' && c.w != null && c.h != null)) {
       for (const [name, r] of Object.entries({ title: l.title, subtitle: l.subtitle, evidence: l.evidence })) {
         if (!r) continue;
-        const cross = Math.min(c.x + c.w, r.x + r.w) - Math.max(c.x, r.x) > 0.3 && c.y + c.h > r.y + 1 && c.y < r.y + r.h - 1;
+        // Fio vertical é mais fino que 0,3%: a sobreposição conta até a espessura dele (M6).
+        const cross = Math.min(c.x + c.w, r.x + r.w) - Math.max(c.x, r.x) > Math.min(0.3, c.w / 2) && c.y + c.h > r.y + 1 && c.y < r.y + r.h - 1;
         expect(cross, `fio atravessa ${name}`).toBe(false);
       }
     }
