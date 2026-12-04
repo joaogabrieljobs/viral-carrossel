@@ -242,6 +242,27 @@ function fitLayout(L, slide, design, deck, F) {
       else if (bodyPx > BODY_MIN) { bodyPx -= 1; supportPx = Math.max(BODY_MIN, supportPx - 1); }
       else break;
     }
+    // Reteste 21d1877, M10: card só de texto (sem foto e sem quadro) com o
+    // texto preso no terço de cima e 60% do card vazio. Primeiro o texto
+    // cresce junto, título e apoio, até os limites de leitura (título 120 px,
+    // 144 na capa e no fecho; apoio 44 px; texto final 36 px) ou até ocupar a
+    // área útil. Se o grupo ainda ocupa menos de 65% da área útil, ele fica
+    // no meio dela em vez de colado no alto. Nunca diminui nem corta texto.
+    if (!P && !L.onPhoto && !String(slide.videoId || '').trim()) {
+      const cap = ['cover', 'closing'].includes(slide.socialFunction) ? 144 : 120;
+      const roomPx = () => (F.bottom - top) / 100 * F.h;
+      for (let n = 0; n < 60 && need() <= roomPx(); n += 1) {
+        const previous = [titlePx, bodyPx, supportPx];
+        titlePx = Math.min(cap, titlePx + 2);
+        bodyPx = Math.min(44, bodyPx + 1);
+        supportPx = Math.min(36, supportPx + 1);
+        if (previous.every((value, i) => value === [titlePx, bodyPx, supportPx][i])) break;
+        if (need() > roomPx()) { [titlePx, bodyPx, supportPx] = previous; break; }
+      }
+      const group = pct(need());
+      const useful = F.bottom - top;
+      if (group < useful * 0.65) top = round(top + (useful - group) / 2);
+    }
     const over = need() > (F.bottom - top) / 100 * F.h;
     const room = F.bottom - top;
     const tHeight = Math.min(pct(tNeed()), Math.max(4, room - Math.max(2, pct(sNeed())) - pct(24)));
@@ -295,13 +316,49 @@ function inksFor(design, deck, onPhoto) {
   return { bg, ink, muted, accent: readableInk(surface, [p.accent, ink]), surface, art };
 }
 
-function resolvedChrome(raw, fit, F, inks, slide, deck) {
+/**
+ * Cruzamento que conta a espessura de adornos finos: a tolerância de 0,1% de
+ * `overlaps` vale até metade da menor dimensão do adorno (M7).
+ */
+function crossesThin(z, r) {
+  if (!z || !r) return false;
+  const tx = Math.min(0.1, r.w / 2), ty = Math.min(0.1, r.h / 2);
+  return Math.min(z.x + z.w, r.x + r.w) > Math.max(z.x, r.x) + tx && Math.min(z.y + z.h, r.y + r.h) > Math.max(z.y, r.y) + ty;
+}
+
+/** Topo do fio horizontal no vão logo acima do texto que ele cruza, ou null. */
+function liftRuleAboveText(r, zones, photo, F, opens = null) {
+  // Um salto só, e o fio que abre o apoio só sobe acima do apoio: nunca
+  // passa para cima do título nem dobra o fio que abre o título.
+  const hit = zones.filter(z => crossesThin(z, r)).sort((a, b) => a.y - b.y)[0];
+  if (!hit) return round(r.y);
+  if (opens && hit !== opens) return null;
+  // Só sobe o fio que abre o texto (na metade de cima da zona); fio de rodapé
+  // que a zona alcança sai, em vez de virar divisor entre título e apoio.
+  if (r.y > hit.y + hit.h / 2) return null;
+  const y = hit.y - 18 / F.h * 100 - r.h;
+  const placed = { ...r, y };
+  if (y < F.top - 0.01 || zones.some(z => crossesThin(z, placed)) || (photo && crossesThin(photo, placed))) return null;
+  return round(y);
+}
+
+function resolvedChrome(raw, fit, F, inks, slide, deck, layoutTitle = null) {
   const eyebrow = F.eyebrow ? { t: 'text', text: '{eyebrow}', requires: 'eyebrow', x: fit.title.x,
     y: round(fit.eyebrowY ?? Math.max(F.top, fit.title.y - (28 * 1.3 + 16) / F.h * 100)), w: fit.title.w,
     size: 28, role: 'body', weight: 600, color: inks.ink, opacity: 1, tracking: 5, z: 'over' } : null;
   const textZones = [fit.title, fit.subtitle, fit.evidence, eyebrow && { ...eyebrow, h: 28 * 1.3 / F.h * 100 }].filter(Boolean);
   const colors = { ink: inks.ink, body: inks.ink, muted: inks.muted, accent: inks.accent, accent2: deck.palette.accent2, bg: inks.bg, ground: inks.bg, surface: inks.bg, rule: inks.muted };
-  const chrome = freeNeutralChrome(raw || []).flatMap(d => {
+  const chrome = freeNeutralChrome(raw || []).flatMap(source => {
+    // O fio que acompanha o apoio fica no vão logo acima dele, onde quer que
+    // a composição ponha o apoio (M10: o grupo de texto pode descer ao meio).
+    // A barra ou o fio que abre o título (até 8% acima dele, na coluna dele)
+    // desce junto com o título.
+    const titleShift = layoutTitle && fit.title ? fit.title.y - layoutTitle.y : 0;
+    const opensTitle = layoutTitle && ['rule', 'block'].includes(source.t) && !source.follow && source.w < 99
+      && source.y < layoutTitle.y && source.y >= layoutTitle.y - 8 && source.x >= layoutTitle.x - 1 && source.x < layoutTitle.x + layoutTitle.w;
+    const d = source.follow === 'subtitle' && source.t === 'rule' && fit.subtitle && source.w >= source.h
+      ? { ...source, y: round(fit.subtitle.y - 12 / F.h * 100 - source.h) }
+      : opensTitle && Math.abs(titleShift) >= 0.5 ? { ...source, y: round(source.y + titleShift) } : source;
     // Grade das famílias de apresentação vai de cima a baixo. No social ela
     // fica só nas margens, como a grade dos estilos fixos: nunca atrás do
     // título, da tabela, do cabeçalho ou do selo.
@@ -311,7 +368,15 @@ function resolvedChrome(raw, fit, F, inks, slide, deck) {
     const h = d.t === 'text' ? size * 1.3 / F.h * 100 : d.h || (d.d ? d.d * F.w / F.h : 0);
     const r = { x: d.x || 0, y: d.y || 0, w: d.w || d.d || 30, h };
     if (d.t === 'text' && (r.y < F.top || r.y + r.h > F.bottom || textZones.some(z => overlaps(z, r)))) return [];
-    if (['rule', 'block', 'circle'].includes(d.t) && textZones.some(z => overlaps(z, r))) return [];
+    if (['rule', 'block', 'circle'].includes(d.t) && textZones.some(z => crossesThin(z, r))) {
+      // Reteste 21d1877, M7: o fio horizontal do Editorial (0,08% de altura)
+      // nunca passava da tolerância de 0,1% de `overlaps` e, no Quadrado, a
+      // foto encolhe e o título sobe para cima dele. O fio que abre o texto
+      // sobe para o vão logo acima do texto que cruza; sem vão livre (foto,
+      // outro texto ou fora da área útil), sai. O texto nunca muda.
+      const lifted = d.t === 'rule' && r.w >= r.h ? liftRuleAboveText(r, textZones, fit.photo, F, d.follow === 'subtitle' ? fit.subtitle : null) : null;
+      return lifted == null ? [] : [{ ...d, y: lifted, color: colors[d.color] || inks.muted }];
+    }
     if (d.t === 'text') textZones.push(r);
     return [{ ...d, color: colors[d.color] || inks.muted, ...(d.t === 'text' ? { size, role: d.role === 'display' ? 'title' : 'body', opacity: 1, z: 'over' } : {}) }];
   });
@@ -346,7 +411,7 @@ function composeSlide(slide, design, { deck, fn, formato, variant = 0, context =
   const text = freeFontSpec(deck.fonts.text, 'text');
   const rawChrome = SOCIAL_COMPOSERS[design.family]
     ? socialDevices(design.family, fn, { ...L, ...fit, hasSub: !!copy(slide).trim(), subUsed: fit.subtitle.h, titleUsed: fit.title.h }, F.key, { photo: !!fit.photo }) : L.chrome;
-  const chrome = resolvedChrome(rawChrome, fit, F, inks, original, deck);
+  const chrome = resolvedChrome(rawChrome, fit, F, inks, original, deck, SOCIAL_COMPOSERS[design.family] ? null : L.title);
   const socialArt = { family: design.family, fn, variant, index, count, formato: F.key, archetype: L.archetype,
     ground: design.ground, chrome, density: fit.over ? 'over' : 'ok', footer: context.footer || {}, topReserve: context.topReserve || {}, brandLead: context.brandLead || {}, logo: context.logo || null,
     ...(context.header ? { header: context.header } : {}),

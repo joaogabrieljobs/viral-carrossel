@@ -775,7 +775,7 @@ function readableOn(bg, candidates) {
  * @param {string} kind cover|divider|content|demo|data|closing
  * @param {{format?: '16:9'|'4:5'|'1:1'|'9:16', photo?: boolean, structured?: boolean}} options
  */
-export function familyLayout(key, kind, { format = '16:9', photo = false, structured = false, title = '', reading = 0 } = {}) {
+export function familyLayout(key, kind, { format = '16:9', photo = false, structured = false, title = '', reading } = {}) {
   const family = normalizeFamilyKey(key);
   const safeKind = PAGE_KINDS.includes(kind) ? kind : 'content';
   const portrait = format !== '16:9';
@@ -812,6 +812,19 @@ export function familyLayout(key, kind, { format = '16:9', photo = false, struct
         ? { x: e.x, y: e.y, w: Math.min(portrait ? 86 : 62, e.w), h: e.h }
         : { x: s.x, y: s.y, w: Math.min(portrait ? 86 : 62, Math.max(s.w, e.w)), h: e.y + e.h - s.y };
   }
+  // Quadro sem texto de apoio (reteste 21d1877, M9): a coluna do apoio ao
+  // lado do quadro ficava vazia e as etapas espremidas à direita, com 30 a
+  // 40% da largura em branco. Sem apoio, o quadro abaixo do título ocupa a
+  // largura da leitura; o apoio vira uma faixa de 1% logo acima dele (a
+  // ordem título → apoio → quadro continua) e o fio entre as colunas sai
+  // (keepRulesOffText). `reading` precisa vir do chamador: sem ele, nada muda.
+  if (safeKind === 'data' && structured && reading === 0 && result.evidence && result.title) {
+    const s = result.subtitle, e = result.evidence, t = result.title;
+    if (e.x >= s.x + s.w - 0.5 && e.y >= t.y + t.h - 0.5 && s.x < e.x) {
+      result.evidence = { ...e, x: s.x, w: Math.round((e.x + e.w - s.x) * 100) / 100 };
+      result.subtitle = { ...s, y: Math.max(0, e.y - 1), h: 1 };
+    }
+  }
   // Argumento longo (ex.: revisão editorial que completa o raciocínio) numa
   // coluna estreita ao lado da foto: a página é recomposta com leitura larga
   // e foto estreita, em vez de esmagar o texto ou cortá-lo.
@@ -833,7 +846,11 @@ function keepRulesOffText(layout) {
   const texts = [layout.title, layout.subtitle, layout.evidence].filter(Boolean);
   if (!texts.length || !layout.chrome?.length) return layout;
   const gap = layout.format === '16:9' ? 4.2 : 2.6;
-  const xIn = (c, r) => Math.min(c.x + c.w, r.x + r.w) - Math.max(c.x, r.x) > 0.3;
+  // Fio vertical tem 0,06% de largura: a sobreposição horizontal dele nunca
+  // passava de 0,3 e o fio entre colunas ficava no meio do apoio alargado
+  // (reteste 21d1877, M6: "manhã e tarde" e "almoço" cortados). A tolerância
+  // vale até a espessura do próprio fio.
+  const xIn = (c, r) => Math.min(c.x + c.w, r.x + r.w) - Math.max(c.x, r.x) > Math.min(0.3, c.w / 2);
   const yIn = (c, r) => Math.min(c.y + c.h, r.y + r.h) - Math.max(c.y, r.y) > 0.05;
   // Tolerância de 1%: a borda da zona é respiro/padding, não tinta.
   const deep = (c, r) => c.y + c.h > r.y + 1 && c.y < r.y + r.h - 1;
