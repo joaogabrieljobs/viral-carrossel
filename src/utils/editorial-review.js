@@ -1,6 +1,7 @@
 import { applyFullPhotoPages, applyPresentationImageDensity } from './presentation-image-density.js';
 import { normalizePresentationEyebrow } from './presentation-eyebrow.js';
 import { isGenerationCancelled, throwIfGenerationCancelled } from './generation-control.js';
+import { PROVIDER_OUTAGE_CODES } from '../../shared/ai-provider-errors.js';
 import { isPersoHybridDensity, isTendenciaCulturaPreset } from './generation-prompts.js';
 import { normalizeInstagramCaption } from './editorial-strategy.js';
 import { isPitchPath, cleanPitchSlide, cleanPitchText } from './pitch-content.js';
@@ -1986,8 +1987,10 @@ ${attempt > 1 ? `A resposta anterior deste lote não pôde ser utilizada. Refaç
           }
         }
         // Session/subscription errors must not trigger another paid request.
-        const accessError = error?.isSessionGate || ['session_required', 'subscription_required', 'subscription_inactive', 'session_expired', 'unauthorized', 'payment_required', 'access_denied', 'rate_limited', 'text_quota_exhausted', 'provider_key_rejected'].includes(error?.code) || [401, 402, 403, 429].includes(error?.status);
+        // Teste real 03/12: provedor sem saldo também não pede outra chamada.
+        const accessError = error?.isSessionGate || PROVIDER_OUTAGE_CODES.includes(error?.code) || ['session_required', 'subscription_required', 'subscription_inactive', 'session_expired', 'unauthorized', 'payment_required', 'access_denied', 'rate_limited', 'text_quota_exhausted', 'provider_key_rejected'].includes(error?.code) || [401, 402, 403, 429].includes(error?.status);
         const interruptionReason = error?.code === 'provider_key_rejected' ? 'provider_key_rejected'
+          : PROVIDER_OUTAGE_CODES.includes(error?.code) ? error.code
           : ['subscription_required', 'subscription_inactive', 'payment_required'].includes(error?.code) || error?.status === 402 ? 'subscription_required'
           : ['session_required', 'session_expired', 'unauthorized'].includes(error?.code) || error?.status === 401 ? 'session_required'
             : error?.code === 'text_quota_exhausted' ? 'text_quota_exhausted'

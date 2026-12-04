@@ -20,6 +20,7 @@ import { blobFromSlideRef } from '../utils/ai-client.js';
 import { waitForExportFonts } from '../utils/export-fonts.js';
 import { waitForPhotoFraming } from '../utils/photo-framing.js';
 import { auditPresentationLayout, auditRenderedPresentationLayout } from '../utils/presentation-quality.js';
+import { addInvisibleTextLayer, collectPdfTextRuns } from '../utils/pdf-text-layer.js';
 
 // O editor carrega seus exportadores junto com a própria versão. Buscar um
 // chunk só no clique falhava em abas abertas durante um novo deploy.
@@ -713,6 +714,13 @@ export function useExport({
         if (i > 0) pdf.addPage([f.w, f.h], f.h > f.w ? 'portrait' : 'landscape');
         pdf.addImage(page.dataUrl, page.format, 0, 0, f.w, f.h);
         page = null;
+        // Teste real 03/12: texto real por cima da imagem, invisível, para
+        // buscar, selecionar e copiar. Falha aqui nunca derruba o PDF.
+        try {
+          addInvisibleTextLayer(pdf, collectPdfTextRuns(slideRefs.current[slides[i].id], { pageWidth: f.w, pageHeight: f.h }));
+        } catch (textError) {
+          console.warn(`[exportar] PDF sem camada de texto no ${itemLabel} ${i+1}:`, textError);
+        }
         canvas.width = 1;
         canvas.height = 1;
       }

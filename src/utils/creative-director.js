@@ -20,6 +20,7 @@ import { PRESENTATION_SCENE_LIMITS, plainText, presentationPlanSchema, presentat
 import { normalizeReferenceVisualAnalysis } from './reference-visual-analysis.js';
 import { parseJsonWithMissingClosers } from './json-missing-closer.js';
 import { isGenerationCancelled, throwIfGenerationCancelled } from './generation-control.js';
+import { PROVIDER_OUTAGE_CODES } from '../../shared/ai-provider-errors.js';
 
 const isObject = value => !!value && typeof value === 'object' && !Array.isArray(value);
 const FIELD_LIMIT = 240;
@@ -581,7 +582,7 @@ export function applyCreativeDirectionToDraft(draft, plan) {
 // Mesma régua da redação em lotes (writePresentationBatches): erro de acesso
 // não pede outra chamada paga.
 const ACCESS_CODES = new Set(['session_required', 'subscription_required', 'subscription_inactive', 'session_expired', 'unauthorized', 'payment_required',
-  'access_denied', 'rate_limited', 'text_quota_exhausted', 'provider_key_rejected']);
+  'access_denied', 'rate_limited', 'text_quota_exhausted', 'provider_key_rejected', ...PROVIDER_OUTAGE_CODES]);
 const isAccessError = error => !!error?.isSessionGate || ACCESS_CODES.has(error?.code) || [401, 402, 403, 429].includes(error?.status);
 
 /**

@@ -1,5 +1,6 @@
 import React from 'react';
 import { movedToNotesNotice } from '../utils/presentation-render-review.js';
+import { OWN_KEY_NO_BALANCE_MESSAGE, PROVIDER_UNAVAILABLE_MESSAGE } from '../../shared/ai-provider-errors.js';
 
 export function presentationInterruptionMessage(reason) {
   switch (reason) {
@@ -7,6 +8,8 @@ export function presentationInterruptionMessage(reason) {
     case 'session_required': return 'A sessão não pôde ser confirmada. Entre novamente na sua conta antes de tentar continuar.';
     case 'provider_key_rejected': return 'O provedor recusou a sua chave. Confira a chave em Configurar IA antes de tentar novamente.';
     case 'text_quota_exhausted': return 'Você atingiu o limite diário de texto incluído no plano. Ele volta à meia-noite; para continuar agora, use sua própria chave em Configurar IA.';
+    case 'ai_provider_unavailable': return PROVIDER_UNAVAILABLE_MESSAGE;
+    case 'ai_own_key_no_balance': return OWN_KEY_NO_BALANCE_MESSAGE;
     case 'rate_limited': return 'O serviço limitou novas solicitações. Aguarde um pouco antes de tentar novamente.';
     case 'access_denied': return 'O serviço não autorizou a continuação. Confira o acesso da sua conta.';
     case 'writing_failed': return 'Não foi possível concluir a redação do próximo grupo de slides.';

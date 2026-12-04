@@ -23,7 +23,7 @@ import { projectLogoFromStored, storeSlideLogo } from '../utils/slide-logo.js';
 import { canAutoApplyExplicitCardScript, parseExplicitCardScript } from '../utils/structured-card-script.js';
 import { ownScriptFromText } from '../utils/own-script.js';
 import { OWN_SCRIPT_OPTION, OWN_SCRIPT_CAROUSEL_OPTION, OWN_SCRIPT_REVIEW_LABEL, OwnScriptCountNote, OwnScriptGuide, OwnScriptNotice } from './OwnScriptParts.jsx';
-import { CREATION_STEPS, NARRATIVE_CHOICES, CREATION_DENSITIES, creationImageConsumptionLabel, creationImageShortfall, cloneCreationBrand, validCreationCount, creationMinCount, ownScriptGeneration, creationMaterialHasContent, readCreationTextFile, neutralCreationIdentity, creationIdentitySummary, captureCreationVisualIdentity, applyCreationVisualChoice, creationMaterialForSubmission, creationMaterialLimits, creationMaterialOverageMessage, CREATION_FALLBACK_TOPIC } from '../utils/create-project-flow.js';
+import { CREATION_STEPS, NARRATIVE_CHOICES, CREATION_DENSITIES, creationImageConsumptionLabel, creationImageShortfall, cloneCreationBrand, validCreationCount, creationMinCount, ownScriptGeneration, creationMaterialHasContent, readCreationTextFile, neutralCreationIdentity, creationIdentitySummary, captureCreationVisualIdentity, applyCreationVisualChoice, freeStyleIdentityNotice, creationMaterialForSubmission, creationMaterialLimits, creationMaterialOverageMessage, CREATION_FALLBACK_TOPIC } from '../utils/create-project-flow.js';
 import { resolveCreationVisualSelection } from '../utils/generation-visual-choice.js';
 import { DEFAULT_PRESENTATION_IMAGE_DENSITY, normalizePresentationImageDensity } from '../utils/presentation-image-density.js';
 import { CAROUSEL_IMAGE_DENSITY_LABELS, DEFAULT_CAROUSEL_IMAGE_DENSITY, carouselImageBudget, normalizeCarouselImageDensity } from '../utils/carousel-image-density.js';
@@ -213,6 +213,8 @@ export default function CreateProjectFlow({
     preserveIdentity: identityPath !== 'moont' || identityVisualEdited,
   });
   const selectedVisualLabel = visualSelection.preset?.label || 'Identidade configurada';
+  // Teste real 03/12: o Livre decide a paleta e usa só as fontes da biblioteca dele.
+  const freeIdentityNotice = visualSelection.preset?.isFree ? freeStyleIdentityNotice(brandVisualOverrides, { isPresentation }) : '';
   const visualSummary = visualSelection.automatic
     ? `${selectedVisualLabel} · recomendado${visualSelection.preserveBrandIdentity ? ' · cores e fontes da marca' : ''}`
     : selectedVisualLabel;
@@ -354,6 +356,14 @@ export default function CreateProjectFlow({
     if (!visualPreset || visualPreset === 'auto') {
       identityVisualBase.current = captureCreationVisualIdentity(next);
       identityBaseOverrides.current = { ...identityBaseOverrides.current, ...tokens };
+    } else if (!visualTouched) {
+      // Teste real 03/12: o Livre já vem marcado (27/11) e a edição feita no
+      // passo Marca era tratada como ajuste do preset; ao clicar um estilo na
+      // etapa Visual, a cor de fundo e as fontes escolhidas sumiam. Sem escolha
+      // da pessoa na etapa Visual, a edição é da identidade: só os campos
+      // editados entram na base, sem levar junto as cores do preset marcado.
+      identityVisualBase.current = { ...identityVisualBase.current, ...captureCreationVisualIdentity({ ...tokens, customTitleFont:next.customTitleFont, customBodyFont:next.customBodyFont }) };
+      identityBaseOverrides.current = { ...identityBaseOverrides.current, ...tokens };
     }
   };
   const changeCount = value => { setCount(String(value)); setCountEdited(true); };
@@ -460,7 +470,9 @@ export default function CreateProjectFlow({
     try {
       const draft = creationDraft();
       const result = await onCreate(draft);
-      if (result?.cancelled && alive.current) setNotice('Geração interrompida. Suas escolhas foram mantidas. Você pode tentar novamente ou abrir o rascunho disponível.');
+      // Teste real 03/12: outra geração em curso não é "geração interrompida"; nada começou.
+      if (result?.busy && alive.current) setNotice(result.message);
+      else if (result?.cancelled && alive.current) setNotice('Geração interrompida. Suas escolhas foram mantidas. Você pode tentar novamente ou abrir o rascunho disponível.');
       // Roteiro pronto (novo ou mantido): volta ao editor, mesmo depois de "Voltar às escolhas".
       if (result?.planReady && alive.current) {
         setPlanEditorClosed(false);
@@ -482,7 +494,8 @@ export default function CreateProjectFlow({
     busyRef.current = true; setBusy(true); setGenerationStartedAt(Date.now()); setError(''); setNotice(''); lastGenerationStageRef.current = '';
     try {
       const result = await onWritePlan();
-      if (result?.cancelled && alive.current) setNotice('Geração interrompida. Suas escolhas foram mantidas. Você pode tentar novamente ou abrir o rascunho disponível.');
+      if (result?.busy && alive.current) setNotice(result.message);
+      else if (result?.cancelled && alive.current) setNotice('Geração interrompida. Suas escolhas foram mantidas. Você pode tentar novamente ou abrir o rascunho disponível.');
     } catch (e) { if (alive.current) setError(e.message || 'Não foi possível gerar. Suas escolhas continuam aqui para tentar novamente.'); }
     finally { busyRef.current = false; if (alive.current) setBusy(false); }
   };
@@ -522,7 +535,7 @@ export default function CreateProjectFlow({
     <Field label={brandId === '__new__' ? 'Nome da nova marca' : 'Nome da marca no projeto'} hint={brandId === '__new__' ? 'Dê um nome para salvar esta marca. Se não quiser salvar, escolha Somente neste projeto.' : 'Opcional. Pode ficar vazio.'}><input className="vc-input" value={brand.name || ''} onChange={e => setBrand(b => ({ ...b, name:e.target.value }))} maxLength={80} placeholder="Ex.: Clínica Janine Araújo"/></Field>
     <div className="vc-create-grid"><Field label="Para quem é o conteúdo?" hint="Opcional."><input className="vc-input" value={brand.defaultAudience || ''} onChange={e => setBrand(b => ({ ...b, defaultAudience:e.target.value }))} placeholder="Ex.: profissionais de saúde"/></Field><Field label="Como a marca deve falar?" hint="Opcional. O tom salvo é reutilizado quando disponível."><input className="vc-input" value={brand.defaultTone || ''} onChange={e => setBrand(b => ({ ...b, defaultTone:e.target.value, brandTone:null }))} placeholder="Ex.: acolhedora, clara e profissional"/></Field></div>
     <Field label="O que o Moont precisa saber sobre a marca?" hint="Opcional. Produto, diferencial, público e cuidados com a comunicação."><textarea className="vc-input" rows={4} value={styleKit.contextMd} maxLength={CONTEXT_MD_MAX} onChange={e => setStyleKit(k => ({ ...k, contextMd:e.target.value }))}/></Field>
-    <details className="vc-create-details"><summary>Cores e fontes — opcional</summary>{visualPreset && visualPreset !== 'auto' && <p className="vc-create-note">Estes ajustes personalizam o preset neste projeto. Ao voltar para a identidade configurada ou trocar o tipo de projeto, as cores e fontes da identidade serão restauradas.</p>}<div className="vc-create-stack"><div className="vc-create-colors">{[{ key:'bg',label:'Cor de fundo' },{ key:'titleColor',label:'Cor dos títulos' },{ key:'textColor',label:'Cor do texto' },{ key:'accent',label:'Cor de destaque' }].map(field => <Field key={field.key} label={field.label}><input type="color" aria-label={field.label} value={/^#[0-9a-f]{6}$/i.test(brand[field.key] || '') ? brand[field.key] : '#000000'} onChange={e => editIdentityVisual(field.key === 'textColor' ? { textColor:e.target.value, subtitleColor:e.target.value } : { [field.key]:e.target.value })}/></Field>)}</div><div className="vc-create-grid"><Field label="Fonte dos títulos"><select className="vc-input" value={brand.titleFont || TITLE_FONTS[0].val} onChange={e => editIdentityVisual({ titleFont:e.target.value, customTitleFont:null })}>{!TITLE_FONTS.some(f => f.val === brand.titleFont) && brand.titleFont && <option value={brand.titleFont}>Fonte da identidade salva</option>}{TITLE_FONTS.map(f => <option key={f.val} value={f.val}>{f.name}</option>)}</select></Field><Field label="Fonte do texto"><select className="vc-input" value={brand.bodyFont || BODY_FONTS[0].val} onChange={e => editIdentityVisual({ bodyFont:e.target.value, customBodyFont:null })}>{!BODY_FONTS.some(f => f.val === brand.bodyFont) && brand.bodyFont && <option value={brand.bodyFont}>Fonte da identidade salva</option>}{BODY_FONTS.map(f => <option key={f.val} value={f.val}>{f.name}</option>)}</select></Field></div></div></details>
+    <details className="vc-create-details"><summary>Cores e fontes — opcional</summary>{freeIdentityNotice && <p className="vc-create-note" role="note" data-vc-free-identity-notice>{freeIdentityNotice}</p>}{visualPreset && visualPreset !== 'auto' && visualTouched && <p className="vc-create-note">Estes ajustes personalizam o preset neste projeto. Ao voltar para a identidade configurada ou trocar o tipo de projeto, as cores e fontes da identidade serão restauradas.</p>}<div className="vc-create-stack"><div className="vc-create-colors">{[{ key:'bg',label:'Cor de fundo' },{ key:'titleColor',label:'Cor dos títulos' },{ key:'textColor',label:'Cor do texto' },{ key:'accent',label:'Cor de destaque' }].map(field => <Field key={field.key} label={field.label}><input type="color" aria-label={field.label} value={/^#[0-9a-f]{6}$/i.test(brand[field.key] || '') ? brand[field.key] : '#000000'} onChange={e => editIdentityVisual(field.key === 'textColor' ? { textColor:e.target.value, subtitleColor:e.target.value } : { [field.key]:e.target.value })}/></Field>)}</div><div className="vc-create-grid"><Field label="Fonte dos títulos"><select className="vc-input" value={brand.titleFont || TITLE_FONTS[0].val} onChange={e => editIdentityVisual({ titleFont:e.target.value, customTitleFont:null })}>{!TITLE_FONTS.some(f => f.val === brand.titleFont) && brand.titleFont && <option value={brand.titleFont}>Fonte da identidade salva</option>}{TITLE_FONTS.map(f => <option key={f.val} value={f.val}>{f.name}</option>)}</select></Field><Field label="Fonte do texto"><select className="vc-input" value={brand.bodyFont || BODY_FONTS[0].val} onChange={e => editIdentityVisual({ bodyFont:e.target.value, customBodyFont:null })}>{!BODY_FONTS.some(f => f.val === brand.bodyFont) && brand.bodyFont && <option value={brand.bodyFont}>Fonte da identidade salva</option>}{BODY_FONTS.map(f => <option key={f.val} value={f.val}>{f.name}</option>)}</select></Field></div></div></details>
     {logoAndReferences}
   </div>;
   return <section className="vc-create-flow" aria-label="Criar novo projeto">
@@ -593,6 +606,7 @@ export default function CreateProjectFlow({
           <button type="button" className="vc-create-option" aria-pressed={visualPreset === null} onClick={() => chooseVisualPreset(null)}><strong>Usar somente minha identidade</strong><span>Mantém as cores e fontes configuradas. A organização do conteúdo continua automática.</span></button>
         </div>
         <VisualStylePicker value={visualSelection.presetId} suggestedId={visualSelection.recommendedId} onChange={chooseVisualPreset} presets={recommendedPresets} title="Estilos para começar" aspectRatio={isPresentation ? '16 / 9' : '4 / 5'} allowGenerationOnly/>
+        {freeIdentityNotice && <p className="vc-create-note" role="note" data-vc-free-identity-notice>{freeIdentityNotice}</p>}
         <details className="vc-create-details"><summary>Ver todos os estilos visuais{visualSelection.preset ? ` · ${selectedVisualLabel}` : ''}</summary><VisualStylePicker value={visualSelection.presetId} suggestedId={visualSelection.recommendedId} onChange={chooseVisualPreset} presets={presets} title={isPresentation ? 'Estilos para apresentação' : 'Estilos para redes'} aspectRatio={isPresentation ? '16 / 9' : '4 / 5'} allowGenerationOnly/></details>
         <fieldset className="vc-create-group"><legend>Como quer começar com as imagens?</legend><div className="vc-create-grid" role="radiogroup" aria-label="Imagens do projeto"><Option label="Gerar texto e imagens" featured desc={hasOpenAI ? 'Cria imagens junto com o conteúdo. Essa opção leva mais tempo.' : 'Configure o acesso à geração de imagens para usar esta opção.'} selected={wantImages && hasOpenAI} disabled={!hasOpenAI} onClick={() => { setImagesTouched(true); setWantImages(true); }}/><Option label="Criar o texto primeiro" desc="Organiza o conteúdo agora. Você pode enviar fotos ou gerar imagens no editor." selected={!wantImages || !hasOpenAI} onClick={() => { setImagesTouched(true); setWantImages(false); }}/></div>{!hasOpenAI && onOpenKeys && <button type="button" className="vc-btn vc-btn-ghost" onClick={onOpenKeys}>Configurar geração de imagens</button>}</fieldset>
         {isPresentation && wantImages && hasOpenAI && <fieldset className="vc-create-group"><legend>Quantas imagens?</legend><div className="vc-create-grid" role="radiogroup" aria-label="Quantidade de imagens"><Option label="Só onde ajudam" desc="O Moont escolhe os slides que pedem imagem. Gasta menos créditos." selected={imageDensity === 'auto'} onClick={() => chooseImageDensity('auto')}/><Option label="Na maioria dos slides" desc="Imagem em quase todos os slides, menos tabelas e gráficos. Gasta mais créditos, até 1 por slide." selected={imageDensity === 'most'} onClick={() => chooseImageDensity('most')}/></div></fieldset>}

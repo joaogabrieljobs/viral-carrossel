@@ -12,7 +12,7 @@ import { cloudSyncFailureMessage, freePlanSaveFeedback, isModuleLoadError } from
 import { CanvasNavigator, MobileScrollRail, useCanvasZoom } from './src/components/CanvasNavigator.jsx';
 import { ProjectContextBanner } from './src/components/ProjectContextBanner.jsx';
 import { HistoryButtons } from './src/components/ui/HistoryButtons.jsx';
-import { startAIJob, runAIJob, cancelAllAIGeneration, getAIGenerationCount, throwIfGenerationCancelled, isGenerationCancelled } from './src/utils/generation-control.js';
+import { startAIJob, runAIJob, cancelAllAIGeneration, getAIGenerationCount, throwIfGenerationCancelled, isGenerationCancelled, AI_BUSY_MESSAGE, aiBusyResult } from './src/utils/generation-control.js';
 import { buildRemixBlock, mergeRemixedSlides, validateRemixCardCount } from './src/utils/carousel-remix.js';
 import { GenerationStatus } from './src/components/GenerationStatus.jsx';
 import { buildEditorialStrategyBlock, buildContentObjectiveReminder, normalizeContentObjective, normalizeInstagramCaption } from './src/utils/editorial-strategy.js';
@@ -274,7 +274,7 @@ import { preserveSocialFreeRemix } from './src/utils/social-free-remix.js';
 import { clearSocialFreeDocumentState } from './src/utils/social-free-state.js';
 import { finishFreeDraft } from './src/utils/free-draft.js';
 import { CHAT_VISUAL_KEYS, applyChatVisual, summarizeChatVisual } from './src/utils/slide-chat-visual.js';
-import { SLIDE_CHAT_BATCH, SLIDE_CHAT_TURNS, applySlideChatEdits, buildSlideChatPrompt, parseSlideChatResponse, slideChatShortcuts, summarizeSlideChatChanges } from './src/utils/slide-chat.js';
+import { SLIDE_CHAT_BATCH, SLIDE_CHAT_TURNS, applySlideChatEdits, buildSlideChatPrompt, parseSlideChatResponse, slideChatShortcuts, summarizeSlideChatChanges, slideChatServiceError } from './src/utils/slide-chat.js';
 import { appendToPostCaption, buildSocialChatLimitsBlock, fitSocialChatSlide, socialChatBlocksAllowed, socialChatRecompose, socialChatVisualKeys } from './src/utils/slide-chat-social.js';
 import { fitSlideToLimits, forceRecompose, recomposeAfterBlockChange } from './src/utils/slide-chat-layout.js';
 import { ownScriptFromText } from './src/utils/own-script.js';
@@ -6034,10 +6034,10 @@ export default function App() {
         .join('; ');
       throw new Error(`O material ultrapassa o limite usado pela IA (${detail}). O texto completo foi preservado; reduza-o para gerar sem cortes.`);
     }
-    if (generationRef.current && !generationRef.current.signal.aborted) return { cancelled: true };
-    if (getAIGenerationCount() > 0) {
-      toast('Há outra operação de IA em andamento. Conclua ou cancele antes de iniciar uma nova geração.', 'info', 4800);
-      return { cancelled: true };
+    // Teste real 03/12: geração do projeto em curso também avisa (antes, nada acontecia).
+    if ((generationRef.current && !generationRef.current.signal.aborted) || getAIGenerationCount() > 0) {
+      toast(AI_BUSY_MESSAGE, 'info', 4800);
+      return aiBusyResult();
     }
     if (!remix && projectHasCarouselContent(slides)) {
       const ok = await new Promise((resolve) => {
@@ -7759,7 +7759,9 @@ ${jsonShapeLine}`;
   // Um submit cria um único destino. Falha/cancelamento conservam esse rascunho
   // para repetir a tentativa; nunca reutilizamos o projeto anterior.
   const createAndGenerateProject = async (draft) => {
-    if (!creationSession || creationRequestRef.current || getAIGenerationCount() > 0) return { cancelled: true };
+    if (!creationSession) return { cancelled: true };
+    // Teste real 03/12: outra geração em curso avisa no assistente, em vez de "Geração interrompida".
+    if (creationRequestRef.current || getAIGenerationCount() > 0) return aiBusyResult();
     if (!accountLibraryReadyRef.current || areAccountDataWritesLocked()
       || readDataOwner() !== creationSession.owner) {
       throw new Error('A conta ainda está carregando. Aguarde antes de gerar.');
@@ -7981,7 +7983,8 @@ ${jsonShapeLine}`;
   // de a apresentação ser gravada devolvem o roteiro à espera, com as edições.
   const writeReviewedPlan = async () => {
     const target = creationTargetRef.current;
-    if (!creationSession || !target || creationRequestRef.current || getAIGenerationCount() > 0) return { cancelled: true };
+    if (!creationSession || !target) return { cancelled: true };
+    if (creationRequestRef.current || getAIGenerationCount() > 0) return aiBusyResult();
     if (activeProjectRef.current !== target.id || readDataOwner() !== creationSession.owner
       || !accountLibraryReadyRef.current || areAccountDataWritesLocked()) {
       throw new Error('A conta ainda está carregando. Aguarde antes de escrever a partir do roteiro.');
@@ -8218,7 +8221,8 @@ Retorne exatamente: ${singleJson}`,
     if (error?.code === 'slide_chat_ungrounded') return `Não apliquei: "${error.claim || 'um dado novo'}" não está no ${chatItem}, no material nem no pedido.`;
     if (error?.code === 'slide_chat_limits') return error.field ? `O texto ficou longo demais para este ${chatItem}. Peça um texto mais curto.` : `O título ficou longo demais para este ${chatItem}. Peça um título mais curto.`;
     if (error?.code === 'text_quota_exhausted') return 'Você chegou ao limite de pedidos de texto de hoje.';
-    return 'Não consegui montar essa alteração. Tente pedir de outro jeito.';
+    // Teste real 03/12: falha do serviço (ex.: provedor sem saldo) não é pedido mal escrito.
+    return slideChatServiceError(error) || 'Não consegui montar essa alteração. Tente pedir de outro jeito.';
   };
   const chatReasonShort = (error) => (error?.code === 'slide_chat_ungrounded' ? 'dado sem fonte' : error?.code === 'slide_chat_limits' ? 'texto longo' : error?.code === 'slide_chat_out_of_scope' ? 'pedido fora do texto' : 'resposta inválida');
   // Aplica um lote já validado: recompõe o slide quando o quadro muda e confere os limites.
@@ -8361,7 +8365,7 @@ Retorne exatamente: ${singleJson}`,
           working = applyChatVisual(settled.slides, parsed.visual || []); moved = moved || settled.moved; confirms.push(...settled.confirms);
         } catch (error) {
           if (isGenerationCancelled(error) || job.signal.aborted) throw error;
-          if (scope !== 'deck') throw error;
+          if (scope !== 'deck' || slideChatServiceError(error) || error?.code === 'text_quota_exhausted') throw error;
           const first = indexes[0] + 1; const last = indexes[indexes.length - 1] + 1;
           lines.push(`${first === last ? `${chatLabel} ${first}` : `${chatLabel}s ${first} a ${last}`}: não alterados (${chatReasonShort(error)}).`);
         }

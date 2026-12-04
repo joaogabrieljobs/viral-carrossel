@@ -4,6 +4,7 @@ import { normalizeBrandTone } from './brand-tone.js';
 import { normalizeStyleKit } from './style-kit.js';
 import { PRESENTATION_INSTRUCTIONS_MAX_CHARS } from './presentation-material.js';
 import { normalizePresentationPath } from './presentation.js';
+import { libraryFontName } from './free-design.js';
 
 export const CREATION_STEPS = ['Projeto', 'Marca', 'Conteúdo', 'Narrativa', 'Quantidade', 'Visual', 'Revisão'];
 export const NARRATIVE_CHOICES = [
@@ -191,6 +192,31 @@ export function captureCreationVisualIdentity(brand = {}) {
     customTitleFont:brand.customTitleFont ? JSON.parse(JSON.stringify(brand.customTitleFont)) : null,
     customBodyFont:brand.customBodyFont ? JSON.parse(JSON.stringify(brand.customBodyFont)) : null,
   };
+}
+
+/**
+ * Teste real 03/12: no estilo Livre, a cor de fundo escolhida no passo Marca
+ * vira a base, mas o Livre alterna fundos entre as páginas; e as fontes do
+ * Livre são só as da biblioteca dele (métricas medidas para o encaixe do
+ * texto), então uma fonte fora dela (ex.: Source Sans) é trocada pela que o
+ * Livre escolher. Isso é de propósito; o aviso diz isso no passo, em vez de a
+ * pessoa descobrir no projeto. Devolve '' quando não há o que avisar.
+ */
+const fontLabel = value => String(value || '').split(',')[0].replace(/["']/g, '').replace(/\s+3$/, '').trim();
+export function freeStyleIdentityNotice(overrides = {}, { isPresentation = false } = {}) {
+  const chosen = overrides && typeof overrides === 'object' ? overrides : {};
+  const page = isPresentation ? 'slides' : 'cards';
+  const parts = [];
+  if (chosen.bg) {
+    parts.push(`A cor de fundo escolhida vira a base ${isPresentation ? 'da apresentação' : 'do carrossel'}; o Livre alterna com variações dela, fundo invertido e fotos em alguns ${page}.`);
+  }
+  const outside = [...new Set([chosen.titleFont, chosen.bodyFont, chosen.subtitleFont]
+    .filter(font => font && !libraryFontName(font)).map(fontLabel).filter(Boolean))];
+  if (outside.length) {
+    parts.push(`O Livre usa só as fontes da biblioteca dele: ${outside.join(' e ')} ${outside.length > 1 ? 'serão trocadas' : 'será trocada'} pela fonte que o Livre escolher.`);
+  }
+  if (!parts.length) return '';
+  return `${parts.join(' ')} Para manter exatamente suas cores e fontes, escolha “Usar somente minha identidade” na etapa Visual.`;
 }
 
 /** Every preset is applied over the same identity, not over the previous preview. */

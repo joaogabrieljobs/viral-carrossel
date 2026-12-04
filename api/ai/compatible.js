@@ -24,6 +24,29 @@ import {
   REFERENCE_VISION_MAX_IMAGE_CHARS, REFERENCE_VISION_MAX_TEXT_CHARS, REFERENCE_VISION_MAX_TOKENS,
 } from '../../shared/reference-vision.js';
 import { parseImageReferences } from '../lib/image-references.js';
+import { isProviderBalanceError, providerBalanceErrorBody } from '../../shared/ai-provider-errors.js';
+
+/**
+ * Alerta para a equipe quando o provedor recusa a chave da PLATAFORMA por
+ * saldo/cota (teste real 03/12). Não há canal de alerta no servidor (o console
+ * admin só lê o banco; o Resend só manda código e senha), então o alerta é um
+ * log estruturado com marcador fixo, para filtrar nos logs da Vercel:
+ *   [ALERTA_EQUIPE] {"event":"ai_provider_balance", ...}
+ * Chave própria sem saldo é problema da conta da pessoa: não alerta.
+ */
+export function logProviderBalanceAlert({ provider, operation, status, upstreamCode, model }) {
+  console.error('[ALERTA_EQUIPE]', JSON.stringify({
+    event: 'ai_provider_balance',
+    severity: 'critical',
+    provider,
+    operation,
+    upstreamStatus: status,
+    upstreamCode: upstreamCode || null,
+    model: model || null,
+    action: 'Recarregar o saldo do provedor na conta da plataforma (chave do ambiente).',
+    at: new Date().toISOString(),
+  }));
+}
 
 /**
  * Tecto da função (plano Pro permite até 300 s). Um carrossel de 8-10 cards com
@@ -232,17 +255,29 @@ export default async function handler(req, res) {
     const upstreamErrorCode = () => {
       try { const j = JSON.parse(raw); return String(j?.error?.code || j?.code || ''); } catch { return ''; }
     };
+    // Saldo/cota (1113) também chega como 429, mas repetir só falharia igual.
+    const balanceError = () => !upstream.ok && isProviderBalanceError({ raw });
     if (
       provider === 'zai'
       && operation === 'chat'
       && !referenceVision
       && !upstream.ok
+      && !balanceError()
       && (upstream.status === 429 || upstreamErrorCode() === '1305')
       && budgetLeft() > MIN_RETRY_BUDGET_MS
     ) {
       await new Promise((r) => setTimeout(r, 1200));
       upstream = await attemptFetch();
       raw = await upstream.text();
+    }
+
+    // A frase crua do provedor ("Insufficient balance...") não chega à pessoa.
+    if (balanceError()) {
+      const ownKey = !!userKey;
+      if (!ownKey) {
+        logProviderBalanceAlert({ provider, operation, status: upstream.status, upstreamCode: upstreamErrorCode(), model: payload.model });
+      }
+      return res.status(ownKey ? 402 : 503).json(providerBalanceErrorBody({ ownKey }));
     }
 
     if (operation === 'images' && upstream.ok) {

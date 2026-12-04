@@ -11,6 +11,9 @@ import { getServerStatus } from './server-status.js';
 import { extractJSON } from './parsers.js';
 import { buildImgParamsTagsEN } from './generation-prompts.js';
 import { ZAI_FALLBACK_MODELS } from '../../shared/ai-models.js';
+import {
+  isProviderBalanceError, PROVIDER_OUTAGE_CODES, OWN_KEY_NO_BALANCE_CODE, OWN_KEY_NO_BALANCE_MESSAGE,
+} from '../../shared/ai-provider-errors.js';
 import { imageFramingDirection } from '../../shared/image-aspect.js';
 import { IMAGE_PROMPT_TEXT, imageRouteCapabilities, planImageRequest } from '../../shared/image-prompt.js';
 import { prepareImageReferencesForUpload } from './image-reference-upload.js';
@@ -315,6 +318,8 @@ const COMPATIBLE_DIRECT_URLS = {
 // ZAI_FALLBACK_MODELS vem de shared/ai-models.js (mesma lista que o proxy permite).
 
 function isZaiOverloadError(status, data, raw) {
+  // Saldo/cota (1113) também vem como 429, mas outro modelo falharia igual.
+  if (isProviderBalanceError({ data, raw })) return false;
   if (status === 429) return true;
   const msg = String(data?.error?.message || data?.message || raw || '');
   const code = String(data?.error?.code || data?.code || '');
@@ -426,6 +431,17 @@ const callCompatibleChat = async (
           new Error(String(data.error.message || '').trim() || 'Você atingiu o limite diário de texto incluído no plano. Ele volta à meia-noite, ou use sua própria chave em Configurar IA.'),
           { status: 429, code: 'text_quota_exhausted' },
         );
+      }
+      // Teste real 03/12: saldo/cota do provedor. O proxy já troca a frase crua
+      // pela própria (código ai_provider_unavailable / ai_own_key_no_balance);
+      // no local com chave própria o app fala direto com o provedor e reconhece
+      // o mesmo erro. Em ambos, trocar de modelo só multiplicava a recusa.
+      const outageCode = PROVIDER_OUTAGE_CODES.includes(data?.error?.code) ? data.error.code
+        : isProviderBalanceError({ data, raw }) ? OWN_KEY_NO_BALANCE_CODE : '';
+      if (outageCode) {
+        const message = outageCode === data?.error?.code && String(data.error.message || '').trim()
+          ? String(data.error.message).trim() : OWN_KEY_NO_BALANCE_MESSAGE;
+        throw Object.assign(new Error(message), { status: res.status, code: outageCode, cascadeExhausted: true });
       }
       lastError = new Error(translateProviderError(provider, res.status, data, raw));
       const overloaded = provider === 'zai' && isZaiOverloadError(res.status, data, raw);

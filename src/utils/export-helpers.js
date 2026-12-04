@@ -84,24 +84,30 @@ function exportImageElementReady(image) {
 }
 
 /**
- * html2canvas 1.4 ignora `filter: brightness(0)` da logo. Desenha a imagem
- * original em resolução nativa e troca apenas o RGB por preto, mantendo cada
- * pixel de alfa. O bitmap original e a árvore do editor não são modificados.
+ * html2canvas 1.4 ignora `filter` (`brightness(0)` da logo escura e
+ * `brightness(0) invert(1)` da clara). Desenha a imagem original em resolução
+ * nativa e troca apenas o RGB por preto ou branco, mantendo cada pixel de
+ * alfa. O bitmap original e a árvore do editor não são modificados.
+ *
+ * Teste real 03/12: só a logo escura era tratada; a logo escura que o editor
+ * clareava sobre fundo escuro saía no PDF/PNG na cor original e sumia no fundo.
  */
-function darkLogoSource(clonedDoc, source) {
+const LOGO_TONE_FILL = { dark: '#000000', light: '#ffffff' };
+function tonedLogoSource(clonedDoc, source, tone) {
   const canvas = clonedDoc.createElement('canvas');
   canvas.width = source.naturalWidth;
   canvas.height = source.naturalHeight;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Não foi possível preparar a logo escura para exportar.');
+  const label = tone === 'light' ? 'clara' : 'escura';
+  if (!ctx) throw new Error(`Não foi possível preparar a logo ${label} para exportar.`);
   ctx.drawImage(source, 0, 0);
   ctx.globalCompositeOperation = 'source-in';
-  ctx.fillStyle = '#000000';
+  ctx.fillStyle = LOGO_TONE_FILL[tone];
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   try {
     return canvas.toDataURL('image/png');
   } catch {
-    throw new Error('Não foi possível preparar a logo escura para exportar. Verifique o acesso à imagem da logo.');
+    throw new Error(`Não foi possível preparar a logo ${label} para exportar. Verifique o acesso à imagem da logo.`);
   }
 }
 
@@ -119,9 +125,8 @@ async function vcFixHtml2CanvasImages(clonedDoc, clonedSlideRoot) {
 
     const computed = view.getComputedStyle(img);
     const source = await exportImageSource(clonedDoc, src);
-    const renderSrc = img.getAttribute('data-vc-logo-tone') === 'dark'
-      ? darkLogoSource(clonedDoc, source)
-      : src;
+    const tone = img.getAttribute('data-vc-logo-tone');
+    const renderSrc = tone === 'dark' || tone === 'light' ? tonedLogoSource(clonedDoc, source, tone) : src;
     const geometry = vcExportImageGeometry(source.naturalWidth, source.naturalHeight,
       parseFloat(computed.width), parseFloat(computed.height),
       (computed.objectFit || 'fill').trim(), computed.objectPosition || '50% 50%');
