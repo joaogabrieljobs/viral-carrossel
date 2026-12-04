@@ -165,3 +165,18 @@ export function backgroundAreaReply({ instruction = '', changes = [], label = 'C
   const noun = String(label || 'Card').toLowerCase();
   return dark.map(item => `O ${noun} ${item.index + 1} não tem área branca: mudei o fundo inteiro de ${hex(item.before)} para ${hex(item.after)}.`).join(' ');
 }
+
+/**
+ * Reteste real 04/12: com a foto cheia (ou o fundo da família) a cor nova não
+ * aparece, mas a resposta da IA abria com "Fundo do card alterado para…". Quando
+ * a resposta fala do fundo e nenhuma cor nova ficou visível, a abertura diz o
+ * que aconteceu de fato; o motivo vem na linha de aviso de cada card.
+ * `hidden`: [{ index, color }] dos cards em que a cor foi gravada sem aparecer.
+ */
+export function backgroundHiddenReply(reply = '', { hidden = [], label = 'Card', visibleChange = false } = {}) {
+  if (!hidden.length || visibleChange || !/\b(?:fundo|bg|background)\b/u.test(fold(reply))) return reply;
+  const noun = String(label || 'Card').toLowerCase();
+  const color = hex(hidden[0].color) || hidden[0].color;
+  if (hidden.length === 1) return `A cor ${color} ficou gravada no fundo do ${noun} ${hidden[0].index + 1}, mas não aparece agora.`;
+  return `A cor nova ficou gravada no fundo dos ${noun}s ${hidden.map(item => item.index + 1).join(', ')}, mas não aparece agora.`;
+}

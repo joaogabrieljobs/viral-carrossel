@@ -26,3 +26,21 @@ describe('desenho da família sobre a cor do fundo do card', () => {
     expect(socialChromeBrand(brand, { customBg: '#0A1F44', socialArt: own })).toBe(brand);
   });
 });
+
+import { backgroundHiddenReply } from '../../src/utils/chat-background.js';
+
+// Reteste real 04/12 (card 1 com foto cheia): "muda o fundo para verde escuro"
+// respondeu "Fundo do card alterado para verde escuro." e, logo abaixo, que a
+// foto cobre o fundo. A abertura não pode dar a troca como visível.
+describe('resposta quando a cor nova do fundo não aparece', () => {
+  it('troca a frase que diz que o fundo mudou', () => {
+    const text = backgroundHiddenReply('Fundo do card alterado para verde escuro.', { hidden: [{ index: 0, color: '#1B3A1B' }], label: 'Card' });
+    expect(text).toBe('A cor #1B3A1B ficou gravada no fundo do card 1, mas não aparece agora.');
+  });
+  it('mantém resposta que não fala do fundo', () => {
+    expect(backgroundHiddenReply('Texto encurtado.', { hidden: [{ index: 0, color: '#1B3A1B' }] })).toBe('Texto encurtado.');
+  });
+  it('sem cor escondida, a resposta fica', () => {
+    expect(backgroundHiddenReply('Fundo alterado.', { hidden: [] })).toBe('Fundo alterado.');
+  });
+});
