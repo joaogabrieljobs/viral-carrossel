@@ -185,6 +185,7 @@ Uma solicitação já aceita pelo provedor pode continuar sendo processada. O ca
 O salvamento automático é local ao navegador. A biblioteca guarda cada projeto; imagens e referências usam armazenamento separado para não ocupar o limite do documento no localStorage.
 
 - **PNG/PDF**: arquivos finais para publicação, com a logo dos cards escolhidos.
+- **Tamanho do PNG**: a maior escala inteira, até 3×, que o iPhone consegue desenhar. Feed 4:5 sai 3240 × 4050, Quadrado 3240 × 3240, Stories 2160 × 3840 e Apresentação 3840 × 2160. Stories e Apresentação a 3× passariam do limite de canvas do Safari no iPhone; o mesmo tamanho vale em qualquer aparelho.
 - **Backup JSON**: cópia editável do projeto com brief, estilo, referências e logos. Use a biblioteca para exportar e importar em outro navegador.
 - Com assinatura activa, a biblioteca sincroniza na nuvem por conta (login / «Sync na nuvem» / logout). Noutro dispositivo, entre com o mesmo e-mail. O backup JSON continua como cópia portátil offline.
 

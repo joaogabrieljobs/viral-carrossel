@@ -77,11 +77,21 @@ export function pdfCanvasScale({
 // mesma escala vale em todo aparelho, para o arquivo sair igual em qualquer um.
 const CANVAS_MAX_AREA = 16_000_000;
 
-/** Maior escala ≤ `requested` cujo canvas cabe no teto de área do iOS. */
+/**
+ * Maior escala ≤ `requested` cujo canvas cabe no teto de área do iOS.
+ *
+ * Regra das dimensões do PNG (reteste 21d1877, M12): quando a escala pedida
+ * não cabe, vale a maior escala INTEIRA que cabe. Feed 4:5 sai 3240 × 4050 e
+ * Quadrado 3240 × 3240 (3×); Stories sai 2160 × 3840 e Apresentação
+ * 3840 × 2160 (2×, o 4K padrão). Antes, a escala quebrada (2,77×) dava
+ * 2991 × 5318, medida fora de padrão. Só um elemento maior que o teto a 1×
+ * fica com escala fracionária abaixo de 1.
+ */
 export function canvasScaleWithinArea(width, height, requested = 3) {
   const area = Math.max(1, width) * Math.max(1, height);
   const fit = Math.floor(Math.sqrt(CANVAS_MAX_AREA / area) * 100) / 100;
-  return Math.min(requested, fit);
+  if (requested <= fit) return requested;
+  return fit >= 1 ? Math.floor(fit) : fit;
 }
 
 /**

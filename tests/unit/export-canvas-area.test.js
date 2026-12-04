@@ -18,9 +18,11 @@ describe('MOO-02 — escala do export cabe no canvas do iOS', () => {
     expect(canvasScaleWithinArea(1080, 1080, 3)).toBe(3);
   });
 
-  it('Stories e Apresentação ficam com a maior escala que cabe, acima de 2,7×', () => {
-    expect(canvasScaleWithinArea(1080, 1920, 3)).toBeGreaterThan(2.7);
-    expect(canvasScaleWithinArea(1920, 1080, 3)).toBeLessThan(3);
+  // Reteste 21d1877 (M12): a maior escala INTEIRA que cabe (2×), não 2,77×
+  // (2991 × 5318). Dimensões dos formatos em reteste-0412-export-dimensoes.
+  it('Stories e Apresentação ficam com a maior escala inteira que cabe (2×)', () => {
+    expect(canvasScaleWithinArea(1080, 1920, 3)).toBe(2);
+    expect(canvasScaleWithinArea(1920, 1080, 3)).toBe(2);
   });
 
   it('escala menor pedida (PDF no celular) é respeitada', () => {
