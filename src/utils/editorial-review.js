@@ -17,7 +17,7 @@ import { finishFreeDraft, purposeLabel } from './free-draft.js';
 import { textUnits } from './text-units.js';
 import { generatedTableChart, withGeneratedTableCharts } from './chart-data.js';
 import { applyCarouselImageDensity, carouselImageDensityPrompt, normalizeCarouselImageDensity } from './carousel-image-density.js';
-import { auditOwnScriptFidelity, buildOwnScriptWritingRule, composeOwnScriptSlide, fitOwnScriptSlide, ownScriptBlockStructure, ownScriptKeepsUnits, ownScriptOnlyInNotes, withOwnScriptNotes } from './own-script.js';
+import { auditOwnScriptFidelity, buildOwnScriptWritingRule, composeOwnScriptSlide, fitOwnScriptSlide, ownScriptBlockMissesItems, ownScriptKeepsLevels, ownScriptKeepsUnits, ownScriptOnlyInNotes, withOwnScriptNotes } from './own-script.js';
 import { buildOwnScriptCarouselRule, composeOwnScriptCard, fitOwnScriptCard, ownScriptPostCaption } from './own-script-carousel.js';
 import { requiresSocialTitles, recoverSocialTitle, recoverSocialTitleForEditing, missingSocialTitleIndexes, auditSocialTextDensity, buildSocialTextLimitsPrompt } from './social-generation.js';
 import { auditDraftFactuality, auditUnsupportedCommercialClaims, buildFactualGroundingPrompt, cleanSpeakerNotes, buildReviewFactCheckPrompt, goalTitleAsFactSlides, groundPresentationBlocks, replaceEmDashes, splitBriefingNotes } from './factual-grounding.js';
@@ -1535,7 +1535,11 @@ async function generateOwnScriptCarousel({ generationPrompt, config, textOptions
   const overflow = [];
   const finished = draft.slides.map((slide, index) => {
     let card = fitOwnScriptCard(slide, { densityId, bodyAllowed: allowBody(index) });
-    if (!auditOwnScriptFidelity(card, texts[index]).ok) {
+    // Reteste 04/12 (M5): a redação partia a citação entre título e apoio
+    // ("… Saí com" / "seis canecas."). Campo que começa ou termina no meio de
+    // uma frase ou de um item é remontado em código, como na apresentação.
+    // M11: itens paralelos ("Encontro 1…4") não se dividem entre título e apoio.
+    if (!auditOwnScriptFidelity(card, texts[index]).ok || !ownScriptKeepsUnits(card, texts[index]) || !ownScriptKeepsLevels(card, texts[index])) {
       composed.add(index);
       card = composeOwnScriptCard(slide, texts[index], { densityId });
     }
@@ -2210,8 +2214,9 @@ function finishOwnScriptPresentation({ written, plan, config, plannedConfig, pla
   const arranged = marked.map((slide, index) => {
     if (composedInCode.includes(index)) return slide;
     const text = textAt(index);
-    const structured = config.nativeBlocks !== false && !(Array.isArray(slide.presentationBlocks) && slide.presentationBlocks.length)
-      && !!ownScriptBlockStructure(text);
+    // Sem quadro, ou com quadro do mesmo tipo e menos itens que o bloco (M8:
+    // 4 números no quadro e o 5º solto), o slide é montado em código.
+    const structured = config.nativeBlocks !== false && ownScriptBlockMissesItems(slide, text);
     if (!structured && ownScriptKeepsUnits(slide, text)) return slide;
     arrangedInCode.push(index);
     return ownScriptComposed(slide, text, draftLimits[index], config);
@@ -2222,7 +2227,7 @@ function finishOwnScriptPresentation({ written, plan, config, plannedConfig, pla
   const slides = finished.slides.map((slide, index) => {
     const text = textAt(index);
     let next = fitOwnScriptSlide(slide, limits[index] || {});
-    if (!auditOwnScriptFidelity(next, text).ok || !ownScriptKeepsUnits(next, text)) {
+    if (!auditOwnScriptFidelity(next, text).ok || !ownScriptKeepsUnits(next, text) || !ownScriptKeepsLevels(next, text)) {
       composedInCode.push(index);
       next = ownScriptComposed(slide, text, limits[index] || {}, config);
     }

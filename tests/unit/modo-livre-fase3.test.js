@@ -107,7 +107,8 @@ describe('fase 3: pedido à IA', () => {
   it('fora do modo livre o pedido de blocos é o mesmo de antes', () => {
     // 01/12: opção de gráfico na tabela (frente gráficos nativos); antes, dcbe58805e94baab.
     // 02/12: mesmo indicador em categorias ou períodos vai em tabela (gráfico); antes, ec97c32e1d06510f.
-    expect(createHash('sha256').update(buildPresentationBlocksPrompt()).digest('hex').slice(0, 16)).toBe('c381cd9dc4a45433');
+    // 04/12 (reteste 21d1877, M8): métricas de 1 a 5 itens; antes, c381cd9dc4a45433.
+    expect(createHash('sha256').update(buildPresentationBlocksPrompt()).digest('hex').slice(0, 16)).toBe('2c6046036d560e60');
     expect(buildPresentationBlocksPrompt()).not.toMatch(/quote|bignumber|icons/);
   });
   it('no modo livre o pedido descreve os 3 blocos, a lista de ícones e a regra de fonte', () => {

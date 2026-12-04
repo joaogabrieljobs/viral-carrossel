@@ -19,12 +19,14 @@ export const COMPARISON_PAIRS_MAX_ROWS = 7;
  * daqui. O teto dos pares fica em COMPARISON_PAIRS_MAX_ROWS.
  */
 export const PRESENTATION_BLOCK_CAPACITY = Object.freeze({
-  metrics: Object.freeze({ min: 1, max: 4 }),
+  // Reteste 04/12 (M8): 5 indicadores no mesmo quadro (grade 3 + 2 em paisagem).
+  metrics: Object.freeze({ min: 1, max: 5 }),
   steps: Object.freeze({ min: 2, max: 5 }),
   icons: Object.freeze({ min: 2, max: 4 }),
   comparison: Object.freeze({ min: 1, max: 5 }),
 });
 const CAPACITY = PRESENTATION_BLOCK_CAPACITY;
+
 /**
  * Gráficos nativos (01/12): formatos em que uma tabela numérica pode ser
  * desenhada. O campo `chart` do bloco comparison guarda o pedido; as células
@@ -481,4 +483,14 @@ export function keepChart(before, after) {
   const categories = block => (block.rows || []).map(row => String(row?.[0] ?? '').trim().toLowerCase());
   if (before.headers?.length !== after.headers?.length || JSON.stringify(categories(before)) !== JSON.stringify(categories(after))) return after;
   return { ...after, chart: before.chart };
+}
+
+/**
+ * Colunas do quadro de números: retrato 2; paisagem até 4 numa linha e, com
+ * 5 itens (M8), 3 + 2, para cada número ter a coluna larga.
+ */
+export function metricsGridColumns(count, portrait = false) {
+  const n = Math.max(1, Number(count) || 1);
+  if (portrait) return Math.min(n, 2);
+  return n > 4 ? 3 : n;
 }

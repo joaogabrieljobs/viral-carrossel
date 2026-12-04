@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { normalizePresentationBlocks } from '../utils/presentation-quality.js';
+import { metricsGridColumns, normalizePresentationBlocks } from '../utils/presentation-quality.js';
 import { useTouchTapToEdit } from './useTouchTapToEdit.js';
 
 function EditableCell({ as: Tag = 'span', value, label, onCommit, style = {} }) {
@@ -96,7 +96,7 @@ export default function LegacyPresentationBlocks({ blocks: raw, rect, frame, ink
       <tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex} style={{ backgroundColor: rowIndex % 2 === 0 ? 'rgba(127,127,127,0.065)' : 'transparent' }}>{row.map((value, col) => <td key={col} style={{ verticalAlign: 'top', padding: `${12 * unit}px ${16 * unit}px`, borderBottom: `${unit}px solid rgba(127,127,127,0.25)`, fontWeight: col === 0 ? 600 : 400 }}>
         {cell(value, ['rows', rowIndex, col], `linha ${rowIndex + 1}, coluna ${col + 1}`)}
       </td>)}</tr>)}</tbody>
-    </table> : block.type === 'metrics' ? <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(block.items.length, frame.h > frame.w ? 2 : 4)}, minmax(0, 1fr))`, gap: 28 * unit }}>
+    </table> : block.type === 'metrics' ? <div style={{ display: 'grid', gridTemplateColumns: `repeat(${metricsGridColumns(block.items.length, frame.h > frame.w)}, minmax(0, 1fr))`, gap: 28 * unit }}>
       {block.items.map((item, index) => <div key={index} style={{ minWidth: 0, padding: panel ? `${22 * unit}px` : `${20 * unit}px 0 0`, borderTop: `${(family === 'swiss' ? 5 : 2) * unit}px solid ${ruleColor}`, borderRadius: panel ? 14 * unit : 0, backgroundColor: panel ? 'rgba(127,127,127,0.08)' : 'transparent' }}>
         {cell(item.value, ['items', index, 'value'], `valor ${index + 1}`, { display: 'block', fontFamily: numberFont, fontVariantNumeric: 'tabular-nums', fontSize: Math.max(42, (block.items.length > 3 ? 60 : 76) * Math.min(1, 12 / Math.max(12, [...item.value].length))) * unit, letterSpacing: '-0.035em', lineHeight: 1.06, fontWeight: numericTypography?.weight || 700, fontSynthesisWeight: 'none' })}
         {cell(item.label, ['items', index, 'label'], `indicador ${index + 1}`, { display: 'block', fontSize: 25 * unit, marginTop: 18 * unit, fontWeight: 600 })}

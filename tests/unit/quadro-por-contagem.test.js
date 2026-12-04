@@ -10,7 +10,8 @@ const metrics = n => [{ type: 'metrics', items: Array.from({ length: n }, (_, i)
 
 describe('capacidade dos quadros', () => {
   it('a tabela guarda os limites de hoje e o normalizador obedece a ela', () => {
-    expect(PRESENTATION_BLOCK_CAPACITY).toEqual({ metrics: { min: 1, max: 4 }, steps: { min: 2, max: 5 }, icons: { min: 2, max: 4 }, comparison: { min: 1, max: 5 } });
+    // Reteste 04/12 (M8): o quadro de números passou a aceitar 5 itens (antes, max 4).
+    expect(PRESENTATION_BLOCK_CAPACITY).toEqual({ metrics: { min: 1, max: 5 }, steps: { min: 2, max: 5 }, icons: { min: 2, max: 4 }, comparison: { min: 1, max: 5 } });
     expect(PLAN_ITEMS_MAX).toBe(7);
     for (const [make, type] of [[icons, 'icons'], [steps, 'steps'], [metrics, 'metrics']]) {
       const { min, max } = PRESENTATION_BLOCK_CAPACITY[type];
@@ -27,12 +28,15 @@ describe('capacidade dos quadros', () => {
     // Depois, a frente gráficos nativos acrescentou o campo chart: contrato
     // 7eda420ac136ba21 e 4031ce9860c950a3, pedidos dcbe58805e94baab e e4063e698adcaa31.
     // 02/12, gráfico sozinho: pedidos ec97c32e1d06510f e d6e0eebfb5ba1de3 antes da regra do mesmo indicador.
-    expect(digest(presentationReviewBlockContract(true, false))).toBe('8c3adb10fde33e2b');
-    expect(digest(presentationReviewBlockContract(true, true))).toBe('dfb95155b0f175ea');
+    // 04/12 (reteste 21d1877, M8): metrics passou de 1–4 para 1–5 itens; mudam de
+    // propósito só os textos que citam o intervalo. Antes: contrato 8c3adb10fde33e2b
+    // e dfb95155b0f175ea, pedidos c381cd9dc4a45433 e acb6be6f383991ef.
+    expect(digest(presentationReviewBlockContract(true, false))).toBe('f3fa4e5b424d59d3');
+    expect(digest(presentationReviewBlockContract(true, true))).toBe('a31baeafe22bbd2f');
     expect(digest(presentationReviewBlockContract(false))).toBe('24bf79832d54839b');
-    expect(digest(buildPresentationBlocksPrompt())).toBe('c381cd9dc4a45433');
+    expect(digest(buildPresentationBlocksPrompt())).toBe('2c6046036d560e60');
     // Pedido do Livre: 53960d7af08adea3 antes da frase da contagem (Task 3 do plano).
-    expect(digest(buildPresentationBlocksPrompt({ free: true }))).toBe('acb6be6f383991ef');
+    expect(digest(buildPresentationBlocksPrompt({ free: true }))).toBe('b322f7023f3b40e2');
   });
 
   it('contagem declarada: só inteiro de 1 a 7 vale', () => {
@@ -43,7 +47,8 @@ describe('capacidade dos quadros', () => {
     expect(fitBlockToItems('icons', 5)).toEqual({ block: 'steps', changed: true });
     expect(fitBlockToItems('icons', 6)).toEqual({ block: 'none', changed: true });
     expect(fitBlockToItems('icons', 1)).toEqual({ block: 'none', changed: true });
-    expect(fitBlockToItems('metrics', 5)).toEqual({ block: 'comparison', changed: true });
+    // 04/12 (M8): 5 números cabem no quadro de números (antes iam para a tabela).
+    expect(fitBlockToItems('metrics', 5)).toEqual({ block: 'metrics', changed: false });
     expect(fitBlockToItems('steps', 6)).toEqual({ block: 'none', changed: true });
     expect(fitBlockToItems('metrics', 7)).toEqual({ block: 'none', changed: true });
     expect(fitBlockToItems('steps', 1)).toEqual({ block: 'none', changed: true });

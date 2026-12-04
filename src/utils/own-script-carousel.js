@@ -8,8 +8,8 @@
  */
 import { INSTAGRAM_CAPTION_LIMIT } from './editorial-strategy.js';
 import { socialTextLimits } from './social-generation.js';
-import { auditOwnScriptFidelity, composeOwnScriptSlide } from './own-script.js';
-import { cutPoints } from './text-units.js';
+import { auditOwnScriptFidelity, composeOwnScriptSlide, ownScriptParallelRuns } from './own-script.js';
+import { cutPoints, splitSentences } from './text-units.js';
 
 const join = (parts, separator = '\n') => parts.map(part => String(part || '').trim()).filter(Boolean).join(separator);
 const chars = text => Array.from(String(text || '')).length;
@@ -46,12 +46,32 @@ export function cutToFit(text, { maxChars = Infinity, maxLines = Infinity } = {}
   return balance(kept.trim(), rest.trim());
 }
 
-/** Título dentro do limite de caracteres e de palavras; o resto volta para o apoio. */
+// Citação entre aspas, do sinal que abre ao que fecha.
+const QUOTED_TITLE_RE = /^["“«][^"“”«»]+["”»]$/u;
+const wordsOf = text => (text ? text.split(/\s+/u) : []);
+
+/**
+ * Título dentro do limite de caracteres e de palavras; o resto volta para o
+ * apoio. Reteste 04/12 (M5): o corte era na última palavra que cabia, e a
+ * citação "Eu achava que não tinha jeito pra isso. Saí com seis canecas."
+ * saía com o título em "Saí com". Agora o corte é sempre em frase inteira:
+ * - citação entre aspas que cabe nos caracteres fica inteira no título, até
+ *   1,5× o limite de palavras (a letra do título reduz);
+ * - senão, as frases inteiras do começo que cabem; o resto abre o apoio;
+ * - só um título de uma frase só, mais longo que o limite, é cortado em
+ *   palavra (não há fim de frase onde cortar).
+ */
 function fitTitle(title, limits) {
   const text = String(title || '').trim();
-  const words = text ? text.split(/\s+/u) : [];
-  if (chars(text) <= limits.title && words.length <= limits.titleWords) return [text, ''];
-  let count = Math.min(words.length, limits.titleWords);
+  const fits = value => chars(value) <= limits.title && wordsOf(value).length <= limits.titleWords;
+  if (fits(text)) return [text, ''];
+  if (QUOTED_TITLE_RE.test(text) && chars(text) <= limits.title && wordsOf(text).length <= Math.ceil(limits.titleWords * 1.5)) return [text, ''];
+  const sentences = splitSentences(text);
+  let count = 0;
+  while (count < sentences.length && fits(sentences.slice(0, count + 1).join(' '))) count += 1;
+  if (count) return balance(sentences.slice(0, count).join(' '), sentences.slice(count).join(' '));
+  const words = wordsOf(text);
+  count = Math.min(words.length, limits.titleWords);
   while (count > 1 && chars(words.slice(0, count).join(' ')) > limits.title) count -= 1;
   return balance(words.slice(0, count).join(' '), words.slice(count).join(' '));
 }
@@ -68,7 +88,11 @@ export function fitOwnScriptCard(slide, { densityId, bodyAllowed = true } = {}) 
   const [title, titleRest] = fitTitle(slide?.title, limits);
   const rawBody = String(slide?.bodyAfterImage || '').trim();
   const support = join([titleRest, slide?.subtitle, bodyAllowed ? '' : rawBody]);
-  const [subtitle, subtitleRest] = cutToFit(support, { maxChars: Math.min(limits.subtitle, limits.support), maxLines: limits.maxLines });
+  // Lista de itens paralelos no apoio (M11): um item por linha, todos no mesmo
+  // nível; a lista conta como uma linha do contrato, e o limite de caracteres
+  // continua valendo.
+  const listExtra = Math.max(0, ...ownScriptParallelRuns(support).map(run => run.length - 1));
+  const [subtitle, subtitleRest] = cutToFit(support, { maxChars: Math.min(limits.subtitle, limits.support), maxLines: limits.maxLines + listExtra });
   let body = '';
   let bodyRest = '';
   if (bodyAllowed && rawBody) {

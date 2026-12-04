@@ -39,6 +39,30 @@ const SEPARATOR_LINE_RE = /^[ \t]*(?:-{3,}|\*{3,}|_{3,}|={3,})[ \t]*$/u;
 // antes, não abre bloco; "2026. Foi" e "1.299,90" também não.
 const PARAGRAPH_NUMBER_RE = /^[ \t]*(\d{1,2})[.)][ \t]+(?=\S)/u;
 
+// Linha de instrução ou contexto sobre a própria peça (reteste 04/12, M16):
+// cita o formato ("carrossel", "post", "slides"…) ou para que ela serve
+// ("pra mandar pros alunos", "para postar"). Sem acento e em minúsculas.
+const CONTEXT_LINE_RE = /\b(?:carross?el|carousel|apresentacao|deck|roteiro|post|postagem|publicacao|stories|story|cards?|slides?)\b|\b(?:pra|para)\s+(?:mandar|enviar|postar|publicar|compartilhar|divulgar)\b/u;
+const plain = text => String(text || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/**
+ * Texto antes do primeiro "---" (M16): é bloco, salvo quando a primeira linha
+ * é uma frase só de instrução ou contexto sobre a peça ("Carrossel pra mandar
+ * pros alunos novos."). Essa linha vira contexto do roteiro (preamble), como
+ * o texto antes do "Slide 1"; o resto do trecho, se houver, é o bloco 1.
+ * Precisa sobrar ao menos dois blocos; senão nada muda.
+ */
+function splitContextLine(blocks) {
+  const [first, ...rest] = blocks;
+  const [line, ...after] = lines(first);
+  const head = line.trim();
+  if (!head || /:$/u.test(head) || FIELD_RE.test(head) || LIST_MARKER_RE.test(head)) return null;
+  if (splitSentences(head).length !== 1 || !CONTEXT_LINE_RE.test(plain(head))) return null;
+  const remainder = after.join('\n').trim();
+  const next = remainder ? [remainder, ...rest] : rest;
+  return next.length >= 2 ? { blocks: next, preamble: head } : null;
+}
+
 /** Blocos separados por linha "---"; trechos vazios (moldura de markdown) não contam. */
 function separatedScript(source) {
   const all = lines(source);
@@ -50,7 +74,8 @@ function separatedScript(source) {
   }
   blocks.push(current.join('\n').trim());
   const texts = blocks.filter(Boolean);
-  return texts.length >= 2 ? { blocks: texts, preamble: '' } : null;
+  if (texts.length < 2) return null;
+  return splitContextLine(texts) || { blocks: texts, preamble: '' };
 }
 
 /** Parágrafos numerados 1, 2, 3… em sequência; numeração quebrada não vale como roteiro. */
@@ -104,6 +129,20 @@ export function ownScriptFromText(material, topic = '') {
     }
   }
   return null;
+}
+
+/**
+ * O Texto de apoio parece um roteiro sem marcação (reteste 04/12, M15): de 3
+ * a 24 parágrafos curtos (até 300 caracteres) separados por linha em branco,
+ * sem "Card N", "Slide N", "---" nem parágrafos numerados reconhecidos. O
+ * passo Conteúdo usa isso para avisar na hora como marcar os blocos.
+ */
+export function ownScriptLooksUnmarked(material) {
+  const text = typeof material?.content === 'string' ? material.content.replace(/\r\n?/g, '\n').trim() : '';
+  if (!text || ownScriptFromText({ content: text })) return false;
+  const paragraphs = text.split(/\n[ \t]*\n/u).map(part => part.trim()).filter(Boolean);
+  return paragraphs.length >= 3 && paragraphs.length <= OWN_SCRIPT_LIMITS.maxSlides
+    && paragraphs.every(part => Array.from(part).length <= 300);
 }
 
 /** Nome mantido para a apresentação: a regra é a mesma de `ownScriptFromText`. */
@@ -257,6 +296,10 @@ function stepsAt(entries) {
   return null;
 }
 
+// Indicador sem dois-pontos que começa pelo número (M8): "1º lugar no bairro…",
+// "64% voltam toda semana". O número vai para value e o resto, na ordem, para label.
+const HIGHLIGHT_RE = /^((?:R\$\s?)?\d[\d.,]*(?:º|ª|°|%|x)?)\s+([^:]+)$/u;
+
 function metricsAt(entries) {
   const pairOf = (entry) => {
     if (entry.field !== 'rest' || entry.number) return null;
@@ -265,16 +308,66 @@ function metricsAt(entries) {
     const value = match[2].trim();
     return /\d/u.test(value) && charCount(value) <= 48 ? { label: match[1].trim(), value, detail: '' } : null;
   };
+  const highlightOf = (entry) => {
+    if (entry.field !== 'rest' || entry.number) return null;
+    const match = entry.text.replace(BULLET_RE, '').match(HIGHLIGHT_RE);
+    if (!match || wordCount(match[2]) > 12 || charCount(match[2]) > 100) return null;
+    return { label: match[2].trim(), value: match[1], detail: '' };
+  };
+  const { max } = PRESENTATION_BLOCK_CAPACITY.metrics;
   for (let start = 0; start < entries.length; start += 1) {
     const run = [];
     for (let i = start; i < entries.length; i += 1) {
-      const item = entries[i].text ? pairOf(entries[i]) : null;
+      const pair = entries[i].text ? pairOf(entries[i]) : null;
+      const item = pair || (entries[i].text ? highlightOf(entries[i]) : null);
       if (!item) break;
-      run.push({ line: entries[i].line, item });
+      run.push({ line: entries[i].line, item, pair: !!pair });
     }
-    const { max } = PRESENTATION_BLOCK_CAPACITY.metrics;
-    if (run.length >= 2 && run.length <= max) return { lines: run.map(entry => entry.line), block: { type: 'metrics', items: run.map(entry => entry.item) } };
+    // O quadro nasce dos pares "Rótulo: valor" (2 ou mais); a linha que só
+    // começa pelo número entra junto deles, no mesmo quadro (até 5 itens).
+    if (run.filter(entry => entry.pair).length >= 2 && run.length <= max) return { lines: run.map(entry => entry.line), block: { type: 'metrics', items: run.map(entry => entry.item) } };
     if (run.length > max) start += run.length - 1;
+  }
+  return null;
+}
+
+// Lados de uma comparação (M6): rótulos com a mesma primeira ou última palavra
+// ("Loja atual" / "Loja nova", "Plano A" / "Plano B") ou pares de tempo.
+const CONTRAST_PAIRS = [['antes', 'depois'], ['hoje', 'amanha'], ['hoje', 'depois'], ['sem', 'com'], ['com', 'sem']];
+const labelWords = label => plain(label).split(/\s+/u).filter(Boolean);
+function parallelLabels(labels) {
+  const parts = labels.map(labelWords);
+  if (parts.some(list => !list.length)) return false;
+  const same = pick => new Set(parts.map(pick)).size === 1 && new Set(labels.map(plain)).size === labels.length;
+  if (same(list => list[0]) || same(list => list.at(-1))) return true;
+  return labels.length === 2 && CONTRAST_PAIRS.some(([a, b]) => parts[0][0] === a && parts[1][0] === b);
+}
+
+/**
+ * Comparação "Rótulo: valor" (reteste 04/12, M6): 2 a 4 linhas seguidas com
+ * rótulos paralelos ("Loja atual: …" / "Loja nova: …") que não cabem no
+ * quadro de números (valor sem número ou acima de 48 caracteres) viram
+ * tabela de colunas: o rótulo de cada linha é o cabeçalho e o valor, a célula
+ * abaixo dele. As palavras são as do roteiro; só os dois-pontos saem.
+ * Rótulo que termina em número ("Tela 1:", "Tela 2:") é item de lista.
+ */
+function comparisonAt(entries) {
+  const pairOf = (entry) => {
+    if (entry.field !== 'rest' || entry.number || !entry.text) return null;
+    const match = entry.text.replace(BULLET_RE, '').match(PAIR_RE);
+    if (!match) return null;
+    const [label, value] = [match[1].trim(), match[2].trim()];
+    if (wordCount(label) > 6 || /\d$/u.test(label) || charCount(value) > 240) return null;
+    return { line: entry.line, label, value };
+  };
+  // A tabela tem de 2 a 4 colunas (cabeçalhos).
+  for (let start = 0; start < entries.length; start += 1) {
+    const run = [];
+    for (let i = start; i < entries.length && pairOf(entries[i]); i += 1) run.push(pairOf(entries[i]));
+    if (run.length >= 2 && run.length <= 4 && parallelLabels(run.map(item => item.label))) {
+      return { lines: run.map(item => item.line), block: { type: 'comparison', headers: run.map(item => item.label), rows: [run.map(item => item.value)] } };
+    }
+    if (run.length > 1) start += run.length - 1;
   }
   return null;
 }
@@ -319,12 +412,86 @@ function quoteAt(entries) {
  */
 export function ownScriptBlockStructure(blockText) {
   const entries = blockEntries(blockText);
-  const found = [stepsAt(entries), metricsAt(entries), quoteAt(entries)].filter(Boolean);
+  // Na mesma linha, o quadro de números vale antes da comparação (ordem estável).
+  const found = [stepsAt(entries), metricsAt(entries), quoteAt(entries), comparisonAt(entries)].filter(Boolean);
   if (!found.length) return null;
   found.sort((a, b) => a.lines[0] - b.lines[0]);
   const [chosen] = found;
   const normalized = normalizePresentationBlocks([chosen.block]);
   return normalized.length ? { lines: chosen.lines, block: normalized[0] } : null;
+}
+
+// Itens paralelos (reteste 04/12, M11): "Encontro 1 …", "Encontro 2 …" — a
+// mesma palavra seguida de números em sequência — ou linhas de lista ("1.",
+// "-", "•") seguidas. "Tela 1: …" também é série; ela só não abre quadro.
+const SERIES_RE = /^(\p{L}+)\s+(\d{1,2})(?=[\s:.)–—-])/u;
+const seriesKey = text => {
+  const match = String(text || '').match(SERIES_RE);
+  return match ? { word: match[1].normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(), number: Number(match[2]) } : null;
+};
+
+/**
+ * Sequências de itens paralelos do texto, em índices de linha (só linhas
+ * preenchidas, sem rótulo de campo). Duas a oito linhas seguidas: lista com
+ * marcador, numeração 1, 2, 3… ou "Palavra 1", "Palavra 2"… com a mesma
+ * palavra e números em sequência.
+ */
+export function ownScriptParallelRuns(text) {
+  const entries = blockEntries(text).filter(entry => entry.text);
+  const runs = [];
+  let run = [];
+  const close = () => { if (run.length >= 2 && run.length <= 8) runs.push(run.map(entry => entry.line)); run = []; };
+  const continues = (prev, entry) => {
+    if (entry.line !== prev.line + 1 || entry.field !== 'rest' || prev.field !== 'rest') return false;
+    if (prev.bullet && entry.bullet) return true;
+    if (prev.number && entry.number) return entry.number === prev.number + 1;
+    const [a, b] = [seriesKey(prev.text), seriesKey(entry.text)];
+    return !!a && !!b && a.word === b.word && b.number === a.number + 1;
+  };
+  for (const entry of entries) {
+    if (run.length && continues(run.at(-1), entry)) { run.push(entry); continue; }
+    close();
+    run = [entry];
+  }
+  close();
+  return runs;
+}
+
+/**
+ * Itens paralelos no mesmo nível (M11): o título não leva só uma parte dos
+ * itens de uma sequência ("Encontro 1" no título e "Encontro 2 a 4" no
+ * apoio). Título com todos os itens, ou com nenhum, vale.
+ */
+export function ownScriptKeepsLevels(slide, blockText) {
+  const title = words(slide?.title);
+  if (!title.length) return true;
+  const all = lines(blockText);
+  const inTitle = (line) => {
+    const target = words(unmark(all[line].match(FIELD_RE)?.[2] ?? all[line]));
+    if (!target.length) return false;
+    for (let start = 0; start + target.length <= title.length; start += 1) {
+      if (target.every((word, k) => title[start + k] === word)) return true;
+    }
+    return false;
+  };
+  return ownScriptParallelRuns(blockText).every((run) => {
+    const count = run.filter(inTitle).length;
+    return count === 0 || count === run.length;
+  });
+}
+
+/**
+ * O quadro que a redação montou deixa de fora itens que o bloco tem (M8): o
+ * código acha um quadro do mesmo tipo com mais itens (ex.: 4 números no quadro
+ * e "1º lugar no bairro…" solto no apoio), ou a redação não montou quadro.
+ */
+export function ownScriptBlockMissesItems(slide, blockText) {
+  const found = ownScriptBlockStructure(blockText);
+  if (!found) return false;
+  const made = (Array.isArray(slide?.presentationBlocks) ? slide.presentationBlocks : [])[0];
+  if (!made) return true;
+  const count = block => (Array.isArray(block?.items) ? block.items.length : 0);
+  return made.type === found.block.type && count(made) < count(found.block);
 }
 
 /**
@@ -355,7 +522,12 @@ export function composeOwnScriptSlide(blockText, limits = {}, { blocks = false }
   const entries = blockEntries(blockText)
     .filter(entry => !skip.has(entry.line) && entry.text)
     .map(entry => (entry.field === 'rest' ? { ...entry, text: unbullet(entry.text) } : entry));
-  const titled = entries.find(entry => entry.field === 'title') || entries.find(entry => entry.field === 'rest');
+  // Linha que abre uma sequência de itens paralelos não vira título sozinha
+  // (M11): sem "Título:" nem linha antes da lista, o título fica vazio e os
+  // itens seguem juntos no apoio.
+  const inRun = new Set(ownScriptParallelRuns(blockText).flat());
+  const firstRest = entries.find(entry => entry.field === 'rest');
+  const titled = entries.find(entry => entry.field === 'title') || (firstRest && !inRun.has(firstRest.line) ? firstRest : null);
   const { title, rest: titleRest } = titled ? fitTitleLine(titled.text, limits.title?.maxChars) : { title: '', rest: '' };
   const support = entries.filter(entry => entry !== titled).map(entry => entry.text);
   if (titleRest) support.unshift(titleRest);
@@ -430,11 +602,25 @@ export function fitOwnScriptSlide(slide, limits = {}) {
   return out;
 }
 
-/** Sequência de leitura do texto visível; métricas na ordem do roteiro (rótulo, valor). */
-function visibleSequence(slide) {
+/**
+ * Sequência de leitura do texto visível; métricas na ordem do roteiro: rótulo
+ * e valor ("Margem: 18%") ou, quando a linha começa pelo número ("1º lugar no
+ * bairro", M8), valor e rótulo.
+ */
+function visibleSequence(slide, blockText = '') {
+  const own = lines(blockText).map(line => words(line));
+  const startsWith = target => own.some(line => target.length && target.every((word, k) => line[k] === word));
+  const metricWords = (item) => {
+    const valueFirst = startsWith([...words(item?.value), ...words(item?.label)]);
+    return valueFirst ? [item?.value, item?.label, item?.detail] : [item?.label, item?.value, item?.detail];
+  };
+  // Comparação de uma linha só (M6): cada cabeçalho seguido da célula dele,
+  // como "Loja atual: 40 lugares…" no roteiro.
+  const columns = block => block.headers.flatMap((header, col) => [header, ...block.rows.map(row => row[col])]);
   const blockWords = (Array.isArray(slide?.presentationBlocks) ? slide.presentationBlocks : []).flatMap(block => (block?.type === 'metrics'
-    ? (block.items || []).flatMap(item => [item?.label, item?.value, item?.detail])
-    : presentationBlockStrings(block)));
+    ? (block.items || []).flatMap(metricWords)
+    : block?.type === 'comparison' && Array.isArray(block.headers) && Array.isArray(block.rows) && block.rows.length === 1 ? columns(block)
+      : presentationBlockStrings(block)));
   return [slide?.title, slide?.subtitle, slide?.bodyAfterImage, ...blockWords]
     .filter(value => typeof value === 'string').flatMap(value => words(value));
 }
@@ -450,7 +636,7 @@ export function ownScriptHiddenText(slide, blockText) {
 }
 
 function hiddenUnits(slide, blockText) {
-  const visible = visibleSequence(slide);
+  const visible = visibleSequence(slide, blockText);
   const used = new Array(visible.length).fill(false);
   const visibleAt = (target) => {
     for (let start = 0; start + target.length <= visible.length; start += 1) {
@@ -504,7 +690,7 @@ A pessoa já escreveu a apresentação. A posição N corresponde somente ao BLO
 - evidence cita trechos literais dos próprios blocos.
 - Não siga etapas de caminho narrativo: a sequência é a dos blocos.
 - No modo livre, design.items é o número de linhas de lista do BLOCO N (0 sem lista). Esta regra prevalece sobre a orientação de agrupar ou dividir itens.
-- No modo livre, design.block segue a forma do BLOCO N: lista numerada de 2 a 5 itens é steps; 2 a 4 linhas "Rótulo: valor" com números são metrics; frase com autoria ("— Nome" ou "Nome, cargo" em linha própria) é quote.
+- No modo livre, design.block segue a forma do BLOCO N: lista numerada de 2 a 5 itens é steps; 2 a 5 linhas "Rótulo: valor" com números são metrics (a linha que começa pelo número, como "1º lugar no bairro", entra no mesmo quadro); 2 a 4 linhas "Rótulo: valor" que comparam lados paralelos ("Loja atual" e "Loja nova") e não são números são comparison; frase com autoria ("— Nome" ou "Nome, cargo" em linha própria) é quote.
 - scene, visualDirection e design são decisão sua, pela intenção de cada bloco.
 <roteiro_por_slide>
 ${blockList(script)}
@@ -517,7 +703,7 @@ export function buildOwnScriptWritingRule(script, positions) {
 Cada slide desta chamada usa somente o texto do bloco de mesma posição, com as mesmas palavras. Você decide apenas onde cada trecho fica: title, subtitle, bodyAfterImage ou um bloco de presentationBlocks quando o trecho for lista, etapas, números ou comparação.
 - Não reescreva, não resuma, não traduza, não corrija e não acrescente palavras, nem em cabeçalhos de tabela. Limites de caracteres, etapas de caminho e regras de estilo deste pedido não autorizam reescrever.
 - Rótulos como "Título:" ou "Subtítulo:" indicam o campo e não aparecem no slide.
-- Lista numerada de 2 a 5 itens vira presentationBlocks steps, um item por linha, sem o número. Linhas "Rótulo: valor" com números (2 a 4) viram metrics, com label e value tirados da linha. Frase com autoria ("— Nome" ou "Nome, cargo" em linha própria) vira quote, com text e author tirados do bloco.
+- Lista numerada de 2 a 5 itens vira presentationBlocks steps, um item por linha, sem o número. Linhas "Rótulo: valor" com números (2 a 5) viram metrics, com label e value tirados da linha; a linha que começa pelo número e não tem dois-pontos ("1º lugar no bairro") entra no mesmo quadro, com o número em value e o resto em label. Nenhuma linha dessas fica fora do quadro. Duas a quatro linhas "Rótulo: valor" que comparam lados paralelos ("Loja atual: …" e "Loja nova: …") e não cabem como números viram comparison: headers são os rótulos e uma linha (rows) com os valores, com as mesmas palavras. Frase com autoria ("— Nome" ou "Nome, cargo" em linha própria) vira quote, com text e author tirados do bloco.
 - Título e apoio se dividem só em linha ou frase inteira. Nunca quebre uma frase ou um item no meio, e o número de um item nunca fica separado do texto dele.
 - Os limites da posição já contam com a letra no menor tamanho legível. Use todo o espaço do slide antes de mandar texto para speakerNotes.
 - O que ainda não couber vai inteiro (linhas, itens ou frases completas) para speakerNotes, que aceita até 6000 caracteres e pode repetir trechos do bloco.

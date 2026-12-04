@@ -246,6 +246,14 @@ conferência e testes continuam os mesmos.
   separados por "---" ou parágrafos numerados "1.", "2."… De 2 a 24 blocos. Na
   apresentação, isso só faz o botão **Usar como roteiro** aparecer também para
   esses dois formatos; nada liga sozinho.
+- **Texto antes do primeiro "---"** (reteste 04/12, M16): é o bloco 1, salvo
+  quando a primeira linha é uma frase só de instrução ou contexto sobre a
+  própria peça: cita o formato (carrossel, post, apresentação, roteiro, cards,
+  slides, stories) ou para que ela serve ("pra mandar pros alunos novos", "para
+  postar"). Essa linha vira contexto do roteiro, como o texto antes do "Slide
+  1", e não aparece em card; o resto do trecho, se houver, é o bloco 1. Linha
+  com "Título:", item de lista, mais de uma frase ou sem essa referência
+  continua sendo texto do card 1. Se sobrar menos de dois blocos, nada muda.
 - **Assistente:** **Já tenho o roteiro** no topo do passo Narrativa do
   carrossel e **Usar como roteiro** no passo Conteúdo. O modo grava
   `scriptMode: 'own'`, sem modo narrativo (`mode: 'none'`) nem estrutura pronta
@@ -285,8 +293,17 @@ roteiro próprio de apresentação; não é ajuste de um projeto):
 - **Título e apoio só se dividem em frase inteira.** Título que quebra frase
   ou item é remontado em código (`ownScriptKeepsUnits`).
 - **Quadro pela forma do bloco**, com as palavras do roteiro: lista numerada
-  de 2 a 5 itens vira etapas; 2 a 4 linhas "Rótulo: valor" com número viram
-  números; frase com autoria ("— Nome", ou "Nome, cargo" depois de aspas) vira
+  de 2 a 5 itens vira etapas; 2 a 5 linhas "Rótulo: valor" com número viram
+  números (reteste 04/12, M8: a linha sem dois-pontos que começa pelo número,
+  como "1º lugar no bairro em café da manhã", entra no mesmo quadro, com o
+  número no valor e o resto no rótulo; o quadro de números aceita 5 itens,
+  em grade 3 + 2 na paisagem, e o quadro da redação com menos itens que o
+  bloco é remontado em código); 2 a 4 linhas "Rótulo: valor" com rótulos
+  paralelos ("Loja atual" / "Loja nova", mesma primeira ou última palavra, ou
+  antes/depois) que não cabem como números (valor sem número ou acima dos 48
+  caracteres do valor de uma métrica) viram tabela de colunas: o rótulo é o
+  cabeçalho e o valor, a célula abaixo (reteste 04/12, M6; rótulo que termina
+  em número, como "Tela 1:", é item de lista); frase com autoria ("— Nome", ou "Nome, cargo" depois de aspas) vira
   citação, com o autor em linha própria (título fica vazio se o bloco é só a
   citação). Isso substitui o "sem quadro" do item 7 dos objetivos na montagem
   em código; o carrossel continua sem quadro.
