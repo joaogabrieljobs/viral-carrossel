@@ -19,6 +19,7 @@ import { composeVisualDirectionBlock, resolveSlideVisualDirection, resolveSocial
 import { composeCompositionBlock } from './image-composition.js';
 import { composeSocialFreeComposition, isSocialFreeSlide, socialFreeImageSlide } from './social-free-prompt.js';
 import { normalizeReferenceVisualAnalysis } from './reference-visual-analysis.js';
+import { materialNamedPeople } from './named-person-appearance.js';
 
 const SLIDE_DIRECTION_MAX = 1200;
 
@@ -298,6 +299,14 @@ export function composeImageDirection({
   const avoid = apresentacao ? presentationImageAvoid(card) : livreSocial ? socialFreeImageAvoid(card) : [];
   const otherScenes = apresentacao ? presentationOtherScenes(deckSlides, slideIndex) : livreSocial ? socialFreeOtherScenes(deckSlides, slideIndex) : [];
   const styleReferenceLook = (apresentacao || livreSocial) && references.some((ref) => ref.role === 'moodboard' && (livreSocial || !ref.label));
+  // Reteste real 04/12 (M4): a direção manual pode pedir a pessoa do slide
+  // ("mostre a pessoa citada") numa cena planejada só com objetos. O gerador
+  // recebe quem é a pessoa nomeada no texto do slide, com o gênero que o papel
+  // em português diz; sem gênero explícito, nada é inventado.
+  const people = directed && direcao && !estetica
+    ? materialNamedPeople([card.eyebrow, card.title, card.subtitle, card.bodyAfterImage].filter(value => typeof value === 'string').join('\n').replace(/\*\*/g, ''))
+      .map(person => ({ name: person.name, role: person.roles[0] || '', gender: person.gender }))
+    : [];
   return {
     format: fmt === 'apresentacao' ? 'presentation' : 'carousel',
     ...(livreSocial ? { socialFree: true } : {}),
@@ -311,6 +320,7 @@ export function composeImageDirection({
         referenceRestrictions: referenceAnalysis.direction.restrictions } : {}),
       variation: directedSceneVariation(deckSlides, slideIndex, livreSocial),
       references, manualDirection: direcao,
+      ...(people.length ? { people } : {}),
     } } : {}),
     framing: cena.framing,
     referenceCount: references.length,

@@ -153,6 +153,9 @@ export function buildDirectedImagePrompt(parts = {}, { limit = 4000 } = {}) {
   add('subjects', compactKnownSubjectsHeader(parts.subjects));
   if (count) add('identityAnchor', parts.identityAnchor);
   add('manualDirection', manual ? `${referenceDirection ? 'MANUAL DIRECTION (explicit user instruction; overrides the shared visual direction)' : 'MANUAL DIRECTION (explicit user instruction)'}:\n${manual}` : '');
+  // Reteste real 04/12 (M4): pessoa nomeada no slide, para a direção manual.
+  const people = manual && Array.isArray(contract.people) ? contract.people.filter(person => hasText(person?.name)) : [];
+  add('people', people.length ? `PEOPLE NAMED ON THIS SLIDE (if one of them appears, depict them this way):\n${people.map(person => `- ${text(person.name)}${hasText(person.role) ? `, ${text(person.role)}` : ''}${person.gender === 'woman' || person.gender === 'man' ? ` — a ${person.gender}` : ' — gender not stated: show them only through hands, tools or the place, no face'}`).join('\n')}` : '');
   add('slideAction', withoutDuplicateManual(parts.slideAction, manual));
   add('referenceRoles', referenceBlock(parts, contract, count));
   if (count) add('referenceMap', withoutDuplicateManual(parts.referenceMap, manual, { map: true }));
