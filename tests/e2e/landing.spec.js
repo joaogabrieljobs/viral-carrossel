@@ -54,8 +54,20 @@ test.describe('Landing (RF-01)', () => {
       const demo = page.getByLabel('Demonstração do projeto', { exact: true });
       await demo.scrollIntoViewIfNeeded();
       await expect(demo.getByRole('radio', { name: 'Texto e imagens', exact: true })).toBeChecked();
+      const demoCards = demo.getByRole('group', { name: 'Cards da demonstração', exact: true });
+      await expect(demoCards.locator('img')).toHaveCount(3);
+      // Só a área fotográfica das exportações é exibida; a nova copy é nativa.
+      await expect(demoCards.locator('.moont-lp-bread-card__copy')).toHaveCount(3);
+      for (const [index, title] of ['Pão de verdade, feito sem pressa.', 'O sabor começa no tempo.', 'Quer garantir o seu pão?'].entries()) {
+        await expect(demoCards.locator('.moont-lp-bread-card__copy strong').nth(index)).toHaveText(title);
+        await expect(demoCards.locator('.moont-lp-bread-card__photo').nth(index)).toHaveCSS('overflow', 'hidden');
+      }
+      await expect(demoCards).toContainText('A massa descansa por 36 horas. Depois, o forno faz o resto.');
+      await expect(demoCards).toContainText('É só chamar no WhatsApp com um dia de antecedência.');
       await demo.getByRole('radio', { name: 'Só texto', exact: true }).check();
       await expect(demo.getByRole('status')).toContainText('A narrativa ganha forma primeiro');
+      await expect(demoCards.locator('img')).toHaveCount(0);
+      await expect(demoCards.locator('.moont-lp-bread-card__copy')).toHaveCount(3);
       await demo.getByRole('radio', { name: 'Texto e imagens', exact: true }).check();
       await expect(demo.getByRole('status')).toContainText('Texto e direção visual juntos');
       await demo.getByRole('button', { name: 'Aplicar logo salva no card 1', exact: true }).click();
@@ -125,9 +137,10 @@ test.describe('Landing (RF-01)', () => {
           visual.boundingBox(),
           image.boundingBox(),
         ]);
-        expect(imageBox.width / imageBox.height).toBeCloseTo(8 / 5, 1);
+        const isPresentation = await image.evaluate(element => element.classList.contains('moont-lp-format__panel--presentation'));
+        expect(imageBox.width / imageBox.height).toBeCloseTo(isPresentation ? 16 / 9 : 8 / 5, 1);
         expect(imageBox.width).toBeGreaterThanOrEqual(220);
-        expect(imageBox.height).toBeGreaterThanOrEqual(135);
+        expect(imageBox.height).toBeGreaterThanOrEqual(isPresentation ? 120 : 135);
         expect(imageBox.x).toBeGreaterThanOrEqual(visualBox.x - 1);
         expect(imageBox.y).toBeGreaterThanOrEqual(visualBox.y - 1);
         expect(imageBox.x + imageBox.width).toBeLessThanOrEqual(visualBox.x + visualBox.width + 1);
@@ -199,15 +212,15 @@ test.describe('Landing (RF-01)', () => {
     await page.locator('#modos').scrollIntoViewIfNeeded();
 
     const expectedPanels = [
-      '/landing/moont-v3/formats/01-comunica-panel.webp',
-      '/landing/moont-v3/formats/02-apresenta-panel.webp',
+      ['/landing/moont-v3/formats/01-comunica-panel.webp', 1600, 1000],
+      ['/landing/moont-v5/presentation/slide-01.webp', 1600, 900],
     ];
     const expectedProduct = [
       '/landing/moont-v3/product/01-interface-comunica-desktop.webp',
-      '/landing/moont-v3/product/03-interface-mobile.webp',
+      '/landing/moont-v5/product/03-interface-mobile.webp',
       '/landing/moont-v3/product/04-interface-workflow-desktop-v2.webp',
       '/landing/moont-v3/product/05-interface-responsive-mobile.webp',
-      '/landing/moont-v3/product/06-interface-hero-desktop.webp',
+      '/landing/moont-v5/product/06-interface-hero-desktop.webp',
     ];
     const expectedOutputs = [
       '/landing/moont-v3/gallery-source/01-editorial-discovery.webp',
@@ -216,21 +229,39 @@ test.describe('Landing (RF-01)', () => {
     const expectedStory = [
       ['/landing/moont-v4/story/01-pauta-no-dia-a-dia.webp', 1122, 1402],
       ['/landing/moont-v4/story/03-revisao-em-equipe.webp', 1508, 806],
-      ['/landing/moont-v4/story/04-direcao-cultura.webp', 1122, 1402],
-      ['/landing/moont-v4/story/05-direcao-creator.webp', 1122, 1402],
-      ['/landing/moont-v4/story/06-direcao-educacao.webp', 1122, 1402],
-      ['/landing/moont-v4/story/07-versao-final.webp', 1122, 1402],
+      ['/landing/moont-v5/stories/slide-01.webp', 720, 1280],
+      ['/landing/moont-v5/stories/slide-05.webp', 720, 1280],
+      ['/landing/moont-v5/stories/slide-13.webp', 720, 1280],
+      ['/landing/moont-v5/stories/slide-20.webp', 720, 1280],
     ];
 
     const panels = page.locator('.moont-lp-format__panel');
     await expect(panels).toHaveCount(2);
 
-    for (const src of expectedPanels) {
-      const image = page.locator(`img[src="${src}"]`);
+    for (const [src, width, height] of expectedPanels) {
+      const image = page.locator(`.moont-lp-format__panel[src="${src}"]`);
       await expect(image).toHaveCount(1);
-      await expect.poll(() => image.evaluate((element) => (
-        element.complete && element.naturalWidth === 1600 && element.naturalHeight === 1000
-      ))).toBe(true);
+      await image.scrollIntoViewIfNeeded();
+      await expect.poll(() => image.evaluate((element, dimensions) => (
+        element.complete && element.naturalWidth === dimensions.width && element.naturalHeight === dimensions.height
+      ), { width, height })).toBe(true);
+    }
+
+    for (const [project, numbers, directory] of [
+      ['Zeus', [1, 4, 8, 9], 'presentation'],
+      ['Apoteose', [1, 3, 5, 7], 'apoteose'],
+    ]) {
+      const sample = page.getByRole('group', { name: `Amostra da apresentação ${project}`, exact: true });
+      const selectors = sample.getByRole('button');
+      await expect(selectors).toHaveCount(4);
+      for (const [index, number] of numbers.entries()) {
+        await selectors.nth(index).click();
+        await expect(selectors.nth(index)).toHaveAttribute('aria-pressed', 'true');
+        const src = `/landing/moont-v5/${directory}/slide-${String(number).padStart(2, '0')}.webp`;
+        await expect(sample.locator('.moont-lp-sample__main')).toHaveAttribute('src', src);
+        await expect(sample.getByRole('link', { name: `Ampliar página ${number} de ${project}` })).toHaveAttribute('href', src);
+        await expect.poll(() => sample.locator('.moont-lp-sample__main').evaluate(element => element.complete && element.naturalWidth === 1600 && element.naturalHeight === 900)).toBe(true);
+      }
     }
 
     for (const src of expectedProduct) {
@@ -258,17 +289,20 @@ test.describe('Landing (RF-01)', () => {
         && element.naturalWidth === dimensions.width
         && element.naturalHeight === dimensions.height
       ), { width, height })).toBe(true);
+      if (src.includes('/moont-v5/')) await expect(image).toHaveCSS('object-fit', 'contain');
     }
 
     for (const src of [
-      '/landing/moont-v3/demo-source/01-direction.webp',
-      '/landing/moont-v3/demo-source/02-detail.webp',
-      '/landing/moont-v3/demo-source/03-campaign-system.webp',
+      '/landing/moont-v5/feed/slide-01.webp',
+      '/landing/moont-v5/feed/slide-02.webp',
+      '/landing/moont-v5/feed/slide-06.webp',
     ]) {
       const image = page.locator(`img[src="${src}"]`);
       await expect(image).toHaveCount(1);
       await image.scrollIntoViewIfNeeded();
-      await expect.poll(() => image.evaluate((element) => element.complete && element.naturalWidth > 0)).toBe(true);
+      await expect.poll(() => image.evaluate((element) => (
+        element.complete && element.naturalWidth === 1200 && element.naturalHeight === 1500
+      ))).toBe(true);
     }
 
     await expect(page.locator('img[src*="/landing/moont-product/"]')).toHaveCount(0);

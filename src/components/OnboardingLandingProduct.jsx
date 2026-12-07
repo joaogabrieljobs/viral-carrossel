@@ -15,12 +15,12 @@ import '../styles/landing-product.css';
 const PRODUCT = {
   comunica: '/landing/moont-v3/product/01-interface-comunica-desktop.webp',
   apresenta: '/landing/moont-v3/product/02-interface-apresenta-desktop.webp',
-  mobile: '/landing/moont-v3/product/03-interface-mobile.webp',
+  mobile: '/landing/moont-v5/product/03-interface-mobile.webp',
   workflow: '/landing/moont-v3/product/04-interface-workflow-desktop-v2.webp',
   responsiveMobile: '/landing/moont-v3/product/05-interface-responsive-mobile.webp',
-  hero: '/landing/moont-v3/product/06-interface-hero-desktop.webp',
+  hero: '/landing/moont-v5/product/06-interface-hero-desktop.webp',
   carousel: '/landing/moont-v3/formats/01-comunica-panel.webp',
-  presentation: '/landing/moont-v3/formats/02-apresenta-panel.webp',
+  presentation: '/landing/moont-v5/presentation/slide-01.webp',
 };
 
 const RESULT_STORY = {
@@ -31,10 +31,10 @@ const RESULT_STORY = {
 const WORKDAY_STORY = {
   brief: '/landing/moont-v4/story/01-pauta-no-dia-a-dia.webp',
   review: '/landing/moont-v4/story/03-revisao-em-equipe.webp',
-  culture: '/landing/moont-v4/story/04-direcao-cultura.webp',
-  creator: '/landing/moont-v4/story/05-direcao-creator.webp',
-  education: '/landing/moont-v4/story/06-direcao-educacao.webp',
-  final: '/landing/moont-v4/story/07-versao-final.webp',
+  culture: '/landing/moont-v5/stories/slide-05.webp',
+  creator: '/landing/moont-v5/stories/slide-01.webp',
+  education: '/landing/moont-v5/stories/slide-13.webp',
+  final: '/landing/moont-v5/stories/slide-20.webp',
 };
 
 const IMAGE_DIMENSIONS = {
@@ -43,17 +43,32 @@ const IMAGE_DIMENSIONS = {
   [PRODUCT.mobile]: [780, 1688],
   [PRODUCT.workflow]: [1420, 700],
   [PRODUCT.responsiveMobile]: [780, 1688],
-  [PRODUCT.hero]: [1140, 610],
+  [PRODUCT.hero]: [2256, 1104],
   [PRODUCT.carousel]: [1600, 1000],
-  [PRODUCT.presentation]: [1600, 1000],
+  [PRODUCT.presentation]: [1600, 900],
   [RESULT_STORY.feed]: [1122, 1402],
   [RESULT_STORY.deck]: [1122, 1402],
   [WORKDAY_STORY.brief]: [1122, 1402],
   [WORKDAY_STORY.review]: [1508, 806],
-  [WORKDAY_STORY.culture]: [1122, 1402],
-  [WORKDAY_STORY.creator]: [1122, 1402],
-  [WORKDAY_STORY.education]: [1122, 1402],
-  [WORKDAY_STORY.final]: [1122, 1402],
+  [WORKDAY_STORY.culture]: [720, 1280],
+  [WORKDAY_STORY.creator]: [720, 1280],
+  [WORKDAY_STORY.education]: [720, 1280],
+  [WORKDAY_STORY.final]: [720, 1280],
+};
+
+const PRESENTATION_SAMPLES = {
+  Zeus: [
+    [1, 'Capa', 'Capa da Zeus, com uma mulher de amarelo sobre fundo azul'],
+    [4, 'A solução', 'Zeus: um assistente que age de verdade, com cinco funções apresentadas'],
+    [8, 'No dia a dia', 'Zeus: o cliente fecha o app e o assistente continua trabalhando'],
+    [9, 'Aprovações', 'Zeus: aprovações pelo Telegram, com ilustração de um celular'],
+  ].map(([number, label, alt]) => ({ number, label, alt, src: `/landing/moont-v5/presentation/slide-${String(number).padStart(2, '0')}.webp` })),
+  Apoteose: [
+    [1, 'Capa', 'Capa da Apoteose, com retrato de uma mulher e grafismos em roxo, laranja e azul'],
+    [3, 'Conceito', 'Apoteose: Carnaval como comportamento, com uma mulher dançando'],
+    [5, 'Música', 'Apoteose: curadoria brasileira sem fronteiras, com fotografia de um DJ'],
+    [7, 'Posicionamento', 'Apoteose: o esquenta de Carnaval de São Paulo, com uma pista de dança vista de cima'],
+  ].map(([number, label, alt]) => ({ number, label, alt, src: `/landing/moont-v5/apoteose/slide-${String(number).padStart(2, '0')}.webp` })),
 };
 
 const STEPS = [
@@ -109,14 +124,37 @@ function ProductWindow({ src, alt, className = '', eager = false }) {
   );
 }
 
+function ProjectSample({ project, panel = false }) {
+  const pages = PRESENTATION_SAMPLES[project];
+  const [selected, setSelected] = useState(0);
+  const current = pages[selected];
+  return (
+    <div className="moont-lp-sample" role="group" aria-label={`Amostra da apresentação ${project}`}>
+      <div className="moont-lp-sample__heading">
+        <strong>{project}</strong>
+        <a href={current.src} target="_blank" rel="noopener noreferrer" aria-label={`Ampliar página ${current.number} de ${project}`}>Ampliar página <ArrowRight aria-hidden="true" /></a>
+      </div>
+      <img className={`moont-lp-sample__main ${panel ? 'moont-lp-format__panel moont-lp-format__panel--presentation' : ''}`} src={current.src} alt={current.alt} width={1600} height={900} loading="lazy" decoding="async" />
+      <div className="moont-lp-sample__pages" aria-label={`Páginas de ${project}`}>
+        {pages.map((page, index) => (
+          <button key={page.src} type="button" aria-label={`Ver página ${page.number} de ${project}: ${page.label}`} aria-pressed={selected === index} onClick={() => setSelected(index)}>
+            <img src={page.src} alt="" width={1600} height={900} loading="lazy" decoding="async" />
+            <span>{page.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function WorkflowDemo({ onEnter }) {
   const [scope, setScope] = useState('images');
   const [selected, setSelected] = useState(0);
   const [logos, setLogos] = useState([]);
   const cards = [
-    ['Sua ideia não está fraca. Está sem direção.', '/landing/moont-v3/demo-source/01-direction.webp'],
-    ['O detalhe que muda o resultado.', '/landing/moont-v3/demo-source/02-detail.webp'],
-    ['Da pauta à campanha sem recomeçar.', '/landing/moont-v3/demo-source/03-campaign-system.webp'],
+    ['Pão de verdade,\nfeito sem pressa.', 'Fermentação natural e cuidado em cada fornada, aqui no Rio Vermelho.', '/landing/moont-v5/feed/slide-01.webp', 'Pães artesanais com casca dourada', 'bread'],
+    ['O sabor começa\nno tempo.', 'A massa descansa por 36 horas. Depois, o forno faz o resto.', '/landing/moont-v5/feed/slide-02.webp', 'Mãos preparando uma massa de pão', 'dough'],
+    ['Quer garantir\no seu pão?', 'É só chamar no WhatsApp com um dia de antecedência.', '/landing/moont-v5/feed/slide-06.webp', 'Mulher sorrindo enquanto faz um pedido pelo celular', 'bread'],
   ];
 
   const toggleLogo = () => {
@@ -153,7 +191,7 @@ function WorkflowDemo({ onEnter }) {
           <div className="moont-lp-demo__header">
             <div>
               <span className="moont-lp-demo__eyebrow">Projeto</span>
-              <strong>Lançamento · coleção N01</strong>
+              <strong>Fermento Lento · carrossel</strong>
             </div>
             <span className="moont-lp-demo__state"><i /> Contexto ON</span>
           </div>
@@ -177,17 +215,17 @@ function WorkflowDemo({ onEnter }) {
           </p>
 
           <div className="moont-lp-demo__cards" role="group" aria-label="Cards da demonstração">
-            {cards.map(([title, image], index) => (
+            {cards.map(([title, copy, image, alt, crop], index) => (
               <button
                 key={title}
                 type="button"
                 aria-label={`Selecionar card ${index + 1} da demonstração`}
                 aria-pressed={selected === index}
-                className={selected === index ? 'is-selected' : ''}
+                className={`moont-lp-bread-card ${selected === index ? 'is-selected' : ''} ${scope === 'images' ? 'has-artwork' : 'is-text-only'}`}
                 onClick={() => setSelected(index)}
               >
-                {scope === 'images' && <img src={image} alt="" aria-hidden="true" loading="lazy" />}
-                <span>{title}</span>
+                {scope === 'images' && <div className={`moont-lp-bread-card__photo moont-lp-bread-card__photo--${crop}`}><img src={image} alt={alt} width={1200} height={1500} loading="lazy" decoding="async" /></div>}
+                <div className="moont-lp-bread-card__copy"><strong>{title}</strong><p>{copy}</p></div>
                 {logos.includes(index) && <b aria-label={`Logo aplicada no card ${index + 1}`}>MOONT</b>}
               </button>
             ))}
@@ -309,11 +347,11 @@ export default function OnboardingLandingProduct({ onEnter, onLogin, onRegister 
           <div className="moont-lp-hero__product">
             <ProductWindow
               src={PRODUCT.hero}
-              alt="Interface da Moont exibindo no desktop três cards da mesma campanha de beleza mostrada no celular"
+              alt="Editor da Moont com cinco cenas de uma mentoria de moda, com títulos únicos e texto legível"
               eager
             />
             <figure className="moont-lp-hero__mobile">
-              <ProductImage src={PRODUCT.mobile} alt="Interface da Moont em um celular" eager />
+              <ProductImage src={PRODUCT.mobile} alt="Mentoria de moda no celular, com fotografia em uma banca de flores e texto em alto contraste" eager />
             </figure>
           </div>
         </div>
@@ -420,13 +458,17 @@ export default function OnboardingLandingProduct({ onEnter, onLogin, onRegister 
                 <ul><li>Propostas</li><li>Aulas</li><li>Apresentações</li></ul>
               </div>
               <div className="moont-lp-format__visual">
-                <ProductImage
-                  src={PRODUCT.presentation}
-                  className="moont-lp-format__panel"
-                  alt="Painel do Moont Apresenta com capa, dado e recomendação de um deck estratégico"
-                />
+                <ProjectSample project="Zeus" panel />
               </div>
             </article>
+          </div>
+          <div className="moont-lp-apoteose">
+            <div className="moont-lp-apoteose__copy">
+              <p className="moont-lp-kicker">Outra história, outra direção</p>
+              <h3>Apoteose: uma festa que começa na apresentação.</h3>
+              <p>Do conceito à pista, quatro páginas para conhecer a identidade do projeto.</p>
+            </div>
+            <ProjectSample project="Apoteose" />
           </div>
         </div>
       </section>
@@ -474,10 +516,10 @@ export default function OnboardingLandingProduct({ onEnter, onLogin, onRegister 
             </article>
 
             <article className="moont-lp-journey__chapter moont-lp-journey__chapter--direction">
-              <div className="moont-lp-journey__outputs" aria-label="Três exemplos de direções visuais para cultura, produto e estratégia">
-                <figure><ProductImage src={WORKDAY_STORY.creator} alt="Carrossel sobre como transformar repertório em uma presença mais reconhecível" /></figure>
-                <figure><ProductImage src={WORKDAY_STORY.culture} alt="Carrossel editorial sobre o retorno de experiências offline" /></figure>
-                <figure><ProductImage src={WORKDAY_STORY.education} alt="Carrossel para educação sobre aprendizagem como processo de mudança" /></figure>
+              <div className="moont-lp-journey__outputs moont-lp-journey__outputs--stories" aria-label="Três páginas verticais do projeto Salve">
+                <figure><ProductImage src={WORKDAY_STORY.creator} alt="Capa vertical do projeto Salve, com um profissional olhando para o celular" /></figure>
+                <figure><ProductImage src={WORKDAY_STORY.culture} alt="Página vertical do Salve: transformamos trabalho realizado em capital disponível" /></figure>
+                <figure><ProductImage src={WORKDAY_STORY.education} alt="Página vertical do Salve com uma equipe reunida e o potencial de novos clientes" /></figure>
               </div>
               <div className="moont-lp-journey__copy">
                 <span>02 · Quando a história ganha forma</span>
@@ -496,7 +538,7 @@ export default function OnboardingLandingProduct({ onEnter, onLogin, onRegister 
             </article>
 
             <article className="moont-lp-journey__chapter moont-lp-journey__chapter--final">
-              <figure className="moont-lp-journey__media"><ProductImage src={WORKDAY_STORY.final} alt="Carrossel editorial finalizado com uma cena verde ao ar livre" /></figure>
+              <figure className="moont-lp-journey__media"><ProductImage src={WORKDAY_STORY.final} alt="Encerramento vertical do Salve: Seu trabalho. Seu dinheiro. Seu tempo." /></figure>
               <div className="moont-lp-journey__copy">
                 <span>04 · Quando a versão fica pronta</span>
                 <h3>Faça o último ajuste e exporte.</h3>
