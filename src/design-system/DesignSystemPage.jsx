@@ -68,7 +68,7 @@ function CreateScreen() {
       <div style={{ display: 'grid', justifyItems: 'center', gap: 14, textAlign: 'center' }}>
         <p className="mds-eyebrow">Criar</p>
         <h1 className="mds-hero" style={{ maxWidth: 820 }}>Da ideia ao carrossel pronto</h1>
-        <p className="mds-lg mds-muted" style={{ margin: 0, fontWeight: 500 }}>Escreva o tema ou anexe um documento. A Moont monta roteiro, texto e imagens.</p>
+        <p className="mds-lg mds-muted" style={{ margin: 0, fontWeight: 500 }}>Escreva o tema ou anexe um documento. O Moont monta roteiro, texto e imagens.</p>
       </div>
       <div style={{ width: 'min(780px, 100%)', margin: '0 auto', display: 'grid', gap: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
@@ -385,7 +385,7 @@ function Foundations() {
             </div>
           ))}
         </div>
-        <p className="mds-xs mds-subtle" style={{ display: 'flex', gap: 6, marginTop: 16 }}><Info size={14} aria-hidden="true" />Paleta atual da Moont, sem mudança. 28 pares de contraste, todos AA.</p>
+        <p className="mds-xs mds-subtle" style={{ display: 'flex', gap: 6, marginTop: 16 }}><Info size={14} aria-hidden="true" />Paleta atual do Moont, sem mudança. 28 pares de contraste, todos AA.</p>
       </div>
     </div>
   );

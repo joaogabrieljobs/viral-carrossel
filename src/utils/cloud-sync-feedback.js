@@ -9,8 +9,8 @@ export function isModuleLoadError(error) {
 export function cloudSyncFailureMessage(error, { localSaved = false, cloudSaved = false, legacy = false } = {}) {
   if (isModuleLoadError(error)) {
     return localSaved
-      ? 'A Moont foi atualizada. A edição foi preservada neste navegador. Recarregue a página e clique em Salvar para retomar a sincronização com a conta.'
-      : 'A Moont foi atualizada. Sua edição continua aberta, mas a cópia local não foi confirmada. Baixe um backup do projeto antes de recarregar; depois, clique em Salvar.';
+      ? 'O Moont foi atualizado. A edição foi preservada neste navegador. Recarregue a página e clique em Salvar para retomar a sincronização com a conta.'
+      : 'O Moont foi atualizado. Sua edição continua aberta, mas a cópia local não foi confirmada. Baixe um backup do projeto antes de recarregar; depois, clique em Salvar.';
   }
   // O erro do navegador (armazenamento cheio, falha ao gravar) vem em inglês.
   const reason = storageErrorMessage(error) || error?.message;

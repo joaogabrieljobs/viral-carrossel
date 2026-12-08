@@ -50,7 +50,7 @@ const BOOT_STYLE = `
 `;
 
 /** Mesma assinatura durante o carregamento do app, da sessão e dos projetos. */
-export default function BootScreen({ label = 'Preparando a Moont…', busy = true, children }) {
+export default function BootScreen({ label = 'Preparando o Moont…', busy = true, children }) {
   return (
     <main className="moont-boot" aria-label="Moont">
       <style>{GLOBAL_STYLE}</style>

@@ -2,11 +2,11 @@
  * Ponto único que troca o erro cru do navegador (armazenamento cheio, falha
  * de leitura ou de gravação no aparelho) por uma frase em português que diz o
  * que fazer. O texto do navegador vem em inglês e muda de um navegador para
- * outro; nenhum aviso da Moont deve repeti-lo.
+ * outro; nenhum aviso do Moont deve repeti-lo.
  */
 const FULL = 'O armazenamento deste navegador está cheio. Baixe um backup do projeto e apague projetos ou fotos que não usa mais para liberar espaço.';
-const WRITE = 'O navegador não conseguiu gravar os dados neste aparelho. Baixe um backup do projeto, feche as outras abas da Moont e recarregue a página. Se o disco estiver cheio, libere espaço antes.';
-const READ = 'O navegador não conseguiu ler os dados salvos neste aparelho. Recarregue a página. Se o aviso voltar, feche as outras abas da Moont e tente novamente.';
+const WRITE = 'O navegador não conseguiu gravar os dados neste aparelho. Baixe um backup do projeto, feche as outras abas do Moont e recarregue a página. Se o disco estiver cheio, libere espaço antes.';
+const READ = 'O navegador não conseguiu ler os dados salvos neste aparelho. Recarregue a página. Se o aviso voltar, feche as outras abas do Moont e tente novamente.';
 
 // Cada padrão cobre a frase inteira do navegador, para a troca não deixar restos.
 const RAW_PATTERNS = [
@@ -41,7 +41,7 @@ export function storageErrorMessage(error) {
   return [FULL, WRITE, READ].find((message) => translated.includes(message)) || null;
 }
 
-/** Mensagem de um erro para a tela: traduz o de armazenamento, conserva os da Moont. */
+/** Mensagem de um erro para a tela: traduz o de armazenamento, conserva os do Moont. */
 export function readableErrorMessage(error, fallback = '') {
   return storageErrorMessage(error) || translateStorageErrorText(String(error?.message || '')) || fallback;
 }

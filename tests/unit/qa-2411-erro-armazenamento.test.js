@@ -52,7 +52,7 @@ describe('erro de armazenamento do navegador chega à tela em português', () =>
     expect(storageErrorMessage(browserError('QuotaExceededError', ''))).toBe(full);
   });
 
-  it('não mexe em mensagem que já é da Moont nem em erro de outra natureza', () => {
+  it('não mexe em mensagem que já é do Moont nem em erro de outra natureza', () => {
     const own = 'A biblioteca mudou durante a sincronização.';
     expect(translateStorageErrorText(own)).toBe(own);
     expect(toastMessage(own)).toBe(own);

@@ -243,7 +243,7 @@ describe('redefinição da senha', () => {
     expect(result.statusCode).toBe(503); expect(JSON.stringify(result)).not.toContain('sk_live');
   });
 
-  it('links de e-mail sempre no domínio da Moont, mesmo com APP_URL diferente', async () => {
+  it('links de e-mail sempre no domínio do Moont, mesmo com APP_URL diferente', async () => {
     for (const valor of ['http://evil.invalid', 'https://viralcarrossel.com.br', 'https://viral-carrossel-x.vercel.app']) {
       vi.stubEnv('APP_URL', valor);
       expect(new URL(passwordResetUrl('fake')).origin).toBe('https://moont.ai');

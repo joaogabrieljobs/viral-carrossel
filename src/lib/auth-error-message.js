@@ -1,12 +1,12 @@
 /**
  * Mensagem de erro de entrada, cadastro e recuperação sempre em português (27/11/2026).
  *
- * O servidor da Moont responde em português; o que escapava em inglês vinha do
+ * O servidor do Moont responde em português; o que escapava em inglês vinha do
  * navegador ("Failed to fetch", "Load failed", "NetworkError…") ou de resposta
  * de plataforma fora do nosso código. Só o texto marcado como vindo da nossa API
  * (`fromServer`) chega à tela, e mesmo esse cai no padrão se parecer inglês.
  */
-export const MSG_SEM_CONEXAO = 'Não foi possível falar com a Moont. Confira sua conexão e tente novamente.';
+export const MSG_SEM_CONEXAO = 'Não foi possível falar com o Moont. Confira sua conexão e tente novamente.';
 
 const INGLES = /\b(the|is|are|not|allowed|failed|failure|please|password|user|already|invalid|error|method|network|request|unauthorized|forbidden|timeout|internal|server)\b/i;
 

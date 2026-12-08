@@ -27,7 +27,7 @@ export function getOnboardingSteps(isMobile, empty) {
   return [
     {
       id: 'welcome',
-      title: 'Bem-vindo à Moont',
+      title: 'Bem-vindo ao Moont',
       body:
         'Três passos: peça uma narrativa à IA, revise os cards ou slides e exporte. Pode pular agora e rever depois na ajuda.',
       selector: null,

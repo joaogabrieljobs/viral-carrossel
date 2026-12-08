@@ -1,5 +1,5 @@
 /**
- * Layout único dos e-mails da Moont (27/11/2026). Antes, os quatro e-mails do
+ * Layout único dos e-mails do Moont (27/11/2026). Antes, os quatro e-mails do
  * produto saíam em texto puro, sem logo, com travessão no assunto.
  *
  * Estrutura: cabeçalho com o símbolo e o nome; cartão com saudação, texto curto,
@@ -8,7 +8,7 @@
  *
  * Só tabelas e estilo inline: clientes de e-mail ignoram <style>, flexbox e SVG.
  * Cores e fontes de `brand/moont-brand-kit/design-system/tokens.json`. Tom de voz
- * de `brand/moont-brand-kit/tom-de-voz/tom-de-voz.md`: "a Moont", você, frases
+ * de `brand/moont-brand-kit/tom-de-voz/tom-de-voz.md`: "o Moont", você, frases
  * curtas, sem travessão, sem promessa que a plataforma não controla.
  *
  * Todo texto recebido passa por `escaparHtml` aqui dentro: quem chama entrega
@@ -33,7 +33,7 @@ const FONTE = "Inter,'SF Pro Text',-apple-system,BlinkMacSystemFont,'Segoe UI',R
 const FONTE_TITULO = "Manrope,Inter,'SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
 export const FRASE_MARCA = 'Ideias que ganham forma. Histórias que movem.';
-export const DESCRICAO_MARCA = 'A Moont transforma contexto em narrativas visuais para comunicação e apresentações.';
+export const DESCRICAO_MARCA = 'O Moont transforma contexto em narrativas visuais para comunicação e apresentações.';
 
 export function escaparHtml(valor) {
   return String(valor ?? '')
@@ -44,7 +44,7 @@ export function escaparHtml(valor) {
     .replace(/'/g, '&#39;');
 }
 
-/** Só https: um link de outro esquema vira o site da Moont. */
+/** Só https: um link de outro esquema vira o site do Moont. */
 function urlSegura(url) {
   const texto = String(url ?? '').trim();
   return /^https:\/\//i.test(texto) ? texto : SITE_MOONT;
@@ -155,7 +155,7 @@ export function layoutEmailMoont(e) {
         <tr>
           <td style="padding:20px 4px 0;font-family:${FONTE};font-size:12px;line-height:1.5;color:${COR.apagado}">
             ${escaparHtml(e.aviso)}<br>
-            Este endereço não recebe respostas. Para falar com a Moont, acesse <a href="${SITE_MOONT}" style="color:${COR.mist};text-decoration:underline">moont.ai</a>.
+            Este endereço não recebe respostas. Para falar com o Moont, acesse <a href="${SITE_MOONT}" style="color:${COR.mist};text-decoration:underline">moont.ai</a>.
           </td>
         </tr>
       </table>
@@ -170,56 +170,56 @@ export function layoutEmailMoont(e) {
 
 /** Recuperação de senha (api/auth/forgot-password.js). */
 export function emailRecuperacaoSenha({ link, nome = null, minutos = 30 }) {
-  const subject = 'Crie uma nova senha na Moont';
+  const subject = 'Crie uma nova senha no Moont';
   return {
     subject,
     html: layoutEmailMoont({
       titulo: subject,
       saudacao: saudacaoPorNome(nome),
-      paragrafos: ['Recebemos um pedido para redefinir a senha da sua conta na Moont. Toque no botão abaixo para criar uma nova senha.'],
+      paragrafos: ['Recebemos um pedido para redefinir a senha da sua conta no Moont. Toque no botão abaixo para criar uma nova senha.'],
       botao: { texto: 'Criar nova senha', url: link, mostrarEndereco: true },
       observacao: `Por segurança, o link vale por ${minutos} minutos e só pode ser usado uma vez.`,
       aviso: 'Se você não fez este pedido, ignore este e-mail. Sua senha continua a mesma.',
     }),
-    text: `Recebemos um pedido para redefinir sua senha na Moont.\n\nAbra o link abaixo para criar uma nova senha. Ele vale por ${minutos} minutos e só pode ser usado uma vez:\n\n${link}\n\nSe você não fez este pedido, ignore este e-mail. Sua senha continua a mesma.\n\nEquipe Moont`,
+    text: `Recebemos um pedido para redefinir sua senha no Moont.\n\nAbra o link abaixo para criar uma nova senha. Ele vale por ${minutos} minutos e só pode ser usado uma vez:\n\n${link}\n\nSe você não fez este pedido, ignore este e-mail. Sua senha continua a mesma.\n\nEquipe Moont`,
   };
 }
 
 /** Cadastro com e-mail que já tem conta (api/auth/register.js, MOO-16). */
 export function emailContaExistente({ linkEntrar, nome = null }) {
-  const subject = 'Você já tem conta na Moont';
+  const subject = 'Você já tem conta no Moont';
   return {
     subject,
     html: layoutEmailMoont({
       titulo: subject,
       saudacao: saudacaoPorNome(nome),
       paragrafos: [
-        'Recebemos um pedido para criar uma conta na Moont com este e-mail, mas ele já tem uma conta.',
+        'Recebemos um pedido para criar uma conta no Moont com este e-mail, mas ele já tem uma conta.',
         'Para entrar, use sua senha ou o Google. Se não lembra a senha, toque em "Esqueci minha senha" na tela de entrada.',
       ],
-      botao: { texto: 'Entrar na Moont', url: linkEntrar },
+      botao: { texto: 'Entrar no Moont', url: linkEntrar },
       aviso: 'Se você não fez este pedido, ignore este e-mail. Nada mudou na sua conta.',
     }),
-    text: `Recebemos um pedido para criar uma conta na Moont com este e-mail, mas ele já tem uma conta.\n\nPara entrar, abra ${linkEntrar} e use sua senha ou o Google. Se não lembra a senha, toque em "Esqueci minha senha" na tela de entrada.\n\nSe você não fez este pedido, ignore este e-mail. Nada mudou na sua conta.\n\nEquipe Moont`,
+    text: `Recebemos um pedido para criar uma conta no Moont com este e-mail, mas ele já tem uma conta.\n\nPara entrar, abra ${linkEntrar} e use sua senha ou o Google. Se não lembra a senha, toque em "Esqueci minha senha" na tela de entrada.\n\nSe você não fez este pedido, ignore este e-mail. Nada mudou na sua conta.\n\nEquipe Moont`,
   };
 }
 
 /** Aviso depois da troca de senha (api/auth/reset-password.js). */
 export function emailSenhaAlterada({ linkRecuperacao, nome = null }) {
-  const subject = 'Sua senha da Moont foi alterada';
+  const subject = 'Sua senha do Moont foi alterada';
   return {
     subject,
     html: layoutEmailMoont({
       titulo: subject,
       saudacao: saudacaoPorNome(nome),
       paragrafos: [
-        'A senha da sua conta na Moont foi alterada. As sessões abertas antes da troca foram encerradas.',
+        'A senha da sua conta no Moont foi alterada. As sessões abertas antes da troca foram encerradas.',
         'Se foi você, não precisa fazer nada. Se não foi você, peça uma nova recuperação de senha agora.',
       ],
       botao: { texto: 'Recuperar minha conta', url: linkRecuperacao },
-      aviso: 'Você recebeu este e-mail porque a senha da sua conta na Moont foi alterada.',
+      aviso: 'Você recebeu este e-mail porque a senha da sua conta no Moont foi alterada.',
     }),
-    text: `Sua senha da Moont foi alterada. As sessões anteriores foram encerradas.\n\nSe não foi você, solicite uma nova recuperação de senha em ${linkRecuperacao}.\n\nEquipe Moont`,
+    text: `Sua senha do Moont foi alterada. As sessões anteriores foram encerradas.\n\nSe não foi você, solicite uma nova recuperação de senha em ${linkRecuperacao}.\n\nEquipe Moont`,
   };
 }
 
@@ -232,12 +232,12 @@ export function emailCodigoAdmin({ codigo, intent, minutos }) {
     html: layoutEmailMoont({
       titulo: subject,
       saudacao: 'Olá,',
-      paragrafos: [`Use o código abaixo para ${acao} no console admin da Moont.`],
+      paragrafos: [`Use o código abaixo para ${acao} no console admin do Moont.`],
       destaque: { rotulo: 'Código', texto: codigo, grande: true },
       observacao: `O código vale por ${minutos} minutos e só serve para essa ação.`,
       aviso: 'Se não foi você, ignore este e-mail e avise o time.',
     }),
-    text: `Seu código para ${acao} no console admin da Moont é ${codigo}.\n\nEle vale por ${minutos} minutos e só serve para essa ação.\n\nSe não foi você, ignore este e-mail e avise o time.`,
+    text: `Seu código para ${acao} no console admin do Moont é ${codigo}.\n\nEle vale por ${minutos} minutos e só serve para essa ação.\n\nSe não foi você, ignore este e-mail e avise o time.`,
   };
 }
 
@@ -259,7 +259,7 @@ export function emailAlertaSaldoIA({ provider, upstreamCode = null, hora }) {
       paragrafos: [causa, efeito, acao],
       dados: [['Provedor', provider], ['Hora (UTC)', `${hora}h`]],
       observacao: 'Detalhes nos logs da Vercel com o marcador [ALERTA_EQUIPE]. No máximo um aviso por hora.',
-      aviso: 'Mensagem automática do servidor da Moont.',
+      aviso: 'Mensagem automática do servidor do Moont.',
     }),
     text: `${causa}
 ${efeito}

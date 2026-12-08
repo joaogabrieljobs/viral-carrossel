@@ -69,7 +69,7 @@ class RootErrorBoundary extends React.Component {
           borderRadius: 20,
         }}>
           <h1 style={{ fontSize: 17, fontWeight: 600, marginBottom: 12 }}>
-            {stale ? 'A Moont atualizou' : 'Erro ao carregar a Moont'}
+            {stale ? 'O Moont atualizou' : 'Erro ao carregar o Moont'}
           </h1>
           <pre style={{
             whiteSpace: 'pre-wrap',

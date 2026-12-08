@@ -49,7 +49,7 @@ describe('layout único', () => {
     expect(html).toContain('<title>&lt;t&gt;</title>');
   });
 
-  it('link que não é https vira o site da Moont', () => {
+  it('link que não é https vira o site do Moont', () => {
     const html = layoutEmailMoont({ titulo: 't', saudacao: 'Olá,', paragrafos: [], aviso: 'a', botao: { texto: 'Ir', url: 'javascript:alert(1)' } });
     expect(html).not.toContain('javascript:');
     expect(html).toContain('href="https://moont.ai"');
@@ -87,9 +87,9 @@ describe('cada e-mail: português, Moont, sem nome antigo, sem travessão', () =
 
   it('assuntos', () => {
     expect(todos().map((m) => m.subject)).toEqual([
-      'Crie uma nova senha na Moont',
-      'Você já tem conta na Moont',
-      'Sua senha da Moont foi alterada',
+      'Crie uma nova senha no Moont',
+      'Você já tem conta no Moont',
+      'Sua senha do Moont foi alterada',
       'Código do console admin: 482913',
     ]);
   });
@@ -117,7 +117,7 @@ describe('rotas chamam o layout', () => {
     expect(src).toContain('subject, html, text }');
     expect(src).not.toMatch(TRAVESSAO);
   });
-  it('links dos e-mails presos ao domínio da Moont, nunca APP_URL', () => {
+  it('links dos e-mails presos ao domínio do Moont, nunca APP_URL', () => {
     const src = ler('api/lib/password-reset.js');
     expect(src).toContain("export const EMAIL_LINK_ORIGIN = 'https://moont.ai';");
     expect(src).not.toContain('process.env.APP_URL');

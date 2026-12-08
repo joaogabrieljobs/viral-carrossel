@@ -3814,7 +3814,7 @@ function SidebarContent({
           } : null}
         />
         <span
-          title={isPresentationProject ? 'Baixe a apresentação para apresentar ou compartilhar.' : 'A Moont prepara os arquivos. A publicação é no Instagram.'}
+          title={isPresentationProject ? 'Baixe a apresentação para apresentar ou compartilhar.' : 'O Moont prepara os arquivos. A publicação é no Instagram.'}
           style={{
             display: 'none',
           }}

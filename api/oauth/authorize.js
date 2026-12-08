@@ -6,7 +6,7 @@ import { createAuthorizationCode, oauthResource, validateOAuthRequest } from '..
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[char]));
 const TRUSTED_OAUTH_HOSTS = new Set(['chatgpt.com', 'claude.ai']);
 // O registro dinâmico é aberto (MOO-17): client_name é texto livre de quem
-// registrou. O que a Moont garante é o host de retorno, então ele vem primeiro
+// registrou. O que o Moont garante é o host de retorno, então ele vem primeiro
 // e dá o título; o nome aparece rotulado como informado pelo aplicativo.
 // `hostname` sai do URL já em minúsculas e punycode (sem homógrafos).
 function redirectDisclosure(uri) {
@@ -54,7 +54,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const hidden = Object.entries(p).filter(([k]) => !CONSENT_FIELDS.has(k))
         .map(([k,v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
-      const warning = disclosure.trusted ? '' : '<span class="warning">Aplicativo não verificado pela Moont</span>';
+      const warning = disclosure.trusted ? '' : '<span class="warning">Aplicativo não verificado pelo Moont</span>';
       const title = disclosure.loopback ? 'Conectar um aplicativo neste aparelho' : `Conectar ${disclosure.hostname}`;
       // Host não verificado: confirmação explícita, conferida de novo no POST.
       const trustBox = disclosure.trusted ? '' : `<label class="trust"><input type="checkbox" name="trust_host" value="${esc(disclosure.hostname)}" required> Confio em ${esc(disclosure.hostname)} e quero que ele receba acesso aos meus projetos.</label>`;
@@ -64,7 +64,7 @@ export default async function handler(req, res) {
     if (p.decision !== 'allow') { target.searchParams.set('error','access_denied'); return res.redirect(302, target.toString()); }
     // O `required` do navegador não protege nada: a confirmação vale no servidor.
     if (!disclosure.trusted && p.trust_host !== disclosure.hostname) {
-      return page(res, 'Confirmação necessária', `<h1>Confirmação necessária</h1><p>Esta conexão devolve o acesso para <strong>${esc(disclosure.hostname)}</strong>, que não é verificado pela Moont. Volte à tela anterior, confira o endereço e marque “Confio em ${esc(disclosure.hostname)}” para autorizar.</p>`, 400);
+      return page(res, 'Confirmação necessária', `<h1>Confirmação necessária</h1><p>Esta conexão devolve o acesso para <strong>${esc(disclosure.hostname)}</strong>, que não é verificado pelo Moont. Volte à tela anterior, confira o endereço e marque “Confio em ${esc(disclosure.hostname)}” para autorizar.</p>`, 400);
     }
     const ownerId = resolveLibraryOwnerId(access);
     const code = await createAuthorizationCode({ clientId:p.client_id, ownerId, redirectUri:valid.redirectUri, scopes:valid.scopes, codeChallenge:p.code_challenge });

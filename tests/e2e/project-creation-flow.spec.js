@@ -710,7 +710,7 @@ test('mobile deixa quantidade visível, valida limites e preserva escolha ao vol
   await wizard.getByRole('radio', { name: /^Prender atenção/ }).click();
   await next(page);
   await expect(count).toHaveValue('7');
-  await expect(page.getByRole('dialog', { name: 'Bem-vindo à Moont' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Bem-vindo ao Moont' })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   const box = await wizard.getByRole('button', { name: 'Continuar', exact: true }).boundingBox();
   expect(box.height).toBeGreaterThanOrEqual(44);

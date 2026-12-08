@@ -49,7 +49,7 @@ import { normalizeStyleKit } from '../utils/style-kit.js';
 import { rememberDeletedProjectIds } from '../utils/project-deletions.js';
 import { readBackupEntries } from '../utils/backup-import.js';
 
-export const INVALID_BACKUP_MESSAGE = 'Arquivo inválido ou corrompido. Verifique se é um backup exportado pela Moont.';
+export const INVALID_BACKUP_MESSAGE = 'Arquivo inválido ou corrompido. Verifique se é um backup exportado pelo Moont.';
 export function reportInvalidBackup(toast) {
   toast?.(INVALID_BACKUP_MESSAGE, 'error', 6500);
 }

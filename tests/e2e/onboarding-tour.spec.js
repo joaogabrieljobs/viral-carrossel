@@ -20,7 +20,7 @@ test.describe('Tour de onboarding', () => {
 
     await expect(page.getByRole('button', { name:'Abrir um projeto', exact:true })).toBeVisible();
     await expect(page.getByRole('button', { name:'Criar um projeto', exact:true })).toBeVisible();
-    await expect(page.getByRole('dialog', { name:'Bem-vindo à Moont' })).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name:'Bem-vindo ao Moont' })).toHaveCount(0);
     // Ultrapassa o antigo temporizador: a entrada não deve iniciar um tour sozinha.
     await page.waitForTimeout(1600);
     await expect(page.locator('[data-vc-tour-card]')).toHaveCount(0);
@@ -37,7 +37,7 @@ test.describe('Tour de onboarding', () => {
     });
     await page.goto('/?app=1');
     await enterEditorFromHome(page, 'Projeto existente');
-    await expect(page.getByRole('dialog', { name: 'Bem-vindo à Moont' })).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Bem-vindo ao Moont' })).toHaveCount(0);
     await expect(page.locator('[data-vc-tour-card]')).toHaveCount(0);
   });
 
@@ -82,7 +82,7 @@ test.describe('Tour de onboarding', () => {
     }
 
     // Fim do tour: nada de error boundary, nada de loop de render.
-    await expect(page.getByText(/Erro ao carregar a Moont/i)).toHaveCount(0);
+    await expect(page.getByText(/Erro ao carregar o Moont/i)).toHaveCount(0);
     expect(
       erros.filter((e) => /Maximum update depth|#185|Minified React error/i.test(e)),
       `Erros de render no tour:\n${erros.join('\n')}`,

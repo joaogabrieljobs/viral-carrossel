@@ -4,7 +4,7 @@
  * provedor por hora: carimbo em memória por instância e, entre instâncias, a
  * Idempotency-Key do Resend com a hora UTC e o mesmo corpo dentro da hora.
  * O envio passa pelo ponto único de e-mail (password-reset.js) e pelo layout
- * da Moont (email-layout.js), como os outros e-mails.
+ * do Moont (email-layout.js), como os outros e-mails.
  */
 import { emailAlertaSaldoIA } from './email-layout.js';
 import { sendInternalEmail } from './password-reset.js';

@@ -616,8 +616,8 @@ export function CriarRapidoHome({
 
       <div className="vc-note" style={{ display: 'flex', flexDirection: 'column', gap: 8, borderStyle: 'dashed' }}>
         <span>{isPresentation
-          ? 'A Moont prepara os slides. Exporte PDF 16:9 e apresente onde quiser.'
-          : 'A Moont prepara os arquivos. A publicação é feita por você no Instagram.'}</span>
+          ? 'O Moont prepara os slides. Exporte PDF 16:9 e apresente onde quiser.'
+          : 'O Moont prepara os arquivos. A publicação é feita por você no Instagram.'}</span>
         {/* GB-14: no plano grátis o projeto só existe neste navegador. */}
         <span>{freePlan
           ? 'No plano grátis os projetos ficam só neste aparelho. Faça o backup JSON para ter uma cópia.'

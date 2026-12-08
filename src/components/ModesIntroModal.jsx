@@ -115,7 +115,7 @@ export default function ModesIntroModal({ open, onSelect, onClose, currentMode =
               fontFamily: 'var(--font-display)',
             }}
           >
-            Bem-vindo à Moont
+            Bem-vindo ao Moont
           </h2>
           <p style={{
             fontSize: 15, color: 'var(--text-secondary)',

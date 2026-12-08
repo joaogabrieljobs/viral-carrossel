@@ -636,7 +636,7 @@ function QueueSection({ title, hint, entries, emptyLabel, folders, onOpen, onSet
                     type="button"
                     className="vc-btn"
                     onClick={() => onSetStatus(entry.id, 'published')}
-                    title="Marcar como publicado (manual — fora da Moont)"
+                    title="Marcar como publicado (manual — fora do Moont)"
                     aria-label={`Marcar ${entry.name} como publicado`}
                     style={{
                       minHeight: 32, padding: '0 10px', borderRadius: 8, fontSize: 10, fontWeight: 600,

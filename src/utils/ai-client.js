@@ -330,13 +330,13 @@ function translateProviderError(provider, status, data, raw) {
   const msg = String(data?.error?.message || data?.message || '').trim();
   const code = String(data?.error?.code || data?.code || '');
   if (code === '1305' || /overloaded|try again later/i.test(msg)) {
-    return 'A Moont AI está sobrecarregada neste momento. Tente novamente em alguns segundos.';
+    return 'A IA do Moont está sobrecarregada neste momento. Tente novamente em alguns segundos.';
   }
   if (status === 401 || /token expired|incorrect|unauthorized/i.test(msg)) {
     return 'A IA incluída no plano está indisponível neste momento. Tente novamente em instantes — se persistir, fale com o suporte.';
   }
   if (status === 429) {
-    return 'Muitos pedidos à Moont AI. Aguarde um momento e tente novamente.';
+    return 'Muitos pedidos à IA do Moont. Aguarde um momento e tente novamente.';
   }
   return msg || `${provider === 'zai' ? 'Moont AI' : 'Kimi'} HTTP ${status}`;
 }

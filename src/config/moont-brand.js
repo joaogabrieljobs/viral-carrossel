@@ -1,5 +1,5 @@
 /**
- * Identidade pública da Moont.
+ * Identidade pública do Moont.
  *
  * Os IDs internos do produto continuam `carrossel` e `apresentacao` para
  * preservar documentos e preferências já salvos. Esta camada define apenas a

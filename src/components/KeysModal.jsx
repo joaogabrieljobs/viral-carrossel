@@ -263,7 +263,7 @@ export default function KeysModal({
                 Configurar IA
               </h2>
               <p style={{ margin: '3px 0 0', fontSize: 11, color: 'var(--text-muted)' }}>
-                Texto incluso no plano com a Moont AI. Imagens inclusas a partir do Plano Criador. Chave própria é opcional.
+                Texto incluso no plano com a IA do Moont. Imagens inclusas a partir do Plano Criador. Chave própria é opcional.
               </p>
             </div>
           </div>

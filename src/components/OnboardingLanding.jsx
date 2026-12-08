@@ -169,7 +169,7 @@ const GENERATION_LAYERS = [
 
 const FAQ = [
   {
-    q: 'Quanto custa a Moont?',
+    q: 'Quanto custa o Moont?',
     a: `Há um plano grátis para criar à mão, sem IA e sem imagem gerada, com até ${FREE_PLAN.projectLimit} projetos guardados no aparelho. Planos pagos: ${PLAN_ORDER.map(id => `${PLAN_TIERS[id].name}: ${PLAN_TIERS[id].priceLabel}/mês`).join(' · ')}. Os pagos incluem o editor completo e geração de texto com IA. As imagens inclusas variam por plano.`,
   },
   {
@@ -1111,7 +1111,7 @@ export default function OnboardingLanding({ onEnter, onEnterProfessional, onLogi
           lineHeight: 1.18,
           maxWidth: isMobile ? '22em' : '18ch',
         }}>
-          A Moont não começa pela caixa&nbsp;de&nbsp;texto.
+          O Moont não começa pela caixa&nbsp;de&nbsp;texto.
           <br />
           Começa pelo que você quer fazer alguém perceber.
         </h2>
@@ -1356,7 +1356,7 @@ export default function OnboardingLanding({ onEnter, onEnterProfessional, onLogi
               textTransform: 'uppercase',
               color: 'var(--accent)',
               fontWeight: 600,
-            }}>Na Moont.</p>
+            }}>No Moont.</p>
             <ul style={{
               margin: 0,
               padding: 0,
@@ -1450,12 +1450,12 @@ export default function OnboardingLanding({ onEnter, onEnterProfessional, onLogi
           maxWidth: '54ch',
         }}>
           Há dias em que você só quer publicar uma boa ideia. Em outros, quer ajustar cada pausa,
-          cada imagem e cada palavra. A Moont acompanha os dois ritmos sem obrigar você a virar designer.
+          cada imagem e cada palavra. O Moont acompanha os dois ritmos sem obrigar você a virar designer.
         </p>
 
         <div
           ref={modosImageRef}
-          aria-label="Três níveis de controle da Moont"
+          aria-label="Três níveis de controle do Moont"
           style={{
             display: 'grid',
             gridTemplateColumns: isMobile ? '1fr' : '0.82fr 1.18fr',
@@ -1472,7 +1472,7 @@ export default function OnboardingLanding({ onEnter, onEnterProfessional, onLogi
             <div style={{ padding: 18, borderRadius: 18, background: 'var(--accent-surface-strong)', border: '1px solid rgba(91,83,232,0.42)' }}>
               <span className="section-label" style={{ color: 'var(--accent)' }}>Criar rápido</span>
               <h3 style={{ margin: '8px 0 6px', fontSize: 20 }}>Da intenção ao primeiro rascunho.</h3>
-              <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.45 }}>A Moont escolhe a estrutura inicial para você revisar.</p>
+              <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.45 }}>O Moont escolhe a estrutura inicial para você revisar.</p>
             </div>
             <div style={{ padding: 18, borderRadius: 18, background: 'var(--bg-glass)', border: '1px solid var(--hairline)' }}>
               <span className="section-label" style={{ color: 'var(--aurora)' }}>Studio</span>
@@ -1907,7 +1907,7 @@ export default function OnboardingLanding({ onEnter, onEnterProfessional, onLogi
             lineHeight: 1.47,
           }}>
             Entre no studio, escolha o movimento da sua ideia e transforme conteúdo em uma narrativa pronta para circular ou apresentar.
-            A Moont organiza o caminho. Você decide a versão final.
+            O Moont organiza o caminho. Você decide a versão final.
           </p>
           <button
             type="button"
@@ -1931,7 +1931,7 @@ export default function OnboardingLanding({ onEnter, onEnterProfessional, onLogi
             }}
           >
             <Sparkles size={20} />
-            Começar a criar com a Moont
+            Começar a criar com o Moont
           </button>
           <p style={{
             margin: '20px 0 0',

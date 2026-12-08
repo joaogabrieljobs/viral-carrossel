@@ -71,7 +71,7 @@ describe('autorização OAuth do MCP', () => {
     const res = response();
     await authorize(req, res);
     expect(res.send.mock.calls[0][0]).toContain('login.exemplo.net');
-    expect(res.send.mock.calls[0][0]).toContain('Aplicativo não verificado pela Moont');
+    expect(res.send.mock.calls[0][0]).toContain('Aplicativo não verificado pelo Moont');
   });
 
   it('aceita o callback OAuth do Claude no fluxo MCP sem resource explícito', async () => {

@@ -76,7 +76,7 @@ export default function ProductNarrativesShowcase({ isMobile = false, onEnter })
         Cada formato pede uma narrativa própria.
       </h2>
       <p style={{ margin: '16px 0 30px', color: 'var(--text-secondary)', fontSize: 17, lineHeight: 1.55, maxWidth: '60ch' }}>
-        A Moont usa o mesmo contexto da sua marca, mas muda a estrutura conforme o objetivo: circular uma ideia ou conduzir uma apresentação.
+        O Moont usa o mesmo contexto da sua marca, mas muda a estrutura conforme o objetivo: circular uma ideia ou conduzir uma apresentação.
       </p>
 
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, minmax(0, 1fr))', gap: 14 }}>

@@ -57,7 +57,7 @@ export function passwordResetConfigured() {
 }
 
 /**
- * Todo link de e-mail sai no domínio oficial da Moont (pedido do dono, 27/11/2026).
+ * Todo link de e-mail sai no domínio oficial do Moont (pedido do dono, 27/11/2026).
  * Não depende de APP_URL nem do Host do pedido: uma variável antiga ou um domínio
  * de preview nunca chega à caixa de entrada.
  */

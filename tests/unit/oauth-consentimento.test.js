@@ -84,7 +84,7 @@ describe('tela de consentimento (render)', () => {
 
   it('host não verificado exige caixa "Confio em <host>" no formulário', async () => {
     const { html } = await get();
-    expect(html).toContain('Aplicativo não verificado pela Moont');
+    expect(html).toContain('Aplicativo não verificado pelo Moont');
     expect(html).toMatch(/<input type="checkbox" name="trust_host" value="x\.exemplo" required>/);
     expect(html).toContain('Confio em x.exemplo');
   });

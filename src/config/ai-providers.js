@@ -31,7 +31,7 @@ export const TEXT_PROVIDERS = {
     id: 'zai',
     // Nome de produto: o fornecedor por trás do texto incluso não aparece na UI.
     name: 'Moont AI',
-    short: 'IA da Moont',
+    short: 'IA do Moont',
     platform: true,
     models: [
       { id: 'glm-4.7-flashx', name: 'Moont AI Rápido', note: 'Mais econômico', tier: 'economy' },
