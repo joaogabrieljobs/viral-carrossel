@@ -176,7 +176,22 @@ export function slideForFormatDisplay(slide, fmt, formatViews, creativePreset) {
     next.elementOffsets = { ...(base.elementOffsets || {}), ...entry.elementOffsets };
   }
   if (entry.overlays) next.overlays = mergeOverlayContent(slide.overlays, entry.overlays);
-  return withPresentationTypeSizes(next, entry);
+  const out = withPresentationTypeSizes(next, entry);
+  const hug = fmt === 'apresentacao' ? chosenTextSizes(entry) : null;
+  return hug ? { ...out, presentationTextHug: hug } : out;
+}
+
+/**
+ * Textos cujo tamanho a pessoa ajustou nesta proporção (régua, tipografia do
+ * card ou da marca). A caixa deles acompanha o texto em vez de encolher a
+ * fonte de volta para a zona da composição (João, 08/12).
+ */
+function chosenTextSizes(entry) {
+  const chosen = key => Number.isFinite(Number(entry?.[key])) && Number(entry[key]) > 0;
+  const hug = {};
+  if (chosen('titleSize')) hug.title = true;
+  if (chosen('subSize') || chosen('bodyAfterSize')) hug.subtitle = true;
+  return Object.keys(hug).length ? hug : null;
 }
 
 /**

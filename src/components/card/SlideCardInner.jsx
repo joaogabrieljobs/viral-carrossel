@@ -364,6 +364,28 @@ function vcTextGlassSurfaceStyle(slide, f) {
 }
 
 /**
+ * Caixa de texto que acompanha o texto: mesma largura e ponto de apoio da
+ * zona, altura do conteúdo. Âncora embaixo cresce para cima; as demais
+ * crescem para baixo. O teto é a borda do card; acima dele o ajuste automático
+ * volta a encolher a fonte. Âncora no centro mantém a altura da zona como
+ * mínimo, para o texto não pular de lugar ao diminuir.
+ */
+function textHugBox(rect, f, anchor) {
+  const box = pctBox(rect, f);
+  const topPx = box.top;
+  const bottomPx = box.top + box.height;
+  if (anchor === 'flex-end') {
+    return { ...box, top: 'auto', bottom: f.h - bottomPx, height: 'auto', maxHeight: bottomPx };
+  }
+  return {
+    ...box,
+    height: 'auto',
+    ...(anchor === 'center' ? { minHeight: box.height } : {}),
+    maxHeight: Math.max(box.height, f.h - topPx),
+  };
+}
+
+/**
  * Fundo translúcido desenhado atrás do texto, fora do fluxo. Antes o vidro era
  * padding da própria caixa do texto: ele roubava espaço da zona, o ajuste
  * automático parava no piso de leitura e a última linha era cortada, com a
@@ -968,6 +990,10 @@ const ClassicCanvasInner = React.forwardRef(({
     const reservaPx = freeChromeGeometry?.bottomReservePx || footerChromeReservePx(brand, f);
     if (reservaPx > 0) ({ title: tr, subtitle: sr } = textZonesAboveFooter({ title: tr, subtitle: sr }, 100 - (reservaPx / f.h) * 100));
   }
+  // Texto com tamanho escolhido pela pessoa: a caixa acompanha o texto
+  // (cresce e diminui com a fonte) até a borda do card (João, 08/12).
+  const titleZoneBox = slide.presentationTextHug?.title ? textHugBox(tr, f, jcTitulo) : pctBox(tr, f);
+  const subtitleZoneBox = slide.presentationTextHug?.subtitle ? textHugBox(sr, f, jcApoio) : pctBox(sr, f);
   // Perna em cima de acento e perna cortada na última linha: o título que tem
   // esse encontro ganha só a entrelinha/reserva que o separa (title-stacking.js).
   const titleWrapRef = React.useRef(null);
@@ -1147,7 +1173,7 @@ const ClassicCanvasInner = React.forwardRef(({
       <OverflowScaler
         containerProps={{ ...movOu('title'), 'data-vc-zone': 'title', 'data-vc-quality-zone': showSupportingText ? 'title' : undefined }}
         containerStyle={{
-          ...pctBox(tr, f),
+          ...titleZoneBox,
           ...VC_TEXT_ZONE_STYLE,
           zIndex: textZoneZ,
           overflow: 'hidden',
@@ -1249,7 +1275,7 @@ const ClassicCanvasInner = React.forwardRef(({
       <OverflowScaler
         containerProps={{ ...movOu('subtitle'), 'data-vc-zone': 'subtitle', 'data-vc-quality-zone': showSupportingText ? 'subtitle' : undefined }}
         containerStyle={{
-          ...pctBox(sr, f),
+          ...subtitleZoneBox,
           ...VC_TEXT_ZONE_STYLE,
           zIndex: textZoneZ,
           // O vidro passa da borda da zona em volta do texto; cortar aqui
