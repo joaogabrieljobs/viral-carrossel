@@ -12,6 +12,32 @@ const HANDLE_LABEL = {
 /** Abaixo disto o gesto ainda é toque (selecionar, duplo toque). */
 const DRAG_THRESHOLD_PX = 4;
 const DOUBLE_TAP_MS = 320;
+/**
+ * Moldura selecionada fica acima de tudo no card (texto, blocos, elementos e
+ * a própria foto quando ela vem por cima). Em 3 ela ficava sob a foto
+ * importada (7) e sob o texto: o arrasto caía na foto, que só reenquadrava,
+ * e as alças não respondiam (João, 08/12: "fica presa como fundo").
+ * O recorte usa 40 e as alças 41, dentro da moldura.
+ */
+export const PHOTO_FRAME_Z = 39;
+export const PHOTO_CROP_Z = 40;
+
+/**
+ * Toque sem arrasto na moldura: se houver outro elemento do card por cima da
+ * foto naquele ponto (um texto, por exemplo), ele é que recebe o clique e fica
+ * selecionado. Sem isso, com a foto selecionada, não dava para clicar no texto.
+ */
+export function elementAbovePhotoAt(root, x, y, doc = typeof document !== 'undefined' ? document : null) {
+  if (!root || !doc?.elementsFromPoint) return null;
+  const hits = doc.elementsFromPoint(x, y);
+  for (const node of hits) {
+    if (root.contains(node)) continue;
+    const movable = node.closest?.('[data-vc-movable]');
+    if (!movable) continue;
+    return movable.getAttribute('data-vc-movable') === 'photo' ? null : movable;
+  }
+  return null;
+}
 
 /** Alça por dentro da moldura: a foto em tela cheia encosta na borda do card,
  *  que corta o que passa dela (a alça centrada no canto mostrava só um quarto). */
@@ -201,6 +227,11 @@ export default function PhotoFrameEditor({ rect, frame, slide, imageSrc, onPatch
       setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
       return;
     }
+    if (g.kind === 'move' && live.current.mode !== 'crop') {
+      const above = elementAbovePhotoAt(rootRef.current, event.clientX, event.clientY);
+      // O clique nativo que vem depois cai na moldura, que o engole (onClick).
+      if (above) { above.click(); return; }
+    }
     // Duplo toque no celular (o dblclick nem sempre chega com touch-action: none).
     if (g.kind === 'move' && event.pointerType !== 'mouse') {
       const now = Date.now();
@@ -246,7 +277,7 @@ export default function PhotoFrameEditor({ rect, frame, slide, imageSrc, onPatch
     onPointerCancel={endGesture}
     style={{
       position: 'absolute', left: `${rect.x}%`, top: `${rect.y}%`, width: `${rect.w}%`, height: `${rect.h}%`,
-      boxSizing: 'border-box', zIndex: crop ? 40 : 3, touchAction: 'none',
+      boxSizing: 'border-box', zIndex: crop ? PHOTO_CROP_Z : PHOTO_FRAME_Z, touchAction: 'none',
       userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none',
       cursor: crop ? 'grab' : 'move',
       outline: `${ui(2)}px ${crop ? 'dashed' : 'solid'} ${crop ? '#D9F95B' : '#6D5EF8'}`,

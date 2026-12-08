@@ -363,6 +363,36 @@ export function updateOverlayOnSlide(slide, overlayId, patch) {
   return { ...slide, overlays };
 }
 
+/**
+ * Cópia do elemento inserido, um pouco deslocada e por cima do original
+ * (menu do botão direito e ⌘D com o elemento selecionado, 08/12).
+ * Devolve `{ patch, newKey }` ou `null` quando não há o elemento ou o card já
+ * está no limite de elementos.
+ */
+export function duplicateOverlayPatch(slide, overlayId, nudge = 3) {
+  const list = normalizeOverlays(slide?.overlays || []);
+  const source = list.find((o) => o.id === overlayId);
+  if (!source || list.length >= MAX_CARD_OVERLAYS) return null;
+  let id = uid();
+  while (list.some((o) => o.id === id)) id = uid();
+  const copy = normalizeOverlay({
+    ...source,
+    id,
+    x: Math.min(100, source.x + nudge),
+    y: Math.min(100, source.y + nudge),
+  });
+  const at = list.findIndex((o) => o.id === overlayId);
+  const overlays = [...list.slice(0, at + 1), copy, ...list.slice(at + 1)];
+  const fromKey = overlayMoveKey(overlayId);
+  const newKey = overlayMoveKey(id);
+  const patch = { overlays };
+  const offset = slide?.elementOffsets?.[fromKey];
+  if (offset) patch.elementOffsets = { ...(slide.elementOffsets || {}), [newKey]: { ...offset } };
+  const z = slide?.elementLayers?.[fromKey];
+  if (Number.isFinite(z)) patch.elementLayers = { ...(slide.elementLayers || {}), [newKey]: z };
+  return { patch, newKey };
+}
+
 /** Chave de arrasto em elementOffsets. */
 export function overlayMoveKey(overlayId) {
   return `ov_${overlayId}`;

@@ -8,7 +8,7 @@ const LIMIAR_ARRASTO_PX = 4;
 export const PASSO_TECLADO_PX = 8;
 export const PASSO_TECLADO_SHIFT_PX = 32;
 
-const ROTULOS_ELEMENTO = {
+export const ROTULOS_ELEMENTO = {
   text: 'Bloco de texto',
   title: 'Título',
   subtitle: 'Subtítulo',

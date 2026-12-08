@@ -20,6 +20,8 @@ const VIEW_KEYS = [
   'titleColor', 'subtitleColor', 'textColor',
   'logoHidden', 'logoPosition', 'logoSize', 'logoOpacity', 'logoTone',
   'elementsUnlocked', 'textFonts', 'elementOffsets', 'canvas',
+  // Ordem das camadas e elementos travados valem para a proporção aberta.
+  'elementLayers', 'lockedElements',
 ];
 
 const BRAND_KEYS = [

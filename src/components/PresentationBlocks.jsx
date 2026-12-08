@@ -215,7 +215,7 @@ export function iconBadgeSize({ zoneWidthPx, columns, gapPx, unit, panelPadPx = 
   return { badge, glyph: Math.round(badge * 0.54) };
 }
 
-export default function PresentationBlocks({ blocks: raw, rect, frame, ink, strongInk, background, fontFamily, family = 'executive', accent, numericTypography, onChange, forExport = false, artDirectionVersion = 2, paletteOverrides = {}, anchor, minFontPx = 0, minimumTextContrast = 3, allowChart = false, lang = 'pt-BR' }) {
+export default function PresentationBlocks({ blocks: raw, rect, frame, ink, strongInk, background, fontFamily, family = 'executive', accent, numericTypography, onChange, forExport = false, artDirectionVersion = 2, paletteOverrides = {}, anchor, minFontPx = 0, minimumTextContrast = 3, allowChart = false, lang = 'pt-BR', layerZ }) {
   // Mede de novo quando as fontes terminam de carregar (a exportação espera
   // por elas; a primeira medida pode usar a fonte de reserva).
   const [, setFontsReady] = useState(0);
@@ -361,11 +361,12 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
     onPointerLeave={formatOptions ? hideFormat : undefined}
     onPointerDown={formatOptions ? (event) => { if (event.pointerType === 'touch') showFormat(); } : undefined}
     data-vc-quality-zone="evidence"
+    data-vc-layer="blocks"
     data-vc-presentation-block={block.type}
     data-vc-evidence-surface="true"
     data-vc-evidence-design={family}
     style={{ position: 'absolute', left: `${rect.x}%`, top: `${rect.y}%`, width: `${rect.w}%`, height: `${rect.h}%`,
-      boxSizing: 'border-box', overflow: 'hidden', zIndex: 5, color: ink, backgroundColor: panel ? 'transparent' : background,
+      boxSizing: 'border-box', overflow: 'hidden', zIndex: Number.isFinite(layerZ) ? layerZ : 5, color: ink, backgroundColor: panel ? 'transparent' : background,
       fontFamily, fontSize, lineHeight: 1.4, textAlign: 'left', textShadow: 'none' }}
   >
     {chart?.ok ? <PresentationChart model={chart} zonePx={zonePx} unit={unit} panelInk={panelInk} strongInk={strongInk ? strong : panelInk} accentInk={accentInk}

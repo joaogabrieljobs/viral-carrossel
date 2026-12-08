@@ -36,6 +36,7 @@ import { photoPlaceholderRect } from '../../utils/photo-placeholder.js';
 import { cultureAccentRenderablePieces } from '../../utils/text-spans.js';
 import { elementOffsetStyle, hasElementOffset, getElementOffset, clampPct0a100 } from '../../utils/card-elements.js';
 import { normalizeOverlays, overlayMoveKey } from '../../utils/card-overlays.js';
+import { isElementLocked, storedLayerZ } from '../../utils/card-layers.js';
 import { getTextFont, normalizeTextFont, resolveSlideTextFonts } from '../../utils/card-text-fonts.js';
 import { splitLeadingUppercaseLabel } from '../../utils/subtitle-label.js';
 import { readTypedText } from '../../utils/inline-edit-text.js';
@@ -1419,6 +1420,7 @@ const ClassicCanvasInner = React.forwardRef(({
       </OverflowScaler>
 
       {nativeEvidence && zcv.evidence && <PresentationBlocks
+        layerZ={storedLayerZ(slide, 'blocks')}
         artDirectionVersion={slide.presentationArtDirectionVersion || 1}
         blocks={slide.presentationBlocks}
         rect={zcv.evidence}
@@ -2218,14 +2220,18 @@ const SlideCardInner = React.forwardRef(({
   const mov = React.useCallback((chave, estiloBase) => {
     const hidden = Array.isArray(slide.hiddenElements) && slide.hiddenElements.includes(chave);
     const off = elementOffsetStyle(slide, chave, f);
-    const drag = bindDrag(chave);
-    if (!off && !drag && !hidden) return estiloBase ? { style: estiloBase } : null;
+    // Elemento travado (menu do botão direito) continua selecionável, mas não anda.
+    const dragAvailable = bindDrag(chave);
+    const drag = isElementLocked(slide, chave) ? null : dragAvailable;
+    const layerZ = storedLayerZ(slide, chave);
+    if (!off && !dragAvailable && !hidden && layerZ === undefined) return estiloBase ? { style: estiloBase } : null;
     // O selo do rodapé já usa translateX(-50%) para centrar; sobrescrever o
     // transform mandava-o para a esquerda no primeiro pixel de arrasto.
     const transformBase = estiloBase?.transform;
     const style = { ...(estiloBase || {}), ...(drag?.style || {}), ...(off || {}) };
     if (hidden) Object.assign(style, { display: 'none', pointerEvents: 'none' });
     if (transformBase && off) style.transform = `${transformBase} ${off.transform}`;
+    if (layerZ !== undefined) style.zIndex = layerZ;
     if (selectedElement === chave) {
       style.outline = '2px solid var(--accent)';
       style.outlineOffset = 4;
@@ -2258,14 +2264,16 @@ const SlideCardInner = React.forwardRef(({
   }, [slide, f]);
 
   const movArrasto = React.useCallback((chave, estiloBase) => {
-    const drag = bindDrag(chave);
+    const drag = isElementLocked(slide, chave) ? null : bindDrag(chave);
     const onClick = (event) => {
       event.stopPropagation();
       onElementSelect?.(chave);
     };
-    if (!drag) return { onClick, 'data-vc-movable': chave, style: estiloBase };
-    return { ...drag, onClick, 'data-vc-movable': chave, style: { ...estiloBase, ...drag.style } };
-  }, [bindDrag, onElementSelect]);
+    const layerZ = storedLayerZ(slide, chave);
+    const base = layerZ === undefined ? estiloBase : { ...(estiloBase || {}), zIndex: layerZ };
+    if (!drag) return { onClick, 'data-vc-movable': chave, style: base };
+    return { ...drag, onClick, 'data-vc-movable': chave, style: { ...base, ...drag.style } };
+  }, [bindDrag, onElementSelect, slide]);
   /**
    * Canvas clássico (apresentação): arrastar a foto reenquadra a imagem dentro
    * da moldura (o deslocamento entra no background-position) e não empurra a
@@ -2282,6 +2290,8 @@ const SlideCardInner = React.forwardRef(({
       ? { onClick: (event) => { event.stopPropagation(); onElementSelect?.(chave); }, 'data-vc-movable': chave, style: estiloBase }
       : movArrasto(chave, estiloBase);
     const style = { ...(props.style || {}) };
+    const layerZ = storedLayerZ(slide, chave);
+    if (layerZ !== undefined) style.zIndex = layerZ;
     if (hidden) Object.assign(style, { display: 'none', pointerEvents: 'none' });
     if (selectedElement === chave) {
       style.outline = '2px solid var(--accent)';
@@ -2293,8 +2303,9 @@ const SlideCardInner = React.forwardRef(({
   photoFrameRef.current = onPhotoFrameChange;
   const photoFramePatch = React.useCallback((patch) => photoFrameRef.current?.(slideIdx, patch), [slideIdx]);
   const photoFrameEditor = React.useMemo(() => (
-    photoFrameEnabled && selectedElement === 'photo' ? { onPatch: photoFramePatch, scale } : null
-  ), [photoFrameEnabled, selectedElement, photoFramePatch, scale]);
+    photoFrameEnabled && selectedElement === 'photo' && !isElementLocked(slide, 'photo')
+      ? { onPatch: photoFramePatch, scale } : null
+  ), [photoFrameEnabled, selectedElement, photoFramePatch, scale, slide]);
   const movOffsetOnlyPhotoFixed = React.useCallback((chave, estiloBase) => (
     chave === 'photo' ? (estiloBase ? { style: estiloBase } : null) : movOffsetOnly(chave, estiloBase)
   ), [movOffsetOnly]);

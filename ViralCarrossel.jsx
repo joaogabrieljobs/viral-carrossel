@@ -81,7 +81,11 @@ import {
   storeSlideImageReference,
   importSlideReference,
 } from './src/utils/slide-reference.js';
-import { makeTextOverlay, addOverlayToSlide, updateOverlayOnSlide, normalizeOverlays, MAX_CARD_OVERLAYS } from './src/utils/card-overlays.js';
+import { makeTextOverlay, addOverlayToSlide, updateOverlayOnSlide, normalizeOverlays, MAX_CARD_OVERLAYS, duplicateOverlayPatch, parseOverlayMoveKey } from './src/utils/card-overlays.js';
+import { layerActionForKey, layerAvailability, layerPatch, readLayerStack, toggleLockPatch, isElementLocked } from './src/utils/card-layers.js';
+import CardContextMenu, { CARD_MENU_SHORTCUTS } from './src/components/ui/CardContextMenu.jsx';
+import { elementAbovePhotoAt } from './src/components/card/PhotoFrameEditor.jsx';
+import { ROTULOS_ELEMENTO } from './src/components/card/useElementDrag.js';
 import { cardElementEditorTarget } from './src/utils/card-editor-target.js';
 import { getAccountVaultImageIds, snapshotAccountVaultForOwners } from './src/utils/account-vault.js';
 import { readDataOwner, sessionDataOwnerAliases } from './src/utils/account-data-owner.js';
@@ -6006,6 +6010,111 @@ export default function App() {
     const id = uid();
     history.set(d => duplicateSlideInDoc({ ...d, slides }, i, id)); setActiveIdx(i+1);
   }, [slides, history]);
+  // Menu do botão direito no card e atalhos de camada (João, 08/12, a partir
+  // do menu do Canva): trazer para frente/topo, enviar para trás/fundo,
+  // duplicar, travar, soltar a foto do fundo e excluir.
+  const [cardMenu, setCardMenu] = useState(null);
+  const editorCardSurface = useCallback((slideId) => {
+    if (typeof document === 'undefined' || !slideId) return null;
+    const all = [...document.querySelectorAll('[data-vc-card-surface]')]
+      .filter((node) => node.getAttribute('data-vc-card-surface') === slideId)
+      .filter((node) => node.querySelector('[data-vc-movable][tabindex], [data-vc-photo-frame-editor]'));
+    return all.sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)[0] || null;
+  }, []);
+  const applyLayerAction = useCallback((idx, key, action) => {
+    const slide = displaySlides[idx];
+    const root = editorCardSurface(slides[idx]?.id);
+    if (!slide || !root || !key) return false;
+    const patch = layerPatch(slide, readLayerStack(root, key), key, action);
+    if (!patch) return false;
+    updateSlideAt(idx, patch);
+    return true;
+  }, [displaySlides, slides, editorCardSurface, updateSlideAt]);
+  const duplicateCardElement = useCallback((idx, key) => {
+    const overlayId = parseOverlayMoveKey(key);
+    const slide = displaySlides[idx];
+    if (!overlayId || !slide) return false;
+    const result = duplicateOverlayPatch(slide, overlayId);
+    if (!result) {
+      toast(`Cada card aceita até ${MAX_CARD_OVERLAYS} elementos.`, 'warning', 3500);
+      return false;
+    }
+    updateSlideAt(idx, result.patch);
+    setSelectedCardElement({ slideId: slides[idx].id, key: result.newKey });
+    return true;
+  }, [displaySlides, slides, updateSlideAt, toast]);
+  const cardActionsRef = useRef(null);
+  cardActionsRef.current = { applyLayerAction, duplicateCardElement };
+  useEffect(() => {
+    const onContextMenu = (event) => {
+      if (event.defaultPrevented) return;
+      const target = event.target;
+      if (typeof target?.closest !== 'function') return;
+      // Texto em edição mantém o menu do navegador (corretor, colar).
+      if (target.closest('[contenteditable="true"], input, textarea, select')) return;
+      const surface = target.closest('[data-vc-card-surface]');
+      if (!surface || !surface.querySelector('[data-vc-movable][tabindex], [data-vc-photo-frame-editor]')) return;
+      const slideId = surface.getAttribute('data-vc-card-surface');
+      const idx = slides.findIndex((item) => item.id === slideId);
+      if (idx < 0) return;
+      const frameEditor = target.closest('[data-vc-photo-frame-editor]');
+      const above = frameEditor ? elementAbovePhotoAt(frameEditor, event.clientX, event.clientY) : null;
+      const key = above ? above.getAttribute('data-vc-movable')
+        : frameEditor ? 'photo'
+          : target.closest('[data-vc-movable]')?.getAttribute('data-vc-movable') || null;
+      event.preventDefault();
+      setActiveIdx(idx);
+      setSelectedCardElement(key ? { slideId, key } : null);
+      setCardMenu({ x: event.clientX, y: event.clientY, idx, slideId, key, stack: key ? readLayerStack(surface, key) : [] });
+    };
+    document.addEventListener('contextmenu', onContextMenu);
+    return () => document.removeEventListener('contextmenu', onContextMenu);
+  }, [slides]);
+  const cardMenuItems = useMemo(() => {
+    if (!cardMenu) return [];
+    const slide = displaySlides[cardMenu.idx];
+    const key = cardMenu.key;
+    if (!key) {
+      return [
+        { id: 'duplicateCard', label: 'Duplicar card', shortcut: CARD_MENU_SHORTCUTS.duplicate },
+        { id: 'addCard', label: 'Novo card' },
+        { id: 'deleteCard', label: 'Excluir card', danger: true, separatorBefore: true, disabled: slides.length <= 1 },
+      ];
+    }
+    const can = layerAvailability(cardMenu.stack || [], key);
+    const zone = slide?.canvas?.zones?.photo;
+    const photoFillsCard = key === 'photo' && zone && Number(zone.w) >= 95 && Number(zone.h) >= 95;
+    const locked = isElementLocked(slide, key);
+    return [
+      { id: 'forward', label: 'Trazer para frente', shortcut: CARD_MENU_SHORTCUTS.forward, disabled: !can.forward },
+      { id: 'front', label: 'Trazer para o topo', shortcut: CARD_MENU_SHORTCUTS.front, disabled: !can.front },
+      { id: 'backward', label: 'Enviar para trás', shortcut: CARD_MENU_SHORTCUTS.backward, disabled: !can.backward },
+      { id: 'back', label: 'Enviar para o fundo', shortcut: CARD_MENU_SHORTCUTS.back, disabled: !can.back },
+      ...(key.startsWith('ov_') ? [{ id: 'duplicate', label: 'Duplicar elemento', shortcut: CARD_MENU_SHORTCUTS.duplicate, separatorBefore: true }] : []),
+      ...(photoFillsCard ? [{ id: 'detach', label: 'Soltar a foto do fundo', separatorBefore: !key.startsWith('ov_') }] : []),
+      { id: locked ? 'unlock' : 'lock', label: locked ? 'Destravar posição' : 'Travar posição', separatorBefore: !key.startsWith('ov_') && !photoFillsCard },
+      { id: 'delete', label: 'Excluir elemento', shortcut: CARD_MENU_SHORTCUTS.delete, danger: true, separatorBefore: true },
+    ];
+  }, [cardMenu, displaySlides, slides.length]);
+  const closeCardMenu = useCallback(() => setCardMenu(null), []);
+  const pickCardMenu = useCallback((id) => {
+    const menu = cardMenu;
+    setCardMenu(null);
+    if (!menu) return;
+    const { idx, key } = menu;
+    const slide = displaySlides[idx];
+    if (['forward', 'front', 'backward', 'back'].includes(id)) applyLayerAction(idx, key, id);
+    else if (id === 'duplicate') duplicateCardElement(idx, key);
+    else if (id === 'detach') {
+      // A moldura sai do tamanho do card e o recorte volta ao padrão; daí em
+      // diante as alças movem e redimensionam a foto como um elemento.
+      patchPhotoFrameAt(idx, { zone: { x: 25, y: 20, w: 50, h: 60 }, bgZoom: 100, bgX: 50, bgY: 50 });
+    } else if (id === 'lock' || id === 'unlock') updateSlideAt(idx, toggleLockPatch(slide, key));
+    else if (id === 'delete') deleteCardTarget(idx);
+    else if (id === 'duplicateCard') duplicateSlide(idx);
+    else if (id === 'addCard') addSlide();
+    else if (id === 'deleteCard') deleteSlide(idx);
+  }, [cardMenu, displaySlides, applyLayerAction, duplicateCardElement, patchPhotoFrameAt, updateSlideAt, deleteCardTarget, duplicateSlide, addSlide, deleteSlide]);
   const moveSlide = useCallback((i,d) => {
     const j=i+d; if(j<0||j>=slides.length) return;
     const next=[...slides]; [next[i],next[j]]=[next[j],next[i]];
@@ -9185,9 +9294,21 @@ Retorne APENAS JSON: ${refineAllWantsBody
         if (isEditable(e.target)) return;
         e.preventDefault(); history.redo(); return;
       }
+      const layerAction = layerActionForKey(e);
+      if (layerAction) {
+        // Vale também com o foco no campo do painel: selecionar o título abre o
+        // campo de texto, e ⌘[ / ⌘] não fazem nada dentro de um campo.
+        const selectedKey = selectedCardElement?.slideId === slides[activeIdx]?.id ? selectedCardElement.key : null;
+        if (selectedKey) { e.preventDefault(); cardActionsRef.current?.applyLayerAction(activeIdx, selectedKey, layerAction); }
+        return;
+      }
       if (mod && (k === 'd' || k === 'D')) {
         if (isEditable(e.target)) return;
-        e.preventDefault(); duplicateSlide(activeIdx); return;
+        e.preventDefault();
+        // Elemento inserido selecionado: ⌘D duplica o elemento, como no Canva.
+        const selectedKey = selectedCardElement?.slideId === slides[activeIdx]?.id ? selectedCardElement.key : null;
+        if (selectedKey?.startsWith('ov_')) { cardActionsRef.current?.duplicateCardElement(activeIdx, selectedKey); return; }
+        duplicateSlide(activeIdx); return;
       }
       if (mod && (k === 'e' || k === 'E')) {
         if (isEditable(e.target)) return;
@@ -10940,6 +11061,18 @@ Retorne APENAS JSON: ${refineAllWantsBody
 
       {/* Toast notifications */}
       <ToastStack toasts={toasts} onDismiss={dismissToast}/>
+      {cardMenu ? (
+        <CardContextMenu
+          x={cardMenu.x}
+          y={cardMenu.y}
+          title={cardMenu.key
+            ? (cardMenu.key.startsWith('ov_') ? 'Elemento inserido' : ROTULOS_ELEMENTO[cardMenu.key] || 'Elemento')
+            : `Card ${cardMenu.idx + 1}`}
+          items={cardMenuItems}
+          onPick={pickCardMenu}
+          onClose={closeCardMenu}
+        />
+      ) : null}
 
       {/* Lazy modals — fora do chunk inicial do studio */}
       <Suspense fallback={null}>
