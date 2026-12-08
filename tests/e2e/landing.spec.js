@@ -16,7 +16,7 @@ test.describe('Landing (RF-01)', () => {
 
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Carrossel e apresentação');
     await expect(page.getByRole('button', { name: /Escolher plano e começar/i }).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /ver a moont em ação/i }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /ver o moont em ação/i }).first()).toBeVisible();
     await expect(page.getByRole('heading', { name: /direção visual própria, não um template preenchido/i })).toBeVisible();
     await expect(page.locator('#resultados')).toContainText('A mesma ideia pode virar carrossel hoje e apresentação amanhã.');
     await expect(page.getByText('Moont Comunica', { exact: true })).toBeVisible();
@@ -161,7 +161,7 @@ test.describe('Landing (RF-01)', () => {
       for (const label of [
         'Comparação entre carrossel e apresentação',
         'Jornada da pauta à publicação',
-        'Comparação dos planos da Moont',
+        'Comparação dos planos do Moont',
       ]) {
         const rail = page.getByRole('region', { name: label, exact: true });
         await rail.scrollIntoViewIfNeeded();
@@ -199,7 +199,7 @@ test.describe('Landing (RF-01)', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await mockApi(page);
     await page.goto('/?landing=1');
-    await page.getByRole('button', { name: 'Ver a Moont em ação', exact: true }).click();
+    await page.getByRole('button', { name: 'Ver o Moont em ação', exact: true }).click();
     const positionAfterClick = await page.evaluate(() => window.scrollY);
     await page.waitForTimeout(100);
     expect(await page.evaluate(() => window.scrollY)).toBe(positionAfterClick);

@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
+  BarChart3,
+  Bot,
   Check,
   ChevronDown,
-  Image as ImageIcon,
   Layers3,
   MonitorSmartphone,
-  Presentation,
 } from 'lucide-react';
 import BrandLogo from './BrandLogo.jsx';
 import { FREE_PLAN, PLAN_ORDER, PLAN_TIERS } from '../../shared/plans.js';
@@ -73,14 +73,16 @@ const PRESENTATION_SAMPLES = {
 
 const STEPS = [
   ['01', 'Junte o material', 'Cole a pauta, o briefing, um link ou o roteiro que você já escreveu. Texto pronto é diagramado sem trocar palavra.'],
-  ['02', 'Diga o que a peça precisa fazer', 'Prender atenção, ensinar, propor, mostrar resultado. A Moont escreve a sequência e desenha cada página para esse objetivo.'],
+  ['02', 'Diga o que a peça precisa fazer', 'Prender atenção, ensinar, propor, mostrar resultado. O Moont escreve a sequência, desenha cada página para esse objetivo e transforma os números do material em gráfico.'],
   ['03', 'Ajuste do seu jeito', 'Peça em português, como “mais curto” ou “fundo azul”, ou abra o editor e mexa em cada caixa. Tudo tem desfazer.'],
 ];
 
 const FAQ = [
-  ['Preciso saber design?', 'Não. A Moont entrega a primeira versão inteira, com texto e visual. Quem não quer mexer em detalhe usa o Criar rápido; quem quer controle abre o mesmo projeto no editor completo.'],
-  ['Posso usar um texto que eu já escrevi?', 'Pode. Em “Já tenho o roteiro”, a Moont diagrama o seu texto na ordem dos blocos, sem trocar palavra. O que não cabe no card vai para a legenda ou para as notas do slide.'],
+  ['Preciso saber design?', 'Não. O Moont entrega a primeira versão inteira, com texto e visual. Quem não quer mexer em detalhe usa o Criar rápido; quem quer controle abre o mesmo projeto no editor completo.'],
+  ['Posso usar um texto que eu já escrevi?', 'Pode. Em “Já tenho o roteiro”, o Moont diagrama o seu texto na ordem dos blocos, sem trocar palavra. O que não cabe no card vai para a legenda ou para as notas do slide.'],
   ['Posso usar a identidade da minha marca?', 'Sim. Cada projeto guarda briefing, tom de voz, paleta, logo e referências. E você pode salvar até 24 padrões visuais próprios para reaplicar em projetos novos.'],
+  ['Já uso o Canva. Por que o Moont?', 'O Canva é ótimo para desenhar a partir de templates. O Moont começa antes do design: lê o seu material, escreve a sequência com um objetivo, cria o visual para aquele conteúdo e transforma os números em gráfico, usando só os dados que você trouxe. Se o texto já está pronto, ele diagrama sem trocar palavra.'],
+  ['Dá para criar pelo ChatGPT ou pelo Claude?', 'Dá. Conecte o ChatGPT, o Claude ou o Codex ao Moont em moont.ai/mcp. De lá, o assistente prepara o projeto com o seu material, edita texto e visual e gera imagens, que gastam crédito do plano como no app. A primeira versão do texto sai no Moont, com um clique em Gerar.'],
   ['Em que formatos eu exporto?', 'PNG em alta resolução, PDF com texto selecionável e vídeo quando o card tem vídeo. Exportação para PowerPoint ainda não existe.'],
 ];
 
@@ -266,7 +268,7 @@ function Plans({ onEnter, onRegister }) {
           </aside>
         )}
         <p className="moont-lp-swipe-hint" aria-hidden="true">Deslize para comparar os planos <ArrowRight /></p>
-        <div className="moont-lp-plans__grid" role="region" aria-label="Comparação dos planos da Moont" tabIndex={0}>
+        <div className="moont-lp-plans__grid" role="region" aria-label="Comparação dos planos do Moont" tabIndex={0}>
           {PLAN_ORDER.map((id) => {
             const plan = PLAN_TIERS[id];
             return (
@@ -325,30 +327,29 @@ export default function OnboardingLandingProduct({ onEnter, onLogin, onRegister 
             <p className="moont-lp-kicker">Para quem cria todos os dias</p>
             <h1>Carrossel e apresentação<br /><span>feitos para o seu assunto.</span></h1>
             <p className="moont-lp-hero__lead">
-              Cole a pauta, o briefing ou o roteiro que você já tem. A Moont escreve a sequência, cria um visual próprio para aquele conteúdo e entrega a primeira versão para você ajustar, no modo rápido ou com controle total.
+              Cole a pauta, o briefing ou o roteiro que você já tem. O Moont escreve a sequência, cria um visual próprio para aquele conteúdo e entrega a primeira versão para você ajustar, no modo rápido ou com controle total.
             </p>
             <div className="moont-lp-hero__actions">
               <ActionButton onClick={onEnter}>Escolher plano e começar <ArrowRight aria-hidden="true" /></ActionButton>
-              <a href="#demonstracao" className="moont-lp-login">Experimentar a demonstração</a>
               <button
                 type="button"
                 className="moont-lp-button moont-lp-button--secondary"
                 onClick={() => scrollToSection('como-funciona')}
               >
-                Ver a Moont em ação
+                Ver o Moont em ação
               </button>
             </div>
             <div className="moont-lp-hero__proof" aria-label="Recursos principais">
               <span><Check aria-hidden="true" /> Texto escrito a partir do seu material</span>
               <span><Check aria-hidden="true" /> Visual feito para cada projeto</span>
-              <span><Check aria-hidden="true" /> Feed, Stories e apresentação no mesmo projeto</span>
+              <span><Check aria-hidden="true" /> Feed, quadrado e Stories sem redesenhar</span>
             </div>
           </div>
 
           <div className="moont-lp-hero__product">
             <ProductWindow
               src={PRODUCT.hero}
-              alt="Editor da Moont com cinco cenas de uma mentoria de moda, com títulos únicos e texto legível"
+              alt="Editor do Moont com cinco cenas de uma mentoria de moda, com títulos únicos e texto legível"
               eager
             />
             <figure className="moont-lp-hero__mobile">
@@ -412,7 +413,7 @@ export default function OnboardingLandingProduct({ onEnter, onLogin, onRegister 
               </article>
             </div>
 
-            <div className="moont-lp-results__continuity" aria-label="Fluxo de adaptação da Moont">
+            <div className="moont-lp-results__continuity" aria-label="Fluxo de adaptação do Moont">
               <span>Briefing</span>
               <i aria-hidden="true" />
               <span>Carrossel</span>
@@ -430,7 +431,7 @@ export default function OnboardingLandingProduct({ onEnter, onLogin, onRegister 
           <p className="moont-lp-kicker">Visual feito para o assunto</p>
           <div className="moont-lp-section-heading">
             <h2 id="moont-formats-title">Cada projeto ganha uma direção visual própria, não um template preenchido.</h2>
-            <p>São 21 estilos para carrossel e 10 para apresentação. No modo Livre, a Moont compõe cada página para aquele conteúdo, com paleta e fontes escolhidas para o projeto. Zeus e Apoteose, aqui embaixo, saíram do mesmo produto.</p>
+            <p>São 21 estilos para carrossel e 10 para apresentação. No modo Livre, o Moont compõe cada página para aquele conteúdo, com paleta e fontes escolhidas para o projeto. Zeus e Apoteose, aqui embaixo, saíram do mesmo produto.</p>
           </div>
 
           <p className="moont-lp-swipe-hint" aria-hidden="true">Deslize para comparar os formatos <ArrowRight /></p>
@@ -490,7 +491,7 @@ export default function OnboardingLandingProduct({ onEnter, onLogin, onRegister 
           </ol>
           <ProductWindow
             src={PRODUCT.workflow}
-            alt="Interface da Moont com uma apresentação em edição no desktop"
+            alt="Interface do Moont com uma apresentação em edição no desktop"
             className="moont-lp-process__window"
           />
         </div>
@@ -501,7 +502,7 @@ export default function OnboardingLandingProduct({ onEnter, onLogin, onRegister 
           <p className="moont-lp-kicker">Do primeiro rascunho à publicação</p>
           <div className="moont-lp-section-heading moont-lp-section-heading--split">
             <h2 id="moont-journey-title">Uma ideia passa por muita gente antes de ficar pronta.</h2>
-            <p>A pauta muda, o cliente comenta e o time encontra um caminho melhor. A Moont mantém cada ajuste no mesmo projeto e na versão mais recente.</p>
+            <p>A pauta muda, o cliente comenta e o time encontra um caminho melhor. O Moont mantém cada ajuste no mesmo projeto e na versão mais recente.</p>
           </div>
           <p className="moont-lp-swipe-hint" aria-hidden="true">Deslize para acompanhar a história <ArrowRight /></p>
           <div className="moont-lp-journey__grid" role="region" aria-label="Jornada da pauta à publicação" tabIndex={0}>
@@ -525,7 +526,7 @@ export default function OnboardingLandingProduct({ onEnter, onLogin, onRegister 
               <div className="moont-lp-journey__copy">
                 <span>02 · Quando a história ganha forma</span>
                 <h3>Aprove a história antes do visual.</h3>
-                <p>Veja a sequência de páginas, mude a ordem ou corte o que sobra antes de a Moont escrever tudo e gerar as imagens.</p>
+                <p>Veja a sequência de páginas, mude a ordem ou corte o que sobra antes de o Moont escrever tudo e gerar as imagens.</p>
               </div>
             </article>
 
@@ -558,13 +559,13 @@ export default function OnboardingLandingProduct({ onEnter, onLogin, onRegister 
             <p>Comece no Criar rápido e, quando quiser mais controle, abra o mesmo projeto no editor completo: cada caixa, fonte e foto fica na sua mão. Nos planos pagos, a versão mais recente continua no mesmo projeto, no desktop ou no celular.</p>
             <div className="moont-lp-responsive__features">
               <span><Layers3 aria-hidden="true" /> Veja todos os cards lado a lado</span>
-              <span><ImageIcon aria-hidden="true" /> Edite texto e imagem separadamente</span>
-              <span><Presentation aria-hidden="true" /> Aplique a logo onde fizer sentido</span>
+              <span><BarChart3 aria-hidden="true" /> Números do material viram gráfico</span>
+              <span><Bot aria-hidden="true" /> Prepare e edite pelo ChatGPT ou pelo Claude</span>
               <span><MonitorSmartphone aria-hidden="true" /> Revise no desktop e no celular</span>
             </div>
           </div>
           <div className="moont-lp-responsive__visual">
-            <ProductWindow src={PRODUCT.comunica} alt="Projeto de carrossel visto na interface desktop da Moont" />
+            <ProductWindow src={PRODUCT.comunica} alt="Projeto de carrossel visto na interface desktop do Moont" />
             <figure><ProductImage src={PRODUCT.responsiveMobile} alt="O mesmo projeto de carrossel adaptado ao editor no celular" /></figure>
           </div>
         </div>
