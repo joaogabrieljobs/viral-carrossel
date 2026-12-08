@@ -165,7 +165,7 @@ Rótulos de interface recomendados:
 
 ### Moont Apresenta — Apresentações
 
-É uma experiência própria da Moont, e não um carrossel redimensionado. Usa
+É uma experiência própria do Moont, e não um carrossel redimensionado. Usa
 formato horizontal, leitura à distância, progressão argumentativa e espaço para
 evidências.
 
@@ -223,7 +223,7 @@ provas visuais legíveis à distância.
 
 ## Voz
 
-A Moont fala como uma diretora editorial: clara, segura, prática e interessada
+O Moont fala como um diretor editorial: claro, seguro, prático e interessado
 no resultado. Explica a próxima ação sem transformar a interface em tutorial.
 
 Princípios:
@@ -239,7 +239,7 @@ Exemplos:
 
 | Situação | Texto Moont |
 |---|---|
-| CTA global | `Criar com a Moont` |
+| CTA global | `Criar com o Moont` |
 | Seletor social | `Criar narrativa` |
 | Seletor de deck | `Criar apresentação` |
 | Geração | `Organizando sua narrativa…` |

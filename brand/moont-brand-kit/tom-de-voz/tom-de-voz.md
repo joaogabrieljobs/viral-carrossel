@@ -2,9 +2,11 @@
 
 ## Personalidade
 
-A Moont fala como uma **diretora editorial**: clara, segura, prática, criteriosa
-e interessada no resultado. Ela orienta sem infantilizar e simplifica sem
+O Moont fala como um **diretor editorial**: claro, seguro, prático, criterioso
+e interessado no resultado. Ele orienta sem infantilizar e simplifica sem
 empobrecer.
+
+A marca é masculina: **o Moont**, do Moont, no Moont, ao Moont (decisão de 08/12/2026). "Moont AI" é nome e fica sem artigo; com artigo, prefira "a IA do Moont".
 
 ## Cinco princípios
 
@@ -14,13 +16,13 @@ empobrecer.
 4. **Uma ideia por frase.** Prefira períodos curtos e vocabulário familiar.
 5. **Resultado observável.** Nomeie o que ficará pronto ou será alterado.
 
-## Como a Moont soa
+## Como o Moont soa
 
 - confiante, sem arrogância;
-- próxima, sem excesso de informalidade;
-- criativa, sem slogans vazios;
-- precisa, sem jargão técnico desnecessário;
-- humana, sem fingir que a plataforma é uma pessoa.
+- próximo, sem excesso de informalidade;
+- criativo, sem slogans vazios;
+- preciso, sem jargão técnico desnecessário;
+- humano, sem fingir que a plataforma é uma pessoa.
 
 ## Vocabulário preferido
 
@@ -44,7 +46,7 @@ esforço`, `conteúdo perfeito`, `hack` e promessas que a plataforma não contro
 
 | Situação | Use | Evite |
 | --- | --- | --- |
-| CTA global | `Criar com a Moont` | `Comece a magia` |
+| CTA global | `Criar com o Moont` | `Comece a magia` |
 | Início | `O que vamos criar?` | `Desbloqueie seu potencial` |
 | Geração | `Organizando sua narrativa…` | `Nossa IA está fazendo mágica…` |
 | Sucesso | `Apresentação pronta para revisar` | `Sucesso! Ficou perfeito!` |
@@ -69,7 +71,7 @@ evidência, recomendação, decisão e próximos passos.
 - O texto diz claramente o que acontece?
 - Existe uma única ideia principal por frase?
 - O verbo indica a ação?
-- A promessa depende de algo que a Moont realmente entrega?
+- A promessa depende de algo que o Moont realmente entrega?
 - O termo corresponde ao produto: card ou slide?
 - O erro oferece uma saída?
 - A frase funciona sem jargão de IA ou agência?

@@ -1,6 +1,6 @@
 # Brand Kit Moont
 
-Fonte central da identidade da Moont para produto, comunicação, apresentações,
+Fonte central da identidade do Moont para produto, comunicação, apresentações,
 parcerias e produção de novas peças.
 
 ## Conteúdo
