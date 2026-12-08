@@ -14,10 +14,10 @@ test.describe('Landing (RF-01)', () => {
     await mockApi(page);
     await page.goto('/?landing=1');
 
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Uma plataforma para criar,');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Carrossel e apresentação');
     await expect(page.getByRole('button', { name: /Escolher plano e começar/i }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /ver a moont em ação/i }).first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: /no feed, cada card precisa dar vontade/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /direção visual própria, não um template preenchido/i })).toBeVisible();
     await expect(page.locator('#resultados')).toContainText('A mesma ideia pode virar carrossel hoje e apresentação amanhã.');
     await expect(page.getByText('Moont Comunica', { exact: true })).toBeVisible();
     await expect(page.getByText('Moont Apresenta', { exact: true })).toBeVisible();

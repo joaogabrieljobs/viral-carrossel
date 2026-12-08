@@ -72,15 +72,16 @@ const PRESENTATION_SAMPLES = {
 };
 
 const STEPS = [
-  ['01', 'Junte o material', 'Cole a pauta, o link, o briefing ou a referência que está espalhada pelo seu dia.'],
-  ['02', 'Escolha o formato', 'Defina carrossel ou apresentação. A Moont cria a estrutura e o visual para esse uso.'],
-  ['03', 'Revise com liberdade', 'Ajuste texto, imagem, ordem, layout e marca até a peça ficar pronta para sair.'],
+  ['01', 'Junte o material', 'Cole a pauta, o briefing, um link ou o roteiro que você já escreveu. Texto pronto é diagramado sem trocar palavra.'],
+  ['02', 'Diga o que a peça precisa fazer', 'Prender atenção, ensinar, propor, mostrar resultado. A Moont escreve a sequência e desenha cada página para esse objetivo.'],
+  ['03', 'Ajuste do seu jeito', 'Peça em português, como “mais curto” ou “fundo azul”, ou abra o editor e mexa em cada caixa. Tudo tem desfazer.'],
 ];
 
 const FAQ = [
-  ['Preciso saber design?', 'Não. A Moont entrega uma primeira versão completa. Você escolhe o caminho, troca o que quiser e exporta quando estiver satisfeito.'],
-  ['Carrossel e apresentação usam a mesma estrutura?', 'Não. Cada formato recebe uma narrativa, uma proporção e uma hierarquia próprias.'],
-  ['Posso usar a identidade da minha marca?', 'Sim. Cada projeto guarda briefing, tom de voz, paleta, logo e referências.'],
+  ['Preciso saber design?', 'Não. A Moont entrega a primeira versão inteira, com texto e visual. Quem não quer mexer em detalhe usa o Criar rápido; quem quer controle abre o mesmo projeto no editor completo.'],
+  ['Posso usar um texto que eu já escrevi?', 'Pode. Em “Já tenho o roteiro”, a Moont diagrama o seu texto na ordem dos blocos, sem trocar palavra. O que não cabe no card vai para a legenda ou para as notas do slide.'],
+  ['Posso usar a identidade da minha marca?', 'Sim. Cada projeto guarda briefing, tom de voz, paleta, logo e referências. E você pode salvar até 24 padrões visuais próprios para reaplicar em projetos novos.'],
+  ['Em que formatos eu exporto?', 'PNG em alta resolução, PDF com texto selecionável e vídeo quando o card tem vídeo. Exportação para PowerPoint ainda não existe.'],
 ];
 
 function ActionButton({ children, onClick, tone = 'primary', className = '' }) {
@@ -172,14 +173,14 @@ function WorkflowDemo({ onEnter }) {
           <p className="moont-lp-kicker">Sua marca já está no projeto</p>
           <h2 id="moont-context-title">Cada nova peça começa com o que você já definiu.</h2>
           <p className="moont-lp-lead">
-            Salve o briefing, o tom de voz, a paleta, a logo e as referências uma vez. Quando a próxima pauta entrar, esse contexto já estará ali.
+            Briefing, tom de voz, paleta, logo e referências ficam no projeto. Gostou de um visual? Salve como seu padrão: o próximo projeto já nasce com ele, e o texto novo se encaixa no layout.
           </p>
           <ul className="moont-lp-checklist">
             {[
               'Um contexto separado para cada projeto',
+              'Até 24 padrões visuais seus, salvos na conta',
               'Texto e imagem juntos ou por etapa',
-              'Logo aplicada card a card',
-              'Tudo continua editável antes da exportação',
+              'Logo onde fizer sentido, card a card',
             ].map((item) => <li key={item}><Check aria-hidden="true" />{item}</li>)}
           </ul>
           <ActionButton onClick={onEnter}>
@@ -322,9 +323,9 @@ export default function OnboardingLandingProduct({ onEnter, onLogin, onRegister 
         <div id="conteudo-principal" className="moont-lp-container moont-lp-hero__inner">
           <div className="moont-lp-hero__copy">
             <p className="moont-lp-kicker">Para quem cria todos os dias</p>
-            <h1>Uma plataforma para criar,<br /><span>organizar e aprimorar seus conteúdos.</span></h1>
+            <h1>Carrossel e apresentação<br /><span>feitos para o seu assunto.</span></h1>
             <p className="moont-lp-hero__lead">
-              Reúna briefing, links e referências na Moont. A plataforma organiza a narrativa, propõe uma direção visual e prepara a primeira versão do carrossel ou da apresentação para você revisar.
+              Cole a pauta, o briefing ou o roteiro que você já tem. A Moont escreve a sequência, cria um visual próprio para aquele conteúdo e entrega a primeira versão para você ajustar, no modo rápido ou com controle total.
             </p>
             <div className="moont-lp-hero__actions">
               <ActionButton onClick={onEnter}>Escolher plano e começar <ArrowRight aria-hidden="true" /></ActionButton>
@@ -338,9 +339,9 @@ export default function OnboardingLandingProduct({ onEnter, onLogin, onRegister 
               </button>
             </div>
             <div className="moont-lp-hero__proof" aria-label="Recursos principais">
-              <span><Check aria-hidden="true" /> Estruturas próprias para cada formato</span>
-              <span><Check aria-hidden="true" /> Sua marca salva em cada projeto</span>
-              <span><Check aria-hidden="true" /> Texto, imagem e layout editáveis</span>
+              <span><Check aria-hidden="true" /> Texto escrito a partir do seu material</span>
+              <span><Check aria-hidden="true" /> Visual feito para cada projeto</span>
+              <span><Check aria-hidden="true" /> Feed, Stories e apresentação no mesmo projeto</span>
             </div>
           </div>
 
@@ -362,7 +363,7 @@ export default function OnboardingLandingProduct({ onEnter, onLogin, onRegister 
           <p className="moont-lp-kicker">Um briefing. Dois formatos.</p>
           <div className="moont-lp-section-heading moont-lp-section-heading--split">
             <h2 id="moont-results-title">A mesma ideia pode virar carrossel hoje e apresentação amanhã.</h2>
-            <p>A Moont reaproveita o contexto e reorganiza a história para cada formato. A marca continua reconhecível, enquanto o ritmo muda para quem vai ler, assistir ou decidir.</p>
+            <p>Tom de voz, paleta e referências vão junto. A história se reorganiza para cada formato, e o mesmo carrossel passa do feed para o Stories ou o quadrado sem ser redesenhado.</p>
           </div>
           <div className="moont-lp-results__proof" role="group" aria-label="A mesma campanha adaptada para carrossel e apresentação">
             <div className="moont-lp-results__direction">
@@ -426,10 +427,10 @@ export default function OnboardingLandingProduct({ onEnter, onLogin, onRegister 
 
       <section id="modos" className="moont-lp-section moont-lp-formats" aria-labelledby="moont-formats-title">
         <div className="moont-lp-container">
-          <p className="moont-lp-kicker">Cada formato tem seu ritmo</p>
+          <p className="moont-lp-kicker">Visual feito para o assunto</p>
           <div className="moont-lp-section-heading">
-            <h2 id="moont-formats-title">No feed, cada card precisa dar vontade de ver o próximo. Na apresentação, cada slide precisa sustentar a conversa.</h2>
-            <p>A Moont cria estruturas diferentes porque as pessoas leem, assistem e decidem de jeitos diferentes.</p>
+            <h2 id="moont-formats-title">Cada projeto ganha uma direção visual própria, não um template preenchido.</h2>
+            <p>São 21 estilos para carrossel e 10 para apresentação. No modo Livre, a Moont compõe cada página para aquele conteúdo, com paleta e fontes escolhidas para o projeto. Zeus e Apoteose, aqui embaixo, saíram do mesmo produto.</p>
           </div>
 
           <p className="moont-lp-swipe-hint" aria-hidden="true">Deslize para comparar os formatos <ArrowRight /></p>
@@ -523,8 +524,8 @@ export default function OnboardingLandingProduct({ onEnter, onLogin, onRegister 
               </div>
               <div className="moont-lp-journey__copy">
                 <span>02 · Quando a história ganha forma</span>
-                <h3>Cada pauta encontra uma direção própria.</h3>
-                <p>Organize o raciocínio, compare caminhos e escolha uma linguagem visual que combine com o que precisa ser dito.</p>
+                <h3>Aprove a história antes do visual.</h3>
+                <p>Veja a sequência de páginas, mude a ordem ou corte o que sobra antes de a Moont escrever tudo e gerar as imagens.</p>
               </div>
             </article>
 
@@ -533,7 +534,7 @@ export default function OnboardingLandingProduct({ onEnter, onLogin, onRegister 
               <div className="moont-lp-journey__copy">
                 <span>03 · Quando chega a hora de decidir</span>
                 <h3>Revise com quem precisa aprovar.</h3>
-                <p>Mostre o conjunto, compare caminhos e registre os ajustes sobre a mesma versão.</p>
+                <p>Mande o PDF para aprovação e acompanhe cada projeto: em aprovação, ajustes solicitados, aprovado.</p>
               </div>
             </article>
 
@@ -542,7 +543,7 @@ export default function OnboardingLandingProduct({ onEnter, onLogin, onRegister 
               <div className="moont-lp-journey__copy">
                 <span>04 · Quando a versão fica pronta</span>
                 <h3>Faça o último ajuste e exporte.</h3>
-                <p>Troque o que ainda não convenceu, exporte a versão aprovada e mantenha o projeto pronto para a próxima pauta.</p>
+                <p>Troque o que ainda não convenceu e exporte em PNG de alta resolução, PDF ou vídeo. O projeto fica pronto para a próxima pauta.</p>
               </div>
             </article>
           </div>
@@ -554,7 +555,7 @@ export default function OnboardingLandingProduct({ onEnter, onLogin, onRegister 
           <div className="moont-lp-responsive__copy">
             <p className="moont-lp-kicker">Tudo continua editável</p>
             <h2 id="moont-responsive-title">Revise a sequência inteira e ajuste um detalhe por vez.</h2>
-            <p>Veja o conjunto, abra qualquer card e mude texto, imagem, layout ou logo. Nos planos pagos, a versão mais recente continua no mesmo projeto, no desktop ou no celular.</p>
+            <p>Comece no Criar rápido e, quando quiser mais controle, abra o mesmo projeto no editor completo: cada caixa, fonte e foto fica na sua mão. Nos planos pagos, a versão mais recente continua no mesmo projeto, no desktop ou no celular.</p>
             <div className="moont-lp-responsive__features">
               <span><Layers3 aria-hidden="true" /> Veja todos os cards lado a lado</span>
               <span><ImageIcon aria-hidden="true" /> Edite texto e imagem separadamente</span>
@@ -592,7 +593,7 @@ export default function OnboardingLandingProduct({ onEnter, onLogin, onRegister 
         <div className="moont-lp-container moont-lp-closing__inner">
           <span className="moont-lp-closing__mark" aria-hidden="true" />
           <h2 id="moont-closing-title">A próxima pauta já pode começar com tudo o que você reuniu hoje.</h2>
-          <p>Traga o briefing e as referências. A Moont organiza esse material em uma primeira versão pronta para revisar.</p>
+          <p>Traga o material como ele está, mesmo espalhado. A primeira versão sai pronta para você ajustar.</p>
           <ActionButton onClick={onEnter}>Escolher plano e começar <ArrowRight aria-hidden="true" /></ActionButton>
         </div>
       </section>
