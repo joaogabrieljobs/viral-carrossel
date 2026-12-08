@@ -530,6 +530,11 @@ function OverflowScaler({
     const moved = [...el.querySelectorAll('[style*="translate("]')];
     const savedTransforms = moved.map((node) => node.style.transform);
     for (const node of moved) node.style.transform = 'none';
+    // O fundo translúcido é pintado em volta do texto, fora do fluxo, e passa
+    // da borda de propósito. Não é texto: fica fora da medição.
+    const glass = [...el.querySelectorAll('[data-vc-text-glass]')];
+    const savedGlassDisplay = glass.map((node) => node.style.display);
+    for (const node of glass) node.style.display = 'none';
     let filhosH = 0;
     let filhoMaisLargo = 0;
     for (const filho of el.children) {
@@ -543,6 +548,7 @@ function OverflowScaler({
     const contentH = Math.max(el.scrollHeight, Math.ceil(filhosH + padV));
     const contentW = Math.max(el.scrollWidth, Math.ceil(filhoMaisLargo + padH));
     moved.forEach((node, index) => { node.style.transform = savedTransforms[index]; });
+    glass.forEach((node, index) => { node.style.display = savedGlassDisplay[index]; });
     const overflowsVertically = clientH > 0 && contentH > clientH + 1;
     const overflowsHorizontally = clientW > 0 && contentW > clientW + 1;
     if (!overflowsVertically && !overflowsHorizontally) {

@@ -363,6 +363,33 @@ function vcTextGlassSurfaceStyle(slide, f) {
   };
 }
 
+/**
+ * Fundo translúcido desenhado atrás do texto, fora do fluxo. Antes o vidro era
+ * padding da própria caixa do texto: ele roubava espaço da zona, o ajuste
+ * automático parava no piso de leitura e a última linha era cortada, com a
+ * caixa sem a borda de baixo (João, 08/12). Agora o texto mede e quebra igual
+ * com ou sem vidro; a camada se estende em volta dele. `data-vc-text-glass`
+ * fica fora da medição do OverflowScaler.
+ */
+function TextGlassLayer({ slide, f }) {
+  const py = f.h * 0.018;
+  const px = f.w * 0.026;
+  return (
+    <span
+      aria-hidden
+      data-vc-text-glass="1"
+      style={{
+        position: 'absolute',
+        top: -py, bottom: -py, left: -px, right: -px,
+        zIndex: -1,
+        pointerEvents: 'none',
+        boxSizing: 'border-box',
+        ...vcTextGlassSurfaceStyle(slide, f),
+      }}
+    />
+  );
+}
+
 /** O centro usa margem em vez de `transform`, preservando o translate do arraste livre. */
 function readLogoInk(img) {
   const naturalW = img?.naturalWidth || 0;
@@ -984,7 +1011,9 @@ const ClassicCanvasInner = React.forwardRef(({
   const evidenceGlassActive = presentationEvidenceGlassActive(slide);
   const photoZoneBoxStyle = {
     ...pctBox(pr, f),
-    zIndex: 2,
+    // Foto importada numa página sem lugar de foto vem por cima do texto e
+    // dos blocos (zIndex 4–6), para ser editada (08/12).
+    zIndex: slide.presentationPhotoOnTop ? 7 : 2,
     overflow: 'hidden',
     position: 'relative',
     ...(slide.presentationArtDirectionVersion === 2 && Number(slide.presentationPhotoRadius) > 0
@@ -1223,7 +1252,9 @@ const ClassicCanvasInner = React.forwardRef(({
           ...pctBox(sr, f),
           ...VC_TEXT_ZONE_STYLE,
           zIndex: textZoneZ,
-          overflow: 'hidden',
+          // O vidro passa da borda da zona em volta do texto; cortar aqui
+          // apagava a borda da caixa.
+          overflow: slide.textBg ? 'visible' : 'hidden',
           background: 'transparent',
           padding: `${padYZn}px ${padSubtitleXp}px`,
           display: 'flex',
@@ -1272,10 +1303,13 @@ const ClassicCanvasInner = React.forwardRef(({
             display: 'flex',
             flexDirection: 'column',
             alignItems: alignInner,
-            ...vcTextGlassSurfaceStyle(slide, f),
-            padding: slide.textBg ? `${f.h * 0.018}px ${f.w * 0.026}px` : 0,
+            // O vidro é uma camada atrás do texto, fora do fluxo: o texto
+            // ocupa o mesmo espaço que sem o fundo e a caixa o abraça inteiro.
+            ...(slide.textBg ? { position: 'relative', zIndex: 0 } : {}),
+            padding: 0,
           }}
         >
+        {slide.textBg ? <TextGlassLayer slide={slide} f={f} /> : null}
         {slide.subtitle && brand.subtitleVisible !== false && (
           culture ? (
             <div style={{

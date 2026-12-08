@@ -480,8 +480,12 @@ export function restorePresentationPhotoComposition(slide) {
   if (slide?.presentationPresetId === FREE_PRESENTATION_PRESET_ID && slide.presentationFreeDesign?.photo === 'none'
     && slide.bgImageSource === 'ai' && !slide.presentationPhotoRequested && !slide.presentationImageFallback) return slide;
   if (!slide || ![2, 3].includes(slide.presentationCompositionVersion) || !slide.presentationSuppressPhoto
-    || !(slide.bgImage || slide.bgImageId || slide.bgImageAssetId) || hasBlocks(slide)
-    || slide.canvas?.source !== 'presentation-preset'
+    || !(slide.bgImage || slide.bgImageId || slide.bgImageAssetId)) return slide;
+  // Página de blocos (passos, métricas, comparação...) não tem lugar de foto
+  // em nenhuma família. A foto que a pessoa importou vem por cima do card
+  // para ela mover e redimensionar; a do roteiro segue o desenho da família.
+  if (hasBlocks(slide)) return slide.bgImageSource === 'imported' ? importedPhotoOnTop(slide) : slide;
+  if (slide.canvas?.source !== 'presentation-preset'
     || ['title', 'subtitle', 'bodyAfterImage', 'text', 'photo'].some(key => {
       const offset = slide.elementOffsets?.[key];
       return offset && Object.values(offset).some(value => Number(value) !== 0);
@@ -492,7 +496,8 @@ export function restorePresentationPhotoComposition(slide) {
   // abertura do Cinemático): não há onde pôr a foto. Sem esta saída a zona
   // inativa (96, 94, 1, 1) era desenhada no tamanho mínimo de zona e a foto
   // aparecia num recorte de ~150 × 65 px no canto inferior direito.
-  if (!layout.photo) return slide;
+  // A foto importada pela pessoa é exceção: vem por cima, num lugar visível.
+  if (!layout.photo) return slide.bgImageSource === 'imported' ? importedPhotoOnTop(slide) : slide;
   const zones = contentAwarePresentationZones(kind, slide, presentationDesignFamily(slide));
   const previousTypography = slide.presentationTypographyByComposition || {};
   const typography = previousTypography[kind] || {};
@@ -520,6 +525,28 @@ export function restorePresentationPhotoComposition(slide) {
   };
 }
 const rolesForRestoredPhoto = new Set(['cover', 'content', 'divider', 'data', 'demo', 'closing']);
+
+/**
+ * Foto importada numa página que a família desenha sem foto (blocos, fecho
+ * tipográfico...). A zona inativa (96, 94, 1, 1) escondia a foto e a pessoa
+ * via "Foto importada" sem foto nenhuma (08/12). A vista põe a foto por cima
+ * do card, no lugar de foto da página de conteúdo da mesma família, para ser
+ * movida e redimensionada. Zona que a pessoa já ajustou é mantida.
+ */
+function importedPhotoOnTop(slide) {
+  const own = slide.canvas?.zones?.photo;
+  const visible = own && Number(own.w) > 1 && Number(own.h) > 1 ? own : null;
+  const spot = visible ? null : contentAwarePresentationLayout(
+    'content', { ...slide, presentationBlocks: [] }, presentationDesignFamily(slide),
+  ).photo;
+  const photo = visible || (spot ? rect(spot.x, spot.y, spot.w, spot.h) : rect(55, 12, 40, 76));
+  return {
+    ...slide,
+    presentationSuppressPhoto: false,
+    presentationPhotoOnTop: true,
+    canvas: { ...slide.canvas, zones: { ...slide.canvas?.zones, photo } },
+  };
+}
 
 /** Tamanho da foto que a página desenha (área da moldura no slide), no vocabulário do modo livre. */
 export function photoSizeOfLayout(layout) {

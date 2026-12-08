@@ -30,7 +30,7 @@ import { TeamSharePanel } from './panels/TeamSharePanel.jsx';
 import { BrandWorkspacePanel } from './panels/BrandWorkspacePanel.jsx';
 import { ElementsPanel } from './panels/ElementsPanel.jsx';
 import { TextAreaPanel } from './panels/TextAreaPanel.jsx';
-import { applyTextFontToAllCards } from '../utils/card-text-fonts.js';
+import { applyTextFontToAllCards, textFontPatch } from '../utils/card-text-fonts.js';
 import { CardTextFontPanel } from './panels/CardTextFontPanel.jsx';
 import { resolvePresetChromeDetalhado, textoParaEdicao } from '../utils/preset-tokens.js';
 import { addOverlayToSlide, removeOverlayFromSlide, overlayMoveKey, parseOverlayMoveKey } from '../utils/card-overlays.js';
@@ -157,6 +157,11 @@ function unionDestaqueRangeIntoSpans(spansIn, selA, selB, len) {
 
 // Fonte única das tabs do editor (sidebar desktop + bottom bar mobile).
 // Criar rápido reúne a edição em Ajustes; os demais modos mantêm suas áreas.
+/** Textos do card que aceitam fonte própria pelo painel "Fontes do projeto". */
+const SELECTED_TEXT_FONT_LABELS = {
+  title: 'Título', subtitle: 'Subtítulo', eyebrow: 'Título de apoio', bodyAfterImage: 'Texto abaixo da imagem',
+};
+
 const EDITOR_TABS = [
   { id:'home',      icon:Home,     label:'Início',      mode:'criador' },
   { id:'brand',     icon:Instagram,label:'Marca',     mode:'criador' },
@@ -2979,17 +2984,32 @@ function SidebarContent({
               </div>
             </S>
 
-            <FontPairingPicker
-              brand={brand}
-              onApply={(p) => setBrandTypography({
-                titleFont: p.titleFont,
-                bodyFont: p.bodyFont,
-                textTitleWeight: clampTitleWeight(p.titleFont, p.textTitleWeight),
-              })}
-            >
-              <FontPicker title="Fonte — Título" fonts={TITLE_FONTS} active={brand.titleFont} onChange={val=>setBrand({...brand,titleFont:val})}/>
-              <FontPicker title="Fonte — Corpo"  fonts={BODY_FONTS}  active={brand.bodyFont}  onChange={val=>setBrand({...brand,bodyFont:val})}/>
-            </FontPairingPicker>
+            {(() => {
+              // Texto selecionado no card: a fonte escolhida vale só para ele
+              // (João, 08/12: selecionar o título e trocar a fonte mudava o
+              // subtítulo, porque a combinação ia para a marca e o título da
+              // apresentação tem fonte própria da composição).
+              const selectedKey = selectedCardElement?.slideId === slide?.id
+                && SELECTED_TEXT_FONT_LABELS[selectedCardElement.key] ? selectedCardElement.key : null;
+              const titleRole = selectedKey === 'title' || selectedKey === 'eyebrow';
+              const applyToSelected = (font) => updateSlide(textFontPatch(slide, selectedKey, font));
+              return (
+                <FontPairingPicker
+                  brand={brand}
+                  targetLabel={selectedKey ? SELECTED_TEXT_FONT_LABELS[selectedKey] : null}
+                  onApply={(p) => selectedKey
+                    ? applyToSelected(titleRole ? p.titleFont : p.bodyFont)
+                    : setBrandTypography({
+                      titleFont: p.titleFont,
+                      bodyFont: p.bodyFont,
+                      textTitleWeight: clampTitleWeight(p.titleFont, p.textTitleWeight),
+                    })}
+                >
+                  <FontPicker title="Fonte — Título" fonts={TITLE_FONTS} active={brand.titleFont} onChange={val => (selectedKey && titleRole ? applyToSelected(val) : setBrand({...brand,titleFont:val}))}/>
+                  <FontPicker title="Fonte — Corpo"  fonts={BODY_FONTS}  active={brand.bodyFont}  onChange={val => (selectedKey && !titleRole ? applyToSelected(val) : setBrand({...brand,bodyFont:val}))}/>
+                </FontPairingPicker>
+              );
+            })()}
             </>)}
           </>
         )}

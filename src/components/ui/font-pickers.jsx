@@ -177,14 +177,17 @@ export function FontFamilySelect({ label = 'Fonte do texto selecionado', value =
     </div>
   );
 }
-const FontPairingPicker = ({ brand, onApply, children }) => {
+const FontPairingPicker = ({ brand, onApply, targetLabel = null, children }) => {
   const [showAll, setShowAll] = React.useState(false);
+  const hint = targetLabel
+    ? `Vale só para o ${targetLabel} selecionado neste card. Clique fora do texto para mudar o projeto inteiro.`
+    : 'Combinações para o estilo geral. As fontes escolhidas para cada texto continuam preservadas.';
   return (
     <>
-      <S title="Fontes do projeto" hint="Combinações para o estilo geral. As fontes escolhidas para cada texto continuam preservadas.">
+      <S title={targetLabel ? `Fonte do ${targetLabel}` : 'Fontes do projeto'} hint={hint}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 6 }}>
           {FONT_PAIRINGS.map((p) => {
-            const active = pairingMatchesBrand(brand, p);
+            const active = !targetLabel && pairingMatchesBrand(brand, p);
             return (
               <button
                 key={p.id}
