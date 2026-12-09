@@ -5,7 +5,7 @@ import { applyFormatEditToAll } from '../utils/format-view.js';
 import { RemixPanel } from './panels/RemixPanel.jsx';
 // Extraído de ViralCarrossel.jsx pelo extrator AST (scripts/extract-module.mjs).
 import React, { useState, useLayoutEffect, useRef, useCallback } from 'react';
-import { Sparkles, Search, Download, Trash2, Copy, Palette, Layout, Crop, Wand2, Loader2, Bookmark, Move, Video, TrendingUp, RefreshCw, X, Upload, Link as LinkIcon, FileText, Type, BookOpen, Image as ImageIcon, ArrowUp, ArrowDown, Zap, Highlighter, ChevronRight, ChevronDown, Check, Instagram, Home, Layers, SlidersHorizontal, FolderPlus } from 'lucide-react';
+import { Sparkles, Search, Download, Trash2, Copy, Palette, Layout, Crop, Wand2, Loader2, Bookmark, Move, Video, TrendingUp, RefreshCw, X, Upload, Link as LinkIcon, FileText, Type, BookOpen, Image as ImageIcon, ArrowUp, ArrowDown, ImagePlus, BetweenVerticalStart, BetweenVerticalEnd, Zap, Highlighter, ChevronRight, ChevronDown, Check, Instagram, Home, Layers, SlidersHorizontal, FolderPlus } from 'lucide-react';
 import { extractDominantColor } from '../utils/color-extraction.js';
 import { footerPillColors } from '../utils/card-chrome.js';
 import { saveHookToLibrary } from '../utils/hooks-library.js';
@@ -265,7 +265,7 @@ function SidebarContent({
   onSaveBrandLogo = null,
   setSlides = null,
   editDoc = null,
-  addSlide, deleteSlide, duplicateSlide, moveSlide, refineSlide, refining,
+  addSlide, deleteSlide, duplicateSlide, moveSlide, refineSlide, refining, onAddCardPhotos,
   // Editar por conversa (aba Texto, só apresentação).
   chatMessages = [], chatScope = 'slide', setChatScope = () => {}, sendSlideChat = null, undoSlideChat = () => {}, applyChatPending = () => {}, cancelChatPending = () => {},
   confirmChatRecompose = () => {}, cancelSlideChat = () => {}, chartsAvailable = false, chatBusy = false,
@@ -1167,6 +1167,15 @@ function SidebarContent({
                         <span className="vc-hint vc-hint--sm">Substitui só a zona de imagem do {itemLabel} {activeIdx + 1}</span>
                       </span>
                     </label>
+                    {onAddCardPhotos ? (
+                      <button type="button" onClick={() => onAddCardPhotos()} style={importBtnStyle} onMouseEnter={onEnter} onMouseLeave={onLeave}>
+                        <span style={importIconWrap} aria-hidden><ImagePlus size={14} strokeWidth={2.25}/></span>
+                        <span style={importTextWrap}>
+                          <span className="vc-title-sm">Adicionar mais fotos neste {itemLabel}</span>
+                          <span className="vc-hint vc-hint--sm">Uma ou várias, por cima; a foto principal continua</span>
+                        </span>
+                      </button>
+                    ) : null}
                     <button type="button" onClick={() => onPickVideo?.()} style={importBtnStyle} onMouseEnter={onEnter} onMouseLeave={onLeave} aria-label="MP4 / MOV / WebM até 60 MB. Substitui foto se houver." title="MP4 / MOV / WebM até 60 MB. Substitui foto se houver.">
                       <span style={importIconWrap} aria-hidden><Video size={14} strokeWidth={2.25}/></span>
                       <span style={importTextWrap}>
@@ -2035,6 +2044,8 @@ function SidebarContent({
                   { label:'Apagar', icon:Trash2, action:()=>deleteSlide(activeIdx), disabled:slides.length<=1, danger:true },
                   { label:'Subir', icon:ArrowUp, action:()=>moveSlide(activeIdx,-1), disabled:activeIdx===0 },
                   { label:'Descer', icon:ArrowDown, action:()=>moveSlide(activeIdx,1), disabled:activeIdx===slides.length-1 },
+                  { label:'Novo antes', icon:BetweenVerticalStart, action:()=>addSlide(activeIdx), disabled:false },
+                  { label:'Novo depois', icon:BetweenVerticalEnd, action:()=>addSlide(activeIdx+1), disabled:false },
                 ].map(({label,icon:Icon,action,disabled,danger})=>(
                   <button key={label} onClick={action} disabled={disabled} className="vc-btn vc-btn-ghost vc-btn-sm" style={{
                     color: disabled ? 'var(--text-muted)' : danger ? '#f87171' : 'var(--text-secondary)',
@@ -2098,7 +2109,7 @@ function SidebarContent({
               ) : null}
               {onOpenTemplateGallery && <TemplateGalleryEntry onOpen={onOpenTemplateGallery} />}
             </S>
-            <S sectionId="visual-elementos" title="Elementos" hint="CTAs e traços premium — clique para inserir; edite texto e cores do item selecionado.">
+            <S sectionId="visual-elementos" title="Elementos" hint="Fotos extras, CTAs e traços — clique para inserir; edite o item selecionado.">
               <ElementsPanel
                 brand={brand}
                 slide={slide}
@@ -2124,6 +2135,7 @@ function SidebarContent({
                   updateSlide({ overlays: next.overlays, elementOffsets });
                 }}
                 onUpdate={(overlays) => updateSlide({ overlays })}
+                onAddPhotos={onAddCardPhotos}
               />
             </S>
           </>

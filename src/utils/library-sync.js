@@ -3,6 +3,7 @@
  * Manifesto leve + assets de imagem enviados à parte (limite body serverless).
  */
 import { SK, lsSet, areAccountDataWritesLocked, lockAccountDataWrites, lockOtherAccountTabs, unlockAccountDataWrites, waitForAccountWriteLockProbe } from './storage.js';
+import { hydrateCardPhotosFromCloud, packCardPhotosForCloud } from './card-photos.js';
 import { lsGet } from './telemetry.js';
 import {
   dataUrlParaBlob, imagemComoDataUrl, guardarImagemDoSlide, newImageId,
@@ -221,6 +222,11 @@ async function packSlideForCloud(slide, assets) {
     try { artDataUrl = await imagemComoDataUrl(sl.presentationArtImageId); } catch { /* mantém o asset já conhecido */ }
   }
   const artAssetId = await collectAsset(artDataUrl, assets) || sl.presentationArtImageAssetId || null;
+  // Fotos extras do card viajam como a foto principal (09/12).
+  sl = await packCardPhotosForCloud(sl, {
+    collect: (dataUrl) => collectAsset(dataUrl, assets),
+    readImage: imagemComoDataUrl,
+  });
 
   // DB-05: o pacote não muda o que não é mídia. Uma chave que o card tinha
   // como `null` continua `null` e nenhuma chave nova aparece; assim o card que
@@ -903,6 +909,10 @@ async function hydrateSlideFromCloud(slide, assetCache, localSlide, imageResult)
         sl = { ...sl, presentationArtImageId: localSlide.presentationArtImageId };
       }
     }
+    sl = await hydrateCardPhotosFromCloud(sl, localSlide, {
+      resolve: (assetId) => resolveCachedAsset(assetId, assetCache),
+      store: guardarImagemDoSlide,
+    });
     const logoAsset = sl.logoImageAssetId;
     if (logoAsset) {
       const dataUrl = await resolveCloudLogo(logoAsset, assetCache, {

@@ -161,6 +161,8 @@ import * as accountLibraryMeta from './src/utils/account-library-meta.js';
 import { FORMATS } from './src/utils/formats.js';
 import { usePhotoFraming } from './src/hooks/usePhotoFraming.js';
 import { automaticPhotoFramingPatch } from './src/utils/photo-framing.js';
+import { clampInsertIndex, insertSlideAt, moveSlideTo } from './src/utils/slide-order.js';
+import { applyCardPhotoUrls, cardPhotoOverlays, cardPhotoRoom, cardPhotosToHydrate, makePhotoOverlay } from './src/utils/card-photos.js';
 import { applyBrandEdit, applyBrandTypographyEdit, applyFormatEdit, applyPhotoSwapSlides, brandForFormatDisplay, duplicateSlideInDoc, slideForFormatDisplay, transformFormatVisuals } from './src/utils/format-view.js';
 import { PALETTES, TITLE_FONTS, TEMPLATES } from './src/utils/design-data.js';
 import { getServerStatus } from './src/utils/server-status.js';
@@ -3083,6 +3085,8 @@ export default function App() {
   const boardScrollRef = useRef(null);
   const boardCardRefs = useRef([]);
   const thumbnailStripRef = useRef(null);
+  // Miniatura sob o arrasto: mostra onde a página vai cair.
+  const [thumbDrop, setThumbDrop] = useState(null);
   const thumbnailRefs = useRef([]);
   const [boardJump, setBoardJump] = useState(0);
   const revealBoardCard = useCallback((index) => {
@@ -3698,6 +3702,37 @@ export default function App() {
           if (!url) return sl;
           changed = true;
           return { ...sl, presentationArtImage: url };
+        });
+        return changed ? { ...d, slides: next } : d;
+      });
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [slides, activeEntry?.id, history.setSilent]);
+
+  // Fotos extras do card (09/12): o documento guarda só o imageId; o endereço
+  // de uso é refeito do IndexedDB ao abrir o projeto.
+  useEffect(() => {
+    let cancelled = false;
+    const ids = [...new Set(slides.flatMap(cardPhotosToHydrate))];
+    if (!ids.length) return undefined;
+    Promise.all(ids.map(async (id) => {
+      let url = imagemUrlsRef.current.get(id);
+      if (!url) {
+        const entry = await imageGet(id).catch(() => null);
+        if (!entry?.blob) return null;
+        url = URL.createObjectURL(entry.blob);
+        imagemUrlsRef.current.set(id, url);
+      }
+      return [id, url];
+    })).then((pairs) => {
+      const urls = new Map(pairs.filter(Boolean));
+      if (cancelled || !urls.size) return;
+      history.setSilent((d) => {
+        let changed = false;
+        const next = (d.slides || []).map((sl) => {
+          const hydrated = applyCardPhotoUrls(sl, urls);
+          if (hydrated !== sl) changed = true;
+          return hydrated;
         });
         return changed ? { ...d, slides: next } : d;
       });
@@ -4854,6 +4889,70 @@ export default function App() {
     })();
   }, [updateSlideAt, toast]);
 
+  // Fotos extras do card (João, 09/12): além da foto principal, o card aceita
+  // outras fotos soltas, uma ou várias de cada vez. Mesma validação e mesma
+  // gravação da foto principal (IndexedDB, depois nuvem).
+  const cardPhotoInputRef = useRef(null);
+  const cardPhotoTargetRef = useRef(0);
+  const openCardPhotoPicker = useCallback((slideIdx) => {
+    const room = cardPhotoRoom(slidesLiveRef.current[slideIdx]);
+    if (!room) {
+      toast(`Este ${activeProductKind === 'apresentacao' ? 'slide' : 'card'} já tem o máximo de fotos e elementos.`, 'warning', 4000);
+      return;
+    }
+    cardPhotoTargetRef.current = slideIdx;
+    cardPhotoInputRef.current?.click();
+  }, [toast, activeProductKind]);
+  const addCardPhotos = useCallback(async (slideIdx, files) => {
+    const list = Array.from(files || []).filter(Boolean);
+    const sIdx = Math.trunc(Number(slideIdx));
+    if (!list.length || !Number.isFinite(sIdx) || !slidesLiveRef.current[sIdx]) return;
+    const room = cardPhotoRoom(slidesLiveRef.current[sIdx]);
+    const take = list.slice(0, room);
+    if (list.length > take.length) {
+      toast(`Cabem mais ${room} ${room === 1 ? 'foto' : 'fotos'} neste card; ${list.length - take.length} ficaram de fora.`, 'warning', 5000);
+    }
+    const added = [];
+    for (let i = 0; i < take.length; i += 1) {
+      const file = take[i];
+      setImportProgress({ phase: 'import', current: i, total: take.length, label: `Adicionando fotos… ${i}/${take.length}` });
+      try {
+        const validation = await validateImportedPhotoFile(file);
+        if (!validation.valid) { toast(validation.message, 'error', 6000); continue; }
+        const url = await vcImageFileToStorageDataUrl(file);
+        if (typeof url !== 'string' || !url.startsWith('data:')) {
+          toast('Não foi possível processar a imagem. Tente JPEG ou PNG.', 'error', 4500);
+          continue;
+        }
+        const aspect = await new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve(img.naturalWidth ? img.naturalHeight / img.naturalWidth : 1);
+          img.onerror = () => resolve(1);
+          img.src = url;
+        });
+        let saved;
+        try { saved = await guardarImagemDoSlide(url); }
+        catch { saved = { bgImage: url, bgImageId: null }; }
+        if (!saved?.bgImage && !saved?.bgImageId) continue;
+        if (saved.bgImageId && saved.bgImage) imagemUrlsRef.current.set(saved.bgImageId, saved.bgImage);
+        const existing = cardPhotoOverlays(slidesLiveRef.current[sIdx]).length;
+        added.push(makePhotoOverlay({ imageSrc: saved.bgImage || url, imageId: saved.bgImageId, aspect, order: existing + added.length }));
+      } catch (err) {
+        console.error('[foto extra]', err);
+        toast(err?.message || 'Falha ao adicionar a foto.', 'error', 5000);
+      }
+    }
+    setImportProgress(null);
+    if (!added.length) return;
+    const current = slidesLiveRef.current[sIdx];
+    let next = current;
+    for (const overlay of added) next = addOverlayToSlide(next, overlay);
+    updateSlideAt(sIdx, { overlays: next.overlays, elementsUnlocked: true });
+    setActiveIdx(sIdx);
+    setSelectedCardElement({ slideId: current.id, key: `ov_${added[added.length - 1].id}` });
+    toast(added.length === 1 ? 'Foto adicionada. Arraste para posicionar.' : `${added.length} fotos adicionadas. Arraste para posicionar.`, 'success', 3000);
+  }, [toast, updateSlideAt]);
+
   const handlePhotoZoneNativeFile = useCallback((slideIdx, e) => {
     const input = e.currentTarget;
     const file = input.files?.[0];
@@ -5945,10 +6044,13 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeDocId]);
 
-  const addSlide = useCallback(() => {
+  // Nova página em qualquer posição (João, 09/12): antes ou depois de
+  // qualquer card. Sem posição, entra no fim como antes.
+  const addSlide = useCallback((position) => {
+    const at = clampInsertIndex(slides.length, position ?? slides.length);
     if (activeProductKind === 'apresentacao') {
       const seed = {
-        ...mkSlide(slides.length + 1, brand),
+        ...mkSlide(at + 1, brand),
         layout: 'ml',
         align: 'left',
         photoRegion: 'full',
@@ -5961,18 +6063,15 @@ export default function App() {
         presentationPath,
         visualPresets,
         // Modo livre: o diretor conhece as páginas anteriores e o deck gravado.
-        { index: slides.length, count: slides.length + 1, previous: slides, deckDesign: doc.presentationDeckDesign },
+        { index: at, count: slides.length + 1, previous: slides.slice(0, at), deckDesign: doc.presentationDeckDesign },
       );
-      setSlides([
-        ...slides,
-        { ...newSlide, num: slides.length + 1 },
-      ]);
-      setActiveIdx(slides.length);
+      setSlides(insertSlideAt(slides, at, newSlide));
+      setActiveIdx(at);
       return;
     }
     const pr = normalizeCardVisualStyle(doc.cardVisualStyle);
-    const n = { ...mkSlide(slides.length + 1, brand), layout: 'bl', align: 'left', photoRegion: pr };
-    setSlides([...slides, n]); setActiveIdx(slides.length);
+    const n = { ...mkSlide(at + 1, brand), layout: 'bl', align: 'left', photoRegion: pr };
+    setSlides(insertSlideAt(slides, at, n)); setActiveIdx(at);
   }, [
     activeProductKind,
     slides,
@@ -6031,6 +6130,10 @@ export default function App() {
     const id = uid();
     history.set(d => duplicateSlideInDoc({ ...d, slides }, i, id)); setActiveIdx(i+1);
   }, [slides, history]);
+  const moveSlide = useCallback((i,d) => {
+    const j=i+d; if(j<0||j>=slides.length) return;
+    setSlides(moveSlideTo(slides, i, j)); setActiveIdx(j);
+  }, [slides]);
   // Menu do botão direito no card e atalhos de camada (João, 08/12, a partir
   // do menu do Canva): trazer para frente/topo, enviar para trás/fundo,
   // duplicar, travar, soltar a foto do fundo e excluir.
@@ -6095,11 +6198,16 @@ export default function App() {
     if (!cardMenu) return [];
     const slide = displaySlides[cardMenu.idx];
     const key = cardMenu.key;
+    const pageWord = activeProductKind === 'apresentacao' ? 'slide' : 'card';
     if (!key) {
       return [
-        { id: 'duplicateCard', label: 'Duplicar card', shortcut: CARD_MENU_SHORTCUTS.duplicate },
-        { id: 'addCard', label: 'Novo card' },
-        { id: 'deleteCard', label: 'Excluir card', danger: true, separatorBefore: true, disabled: slides.length <= 1 },
+        { id: 'duplicateCard', label: `Duplicar ${pageWord}`, shortcut: CARD_MENU_SHORTCUTS.duplicate },
+        { id: 'addPhoto', label: 'Adicionar foto' },
+        { id: 'addCardBefore', label: `Novo ${pageWord} antes`, separatorBefore: true },
+        { id: 'addCardAfter', label: `Novo ${pageWord} depois` },
+        { id: 'moveCardBack', label: 'Mover para a esquerda', separatorBefore: true, disabled: cardMenu.idx <= 0 },
+        { id: 'moveCardForward', label: 'Mover para a direita', disabled: cardMenu.idx >= slides.length - 1 },
+        { id: 'deleteCard', label: `Excluir ${pageWord}`, danger: true, separatorBefore: true, disabled: slides.length <= 1 },
       ];
     }
     const can = layerAvailability(cardMenu.stack || [], key);
@@ -6116,7 +6224,7 @@ export default function App() {
       { id: locked ? 'unlock' : 'lock', label: locked ? 'Destravar posição' : 'Travar posição', separatorBefore: !key.startsWith('ov_') && !photoFillsCard },
       { id: 'delete', label: 'Excluir elemento', shortcut: CARD_MENU_SHORTCUTS.delete, danger: true, separatorBefore: true },
     ];
-  }, [cardMenu, displaySlides, slides.length]);
+  }, [cardMenu, displaySlides, slides.length, activeProductKind]);
   const closeCardMenu = useCallback(() => setCardMenu(null), []);
   const pickCardMenu = useCallback((id) => {
     const menu = cardMenu;
@@ -6133,14 +6241,13 @@ export default function App() {
     } else if (id === 'lock' || id === 'unlock') updateSlideAt(idx, toggleLockPatch(slide, key));
     else if (id === 'delete') deleteCardTarget(idx);
     else if (id === 'duplicateCard') duplicateSlide(idx);
-    else if (id === 'addCard') addSlide();
+    else if (id === 'addCard' || id === 'addCardAfter') addSlide(idx + 1);
+    else if (id === 'addCardBefore') addSlide(idx);
+    else if (id === 'addPhoto') openCardPhotoPicker(idx);
+    else if (id === 'moveCardBack') moveSlide(idx, -1);
+    else if (id === 'moveCardForward') moveSlide(idx, 1);
     else if (id === 'deleteCard') deleteSlide(idx);
-  }, [cardMenu, displaySlides, applyLayerAction, duplicateCardElement, patchPhotoFrameAt, updateSlideAt, deleteCardTarget, duplicateSlide, addSlide, deleteSlide]);
-  const moveSlide = useCallback((i,d) => {
-    const j=i+d; if(j<0||j>=slides.length) return;
-    const next=[...slides]; [next[i],next[j]]=[next[j],next[i]];
-    setSlides(next.map((s,k)=>({...s,num:k+1}))); setActiveIdx(j);
-  }, [slides]);
+  }, [cardMenu, displaySlides, applyLayerAction, duplicateCardElement, patchPhotoFrameAt, updateSlideAt, deleteCardTarget, duplicateSlide, addSlide, deleteSlide, moveSlide, openCardPhotoPicker]);
 
   // Versão nova no ar: pergunta uma vez antes de gastar crédito. OK grava o
   // projeto e recarrega; Cancelar segue com a versão desta aba e não pergunta de novo.
@@ -9254,12 +9361,7 @@ Retorne APENAS JSON: ${refineAllWantsBody
   // Reordena slides (drag-and-drop)
   const reorderSlides = useCallback((from, to) => {
     if (from === to || from < 0 || to < 0 || from >= slides.length || to >= slides.length) return;
-    setSlides(prev => {
-      const next = [...prev];
-      const [moved] = next.splice(from, 1);
-      next.splice(to, 0, moved);
-      return next.map((s, i) => ({ ...s, num: i+1 }));
-    });
+    setSlides(prev => moveSlideTo(prev, from, to));
     setActiveIdx(to);
   }, [slides.length, setSlides]);
 
@@ -9431,6 +9533,7 @@ Retorne APENAS JSON: ${refineAllWantsBody
     // Ações "em todos os cards" do painel: um passo de desfazer, na proporção aberta.
     editDoc: (transform) => history.set(transform),
     addSlide, deleteSlide, duplicateSlide, moveSlide, refineSlide, refining,
+    onAddCardPhotos: () => openCardPhotoPicker(activeIdx),
     // Editar por conversa (aba Texto, só apresentação).
     chatMessages: chatMessagesView, chatScope, setChatScope, sendSlideChat, undoSlideChat, applyChatPending, cancelChatPending,
     confirmChatRecompose, cancelSlideChat, chartsAvailable, chatBusy,
@@ -10141,15 +10244,17 @@ Retorne APENAS JSON: ${refineAllWantsBody
                     e.dataTransfer.effectAllowed = 'move';
                     e.currentTarget.style.opacity = '0.5';
                   }}
-                  onDragEnd={e=>{ e.currentTarget.style.opacity = ''; }}
-                  onDragOver={e=>{ e.preventDefault(); e.dataTransfer.dropEffect='move'; }}
+                  onDragEnd={e=>{ e.currentTarget.style.opacity = ''; setThumbDrop(null); }}
+                  onDragOver={e=>{ e.preventDefault(); e.dataTransfer.dropEffect='move'; if (thumbDrop !== i) setThumbDrop(i); }}
+                  onDragLeave={() => setThumbDrop((cur) => (cur === i ? null : cur))}
                   onDrop={e=>{
                     e.preventDefault();
+                    setThumbDrop(null);
                     const from = parseInt(e.dataTransfer.getData('text/plain'), 10);
                     if (Number.isFinite(from)) reorderSlides(from, i);
                   }}
                   className={`slide-thumb ${i===activeIdx?'active':''}`}
-                  style={{ background:'none', border:'none', padding:0, cursor:'grab' }}
+                  style={{ background:'none', border:'none', padding:0, cursor:'grab', borderRadius:4, outline: thumbDrop === i ? '2px solid var(--accent)' : 'none', outlineOffset:2 }}
                   title="Clique para selecionar · arraste para reordenar"
                   aria-label={`${isPresentationProject ? 'Slide' : 'Card'} ${i+1} de ${slides.length}`}
                 >
@@ -10165,7 +10270,7 @@ Retorne APENAS JSON: ${refineAllWantsBody
                 </button>
                 );
               })}
-              <button onClick={addSlide} aria-label={`Adicionar ${isPresentationProject ? 'slide à apresentação' : 'card ao carrossel'}`} style={{
+              <button onClick={() => addSlide()} aria-label={`Adicionar ${isPresentationProject ? 'slide à apresentação' : 'card ao carrossel'}`} style={{
                 flexShrink:0, width:stripThumbWidth, height:stripThumbHeight, borderRadius:4,
                 border:'1px dashed var(--border)', background:'transparent',
                 color:'var(--text-muted)', cursor:'pointer', display:'flex',
@@ -10795,7 +10900,7 @@ Retorne APENAS JSON: ${refineAllWantsBody
                     ref={(el) => { boardCardRefs.current[i] = el; }}
                     data-canvas-card
                     data-canvas-active={i === activeIdx ? 'true' : undefined}
-                    style={{ flexShrink:0, animation:`fadeUp 0.2s ${i*0.04}s both var(--ease-smooth)` }}
+                    style={{ position:'relative', flexShrink:0, animation:`fadeUp 0.2s ${i*0.04}s both var(--ease-smooth)` }}
                     onDragOver={(e) => {
                       if (!canvasEditMode) return;
                       if (Array.from(e.dataTransfer.types || []).includes(VC_ZONE_DRAG_MIME)) {
@@ -10810,6 +10915,16 @@ Retorne APENAS JSON: ${refineAllWantsBody
                       if (raw) swapCanvasZoneContent(i, raw);
                     }}
                   >
+                    {['before', 'after'].map((side) => (
+                      <button
+                        key={side}
+                        type="button"
+                        className={`vc-insert-page vc-insert-page--${side}`}
+                        onClick={(e) => { e.stopPropagation(); addSlide(side === 'before' ? i : i + 1); }}
+                        title={`Novo ${isPresentationProject ? 'slide' : 'card'} ${side === 'before' ? 'antes' : 'depois'} deste`}
+                        aria-label={`Novo ${isPresentationProject ? 'slide' : 'card'} ${side === 'before' ? 'antes' : 'depois'} do ${isPresentationProject ? 'slide' : 'card'} ${i + 1}`}
+                      ><Plus size={13}/></button>
+                    ))}
                     <div
                       onClick={()=>setActiveIdx(i)}
                       style={{
@@ -11084,6 +11199,7 @@ Retorne APENAS JSON: ${refineAllWantsBody
 
       {/* File inputs: evitar hidden (Safari iOS bloqueia .click() via JS). */}
       <input ref={fileInputRef} type="file" accept="image/*" style={VC_TRIGGERABLE_FILE_INPUT_STYLE} aria-hidden="true" tabIndex={-1} onChange={handleImageUpload}/>
+      <input ref={cardPhotoInputRef} type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple style={VC_TRIGGERABLE_FILE_INPUT_STYLE} aria-hidden="true" tabIndex={-1} onChange={(e) => { const files = Array.from(e.target.files || []); e.target.value = ''; void addCardPhotos(cardPhotoTargetRef.current, files); }}/>
       <input ref={batchPhotoInputRef} type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple style={VC_TRIGGERABLE_FILE_INPUT_STYLE} aria-hidden="true" tabIndex={-1} onChange={handleBatchPhotos}/>
       <input id={VC_PHOTO_ZONE_FILE_INPUT_ID} ref={photoZoneInputRef} type="file" accept="image/*" style={VC_PHOTO_ZONE_FILE_INPUT_STYLE} aria-hidden="true" tabIndex={-1} onChange={handlePhotoZoneBgFile}/>
       <input ref={refImageInputRef} type="file" accept="image/*" multiple style={VC_TRIGGERABLE_FILE_INPUT_STYLE} aria-hidden="true" tabIndex={-1} onChange={handleRefImageFile}/>

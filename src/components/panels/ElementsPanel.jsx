@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trash2 } from 'lucide-react';
+import { ImagePlus, Trash2 } from 'lucide-react';
 import { Slider } from '../ui/primitives.jsx';
 import { TextOverlayEditor } from './TextAreaPanel.jsx';
 import { FontFamilySelect } from '../ui/font-pickers.jsx';
@@ -20,6 +20,7 @@ export function ElementsPanel({
   onRemove = () => {},
   onUpdate = () => {},
   onSelect = () => {},
+  onAddPhotos = null,
   toast,
 }) {
   const overlays = normalizeOverlays(slide?.overlays);
@@ -38,6 +39,23 @@ export function ElementsPanel({
       <p className="vc-hint">
         Clique para inserir. No card: arraste, Delete remove. Abaixo, edite o texto e as cores do item selecionado.
       </p>
+
+      {onAddPhotos ? (
+        <div style={{ display: 'grid', gap: 8 }}>
+          <div className="vc-caps">Fotos</div>
+          <button
+            type="button"
+            className="vc-btn vc-btn-ghost"
+            onClick={onAddPhotos}
+            style={{ width: '100%', minHeight: 44, justifyContent: 'center', gap: 8 }}
+          >
+            <ImagePlus size={14} /> Adicionar fotos
+          </button>
+          <p className="vc-hint vc-hint--sm" style={{ margin: 0 }}>
+            Uma ou várias, além da foto principal. No card: arraste para posicionar.
+          </p>
+        </div>
+      ) : null}
 
       {groups.map(([group, items]) => (
         <div key={group} style={{ display: 'grid', gap: 8 }}>
@@ -121,6 +139,9 @@ export function ElementsPanel({
                   textAlign: 'left',
                 }}
               >
+                {ov.type === 'image' && ov.imageSrc ? (
+                  <img src={ov.imageSrc} alt="" style={{ width: 22, height: 22, objectFit: 'cover', borderRadius: 4, flexShrink: 0 }} />
+                ) : null}
                 {ov.type === 'rule' ? (
                   <span
                     aria-hidden
@@ -134,7 +155,7 @@ export function ElementsPanel({
                   />
                 ) : null}
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {ov.type === 'cta' ? (ov.text || 'CTA') : ov.type === 'rule' ? 'Traço' : (ov.text || 'Texto').split('\n')[0]}
+                  {ov.type === 'cta' ? (ov.text || 'CTA') : ov.type === 'rule' ? 'Traço' : ov.type === 'image' ? 'Foto' : (ov.text || 'Texto').split('\n')[0]}
                 </span>
               </button>
               <span className="vc-hint vc-hint--sm" style={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -162,6 +183,30 @@ function OverlayEditor({ overlay, onChange, onRemove, brand }) {
     return (
       <div data-vc-overlay-editor="">
         <TextOverlayEditor overlay={overlay} brand={brand} onChange={onChange} onRemove={onRemove} />
+      </div>
+    );
+  }
+  if (overlay.type === 'image') {
+    return (
+      <div data-vc-overlay-editor="" className="vc-panel-card vc-panel-card--accent" style={editorBox}>
+        <div className="vc-caps">Editar foto</div>
+        <Slider
+          label="Largura"
+          value={Math.max(5, Math.min(150, Math.round(Number(overlay.w) || 40)))}
+          min={5}
+          max={150}
+          onChange={(w) => onChange({ w })}
+        />
+        <Slider
+          label="Cantos"
+          value={Math.max(0, Math.min(50, Math.round(Number(overlay.radius) || 0)))}
+          min={0}
+          max={50}
+          onChange={(radius) => onChange({ radius })}
+        />
+        <button type="button" className="vc-btn vc-btn-danger" onClick={onRemove}>
+          <Trash2 size={12} /> Remover foto
+        </button>
       </div>
     );
   }

@@ -892,6 +892,22 @@ export const GLOBAL_STYLE = `
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
   }
 
+  /* Nova página entre os cards do quadro: aparece ao passar o mouse no card */
+  .vc-insert-page {
+    position: absolute; top: 40%; z-index: 6;
+    width: 26px; height: 26px; border-radius: 9999px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--accent); background: var(--bg-card); color: var(--accent);
+    cursor: pointer; padding: 0; opacity: 0; pointer-events: none;
+    transition: opacity 0.12s var(--ease-smooth), transform 0.12s var(--ease-smooth);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+  }
+  .vc-insert-page--before { left: -23px; }
+  .vc-insert-page--after { right: -23px; }
+  [data-canvas-card]:hover > .vc-insert-page,
+  .vc-insert-page:focus-visible { opacity: 1; pointer-events: auto; }
+  .vc-insert-page:hover { transform: scale(1.1); background: var(--accent); color: var(--bg-card); }
+
   /* Slide thumbs — foco com anel de primário (--accent-focus) */
   .slide-thumb {
     position: relative; overflow: hidden; border-radius: 8px;

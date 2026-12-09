@@ -2861,6 +2861,44 @@ const SlideCardInner = React.forwardRef(({
         })()}
         {normalizeOverlays(slide.overlays).map((ov) => {
           const chave = overlayMoveKey(ov.id);
+          if (ov.type === 'image') {
+            // Foto extra do card (09/12): elemento solto por cima da composição.
+            const widthPx = f.w * (ov.w / 100);
+            const heightPx = widthPx * ov.aspect;
+            const radiusPx = Math.min(widthPx, heightPx) * (ov.radius / 100);
+            if (!ov.imageSrc && !movableElements) return null;
+            return (
+              <div
+                key={ov.id}
+                data-vc-card-photo={ov.id}
+                {...mov(chave, {
+                  position: 'absolute',
+                  left: `${ov.x}%`,
+                  top: `${ov.y}%`,
+                  width: widthPx,
+                  height: heightPx,
+                  zIndex: 26,
+                  borderRadius: radiusPx,
+                  overflow: 'hidden',
+                  pointerEvents: movableElements ? 'auto' : 'none',
+                  background: ov.imageSrc ? 'transparent' : 'rgba(127,127,127,0.18)',
+                  outline: ov.imageSrc ? 'none' : '1px dashed rgba(127,127,127,0.6)',
+                })}
+                title="Foto — arraste para mover"
+                aria-label="Foto do card. Arraste para mover."
+              >
+                {ov.imageSrc ? (
+                  <img
+                    src={ov.imageSrc}
+                    alt=""
+                    draggable={false}
+                    crossOrigin={/^https?:/i.test(ov.imageSrc) ? 'anonymous' : undefined}
+                    style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none', userSelect: 'none' }}
+                  />
+                ) : null}
+              </div>
+            );
+          }
           if (ov.type === 'cta') {
             const ctaScale = Math.min(2.4, Math.max(0.5, (Number(ov.size) || 100) / 100));
             const padY = Math.round(f.h * 0.012 * ctaScale);

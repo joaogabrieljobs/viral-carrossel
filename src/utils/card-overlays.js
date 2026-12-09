@@ -285,7 +285,7 @@ export function normalizeOverlay(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const type = String(raw.type || '');
   // Textos livres e documentos antigos compartilham o mesmo formato.
-  if (!['cta', 'rule', 'text'].includes(type)) return null;
+  if (!['cta', 'rule', 'text', 'image'].includes(type)) return null;
   const id = typeof raw.id === 'string' && raw.id ? raw.id : uid();
   const base = {
     id,
@@ -310,6 +310,24 @@ export function normalizeOverlay(raw) {
       arrow: raw.arrow !== false,
       size: clamp(raw.size, 50, 240, 100),
     };
+  }
+  if (type === 'image') {
+    // Foto extra do card (João, 09/12): além da foto principal, o card aceita
+    // outras fotos soltas. `imageId` fica gravado (bytes no IndexedDB),
+    // `imageAssetId` é o arquivo na nuvem e `imageSrc` é o endereço de uso.
+    const out = {
+      ...base,
+      x: clamp(raw.x, -50, 100, 20),
+      y: clamp(raw.y, -50, 100, 20),
+      w: clamp(raw.w, 5, 150, 40),
+      aspect: clamp(raw.aspect, 0.1, 10, 1),
+      radius: clamp(raw.radius, 0, 50, 0),
+    };
+    for (const key of ['imageId', 'imageAssetId', 'imageSrc']) {
+      if (typeof raw[key] === 'string' && raw[key]) out[key] = raw[key];
+    }
+    if (raw.imageSrc === null) out.imageSrc = null;
+    return out;
   }
   if (type === 'rule') {
     return {
