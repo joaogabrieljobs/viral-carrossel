@@ -16,12 +16,13 @@ function elemento(tag) {
 }
 
 function montar({
-  href = 'https://moont.ai/', id = ID, escolha, storageQuebrado = false, cookies = '', referrer = '',
+  href = 'https://moont.ai/', id = ID, escolha, mkt, storageQuebrado = false, cookies = '', referrer = '',
 } = {}) {
   const url = new URL(href);
   const head = elemento('head');
   const body = elemento('body');
   const guardado = new Map(escolha ? [['ga4_consent', escolha]] : []);
+  if (mkt) guardado.set('mkt_consent', mkt);
   const cookiesGravados = [];
   const document = {
     currentScript: { dataset: id ? { ga4Id: id } : {} },
@@ -47,7 +48,10 @@ function montar({
   };
   vm.runInNewContext(source, { window, document, URL, URLSearchParams });
 
-  const scripts = () => head.children.filter((n) => n.tag === 'script');
+  const todosScripts = () => head.children.filter((n) => n.tag === 'script');
+  // Só o gtag do Google; o /t/t.js da medição própria é conferido à parte.
+  const scripts = () => todosScripts().filter((n) => String(n.src).startsWith('https://www.googletagmanager.com/'));
+  const rastreio = () => todosScripts().filter((n) => n.src === '/t/t.js');
   const avisos = () => body.children.filter((n) => !n.removed);
   const botao = (texto) => {
     const procurar = (no) => (no.tag === 'button' && no.textContent === texto
@@ -55,9 +59,16 @@ function montar({
       : no.children.map(procurar).find(Boolean));
     return procurar(avisos()[0]);
   };
+  const caixa = (categoria) => {
+    const procurar = (no) => (no.tag === 'input' && no.attrs['data-categoria'] === categoria
+      ? no
+      : no.children.map(procurar).find(Boolean));
+    return procurar(avisos()[0]);
+  };
+  const texto = (no = avisos()[0]) => [no.textContent || '', ...no.children.map(texto)].join(' ');
   const camada = () => (window.dataLayer || []).map((args) => Array.from(args));
   return {
-    window, scripts, avisos, botao, camada, guardado, cookiesGravados, recarregar, ouvintes,
+    window, scripts, rastreio, avisos, botao, caixa, texto, camada, guardado, cookiesGravados, recarregar, ouvintes,
   };
 }
 
@@ -77,7 +88,7 @@ describe('GA4 só com consentimento', () => {
 
   it('aceitar no aviso injeta o gtag uma única vez', () => {
     const t = montar();
-    t.botao('Aceitar').listeners.click();
+    t.botao('Aceitar todos').listeners.click();
     expect(t.avisos()).toHaveLength(0);
     expect(t.guardado.get('ga4_consent')).toBe('granted');
     expect(t.scripts()).toHaveLength(1);
@@ -174,13 +185,16 @@ describe('GA4 só com consentimento', () => {
     expect(t.camada().some((c) => c[1] === 'paywall_open')).toBe(false);
   });
 
-  it('preferências reabrem o aviso: recusar desliga e aceitar de novo religa sem outro script', () => {
+  it('preferências reabrem o detalhe: desmarcar desliga e aceitar de novo religa sem outro script', () => {
     const t = montar({ escolha: 'granted' });
     t.window.moontGA4.abrirPreferencias();
-    t.botao('Recusar').listeners.click();
+    expect(t.caixa('analise').checked).toBe(true);
+    t.caixa('analise').checked = false;
+    t.botao('Salvar escolhas').listeners.click();
     expect(t.guardado.get('ga4_consent')).toBe('denied');
     t.window.moontGA4.abrirPreferencias();
-    t.botao('Aceitar').listeners.click();
+    expect(t.caixa('analise').checked).toBe(false);
+    t.botao('Aceitar todos').listeners.click();
     expect(t.window[DESATIVA]).toBe(false);
     expect(t.scripts()).toHaveLength(1);
     t.window.moontGA4.evento('paywall_open');
@@ -200,6 +214,102 @@ describe('GA4 só com consentimento', () => {
     t.window.location.search = '?share=F5M3CGPB';
     t.window.moontGA4.evento('paywall_open');
     expect(t.camada().some((c) => c[1] === 'paywall_open')).toBe(false);
+  });
+});
+
+describe('medição própria (/t/t.js) segue o mesmo aviso', () => {
+  const consentimentos = (t) => (t.window.elv.q || []).filter((a) => a[0] === 'consent').map((a) => a[1]);
+
+  it('carrega /t/t.js no domínio de produção, ainda sem consentimento', () => {
+    const t = montar();
+    expect(t.rastreio()).toHaveLength(1);
+    expect(consentimentos(t)).toEqual([]);
+  });
+
+  it('aceitar manda consent true; recusar manda false', () => {
+    const t = montar();
+    t.botao('Aceitar todos').listeners.click();
+    expect(consentimentos(t)).toEqual([true]);
+    t.window.moontGA4.revogar();
+    expect(consentimentos(t)).toEqual([true, false]);
+  });
+
+  it('escolha salva é repassada ao abrir a página', () => {
+    expect(consentimentos(montar({ escolha: 'granted', mkt: 'granted' }))).toEqual([true]);
+    expect(consentimentos(montar({ escolha: 'denied', mkt: 'denied' }))).toEqual([false]);
+  });
+
+  it('quem aceitou o aviso antigo (só análise) não fica com marketing ligado nem vê o aviso de novo', () => {
+    const t = montar({ escolha: 'granted' });
+    expect(t.avisos()).toHaveLength(0);
+    expect(t.scripts()).toHaveLength(1);
+    expect(consentimentos(t)).toEqual([false]);
+  });
+
+  it('não carrega com ?share, em /redefinir-senha nem fora de moont.ai', () => {
+    for (const href of ['https://moont.ai/?share=F5M3CGPB', 'https://moont.ai/redefinir-senha', 'https://x.vercel.app/']) {
+      expect(montar({ href }).rastreio()).toHaveLength(0);
+    }
+  });
+
+  it('vercel.json repassa /t/* ao coletor da Elevessy antes do fallback do app', () => {
+    const rewrites = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8')).rewrites;
+    const t = rewrites.findIndex((r) => r.source === '/t/:path*');
+    expect(rewrites[t].destination).toBe('https://sac.elevessytech.com.br/t/:path*');
+    expect(t).toBeLessThan(rewrites.findIndex((r) => r.destination === '/index.html'));
+  });
+});
+
+describe('aviso genérico com detalhe editável', () => {
+  it('a mensagem principal é genérica e oferece Personalizar, Recusar e Aceitar todos', () => {
+    const t = montar();
+    const principal = t.texto();
+    expect(principal).toContain('Usamos cookies');
+    expect(principal).not.toContain('Google Analytics');
+    for (const rotulo of ['Personalizar', 'Recusar', 'Aceitar todos']) expect(t.botao(rotulo)).toBeTruthy();
+  });
+
+  it('Personalizar mostra cada categoria com o que ela usa; essenciais não desligam', () => {
+    const t = montar();
+    t.botao('Personalizar').listeners.click();
+    expect(t.avisos()).toHaveLength(1);
+    const detalhe = t.texto();
+    for (const trecho of ['Essenciais', 'Análise e desempenho', 'Marketing e anúncios', '_ga', '_elv_cid', 'Meta']) {
+      expect(detalhe).toContain(trecho);
+    }
+    expect(t.caixa('essenciais').checked).toBe(true);
+    expect(t.caixa('essenciais').disabled).toBe(true);
+    expect(t.caixa('analise').checked).toBe(false);
+    expect(t.caixa('marketing').checked).toBe(false);
+  });
+
+  it('salvar só análise liga o GA4 e mantém marketing desligado', () => {
+    const t = montar();
+    t.botao('Personalizar').listeners.click();
+    t.caixa('analise').checked = true;
+    t.botao('Salvar escolhas').listeners.click();
+    expect(t.avisos()).toHaveLength(0);
+    expect(t.guardado.get('ga4_consent')).toBe('granted');
+    expect(t.guardado.get('mkt_consent')).toBe('denied');
+    expect(t.scripts()).toHaveLength(1);
+    expect((t.window.elv.q || []).filter((a) => a[0] === 'consent').map((a) => a[1])).toEqual([false]);
+  });
+
+  it('salvar só marketing liga a medição própria sem carregar o Google', () => {
+    const t = montar();
+    t.botao('Personalizar').listeners.click();
+    t.caixa('marketing').checked = true;
+    t.botao('Salvar escolhas').listeners.click();
+    expect(t.guardado.get('ga4_consent')).toBe('denied');
+    expect(t.guardado.get('mkt_consent')).toBe('granted');
+    expect(t.scripts()).toHaveLength(0);
+    expect((t.window.elv.q || []).filter((a) => a[0] === 'consent').map((a) => a[1])).toEqual([true]);
+  });
+
+  it('recusa de marketing em outra aba desliga a medição própria nesta', () => {
+    const t = montar({ escolha: 'granted', mkt: 'granted' });
+    t.ouvintes.storage({ key: 'mkt_consent', newValue: 'denied' });
+    expect((t.window.elv.q || []).filter((a) => a[0] === 'consent').map((a) => a[1])).toEqual([true, false]);
   });
 });
 
