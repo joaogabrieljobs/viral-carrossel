@@ -6,7 +6,7 @@
  */
 import { applyContentPatchToEntry } from '../../shared/content-patch.js';
 import { auditDraftFactuality, groundPresentationBlocks } from './factual-grounding.js';
-import { buildPresentationBlocksPrompt, normalizePresentationBlocks, presentationBlockStrings } from './presentation-quality.js';
+import { buildPresentationBlocksPrompt, comparisonSizeProblem, normalizePresentationBlocks, presentationBlockStrings } from './presentation-quality.js';
 import { BACKGROUND_NOT_APPLIED_REPLY, BACKGROUND_ONLY_KEYS, CHAT_VISUAL_KEYS, chatVisualPromptBlock, chatVisualState, isBackgroundOnlyRequest, validateChatVisual } from './slide-chat-visual.js';
 import { socialChatBlocksAllowed, socialChatVisualKeys } from './slide-chat-social.js';
 
@@ -218,6 +218,9 @@ export function applySlideChatEdits({ slides = [], edits = [], factualSource = '
   const slideEdits = edits.map((edit) => {
     const before = byId.get(edit.slideId);
     if (!before) throw fail('slide_chat_invalid', 'Slide fora do pedido.');
+    // "Em tabela" com colunas ou linhas demais (defeitos 09/12, item 10): diz o motivo.
+    const size = Array.isArray(edit.presentationBlocks) ? comparisonSizeProblem(edit.presentationBlocks[0]) : null;
+    if (size) throw fail('slide_chat_table_size', 'Tabela fora do quadro.', size);
     const { speakerNotes, ...rest } = edit;
     const patch = { ...rest, ...(typeof speakerNotes === 'string' ? { caption: speakerNotes } : {}) };
     const nextBlocks = Array.isArray(patch.presentationBlocks) ? normalizePresentationBlocks(patch.presentationBlocks) : null;

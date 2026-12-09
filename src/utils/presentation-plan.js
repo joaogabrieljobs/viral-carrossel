@@ -8,7 +8,7 @@ import {
   FREE_PALETTE_KEYS, FREE_PHOTO_SIZES, FREE_REFERENCE_SNAP_KEYS, freeSurfaceFromBase, normalizeDeckDesign, normalizeProposedDesign, snapDeckDesignToPalette,
 } from './free-design.js';
 import { COMPARISON_PAIRS_MAX_ROWS, PRESENTATION_BLOCK_CAPACITY, fitBlockToItems, normalizePlanItems } from './presentation-quality.js';
-import { buildOwnScriptPlanBlock } from './own-script.js';
+import { buildOwnScriptPlanBlock, ownScriptBody } from './own-script.js';
 import { normalizeReferencePalette } from './reference-palette.js';
 import { buildReferenceVisualAnalysisContext } from './reference-visual-analysis.js';
 import {
@@ -323,6 +323,50 @@ function validSlideDesign(design) {
     && Array.isArray(design.icons) && design.icons.length <= 4 && design.icons.every(icon => FREE_ICONS.includes(icon))
     && (design.block === 'icons' || !design.icons.length)
     && (design.items === undefined || (Number.isInteger(design.items) && design.items >= 0 && design.items <= 7));
+}
+
+/** Fonte do roteiro próprio quando o texto dos blocos não está nas fontes do material. */
+export const OWN_SCRIPT_SOURCE_ID = 'roteiro-proprio';
+export function ownScriptPlanSource(script) {
+  const text = (Array.isArray(script?.blocks) ? script.blocks : []).map(block => String(block?.text || '')).join('\n\n');
+  return { id: OWN_SCRIPT_SOURCE_ID, title: 'Roteiro escrito pela pessoa', kind: 'script', text };
+}
+
+const clipWords = (text, limit) => {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= limit) return clean;
+  const cut = clean.slice(0, limit);
+  return (cut.lastIndexOf(' ') > limit * 0.5 ? cut.slice(0, cut.lastIndexOf(' ')) : cut).trim();
+};
+
+/**
+ * Já tenho o roteiro (defeitos 09/12, item 1): a evidência de cada posição é
+ * o próprio bloco, montada em código. A IA parafraseava a citação pedida
+ * ("evidence cita trechos literais") e o plano parava em quote_not_found,
+ * mesmo com o roteiro colado sem mudar uma letra. Cada bloco N vira a
+ * evidência bN, com o primeiro trecho do bloco que está literal numa fonte do
+ * material (até 160 caracteres); sem trecho literal, a fonte é o próprio
+ * roteiro (`ownScriptPlanSource`). A posição N cita só bN. O que a IA mandou
+ * em evidence e evidenceIds é descartado.
+ */
+export function withOwnScriptEvidence(raw, script, sources = []) {
+  const blocks = Array.isArray(script?.blocks) ? script.blocks : [];
+  if (!isObject(raw) || !Array.isArray(raw.slides) || !blocks.length) return raw;
+  const parts = safeSources(sources).flatMap(source => (Array.isArray(source.chunks) && source.chunks.length ? source.chunks.map(chunk => chunk?.text) : [source.text])
+    .filter(text => typeof text === 'string').map(text => ({ id: source.id, text: normalizeQuote(text) })));
+  const evidence = blocks.map((block, position) => {
+    const candidates = ownScriptBody(block.text).split('\n').map(line => clipWords(line, 160)).filter(line => /\p{L}|\d/u.test(line));
+    // Linha de tabela ("| A | B |") só quando o bloco não tem outra.
+    const ordered = [...candidates.filter(line => !line.includes('|')), ...candidates.filter(line => line.includes('|'))];
+    for (const quote of ordered) {
+      const found = parts.find(part => part.text.includes(normalizeQuote(quote)));
+      if (found) return { id: `b${position + 1}`, status: 'fact', sourceId: found.id, quote, claim: clipWords(quote, 140) };
+    }
+    const quote = ordered[0] || clipWords(block.text, 160);
+    return { id: `b${position + 1}`, status: 'fact', sourceId: OWN_SCRIPT_SOURCE_ID, quote, claim: clipWords(quote, 140) };
+  });
+  const slides = raw.slides.map((slide, position) => (isObject(slide) ? { ...slide, evidenceIds: position < evidence.length ? [evidence[position].id] : [] } : slide));
+  return { ...raw, evidence, slides };
 }
 
 /** Reject an invalid plan as a whole; never normalize fabricated evidence into a valid one. */

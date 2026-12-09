@@ -1,6 +1,7 @@
 import { coercePresentationPlanShape, auditPresentationPlanScenes, snapPlanColorsToReference,
   buildPresentationPlanPrompt, validatePresentationPlan,
   presentationPlanMaxTokens, presentationPlanBlockFits, PRESENTATION_PLAN_SYSTEM_PROMPT,
+  ownScriptPlanSource, withOwnScriptEvidence,
 } from './presentation-plan.js';
 import { isGenerationCancelled, throwIfGenerationCancelled } from './generation-control.js';
 import { quoteCandidatesBlock, summarizePlanIssues } from './presentation-plan-repair.js';
@@ -137,7 +138,12 @@ export async function generatePresentationPlan({ brief = '', userInstructions = 
       continue;
     }
     throwIfGenerationCancelled(aiOptions.signal);
-    const validation = validatePresentationPlan(coercePresentationPlanShape(raw, { count }), { count, sources, freeDesign: freeDesign === true });
+    // Já tenho o roteiro (defeitos 09/12, item 1): a evidência é o próprio
+    // bloco, montada em código; a fonte do roteiro só entra na conferência.
+    const coerced = coercePresentationPlanShape(raw, { count });
+    const validation = ownScript
+      ? validatePresentationPlan(withOwnScriptEvidence(coerced, ownScript, sources), { count, sources: [...sources, ownScriptPlanSource(ownScript)], freeDesign: freeDesign === true })
+      : validatePresentationPlan(coerced, { count, sources, freeDesign: freeDesign === true });
     // Spec 1.1, entrega 1: cena repetida ou que contradiz a mensagem gasta a
     // única tentativa de reparo que já existe. Depois dela o roteiro segue com
     // o problema anotado: é qualidade da imagem, não evidência inventada.
