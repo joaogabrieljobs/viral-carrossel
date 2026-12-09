@@ -20,6 +20,14 @@ describe('páginas legais do Moont', () => {
     }
   });
 
+  it('descreve as categorias do aviso, a medição própria e os cookies de cada uma', () => {
+    const privacy = pageText('/privacidade');
+    for (const trecho of ['Essenciais', 'Análise e desempenho', 'Medição própria e marketing', 'ga4_consent', 'mkt_consent',
+      '_ga', '_elv_cid', '_fbp', 'Meta', '7 dias', 'não é enviada a ninguém']) {
+      expect(privacy).toContain(trecho);
+    }
+  });
+
   it('não contradiz a lista de operadores e deixa revogar na própria página', () => {
     const privacy = pageText('/privacidade');
     expect(privacy).toContain('Google quando você escolhe entrar com Google ou aceita o Google Analytics');
