@@ -4751,7 +4751,9 @@ export default function App() {
       const sl = d.slides?.[idx];
       if (!sl) return d;
       const canvas = slideForFormatDisplay(sl, d.fmt, d.formatViews, d.creativePreset).canvas;
-      if (!canvas?.enabled || !canvas.zones) return d;
+      // Item 22 (09/12): zonas aplicadas sem a composição ligada (decks) também
+      // aceitam a largura do apoio; `enabled` continua como estava.
+      if (!(canvas?.enabled || canvas?.applied) || !canvas.zones) return d;
       const nextZones = { ...canvas.zones };
       for (const [k, rect] of Object.entries(zonePatch || {})) {
         if (rect && typeof rect === 'object') nextZones[k] = clampRect(rect);

@@ -1047,12 +1047,14 @@ export function familyEvidenceStyle(key, overrides = null) {
   return {
     editorial: { ...base, zebra: 'transparent', headerRule: 1, metricRuleColor: p.ink, stepMarker: 'roman' },
     executive: { ...base, metricRule: 4, zebra: 'rgba(16,20,24,0.035)' },
-    swiss: { ...base, headerRule: 6, metricRule: 10, zebra: 'transparent', metricRuleColor: p.ink },
+    // Relatório 09/12 (item 19): famílias com grade desenham o quadro sem fundo, senão ele apaga a grade.
+    swiss: { ...base, headerRule: 6, metricRule: 10, zebra: 'transparent', metricRuleColor: p.ink, boardBackground: 'transparent' },
     cinematic: { ...base, zebra: 'rgba(255,255,255,0.04)', ruleColor: '#3A3A3E', headerRole: 'display', headerCase: 'upper', headerTracking: 0.08 },
-    luxury: { ...base, headerRule: 1, metricRule: 1, zebra: 'transparent', ruleColor: p.rule, stepMarker: 'roman' },
+    // Item 20 (09/12): romano de pé e a 56 px; em itálico a 40 px o traço fino do V some.
+    luxury: { ...base, headerRule: 1, metricRule: 1, zebra: 'transparent', ruleColor: p.rule, stepMarker: 'roman', stepMarkerUpright: true, stepMarkerPx: 56 },
     typographic: { ...base, headerRule: 6, metricRule: 8, zebra: 'transparent', metricRuleColor: p.accent, headerRole: 'display', headerCase: 'upper' },
     cultural: { ...base, panel: true, panelColor: own.surface ? p.surface : '#F7F2EA', radius: 0, metricRuleColor: p.accent2, zebra: 'transparent', offsetShadow: p.accent },
-    technical: { ...base, headerRole: 'label', headerCase: 'upper', headerTracking: 0.06, zebra: 'rgba(92,225,165,0.04)', ruleColor: p.rule, metricRuleColor: p.accent, stepMarker: 'code' },
+    technical: { ...base, headerRole: 'label', headerCase: 'upper', headerTracking: 0.06, zebra: 'rgba(92,225,165,0.04)', ruleColor: p.rule, metricRuleColor: p.accent, stepMarker: 'code', boardBackground: 'transparent' },
     photo: { ...base, zebra: 'transparent', headerRule: 1, metricRule: 1, metricRuleColor: p.ink },
     modular: { ...base, panel: true, panelColor: p.surface, radius: 22, zebra: 'transparent', metricRule: 0, stepMarker: 'pill' },
   }[family];

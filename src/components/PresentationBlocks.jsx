@@ -196,6 +196,51 @@ export function bigNumberFit({ value, widthPx, heightPx, unit, fontFamily, weigh
   return Math.max(Math.min(96 * unit, byWidth), Math.min(400 * unit, heightPx * 0.5, byWidth));
 }
 
+/**
+ * Quadro de etapas por slide (relatório 09/12, item 18). A letra era fixa (28 px
+ * no título, 26 no apoio) e, com 3 etapas numa zona alta, o terço de baixo
+ * ficava vazio. Regra: a letra cresce com a zona até o teto de leitura
+ * (`maxScale`, o título da etapa não passa de ~45 px em 1920 e fica abaixo do
+ * título do slide); com 3 etapas ou menos, se lado a lado o quadro ainda
+ * ocuparia menos de 70% da altura, as etapas são empilhadas. Nunca encolhe
+ * abaixo do tamanho de antes. A altura é estimada com a largura real das
+ * palavras (mesma medida das métricas), com folga de 6% contra o corte.
+ *
+ * Devolve { scale, columns, height } com a altura estimada do conteúdo em px.
+ */
+export function stepBoardFit({ items = [], zoneW, zoneH, unit = 1, columns = 1, gapPx = 24, fontFamily, markerPx = 40, markerPadPx = 0,
+  bodyPx = 26, panel = false, minFontPx = 0, maxScale = 1.6, allowStack = true }) {
+  const n = items.length || 1;
+  const limit = zoneH * 0.94;
+  const heightAt = (scale, cols) => {
+    const colW = (zoneW - (cols - 1) * gapPx) / cols - (panel ? 44 * unit : 0);
+    const titlePx = Math.max(28 * scale, minFontPx) * unit;
+    const textPx = Math.max(bodyPx * scale, minFontPx) * unit;
+    const rows = [];
+    items.forEach((item, index) => {
+      const marker = /^[A-Z][.)]?$/.test(String(item?.title || '')) ? 0
+        : Math.max(markerPx * scale, minFontPx) * unit + markerPadPx * unit * scale + 14 * unit * scale;
+      const title = wrappedLines(item?.title, colW, titlePx, fontFamily, 600) * titlePx * 1.2;
+      const body = item?.body ? 8 * unit * scale + wrappedLines(item.body, colW, textPx, fontFamily, 400) * textPx * 1.4 : 0;
+      const pad = panel ? 44 * unit : 16 * unit;
+      const row = Math.floor(index / cols);
+      rows[row] = Math.max(rows[row] || 0, pad + 6 * unit + marker + title + body);
+    });
+    return rows.reduce((sum, h) => sum + h, 0) + (rows.length - 1) * gapPx;
+  };
+  const best = (cols) => {
+    for (let scale = maxScale; scale > 1; scale = Math.round((scale - 0.05) * 100) / 100) {
+      const height = heightAt(scale, cols);
+      if (height <= limit) return { scale, columns: cols, height };
+    }
+    return { scale: 1, columns: cols, height: heightAt(1, cols) };
+  };
+  const side = best(columns);
+  if (!allowStack || n > 3 || columns === 1 || side.height >= zoneH * 0.7) return side;
+  const stacked = best(1);
+  return stacked.height <= limit && stacked.height > side.height ? stacked : side;
+}
+
 /** Mistura duas cores hex (t = 1 é `a`); cor sólida, que o html2canvas desenha igual à tela. */
 function mixSolid(a, b, t) {
   const rgb = hex => [1, 3, 5].map(i => parseInt(String(hex).slice(i, i + 2), 16));
@@ -290,6 +335,17 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
   // Paisagem com mais etapas que colunas (5): linhas iguais e a última centralizada.
   const stepGrid = frame.h < frame.w ? balancedStepGrid(block.items?.length, 4) : null;
   const balancedSteps = stepGrid?.span === 2;
+  // Item 18 (09/12): letra e colunas das etapas pela zona deste slide.
+  const stepMarkerBase = st.stepMarker === 'pill' ? 20 : (st.stepMarkerPx || 40);
+  const stepFit = block.type === 'steps' && rect ? stepBoardFit({
+    items: block.items || [], zoneW: (rect.w / 100) * frame.w, zoneH: (rect.h / 100) * frame.h, unit,
+    columns: balancedSteps ? stepGrid.columns : stepColumns, gapPx: 24 * unit, fontFamily,
+    markerPx: stepMarkerBase, markerPadPx: st.stepMarker === 'pill' ? 16 : 0, bodyPx: Math.max(26, st.detailPx),
+    panel, minFontPx: Number(minFontPx) || 0,
+  }) : { scale: 1, columns: stepColumns };
+  const stepScale = stepFit.scale;
+  const stepsStacked = stepFit.columns === 1 && (balancedSteps || stepColumns > 1);
+  const stepRows = Math.ceil((block.items?.length || 1) / (stepsStacked ? 1 : balancedSteps ? stepGrid.columns : stepColumns));
   const editable = !forExport && !!onChange;
   const commitBlock = (path, value) => {
     const next = JSON.parse(JSON.stringify(blocks));
@@ -366,7 +422,7 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
     data-vc-evidence-surface="true"
     data-vc-evidence-design={family}
     style={{ position: 'absolute', left: `${rect.x}%`, top: `${rect.y}%`, width: `${rect.w}%`, height: `${rect.h}%`,
-      boxSizing: 'border-box', overflow: 'hidden', zIndex: Number.isFinite(layerZ) ? layerZ : 5, color: ink, backgroundColor: panel ? 'transparent' : background,
+      boxSizing: 'border-box', overflow: 'hidden', zIndex: Number.isFinite(layerZ) ? layerZ : 5, color: ink, backgroundColor: panel || st.boardBackground === 'transparent' ? 'transparent' : background,
       fontFamily, fontSize, lineHeight: 1.4, textAlign: 'left', textShadow: 'none' }}
   >
     {chart?.ok ? <PresentationChart model={chart} zonePx={zonePx} unit={unit} panelInk={panelInk} strongInk={strongInk ? strong : panelInk} accentInk={accentInk}
@@ -455,13 +511,18 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
           {item.body && cell(item.body, ['items', index, 'body'], `linha do item ${index + 1}`, { display: 'block', marginTop: 12 * unit * iconFit, fontSize: Math.max(Math.max(28, st.detailPx) * unit * iconTextFit, (Number(minFontPx) || 0) * unit), lineHeight: 1.4, color: stepBody.color, opacity: stepBody.opacity }, { 'data-vc-icons-body': 'true' })}
         </li>;
       })}
-    </ul> : <ol style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gridTemplateColumns: `repeat(${balancedSteps ? stepGrid.tracks : stepColumns}, minmax(0, 1fr))`, gap: 24 * unit }}>
-      {block.items.map((item, index) => <li key={index} style={{ minWidth: 0, ...(balancedSteps ? { gridColumn: index === stepGrid.lastRowFirst && stepGrid.lastRowStart ? `${stepGrid.lastRowStart} / span 2` : 'span 2' } : {}), borderTop: st.metricRule ? `${Math.max(1, (st.metricRule > 4 ? 6 : 2) * unit)}px solid ${ruleColor}` : 'none', padding: panel ? `${22 * unit}px` : `${16 * unit}px 0 0`, borderRadius: st.radius * unit, backgroundColor: panel ? st.panelColor : 'transparent', color: panelInk }}>
-        {!/^[A-Z][.)]?$/.test(item.title) && <span aria-hidden style={{ display: st.stepMarker === 'pill' ? 'inline-block' : 'block', fontFamily: numberFont, fontSize: readable(st.stepMarker === 'pill' ? 20 : 40), lineHeight: 1, marginBottom: 14 * unit, color: minimumTextContrast > 3 ? accentInk : st.accent,
-          fontStyle: st.stepMarker === 'roman' ? 'italic' : 'normal',
-          ...(st.stepMarker === 'pill' ? { backgroundColor: st.accent, color: st.pillInk, borderRadius: 40 * unit, padding: `${8 * unit}px ${16 * unit}px` } : {}) }}>{marker(index)}</span>}
-        {cell(item.title, ['items', index, 'title'], `etapa ${index + 1}`, { display: 'block', fontWeight: 600, fontSize: 28 * unit, lineHeight: 1.2 })}
-        {item.body && cell(item.body, ['items', index, 'body'], `explicação da etapa ${index + 1}`, { display: 'block', fontSize: readable(Math.max(26, st.detailPx)), marginTop: 8 * unit, color: stepBody.color, opacity: stepBody.opacity })}
+    </ul> : <ol data-vc-steps-scale={stepScale > 1 ? stepScale.toFixed(2) : undefined} data-vc-steps-stacked={stepsStacked ? 'true' : undefined} style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gridTemplateColumns: `repeat(${stepsStacked ? 1 : balancedSteps ? stepGrid.tracks : stepColumns}, minmax(0, 1fr))`, gap: 24 * unit,
+      // Mais de uma linha de etapas: as linhas dividem a altura da zona.
+      ...(stepRows > 1 ? { height: '100%', gridAutoRows: 'minmax(min-content, 1fr)' } : {}) }}>
+      {block.items.map((item, index) => <li key={index} style={{ minWidth: 0, ...(balancedSteps && !stepsStacked ? { gridColumn: index === stepGrid.lastRowFirst && stepGrid.lastRowStart ? `${stepGrid.lastRowStart} / span 2` : 'span 2' } : {}), borderTop: st.metricRule ? `${Math.max(1, (st.metricRule > 4 ? 6 : 2) * unit)}px solid ${ruleColor}` : 'none', padding: panel ? `${22 * unit}px` : `${16 * unit}px 0 0`, borderRadius: st.radius * unit, backgroundColor: panel ? st.panelColor : 'transparent', color: panelInk }}>
+        {!/^[A-Z][.)]?$/.test(item.title) && <span aria-hidden style={{ display: st.stepMarker === 'pill' ? 'inline-block' : 'block', fontFamily: numberFont, fontSize: readable(stepMarkerBase * stepScale), lineHeight: 1, marginBottom: 14 * unit * stepScale, color: minimumTextContrast > 3 ? accentInk : st.accent,
+          // Item 20 (09/12): no Luxo o romano fica de pé e maior; em itálico a
+          // 40 px o traço fino do V sumia e IV/V não pareciam o I.
+          fontStyle: st.stepMarker === 'roman' && !st.stepMarkerUpright ? 'italic' : 'normal',
+          ...(st.stepMarkerUpright ? { fontOpticalSizing: 'none', fontWeight: 500, fontSynthesisWeight: 'none' } : {}),
+          ...(st.stepMarker === 'pill' ? { backgroundColor: st.accent, color: st.pillInk, borderRadius: 40 * unit, padding: `${8 * unit * stepScale}px ${16 * unit * stepScale}px` } : {}) }}>{marker(index)}</span>}
+        {cell(item.title, ['items', index, 'title'], `etapa ${index + 1}`, { display: 'block', fontWeight: 600, fontSize: 28 * unit * stepScale, lineHeight: 1.2 })}
+        {item.body && cell(item.body, ['items', index, 'body'], `explicação da etapa ${index + 1}`, { display: 'block', fontSize: readable(Math.max(26, st.detailPx) * stepScale), marginTop: 8 * unit * stepScale, color: stepBody.color, opacity: stepBody.opacity })}
       </li>)}
     </ol>}
   </div></>;
