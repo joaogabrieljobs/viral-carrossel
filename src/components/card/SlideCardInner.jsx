@@ -1519,6 +1519,7 @@ const ClassicCanvasInner = React.forwardRef(({
         // Modo livre: números, citação e títulos dos blocos na tinta do título.
         strongInk={slide.presentationFreeDesign || slide.socialFreeDesign ? titleInk : undefined}
         minFontPx={slide.socialFreeDesign ? 28 : 0}
+        fitSteps={!slide.presentationFreeDesign && !slide.socialFreeDesign}
         minimumTextContrast={slide.socialFreeDesign ? 4.5 : 3}
         background={bg}
         fontFamily={bodyAfterFF}

@@ -29,6 +29,7 @@
 
 import React from 'react';
 import { clampTitleWeight } from '../utils/slide-design-system.js';
+import { accentInkOnSurface } from '../utils/brand-visuals.js';
 import { slideDefaultsForAllCards } from '../utils/custom-visual-presets.js';
 import { STYLE_THUMBNAILS } from './style-thumbnails.generated.js';
 import { SOCIAL_FAMILIES, SOCIAL_FAMILY_KEYS, LEGACY_SOCIAL_STYLE_FAMILY, socialCardLayout } from '../utils/social-families.js';
@@ -957,7 +958,12 @@ export function withoutBrandIdentity(tokens = {}) {
 export function keepBrandIdentity(styled, identity) {
   if (!styled || !identity) return styled;
   const next = { ...styled };
-  if (identity.accent) next.accent = identity.accent;
+  // Mesmo matiz da marca, no tom que lê 4,5:1 sobre o fundo do estilo: o
+  // destaque vira texto (palavra marcada no título e no apoio).
+  if (identity.accent) {
+    const readable = next.bg ? accentInkOnSurface(identity.accent, next.bg, 4.5) : identity.accent;
+    next.accent = readable.toLowerCase() === String(identity.accent).toLowerCase() ? identity.accent : readable;
+  }
   if (identity.titleFont || identity.bodyFont) {
     for (const key of BRAND_FONT_KEYS) {
       if (identity[key] != null && identity[key] !== '') next[key] = identity[key];

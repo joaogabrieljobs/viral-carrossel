@@ -260,7 +260,7 @@ export function iconBadgeSize({ zoneWidthPx, columns, gapPx, unit, panelPadPx = 
   return { badge, glyph: Math.round(badge * 0.54) };
 }
 
-export default function PresentationBlocks({ blocks: raw, rect, frame, ink, strongInk, background, fontFamily, family = 'executive', accent, numericTypography, onChange, forExport = false, artDirectionVersion = 2, paletteOverrides = {}, anchor, minFontPx = 0, minimumTextContrast = 3, allowChart = false, lang = 'pt-BR', layerZ }) {
+export default function PresentationBlocks({ fitSteps = true, blocks: raw, rect, frame, ink, strongInk, background, fontFamily, family = 'executive', accent, numericTypography, onChange, forExport = false, artDirectionVersion = 2, paletteOverrides = {}, anchor, minFontPx = 0, minimumTextContrast = 3, allowChart = false, lang = 'pt-BR', layerZ }) {
   // Mede de novo quando as fontes terminam de carregar (a exportação espera
   // por elas; a primeira medida pode usar a fonte de reserva).
   const [, setFontsReady] = useState(0);
@@ -337,7 +337,9 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
   const balancedSteps = stepGrid?.span === 2;
   // Item 18 (09/12): letra e colunas das etapas pela zona deste slide.
   const stepMarkerBase = st.stepMarker === 'pill' ? 20 : (st.stepMarkerPx || 40);
-  const stepFit = block.type === 'steps' && rect ? stepBoardFit({
+  // No Livre a composição mede o quadro e fura a grade na altura dele
+  // (free-design.js, evidenceContentH): lá as etapas ficam no corpo medido.
+  const stepFit = block.type === 'steps' && rect && fitSteps ? stepBoardFit({
     items: block.items || [], zoneW: (rect.w / 100) * frame.w, zoneH: (rect.h / 100) * frame.h, unit,
     columns: balancedSteps ? stepGrid.columns : stepColumns, gapPx: 24 * unit, fontFamily,
     markerPx: stepMarkerBase, markerPadPx: st.stepMarker === 'pill' ? 16 : 0, bodyPx: Math.max(26, st.detailPx),
@@ -374,7 +376,11 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
   const iconSize = { badge: Math.round(iconBase.badge * iconFit), glyph: Math.round(iconBase.glyph * iconFit) };
   const badgeColor = mixSolid(st.accent, detailSurface, 0.14);
   const badgeInk = accentInkOnSurface(st.accent, badgeColor, 3);
-  const panelBox = panel ? { backgroundColor: st.panelColor, borderRadius: st.radius * unit, padding: `${36 * unit}px ${40 * unit}px`, boxSizing: 'border-box' } : {};
+  // Famílias com grade (Suíço, Técnico): a zona do quadro fica sem fundo para
+  // a grade aparecer no espaço livre (09/12, item 19), mas o conteúdo mantém o
+  // fundo do slide: fio da grade não corta texto (M6, reteste 04/12).
+  const knockout = !panel && st.boardBackground === 'transparent' ? { backgroundColor: background } : {};
+  const panelBox = panel ? { backgroundColor: st.panelColor, borderRadius: st.radius * unit, padding: `${36 * unit}px ${40 * unit}px`, boxSizing: 'border-box' } : knockout;
   const inner = { w: zonePx.w - (panel ? 80 * unit : 0), h: zonePx.h - (panel ? 72 * unit : 0) };
   // Gráficos nativos: apresentação e Livre social, direção v2 (allowChart). Qualquer
   // dúvida na leitura das células desenha a tabela de sempre.
@@ -448,7 +454,7 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
         </td>)}</tr>)}</tbody>
       </table>;
     })() : block.type === 'comparison' ? <table aria-label="Comparação" data-vc-comparison-columns={block.headers.length} style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: wideTable ? readable(22) : 'inherit', color: panelInk,
-      ...(panel ? { backgroundColor: st.panelColor, borderRadius: st.radius * unit, overflow: 'hidden', boxShadow: st.offsetShadow ? `${10 * unit}px ${10 * unit}px 0 ${st.offsetShadow}` : 'none' } : {}) }}>
+      ...(panel ? { backgroundColor: st.panelColor, borderRadius: st.radius * unit, overflow: 'hidden', boxShadow: st.offsetShadow ? `${10 * unit}px ${10 * unit}px 0 ${st.offsetShadow}` : 'none' } : knockout) }}>
       <thead><tr>{block.headers.map((value, col) => <th key={col} scope="col" style={{ textAlign: 'left', verticalAlign: 'bottom', padding: tablePad, borderBottom: `${Math.max(1, st.headerRule * unit)}px solid ${panelInk}`,
         fontFamily: headerFont.css, fontWeight: st.headerRole === 'display' ? headerFont.weight : 600, fontSynthesisWeight: 'none',
         fontSize: readable((st.headerRole === 'label' ? 19 : st.headerRole === 'display' ? 30 : 23) - (wideTable ? 3 : 0)),
@@ -495,7 +501,7 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
         {cell(block.label, ['label'], 'rótulo do número', { display: 'block', marginTop: 18 * unit, fontSize: 36 * unit, lineHeight: 1.2, fontWeight: 600, color: strong }, { 'data-vc-bignumber-label': 'true' })}
         {block.detail && cell(block.detail, ['detail'], 'apoio do número', { display: 'block', marginTop: 10 * unit, fontSize: readable(Math.max(26, st.detailPx)), lineHeight: 1.35, color: metricDetail.color, opacity: metricDetail.opacity }, { 'data-vc-bignumber-detail': 'true' })}
       </div>;
-    })() : block.type === 'icons' ? <ul ref={iconListRef} data-vc-icons-fit={iconFit < 1 ? iconFit.toFixed(2) : undefined} style={{ margin: 0, padding: 0, listStyle: 'none', height: '100%', alignContent: anchor === 'start' ? 'start' : 'center', display: 'grid',
+    })() : block.type === 'icons' ? <ul ref={iconListRef} data-vc-icons-fit={iconFit < 1 ? iconFit.toFixed(2) : undefined} style={{ ...knockout, margin: 0, padding: 0, listStyle: 'none', height: '100%', alignContent: anchor === 'start' ? 'start' : 'center', display: 'grid',
       gridTemplateColumns: `repeat(${iconColumns}, minmax(0, 1fr))`, gap: iconGap }}>
       {block.items.map((item, index) => {
         const Icon = ICON_COMPONENTS[item.icon] || Check;
@@ -515,9 +521,9 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
           {item.body && cell(item.body, ['items', index, 'body'], `linha do item ${index + 1}`, { display: 'block', marginTop: 12 * unit * iconFit, fontSize: Math.max(Math.max(28, st.detailPx) * unit * iconTextFit, (Number(minFontPx) || 0) * unit), lineHeight: 1.4, color: stepBody.color, opacity: stepBody.opacity }, { 'data-vc-icons-body': 'true' })}
         </li>;
       })}
-    </ul> : <ol data-vc-steps-scale={stepScale > 1 ? stepScale.toFixed(2) : undefined} data-vc-steps-stacked={stepsStacked ? 'true' : undefined} style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gridTemplateColumns: `repeat(${stepsStacked ? 1 : balancedSteps ? stepGrid.tracks : stepColumns}, minmax(0, 1fr))`, gap: 24 * unit,
+    </ul> : <ol data-vc-steps-scale={stepScale > 1 ? stepScale.toFixed(2) : undefined} data-vc-steps-stacked={stepsStacked ? 'true' : undefined} style={{ ...knockout, margin: 0, padding: 0, listStyle: 'none', display: 'grid', gridTemplateColumns: `repeat(${stepsStacked ? 1 : balancedSteps ? stepGrid.tracks : stepColumns}, minmax(0, 1fr))`, gap: 24 * unit,
       // Mais de uma linha de etapas: as linhas dividem a altura da zona.
-      ...(stepRows > 1 ? { height: '100%', gridAutoRows: 'minmax(min-content, 1fr)' } : {}) }}>
+      ...(stepRows > 1 && fitSteps ? { height: '100%', gridAutoRows: 'minmax(min-content, 1fr)' } : {}) }}>
       {block.items.map((item, index) => <li key={index} style={{ minWidth: 0, ...(balancedSteps && !stepsStacked ? { gridColumn: index === stepGrid.lastRowFirst && stepGrid.lastRowStart ? `${stepGrid.lastRowStart} / span 2` : 'span 2' } : {}), borderTop: st.metricRule ? `${Math.max(1, (st.metricRule > 4 ? 6 : 2) * unit)}px solid ${ruleColor}` : 'none', padding: panel ? `${22 * unit}px` : `${16 * unit}px 0 0`, borderRadius: st.radius * unit, backgroundColor: panel ? st.panelColor : 'transparent', color: panelInk }}>
         {!/^[A-Z][.)]?$/.test(item.title) && <span aria-hidden style={{ display: st.stepMarker === 'pill' ? 'inline-block' : 'block', fontFamily: numberFont, fontSize: readable(stepMarkerBase * stepScale), lineHeight: 1, marginBottom: 14 * unit * stepScale, color: minimumTextContrast > 3 ? accentInk : st.accent,
           // Item 20 (09/12): no Luxo o romano fica de pé e maior; em itálico a

@@ -49,15 +49,21 @@ test('glass cria uma superfície visível no card e não só um toggle', async (
     const card = [...document.querySelectorAll('div')]
       .find((node) => node.style.width === '1080px' && node.style.height === '1350px');
     if (!card) return null;
-    const glass = [...card.querySelectorAll('*')].find((node) => node.style.backdropFilter.includes('blur(18px)'));
-    if (!glass) return null;
+    const glasses = [...card.querySelectorAll('*')].filter((node) => node.style.backdropFilter.includes('blur(18px)'));
     const title = card.querySelector('h1')?.innerText || '';
+    // 09/12 (item 24): o título também fica sobre vidro, numa superfície
+    // própria; o apoio continua na dele, para cada um ser editado à parte.
+    const glass = glasses.find((node) => !node.innerText.includes(title)) || null;
+    const titleGlass = glasses.find((node) => title && node.innerText.includes(title)) || null;
+    if (!glass) return null;
     return {
       background: glass.style.background,
       border: glass.style.border,
       shadow: glass.style.boxShadow,
       text: glass.innerText,
       title,
+      titleOnGlass: !!titleGlass,
+      titleGlassText: titleGlass?.innerText || '',
       width: glass.getBoundingClientRect().width,
       cardWidth: card.getBoundingClientRect().width,
     };
@@ -67,6 +73,8 @@ test('glass cria uma superfície visível no card e não só um toggle', async (
   expect(surface.border).toContain('rgba(255, 255, 255, 0.22)');
   expect(surface.shadow).toContain('rgba(0, 0, 0, 0.28)');
   expect(surface.text).not.toContain(surface.title);
+  expect(surface.titleOnGlass).toBe(true);
+  expect(surface.titleGlassText).not.toContain(surface.text.trim().slice(0, 20));
   expect(surface.width).toBeLessThan(surface.cardWidth * 0.94);
 });
 

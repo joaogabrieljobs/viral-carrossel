@@ -47,7 +47,8 @@ export function editCardVisualBrand(doc, index, nextBrand) {
  * sem a escolha gravada (todos os anteriores a 09/12) segue como antes.
  */
 export function projectKeepsBrandIdentity(doc, preset) {
-  return doc?.brandColorSource === 'brand' && !preset?.isFree && preset?.id !== 'social_free';
+  // Estilo salvo pela pessoa (isCustom) é a identidade escolhida: entra inteiro.
+  return doc?.brandColorSource === 'brand' && !preset?.isFree && !preset?.isCustom && preset?.id !== 'social_free';
 }
 
 /** Marca do projeto depois de aplicar `preset`: a do estilo, com a identidade de `sourceBrand` quando a escolha é a marca. */

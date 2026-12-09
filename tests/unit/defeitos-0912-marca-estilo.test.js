@@ -62,6 +62,10 @@ describe('item 2 — estilo com marca salva', () => {
     expect(styleColors).toMatchObject({ keepBrandIdentity: false, brandColorSource: 'style', preserveBrandIdentity: false });
     const noBrand = resolveCreationVisualSelection({ selection: TYPO, productKind: 'apresentacao', presets, preserveIdentity: false });
     expect(noBrand).toMatchObject({ keepBrandIdentity: false, brandColorSource: null });
+    // Estilo salvo pela própria pessoa é a identidade dela: entra inteiro (e2e "preset visual salvo").
+    const custom = { id: 'custom_x', isCustom: true, productKind: 'apresentacao', brand: { accent: '#e8ac81' } };
+    const own = resolveCreationVisualSelection({ selection: 'custom_x', productKind: 'apresentacao', presets: [...presets, custom], preserveIdentity: true });
+    expect(own.keepBrandIdentity).toBe(false);
     // Recomendado + marca continua preservando a identidade inteira (como antes).
     const auto = resolveCreationVisualSelection({ selection: 'auto', productKind: 'apresentacao', presets, preserveIdentity: true });
     expect(auto.preserveBrandIdentity).toBe(true);
@@ -155,5 +159,17 @@ describe('item 2 — escolha no editor', () => {
     const styleColors = applyBrandColorSourceToDoc(brandColors, 'style', { identity: MARCA, preset: typo });
     expect(styleColors).toMatchObject({ brandColorSource: 'style' });
     expect(styleColors.brand).toMatchObject({ accent: '#E44318', titleFont: '"Anton", sans-serif', bg: '#ECE9E0' });
+  });
+});
+
+describe('destaque da marca legível sobre o fundo do estilo', () => {
+  it('mantém o matiz e escurece até 4,5:1 quando o fundo do estilo pede (e2e Livre → Revista)', async () => {
+    const { keepBrandIdentity } = await import('../../src/styles/visual-presets.jsx');
+    const { wcagContrast } = await import('../../src/utils/wcag.js');
+    const out = keepBrandIdentity({ bg: '#F2EDE4', accent: '#111111' }, { accent: '#E07A3F' });
+    expect(wcagContrast(out.accent, '#F2EDE4')).toBeGreaterThanOrEqual(4.5);
+    expect(out.accent).not.toBe('#111111');
+    // Destaque que já lê fica exatamente como a marca gravou.
+    expect(keepBrandIdentity({ bg: '#FFFFFF' }, { accent: '#7C3AED' }).accent).toBe('#7C3AED');
   });
 });

@@ -40,7 +40,8 @@ export function resolveCreationVisualSelection({ selection = 'auto', productKind
     recommendedId: recommended?.id || null,
     automatic: selection === 'auto',
     preserveBrandIdentity: !selected || (selection === 'auto' && brandColors),
-    keepBrandIdentity: !!selected && brandColors && !selected.isFree,
+    // Estilo salvo pela própria pessoa (isCustom) já é a identidade escolhida: entra inteiro.
+    keepBrandIdentity: !!selected && brandColors && !selected.isFree && !selected.isCustom,
     brandColorSource: preserveIdentity ? (brandColors ? 'brand' : 'style') : null,
   };
 }
