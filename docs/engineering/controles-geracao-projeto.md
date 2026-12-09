@@ -40,7 +40,7 @@ JSON puro, sincroniza com a nuvem pelo mesmo caminho de `presentationPlan` (`acc
 
 | Campo | Conteúdo |
 | --- | --- |
-| `generation` | Escolhas da geração: `topic`, `count`, `niche`, `tone`, `audience`, `imgMode`, `imgParams`, `mode`, `creativePreset`, `contentObjective`, `presentationPath`, `slideTextDensity`, `cardVisualStyle`, `visualPreset`, `preserveBrandIdentity`, `brandVisualOverrides`, `fetchImagesNow`, `imageDensity`. |
+| `generation` | Escolhas da geração: `topic`, `count`, `niche`, `tone`, `audience`, `imgMode`, `imgParams`, `mode`, `creativePreset`, `contentObjective`, `presentationPath`, `slideTextDensity`, `cardVisualStyle`, `visualPreset`, `preserveBrandIdentity`, `keepBrandIdentity`, `brandColorSource`, `brandVisualOverrides`, `fetchImagesNow`, `imageDensity`. `brandColorSource` ('brand' \| 'style', só com marca) é a escolha "Cores da marca / Cores do estilo"; com 'brand' e estilo escolhido, `keepBrandIdentity` mantém destaque, fontes e logo da marca e o estilo traz geometria e tratamento. O projeto guarda a escolha em `doc.brandColorSource`, que vale também para os estilos trocados no editor (projeto sem o campo segue o comportamento anterior). |
 | `sources` | Fontes do roteiro, só `{ id, title, text }` (sem `chunks`). Inclui a fonte `request` (marca, tom, kit, instruções) e o texto dos links, que são montados na hora da geração e não existem depois. |
 | `referenceVisualRecord` | Leitura da referência visual (`null` sem referência). |
 | `planningBrief` | Brief usado no roteiro. |

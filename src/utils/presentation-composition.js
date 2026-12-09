@@ -2,7 +2,7 @@
 import { FORMATS } from './formats.js';
 import { presentationFamily, presentationArtLayout } from './presentation-art-direction.js';
 import {
-  FREE_PRESENTATION_PRESET_ID, familyFont, familyPhotoFilter, familySpec, normalizeFamilyKey,
+  FREE_PRESENTATION_PRESET_ID, familyFont, familyLogoPlacement, familyPhotoFilter, familySpec, normalizeFamilyKey,
   rendererSubtitleSizePercent, rendererTitleSizePercent,
 } from './presentation-families.js';
 import { titleTrackingBase } from './title-tracking.js';
@@ -296,6 +296,26 @@ export function plannedPresentationTextLimits(kind, slide = {}, deliveryMode = '
   };
 }
 
+/**
+ * Logo da página (defeitos 09/12, item 11): o canto livre que a família
+ * declara para esta página, conferido contra título, filetes e texto. A
+ * composição é determinística (o mesmo estilo dá o mesmo canto, venha o slide
+ * de onde vier); logo arrastada pela pessoa (`offsets`) não muda de canto.
+ * O tamanho continua o da apresentação (80); o estilo aplicado num slide só
+ * guarda a logo daquele slide (visual-scope.js).
+ */
+export function presentationLogoFields(layout, zones, offsets = {}, visual = false, { inset = true } = {}) {
+  const dragged = offsets?.elementOffsets?.logo && Object.values(offsets.elementOffsets.logo).some(v => Number(v) !== 0);
+  if (dragged && offsets.logoPosition) {
+    return { logoPosition: offsets.logoPosition, logoSize: 80, presentationLogoInset: offsets.presentationLogoInset || null };
+  }
+  const placement = familyLogoPlacement({
+    ...layout, title: zones.title, subtitle: zones.subtitle, evidence: zones.evidence,
+    photo: visual ? layout.photo : null,
+  }, { logoSize: 80 });
+  return { logoPosition: placement.corner, logoSize: 80, presentationLogoInset: inset ? placement.inset : null };
+}
+
 /** Aplica direção por função sem alterar conteúdo, imagens, cor ou família tipográfica. */
 export function contentAwarePresentationOverrides(base, slide = {}, kind = 'content', { pitch = false, deliveryMode = 'hybrid', layoutOverride, boardPhoto = true } = {}) {
   const structured = hasBlocks(slide);
@@ -359,8 +379,7 @@ export function contentAwarePresentationOverrides(base, slide = {}, kind = 'cont
     subTracking: familyTypography.subtitle.tracking,
     bodyAfterSize: presentationSupportTextSize(base),
     bodyLeading,
-    logoPosition: 'tl',
-    logoSize: 80,
+    ...presentationLogoFields(layout, zones, base, visual && !!layout.photo, { inset: !layoutOverride }),
     titlePosition: 'top-left',
     imagePosition,
     presentationLayout: {
@@ -514,6 +533,8 @@ export function restorePresentationPhotoComposition(slide) {
       presentationGround: layout.ground,
     } : {}),
     ...(!free && slide.presentationArtDirectionVersion === 2 ? restoredSurfaceFields(slide, kind, presentationDesignFamily(slide), layout) : {}),
+    // A foto e o título mudaram de lugar: a logo confere o canto de novo.
+    ...(!free && slide.presentationArtDirectionVersion === 2 ? presentationLogoFields(layout, zones, slide, true) : {}),
     presentationSuppressPhoto: false,
     align: 'left',
     layout: 'tl',

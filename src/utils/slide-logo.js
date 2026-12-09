@@ -401,6 +401,80 @@ export function visibleLogoPosition(brand = {}, slide = {}) {
   return text.length > 24 ? 'tr' : pos;
 }
 
+/**
+ * Arrasto da logo (defeitos 09/12, item 13). Com texto longo a logo no centro
+ * é desenhada no canto (acima), mas ao existir deslocamento a base voltava ao
+ * centro e a logo pulava no primeiro arrasto. O arrasto grava o canto
+ * desenhado junto com o deslocamento: a logo anda a partir de onde está.
+ */
+export function logoDragPatch(brand = {}, slide = {}, offset = { x: 0, y: 0 }) {
+  const stored = slide.logoPosition || brand.logoPosition || 'tr';
+  const drawn = visibleLogoPosition(brand, slide);
+  return {
+    elementOffsets: { logo: offset },
+    ...(drawn !== stored ? { logoPosition: drawn } : {}),
+  };
+}
+
+/**
+ * Caixa da logo em % do card, com a mesma conta de `vcApplyLogoPosition`
+ * (SlideCardInner) e o deslocamento do arrasto (em %).
+ */
+export function logoRectPct({ pos = 'tr', sizePx = 0, margin = 0, topOffset, verticalMargin, f = { w: 1, h: 1 }, offset = null } = {}) {
+  const W = Math.max(1, Number(f?.w) || 1);
+  const H = Math.max(1, Number(f?.h) || 1);
+  const top = topOffset ?? margin;
+  const vertical = verticalMargin ?? margin;
+  let left;
+  let y;
+  if (pos === 'c') { left = (W - sizePx) / 2; y = (H - sizePx) / 2; } else {
+    left = pos.endsWith('l') ? margin : W - margin - sizePx;
+    y = pos === 'tr' ? top : pos === 'tl' ? vertical : H - vertical - sizePx;
+  }
+  return {
+    x: left / W * 100 + (Number(offset?.x) || 0),
+    y: y / H * 100 + (Number(offset?.y) || 0),
+    w: sizePx / W * 100,
+    h: sizePx / H * 100,
+  };
+}
+
+const overlapPct = (a, b) => {
+  const dx = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const dy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  return dx > 0 && dy > 0 ? dx * dy : 0;
+};
+
+/**
+ * Superfície que decide o tom da logo (defeitos 09/12, item 12). O tom era
+ * medido contra o fundo do slide mesmo com a logo sobre a foto: logo escura em
+ * foto escura sumia. Com a maior parte da logo sobre a foto, vale a cor média
+ * da foto embaixo dela; sem amostra (foto carregando ou de outro domínio), o
+ * tom claro é forçado.
+ */
+export function logoSurfaceOverPhoto({ logoRect, photoRect, photoVisible = false, bg = '', photoSurface = '' } = {}) {
+  if (!photoVisible || !logoRect || !photoRect) return bg;
+  const area = Math.max(1e-9, logoRect.w * logoRect.h);
+  if (overlapPct(logoRect, photoRect) / area < 0.5) return bg;
+  return photoSurface || '#000000';
+}
+
+/**
+ * Região da imagem (px) que aparece em `rel` (fração da moldura) quando a foto
+ * preenche a moldura em "cobrir" com `background-position` em %.
+ */
+export function photoRegionForCover({ imageW, imageH, frameW, frameH, posX = 50, posY = 50 }, rel = { x: 0, y: 0, w: 1, h: 1 }) {
+  const scale = Math.max(frameW / imageW, frameH / imageH);
+  const vw = frameW / scale;
+  const vh = frameH / scale;
+  const ox = (imageW - vw) * (posX / 100);
+  const oy = (imageH - vh) * (posY / 100);
+  return {
+    x: Math.round(ox + rel.x * vw), y: Math.round(oy + rel.y * vh),
+    w: Math.max(1, Math.round(rel.w * vw)), h: Math.max(1, Math.round(rel.h * vh)),
+  };
+}
+
 /** Controles efetivos (card override → marca → default). */
 export function resolveLogoControls(brand = {}, slide = {}) {
   return {

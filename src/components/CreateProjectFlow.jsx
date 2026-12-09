@@ -15,7 +15,7 @@ import { sanitizeCustomVisualPresetBrand } from '../utils/custom-visual-presets.
 import { CONTENT_OBJECTIVES } from '../utils/editorial-strategy.js';
 import { generationToneOrDefault } from '../utils/brand-tone.js';
 import { PRESENTATION_PATHS, getPresentationPath } from '../utils/presentation.js';
-import { SOCIAL_VISUAL_PRESET_CATALOG, applyVisualPreset } from '../styles/visual-presets.jsx';
+import { SOCIAL_VISUAL_PRESET_CATALOG, applyVisualPreset, withoutBrandIdentity } from '../styles/visual-presets.jsx';
 import { PRESENTATION_VISUAL_PRESETS } from '../styles/presentation-presets.jsx';
 import { normalizeStyleKit, MAX_REF_IMAGES, CONTEXT_MD_MAX, STYLE_PROMPT_MAX } from '../utils/style-kit.js';
 import { storeProjectReference } from '../utils/style-kit-storage.js';
@@ -139,6 +139,8 @@ export default function CreateProjectFlow({
   const [formatId, setFormatId] = useState(resume?.formatId || (initialProductKind === 'apresentacao' ? 'apresentacao' : 'carrossel'));
   const [density, setDensity] = useState(resume?.density || '1_2');
   const [visualPreset, setVisualPreset] = useState(resume ? resume.visualPreset : 'auto');
+  // "Cores da marca / Cores do estilo" (defeitos 09/12, item 2). Com marca, o padrão é a marca.
+  const [brandColorSource, setBrandColorSource] = useState(resume?.brandColorSource === 'style' ? 'style' : 'brand');
   const [cardStyle, setCardStyle] = useState(resume?.cardStyle || 'full');
   const [wantImages, setWantImages] = useState(resume?.wantImages === true);
   // Pedido do João (27/11): "Gerar texto e imagens" e o Livre já vêm marcados.
@@ -216,6 +218,7 @@ export default function CreateProjectFlow({
   const visualSelection = resolveCreationVisualSelection({
     selection: visualPreset, productKind, narrative, presentationPath: path, presets,
     preserveIdentity: identityPath !== 'moont' || identityVisualEdited,
+    colorSource: brandColorSource,
   });
   const selectedVisualLabel = visualSelection.preset?.label || 'Identidade configurada';
   // Teste real 03/12: o Livre decide a paleta e usa só as fontes da biblioteca dele.
@@ -352,15 +355,23 @@ export default function CreateProjectFlow({
       chooseBrand(profile?.id || '__local__');
     } else setBrandId('__local__');
   };
-  const chooseVisualPreset = id => {
+  const chooseVisualPreset = (id, colorSource = brandColorSource) => {
     setVisualTouched(true);
-    const preset = presets.find(p => p.id === id);
-    setVisualPreset(id === 'auto' ? 'auto' : preset?.id || null);
+    const chosen = presets.find(p => p.id === id);
+    // "Cores da marca": o estilo entra sem destaque, fontes e logo; esses ficam os da marca.
+    const keepsBrand = chosen && !chosen.isFree && colorSource !== 'style' && (identityPath !== 'moont' || identityVisualEdited);
+    const preset = keepsBrand ? { ...chosen, brand: withoutBrandIdentity(chosen.brand) } : chosen;
+    setVisualPreset(id === 'auto' ? 'auto' : chosen?.id || null);
     setBrand(current => applyCreationVisualChoice(current, identityVisualBase.current, preset));
     // Livre: a paleta e as fontes vêm do roteiro (deckDesign); as cores padrão do
     // cartão não são escolha da pessoa e não sobrepõem a proposta.
     setBrandVisualOverrides({ ...identityBaseOverrides.current, ...(preset && !preset.isFree ? sanitizeCustomVisualPresetBrand(preset.brand) : {}) });
     setIdentityVisualEdited(!preset && Object.keys(identityBaseOverrides.current).length > 0);
+  };
+  const chooseColorSource = source => {
+    if (source === brandColorSource) return;
+    setBrandColorSource(source);
+    if (visualPreset && visualPreset !== 'auto') chooseVisualPreset(visualPreset, source);
   };
   const editIdentityVisual = patch => {
     const next = { ...brand, ...patch };
@@ -460,7 +471,7 @@ export default function CreateProjectFlow({
       ? applyVisualPreset(brand, visualSelection.presetId, presets) : brand;
     const draft = {
         name:name.trim(), productKind, formatId, brandId, brand:JSON.parse(JSON.stringify(creationBrand)), styleKit:JSON.parse(JSON.stringify(styleKit)), material:creationMaterialForSubmission(material, productKind),
-        generation:{ topic:resolvedTopic, count:Number(count), niche:brand.niche || '', tone:generationToneOrDefault(brand.defaultTone), audience:brand.defaultAudience || '', imgMode:'dalle', imgParams:{ ...params }, mode:isPresentation ? 'editorial' : isSpecial ? (quickModes[quickTemplateIdFromPreset(narrative)] || 'editorial') : narrative, creativePreset:isPresentation ? 'apresentacao' : isSpecial ? narrative : 'livre', contentObjective:isPresentation ? 'auto' : objective, presentationPath:isPresentation ? path : undefined, slideTextDensity:density, cardVisualStyle:isPresentation ? 'full' : cardStyle, planFirst, visualPreset:visualSelection.presetId, preserveBrandIdentity:visualSelection.preserveBrandIdentity || identityVisualEdited, brandVisualOverrides:{ ...brandVisualOverrides }, fetchImagesNow:hasOpenAI && wantImages, ...(isPresentation && hasOpenAI && wantImages ? { imageDensity } : {}), ...(!isPresentation && hasOpenAI && wantImages ? { carouselImageDensity } : {}) },
+        generation:{ topic:resolvedTopic, count:Number(count), niche:brand.niche || '', tone:generationToneOrDefault(brand.defaultTone), audience:brand.defaultAudience || '', imgMode:'dalle', imgParams:{ ...params }, mode:isPresentation ? 'editorial' : isSpecial ? (quickModes[quickTemplateIdFromPreset(narrative)] || 'editorial') : narrative, creativePreset:isPresentation ? 'apresentacao' : isSpecial ? narrative : 'livre', contentObjective:isPresentation ? 'auto' : objective, presentationPath:isPresentation ? path : undefined, slideTextDensity:density, cardVisualStyle:isPresentation ? 'full' : cardStyle, planFirst, visualPreset:visualSelection.presetId, preserveBrandIdentity:visualSelection.preserveBrandIdentity || identityVisualEdited, keepBrandIdentity:visualSelection.keepBrandIdentity, ...(visualSelection.brandColorSource ? { brandColorSource:visualSelection.brandColorSource } : {}), brandVisualOverrides:{ ...brandVisualOverrides }, fetchImagesNow:hasOpenAI && wantImages, ...(isPresentation && hasOpenAI && wantImages ? { imageDensity } : {}), ...(!isPresentation && hasOpenAI && wantImages ? { carouselImageDensity } : {}) },
     };
     // Roteiro próprio: gera direto, sem a pausa de revisão do roteiro.
     return ownActive ? { ...draft, generation: { ...ownScriptGeneration(draft.generation, ownScript, productKind), planFirst: false } } : draft;
@@ -628,10 +639,11 @@ export default function CreateProjectFlow({
       </>}
       {step === 5 && <>
         <div className="vc-create-grid" role="group" aria-label="Direção de design">
-          <button type="button" className="vc-create-option" aria-pressed={visualPreset === 'auto'} onClick={() => chooseVisualPreset('auto')}><strong>Design recomendado pelo Moont</strong><span>{visualSelection.recommendedId ? presets.find(p => p.id === visualSelection.recommendedId)?.label : 'Estilo para esta narrativa'} · composição, hierarquia e tipografia pensadas para este conteúdo.</span><small>{identityPath !== 'moont' || identityVisualEdited ? 'Preserva as cores, fontes e arquivos da sua identidade.' : 'Aplica a paleta e as fontes do estilo recomendado. Você pode trocar abaixo.'}</small></button>
+          <button type="button" className="vc-create-option" aria-pressed={visualPreset === 'auto'} onClick={() => chooseVisualPreset('auto')}><strong>Design recomendado pelo Moont</strong><span>{visualSelection.recommendedId ? presets.find(p => p.id === visualSelection.recommendedId)?.label : 'Estilo para esta narrativa'} · composição, hierarquia e tipografia pensadas para este conteúdo.</span><small>{(identityPath !== 'moont' || identityVisualEdited) && brandColorSource !== 'style' ? 'Preserva as cores, fontes e arquivos da sua identidade.' : 'Aplica a paleta e as fontes do estilo recomendado. Você pode trocar abaixo.'}</small></button>
           <button type="button" className="vc-create-option" aria-pressed={visualPreset === null} onClick={() => chooseVisualPreset(null)}><strong>Usar somente minha identidade</strong><span>Mantém as cores e fontes configuradas. A organização do conteúdo continua automática.</span></button>
         </div>
         <VisualStylePicker value={visualSelection.presetId} suggestedId={visualSelection.recommendedId} onChange={chooseVisualPreset} presets={recommendedPresets} title="Estilos para começar" aspectRatio={isPresentation ? '16 / 9' : '4 / 5'} allowGenerationOnly/>
+        {visualSelection.brandColorSource && visualSelection.preset && !visualSelection.preset.isFree && <fieldset className="vc-create-group" data-vc-brand-color-source><legend>Cores</legend><div className="vc-create-grid" role="radiogroup" aria-label="Cores do projeto"><Option label="Cores da marca" desc="Destaque, fontes e logo da sua marca. O estilo traz o desenho." selected={visualSelection.brandColorSource === 'brand'} onClick={() => chooseColorSource('brand')}/><Option label="Cores do estilo" desc="Paleta e fontes do estilo escolhido." selected={visualSelection.brandColorSource === 'style'} onClick={() => chooseColorSource('style')}/></div></fieldset>}
         {freeIdentityNotice && <p className="vc-create-note" role="note" data-vc-free-identity-notice>{freeIdentityNotice}</p>}
         <details className="vc-create-details"><summary>Ver todos os estilos visuais{visualSelection.preset ? ` · ${selectedVisualLabel}` : ''}</summary><VisualStylePicker value={visualSelection.presetId} suggestedId={visualSelection.recommendedId} onChange={chooseVisualPreset} presets={presets} title={isPresentation ? 'Estilos para apresentação' : 'Estilos para redes'} aspectRatio={isPresentation ? '16 / 9' : '4 / 5'} allowGenerationOnly/></details>
         <fieldset className="vc-create-group"><legend>Como quer começar com as imagens?</legend><div className="vc-create-grid" role="radiogroup" aria-label="Imagens do projeto"><Option label="Gerar texto e imagens" featured desc={hasOpenAI ? 'Cria imagens junto com o conteúdo. Essa opção leva mais tempo.' : 'Configure o acesso à geração de imagens para usar esta opção.'} selected={wantImages && hasOpenAI} disabled={!hasOpenAI} onClick={() => { setImagesTouched(true); setWantImages(true); }}/><Option label="Criar o texto primeiro" desc="Organiza o conteúdo agora. Você pode enviar fotos ou gerar imagens no editor." selected={!wantImages || !hasOpenAI} onClick={() => { setImagesTouched(true); setWantImages(false); }}/></div>{!hasOpenAI && onOpenKeys && <button type="button" className="vc-btn vc-btn-ghost" onClick={onOpenKeys}>Configurar geração de imagens</button>}</fieldset>

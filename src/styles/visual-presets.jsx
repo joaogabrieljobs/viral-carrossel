@@ -935,9 +935,49 @@ function resolveVisualPreset(presetId, presets = VISUAL_PRESETS) {
   return (presets || []).find((item) => item?.id === presetId) || VISUAL_PRESET_BY_ID[presetId];
 }
 
-export function applyVisualPreset(brand, presetId, presets = VISUAL_PRESETS) {
+/**
+ * Identidade da marca (defeitos 09/12, itens 2 e 3): com "Cores da marca",
+ * destaque, fontes e logo são da marca; o estilo traz geometria e tratamento
+ * (fundo, tintas, escala, caixa, ornamentos).
+ */
+export const BRAND_FONT_KEYS = Object.freeze(['titleFont', 'subtitleFont', 'bodyFont', 'customTitleFont', 'customBodyFont']);
+export const BRAND_IDENTITY_KEYS = Object.freeze(['accent', ...BRAND_FONT_KEYS, 'logoPosition', 'logoSize', 'logoOpacity']);
+
+/** Tokens de um estilo sem os campos que pertencem à marca. */
+export function withoutBrandIdentity(tokens = {}) {
+  const next = { ...(tokens || {}) };
+  for (const key of BRAND_IDENTITY_KEYS) delete next[key];
+  return next;
+}
+
+/**
+ * Devolve `styled` com a identidade de `identity`. As fontes andam juntas:
+ * marca sem fonte de apoio própria deixa o apoio seguir a fonte do texto.
+ */
+export function keepBrandIdentity(styled, identity) {
+  if (!styled || !identity) return styled;
+  const next = { ...styled };
+  if (identity.accent) next.accent = identity.accent;
+  if (identity.titleFont || identity.bodyFont) {
+    for (const key of BRAND_FONT_KEYS) {
+      if (identity[key] != null && identity[key] !== '') next[key] = identity[key];
+      else if (key.startsWith('custom')) next[key] = null;
+      else delete next[key];
+    }
+  }
+  for (const key of ['logoPosition', 'logoSize', 'logoOpacity']) {
+    if (identity[key] != null) next[key] = identity[key];
+  }
+  if (next.textTitleWeight != null) next.textTitleWeight = clampTitleWeight(next.titleFont, next.textTitleWeight);
+  return next;
+}
+
+export function applyVisualPreset(brand, presetId, presets = VISUAL_PRESETS, { keepBrandIdentity: keepIdentity = false } = {}) {
   const preset = resolveVisualPreset(presetId, presets);
   if (!preset) return brand;
+  if (keepIdentity && preset.id !== 'social_free') {
+    return keepBrandIdentity(applyVisualPreset(brand, presetId, presets), brand);
+  }
   // Livre usa a identidade do projeto como entrada; não troca a assinatura
   // da marca pelos ornamentos de um estilo fixo.
   if (preset.id === 'social_free') return { ...brand, subtitleVisible: true, visualIdentityLocked: true };

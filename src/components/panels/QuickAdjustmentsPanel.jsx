@@ -64,6 +64,7 @@ export function QuickAdjustmentsPanel({
   updateSlide, onImportPhotoAt, onOpenPhotoPosition, onSaveBrandLogo,
   onRemix, busy = false, hasTextAI = false, onAutoAdjust, onMoreControl,
   editorFocus = null, toast, creativePreset = 'livre',
+  brandColorSource = null, onBrandColorSourceChange = null,
 }) {
   const [stylesExpanded, setStylesExpanded] = useState(false);
   // Trocar de estilo muda o projeto inteiro por padrão; "Este card" é a exceção
@@ -211,6 +212,13 @@ export function QuickAdjustmentsPanel({
             ? `O estilo escolhido vale só para o ${itemLabel} ${activeIdx + 1}.`
             : `O estilo escolhido vale para ${cardCount > 1 ? `os ${cardCount} ${itemLabel}s` : `o ${itemLabel}`} e substitui ajustes de estilo feitos ${itemLabel} a ${itemLabel}.`}
         </p>
+        {onBrandColorSourceChange && brandColorSource && <>
+          <div className="vc-quick-adjustments-segment" role="group" aria-label="Cores do projeto" data-vc-brand-color-source={brandColorSource}>
+            <button type="button" aria-pressed={brandColorSource === 'brand'} onClick={() => onBrandColorSourceChange('brand')} disabled={disabled}>Cores da marca</button>
+            <button type="button" aria-pressed={brandColorSource === 'style'} onClick={() => onBrandColorSourceChange('style')} disabled={disabled}>Cores do estilo</button>
+          </div>
+          <p className="vc-quick-adjustments-scope-hint">{brandColorSource === 'brand' ? 'Destaque, fontes e logo da sua marca. O estilo traz o desenho.' : 'Paleta e fontes do estilo escolhido.'}</p>
+        </>}
         <div className="vc-quick-adjustments-presets">
           {visiblePresets.map((preset) => {
             const selected = preset.id === selectedPresetId || preset.sourceId === selectedPresetId;

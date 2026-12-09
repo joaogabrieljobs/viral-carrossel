@@ -332,6 +332,8 @@ function SidebarContent({
   hasLastGenerate = false,
   visualPreset = null,
   applyVisualPreset: applyVisualPresetCb = () => {},
+  brandColorSource = null,
+  setBrandColorSource = null,
   visualPresets = VISUAL_PRESETS,
   saveCustomVisualPreset = null,
   appMode = 'criador',
@@ -779,6 +781,7 @@ function SidebarContent({
             isPresentation={isPresentationProject} projectId={activeDocId || activeEntry?.id}
             visualPreset={visualPreset} presets={productVisualPresets}
             applyVisualPreset={applyVisualPresetCb} updateSlide={updateSlide}
+            brandColorSource={brandColorSource} onBrandColorSourceChange={setBrandColorSource}
             creativePreset={creativePreset}
             onImportPhotoAt={onImportPhotoAt} onOpenPhotoPosition={onOpenPhotoPosition}
             onSaveBrandLogo={onSaveBrandLogo}
