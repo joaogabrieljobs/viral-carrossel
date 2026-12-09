@@ -775,10 +775,13 @@ function readableOn(bg, candidates) {
  * @param {string} kind cover|divider|content|demo|data|closing
  * @param {{format?: '16:9'|'4:5'|'1:1'|'9:16', photo?: boolean, structured?: boolean}} options
  */
-export function familyLayout(key, kind, { format = '16:9', photo = false, structured = false, title = '', reading } = {}) {
+export function familyLayout(key, kind, { format = '16:9', photo = false, structured = false, title = '', reading, boardPhoto = false } = {}) {
   const family = normalizeFamilyKey(key);
   const safeKind = PAGE_KINDS.includes(kind) ? kind : 'content';
   const portrait = format !== '16:9';
+  // Quadro com foto (09/12, item 14): só quando o chamador pede (estilos
+  // prontos no 16:9); o Livre e as outras proporções seguem o desenho antigo.
+  const photoBesideBoard = !!boardPhoto && !!photo && structured && safeKind === 'data' && !portrait;
   // Evidência estruturada é um quadro editável, não fotografia.
   const usePhoto = !!photo && !(structured && safeKind === 'data');
   let raw = LAYOUT_FUNCTIONS[family](safeKind, { photo: usePhoto, structured, portrait });
@@ -799,6 +802,7 @@ export function familyLayout(key, kind, { format = '16:9', photo = false, struct
     evidence: safeKind === 'data' && structured ? raw.evidence || null : null,
     inks: groundInks(family, raw.inkOnPhoto ? 'inverse' : ground),
   };
+  if (photoBesideBoard && result.evidence && result.title) Object.assign(result, boardWithPhotoColumn(result, reading));
   // Página de evidência sem quadro nem foto: a leitura desce até o fim da
   // área de evidência, com largura de coluna confortável (no máximo 62%),
   // em vez de deixar um vazio acidental.
@@ -832,7 +836,58 @@ export function familyLayout(key, kind, { format = '16:9', photo = false, struct
     || result.subtitle.w * result.subtitle.h < (portrait ? 2000 : 2500) || result.bodyPx < 30)) {
     return socialSafeArea(keepRulesOffText(longReadingLayout(result, portrait)));
   }
-  return socialSafeArea(keepRulesOffText(tightenStack(result, title)));
+  const done = keepRulesOffText(tightenStack(result, title));
+  return socialSafeArea(result.photoBesideBoard ? chromeOffBoardPhoto(done) : done);
+}
+
+/**
+ * Página de dados com quadro e foto (relatório 09/12, item 14). Nos estilos
+ * prontos a página de quadro não tinha lugar de foto: a do roteiro sumia e a
+ * importada vinha por cima do quadro. Regra única para toda família: a área
+ * de leitura da página de dados (margem, topo e pé da família) vira duas
+ * colunas. Na da esquerda, ~55% da largura, ficam título, apoio e quadro, um
+ * abaixo do outro; na da direita, a foto, da altura do título ao pé do quadro.
+ */
+const BOARD_PHOTO_SHARE = 0.36;
+const BOARD_COLUMN_GAP = 4;
+const BOARD_STACK_GAP = 3;
+const BOARD_MIN_W = 51;
+const round2 = value => Math.round(value * 100) / 100;
+
+function boardWithPhotoColumn(layout, reading) {
+  const { title: t, subtitle: s, evidence: e } = layout;
+  const left = Math.min(t.x, s.x, e.x);
+  const right = Math.max(t.x + t.w, s.x + s.w, e.x + e.w);
+  const top = Math.min(t.y, e.y);
+  const bottom = Math.max(e.y + e.h, s.y + s.h);
+  // O quadro nunca fica abaixo de 51% (a revisão de exportação pede 50%).
+  const column = round2(Math.max(BOARD_MIN_W, right - left - (right - left) * BOARD_PHOTO_SHARE - BOARD_COLUMN_GAP));
+  const photoW = round2(right - left - column - BOARD_COLUMN_GAP);
+  const titleH = Math.max(14, Math.min(t.h, 18));
+  // Sem apoio, a faixa dele fica com 1% e o quadro sobe (mesma regra do M9).
+  const subH = reading === 0 ? 1 : 12;
+  const subY = round2(top + titleH + BOARD_STACK_GAP);
+  const evY = round2(subY + subH + BOARD_STACK_GAP);
+  return {
+    title: { x: left, y: top, w: column, h: titleH },
+    subtitle: { x: left, y: subY, w: column, h: subH },
+    evidence: { x: left, y: evY, w: column, h: round2(bottom - evY) },
+    photo: { x: round2(right - photoW), y: top, w: photoW, h: round2(bottom - top) },
+    photoBesideBoard: true,
+  };
+}
+
+/** Enfeite da família não fica sobre a foto nem sobre o texto da página com quadro e foto. */
+function chromeOffBoardPhoto(layout) {
+  const keep = [layout.photo, layout.title, layout.subtitle, layout.evidence].filter(Boolean);
+  const box = (c) => {
+    if (c.t === 'circle') return { x: c.x, y: c.y, w: c.d, h: c.d * 16 / 9 };
+    return { x: c.x, y: c.y, w: c.w ?? 4, h: c.h ?? 4 };
+  };
+  const hits = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.05
+    && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.05;
+  const chrome = (layout.chrome || []).filter(c => c.x == null || c.y == null || !keep.some(r => hits(box(c), r)));
+  return chrome.length === (layout.chrome || []).length ? layout : { ...layout, chrome };
 }
 
 /**

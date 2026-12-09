@@ -367,6 +367,9 @@ export function familyCarouselAdaptation(source, fmt = 'carrossel') {
   return {
     ...source,
     ...fields,
+    // A família é a mesma nas proporções: o tratamento da foto escolhido no
+    // painel (cor original = 'none') vale também aqui (09/12, item 17).
+    ...(source.presentationPhotoTreatment != null ? { presentationPhotoTreatment: source.presentationPhotoTreatment } : {}),
     presentationComposition: 'social-format',
     presentationSourceComposition: kind,
     formatAdaptedFrom: 'apresentacao',

@@ -150,7 +150,10 @@ describe('composição de apresentação orientada pelo plano editorial', () => 
     expect(overlaps(title, evidence)).toBe(false);
     expect(overlaps(subtitle, evidence)).toBe(false);
     expect(overlaps(title, subtitle)).toBe(false);
-    expect(result.presentationSuppressPhoto).toBe(true);
+    // 09/12 (item 14): a foto ganha coluna própria ao lado do quadro.
+    const { photo } = result.canvas.zones;
+    expect(result.presentationSuppressPhoto).toBe(false);
+    for (const zone of [title, subtitle, evidence]) expect(overlaps(zone, photo)).toBe(false);
     expect(result.presentationTextLimits.subtitle.maxChars).toBe(180);
     expect(result.presentationTextLimits.body.maxChars).toBe(0);
     expect(source.bgImageId).toBe('preserved-photo');

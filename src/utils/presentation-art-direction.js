@@ -15,9 +15,9 @@ export function presentationFamily(id = '') {
 }
 
 /** Layout completo (zonas, tipo, chão, chrome) para a página. */
-export function presentationArtLayout(kind, slide = {}, family, { visual, structured, format = '16:9' } = {}) {
+export function presentationArtLayout(kind, slide = {}, family, { visual, structured, format = '16:9', boardPhoto = false } = {}) {
   const reading = String(slide.subtitle || '').length + String(slide.bodyAfterImage || '').length * 0.8;
-  return familyLayout(normalizeFamilyKey(family), kind, { format, photo: !!visual, structured: !!structured, title: slide.title, reading });
+  return familyLayout(normalizeFamilyKey(family), kind, { format, photo: !!visual, structured: !!structured, title: slide.title, reading, boardPhoto });
 }
 
 /** Zonas no formato que o renderer grava em `canvas.zones`. */
