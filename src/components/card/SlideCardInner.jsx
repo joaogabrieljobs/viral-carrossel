@@ -43,6 +43,7 @@ import { readTypedText } from '../../utils/inline-edit-text.js';
 import { headerCenterText, dedupeHeaderColumns } from '../../utils/card-header.js';
 import { useElementDrag } from './useElementDrag.js';
 import { textNudgePosition } from '../../utils/text-nudge-position.js';
+import { nudgeZoneWidth } from '../../utils/zone-drag.js';
 import { slideHasPendingPhotoIntent, inferCanvasDefaults, sandwichPhotoZoneImgStyle, fallbackEvidenceZone } from '../../utils/canvas-zones.js';
 import { cardPhotoZoneHasMedia } from '../../utils/card-photo-zone.js';
 import { DEFAULT_SLIDE_TEXT_INSET, SANDWICH_PHOTO_ZONE_MIN_H_PCT, clampRect, DEFAULT_CANVAS_ZONES_CLASSIC, CANVAS_AUTO_EDGE_PCT } from '../../utils/canvas-layout.js';
@@ -1177,7 +1178,9 @@ const ClassicCanvasInner = React.forwardRef(({
           ...titleZoneBox,
           ...VC_TEXT_ZONE_STYLE,
           zIndex: textZoneZ,
-          overflow: 'hidden',
+          // Item 24 (09/12): com vidro, o título também fica sobre a camada,
+          // que passa da borda da zona como no apoio.
+          overflow: slide.textBg ? 'visible' : 'hidden',
           display: 'flex',
           flexDirection: 'column',
           justifyContent: jcTitulo,
@@ -1204,15 +1207,18 @@ const ClassicCanvasInner = React.forwardRef(({
         <div
           ref={titleWrapRef}
           style={{
-            width: '100%',
+            width: slide.textBg ? 'fit-content' : '100%',
             minWidth: 0,
-            alignSelf: 'stretch',
+            maxWidth: '100%',
+            alignSelf: slide.textBg ? (alignInner === 'center' ? 'center' : alignInner === 'flex-end' ? 'flex-end' : 'flex-start') : 'stretch',
             boxSizing: 'border-box',
             display: 'flex',
             flexDirection: 'column',
             alignItems: alignInner,
+            ...(slide.textBg ? { position: 'relative', zIndex: 0 } : {}),
           }}
         >
+        {slide.textBg ? <TextGlassLayer slide={slide} f={f} /> : null}
         <InlineEditableText as="h1" value={slide.title} onCommit={(text) => onInlineTextChange?.('title', text)} elementProps={{ style: {
           color: titleInk,
           fontFamily: resolvedTitleFF,
@@ -2218,6 +2224,24 @@ const SlideCardInner = React.forwardRef(({
     if (cardSurfaceRef.current) observer?.observe(cardSurfaceRef.current);
     return () => observer?.disconnect();
   }, [forExport, showTextResize, movableElements, slide, scale]);
+  // Relatório 09/12 (item 22): no card com zonas (apresentação e carrossel
+  // composto) a caixa do apoio ganha o mesmo par −/+ do card sem zonas. Grava
+  // canvas.zones.subtitle.w; a composição continua desligada.
+  const zonedSubtitleRect = !forExport && showTextResize && movableElements && !showCanvasChrome && onCanvasZonePatch
+    && slide.canvas?.variant === 'classic' && (slide.canvas.enabled || slide.canvas.applied)
+    && slide.canvas.zones?.subtitle && (slide.subtitle || slide.bodyAfterImage)
+    ? slide.canvas.zones.subtitle : null;
+  const subtitleNudgeBox = zonedSubtitleRect ? textNudgePosition({
+    block: {
+      left: (zonedSubtitleRect.x / 100) * f.w * scale, right: ((zonedSubtitleRect.x + zonedSubtitleRect.w) / 100) * f.w * scale,
+      top: (zonedSubtitleRect.y / 100) * f.h * scale, bottom: ((zonedSubtitleRect.y + zonedSubtitleRect.h) / 100) * f.h * scale,
+    },
+    card: { width: f.w * scale, height: f.h * scale },
+  }) : null;
+  const nudgeSubtitleZone = React.useCallback((delta) => {
+    const rect = slide.canvas?.zones?.subtitle;
+    if (rect) zonePatchRef.current?.(slideIdx, { subtitle: nudgeZoneWidth(rect, delta) });
+  }, [slide.canvas?.zones?.subtitle, slideIdx]);
   /** Props de arrasto + deslocamento gravado, prontas para espalhar. */
   const mov = React.useCallback((chave, estiloBase) => {
     const hidden = Array.isArray(slide.hiddenElements) && slide.hiddenElements.includes(chave);
@@ -4090,6 +4114,17 @@ const SlideCardInner = React.forwardRef(({
                 ...(textBlockWidth == null ? {} : {
                   width: '100%', maxWidth: '100%', overflowWrap: 'break-word',
                 }),
+                // Item 24 (09/12): com vidro, o título também fica sobre ele,
+                // com a mesma folga do subtítulo.
+                ...(slide.textBg ? {
+                  ...vcTextGlassSurfaceStyle(slide, f),
+                  paddingTop: vcTitleOvershootShift(
+                    f.w*0.084*(presentationTitleSizePercent(slide)/100),
+                    presentationTitleLeadingPercent(slide),
+                  ) + f.h*0.018,
+                  paddingBottom: f.h*0.018, paddingLeft: f.w*0.026, paddingRight: f.w*0.026,
+                  boxSizing: 'border-box', maxWidth: '100%',
+                } : {}),
                 fontWeight:slide.titleWeight ?? 800,
                 // tracking em centi-em: default -3 (-0.03em). User pode ir de -10 a +30 → -0.13em a +0.27em
                 letterSpacing:`${(-3 + (slide.titleTracking ?? 0)) / 100}em`,
@@ -4411,6 +4446,31 @@ const SlideCardInner = React.forwardRef(({
           </div>
         )}
       </div>
+      {subtitleNudgeBox && !textNudgeBox ? (
+        <div
+          data-vc-subtitle-width
+          style={{ position: 'absolute', left: subtitleNudgeBox.left, top: subtitleNudgeBox.top, zIndex: 50, display: 'flex', flexDirection: 'row', gap: 4 }}
+        >
+          {[
+            { delta: -8, label: 'Estreitar a caixa do apoio', Icon: Minus },
+            { delta: 8, label: 'Alargar a caixa do apoio', Icon: Plus },
+          ].map(({ delta, label, Icon }) => (
+            <button
+              key={label}
+              type="button"
+              aria-label={label}
+              title={label}
+              data-touch-compact=""
+              onPointerDown={(ev) => { ev.stopPropagation(); }}
+              onClick={(ev) => { ev.stopPropagation(); ev.preventDefault(); nudgeSubtitleZone(delta); }}
+              style={{ width: 26, height: 26, padding: 0, borderRadius: 999, border: '1px solid #000', background: '#fff', color: '#000',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 1px 4px rgba(0,0,0,0.28)' }}
+            >
+              <Icon size={14} strokeWidth={2.4} aria-hidden />
+            </button>
+          ))}
+        </div>
+      ) : null}
       {!forExport && showTextResize && movableElements && textNudgeBox ? (
         <div
           style={{

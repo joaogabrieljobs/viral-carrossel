@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useMemo } from 'react';
 import { Shuffle } from 'lucide-react';
 import { clampRect } from '../../utils/canvas-layout.js';
+import { zoneDragRect } from '../../utils/zone-drag.js';
 
 function vcIsCoarseTouchDevice() {
   return typeof window !== 'undefined' &&
@@ -54,33 +55,20 @@ function CanvasZonesOverlay({ f, zones, keys, onPatch, swapSlideIdx = null, swap
     const step = (clientX, clientY) => {
       const d = dragRef.current;
       if (!d || !onPatch) return;
-      const dx = clientX - d.lastX;
-      const dy = clientY - d.lastY;
-      d.dist = (d.dist ?? 0) + Math.abs(dx) + Math.abs(dy);
+      d.dist = (d.dist ?? 0) + Math.abs(clientX - d.lastX) + Math.abs(clientY - d.lastY);
       d.lastX = clientX;
       d.lastY = clientY;
-      const cur = zonesRef.current[d.key];
-      if (!cur) return;
-      const b = clampRect(cur);
-      const nx = dx / (f.w * sPx);
-      const ny = dy / (f.h * sPx);
-      if (d.mode === 'move') {
-        onPatch({
-          [d.key]: clampRect({
-            ...b,
-            x: b.x + nx * 100,
-            y: b.y + ny * 100,
-          }),
-        });
-      } else {
-        onPatch({
-          [d.key]: clampRect({
-            ...b,
-            w: b.w + nx * 100,
-            h: b.h + ny * 100,
-          }),
-        });
-      }
+      // Relatório 09/12 (item 21): posição absoluta a partir do início do gesto.
+      // Somar o delta sobre `zonesRef` (que só muda depois do render) perdia
+      // os eventos que chegavam antes dele e a zona andava ~20% do mouse.
+      const start = d.start || zonesRef.current[d.key];
+      if (!start) return;
+      onPatch({
+        [d.key]: zoneDragRect({
+          mode: d.mode, start, startX: d.startX ?? d.lastX, startY: d.startY ?? d.lastY,
+          clientX, clientY, frame: f, scale: sPx,
+        }),
+      });
     };
 
     const mm = (e) => step(e.clientX, e.clientY);
@@ -147,6 +135,9 @@ function CanvasZonesOverlay({ f, zones, keys, onPatch, swapSlideIdx = null, swap
             mode: 'se',
             lastX: t.clientX,
             lastY: t.clientY,
+            startX: t.clientX,
+            startY: t.clientY,
+            start: r,
             dist: 0,
           };
         };
@@ -160,6 +151,9 @@ function CanvasZonesOverlay({ f, zones, keys, onPatch, swapSlideIdx = null, swap
             mode: 'move',
             lastX: clientX,
             lastY: clientY,
+            startX: clientX,
+            startY: clientY,
+            start: r,
             dist: 0,
             fromTouch,
           };
@@ -252,8 +246,16 @@ function CanvasZonesOverlay({ f, zones, keys, onPatch, swapSlideIdx = null, swap
               <div
                 data-vc-swap-grip
                 draggable
-                title="Arrastar para outro card para trocar conteúdo"
+                role="button"
+                aria-label="Trocar com outro slide"
+                title="Trocar com outro slide: arraste até o outro slide"
+                // Defeito 17 (09/12): o ponteiro chega antes do mousedown. Nada
+                // que comece na bolinha pode virar arrasto ou recorte da foto;
+                // ela só troca o conteúdo quando é solta em outro slide.
+                onPointerDown={(e) => e.stopPropagation()}
                 onMouseDown={(e) => e.stopPropagation()}
+                onMouseUp={(e) => e.stopPropagation()}
+                onClick={(e) => { e.stopPropagation(); e.preventDefault(); }}
                 onTouchStart={(e) => e.stopPropagation()}
                 onDragStart={(e) => {
                   e.dataTransfer.setData(
@@ -283,8 +285,10 @@ function CanvasZonesOverlay({ f, zones, keys, onPatch, swapSlideIdx = null, swap
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
+                  gap: 6,
+                  whiteSpace: 'nowrap',
                 }}
-              ><Shuffle size={14} aria-hidden/></div>
+              ><Shuffle size={14} aria-hidden/><span>Trocar com outro slide</span></div>
             )}
             <div
               data-vc-handle
@@ -297,6 +301,9 @@ function CanvasZonesOverlay({ f, zones, keys, onPatch, swapSlideIdx = null, swap
                   mode: 'se',
                   lastX: e.clientX,
                   lastY: e.clientY,
+                  startX: e.clientX,
+                  startY: e.clientY,
+                  start: r,
                   dist: 0,
                 };
               }}

@@ -12,6 +12,7 @@ import { saveHookToLibrary } from '../utils/hooks-library.js';
 import VisualStylePicker from './VisualStylePicker.jsx';
 import { VISUAL_PRESETS } from '../styles/visual-presets.jsx';
 import { hydrateBrandTextColors, effectiveTitleFontFamily, resolveSlideBrandBg } from '../utils/brand-helpers.js';
+import { SlideBackgroundRow } from './panels/SlideBackgroundRow.jsx';
 import { SectionLabel as S } from './ui/SectionLabel.jsx';
 import { PALETTES, TITLE_FONTS } from '../utils/design-data.js';
 import { clampTitleWeight } from '../utils/slide-design-system.js';
@@ -816,7 +817,7 @@ function SidebarContent({
         )}
 
         {tab === 'texto' && (
-          <S title="Cor do texto" hint={slide.visualBrand ? `Este ${itemLabel} tem um padrão próprio. Os ajustes de cor e tipografia valem para ele.` : `Título = primeira e última folha · Subtítulo = linha curta nos ${itemsLabel} do meio · Texto = parágrafos e blocos de corpo. Destaques = trechos marcados no editor. A cor dentro de Tipografia vale só neste card.`}>
+          <S title="Cores do texto (projeto)" hint={slide.visualBrand ? `Este ${itemLabel} tem um padrão próprio. Os ajustes de cor e tipografia valem para ele.` : `Título = primeira e última folha · Subtítulo = linha curta nos ${itemsLabel} do meio · Texto = parágrafos e blocos de corpo. Destaques = trechos marcados no editor. A cor dentro de Tipografia vale só neste card.`}>
             {(() => {
               const bh = hydrateBrandTextColors(brand);
               const activeBgImage = slides[activeIdx]?.bgImage;
@@ -2777,7 +2778,7 @@ function SidebarContent({
               </div>
             </S>
 
-            <S title="Cores manuais" hint={`Fundo de cada ${itemLabel}. A cor do texto fica na aba Texto.`}>
+            <S title="Cores manuais" hint={`Fundo do projeto e fundo deste ${itemLabel}. As cores do texto ficam na aba Texto.`}>
               <ColorRow label="Fundo" value={brand.bg} onChange={v=>setBrand({...brand,bg:v,visualIdentityLocked:true})}/>
               <Toggle
                 label={`Intercalar fundo entre ${itemsLabel}`}
@@ -2791,7 +2792,7 @@ function SidebarContent({
               />
               {brand.interleaveBg ? (
                 <div className="vc-hint vc-hint--sm" style={{ marginTop:-4, marginBottom:2 }}>
-                  {itemsLabel[0].toUpperCase() + itemsLabel.slice(1)} 1 e 3 usam «Fundo» · 2 e 4 usam a segunda cor. Um «Fundo por {itemLabel}» substitui esta regra nesse {itemLabel}.
+                  {itemsLabel[0].toUpperCase() + itemsLabel.slice(1)} 1 e 3 usam «Fundo» · 2 e 4 usam a segunda cor. O «Fundo deste {itemLabel}» substitui esta regra nesse {itemLabel}.
                 </div>
               ) : null}
               {brand.interleaveBg ? (
@@ -2801,6 +2802,7 @@ function SidebarContent({
                   onChange={v=>setBrand({ ...brand, bgAlternate: v, visualIdentityLocked: true })}
                 />
               ) : null}
+              {slide ? <SlideBackgroundRow slide={slide} slideIdx={activeIdx} brand={brand} itemLabel={itemLabel} onUpdate={updateSlide} /> : null}
             </S>
             </>)}
 
