@@ -24,14 +24,23 @@ export function recommendedGenerationVisualPreset({ productKind = 'carrossel', n
   return catalog.find(p => p.id === id) || catalog[0] || null;
 }
 
-export function resolveCreationVisualSelection({ selection = 'auto', productKind, narrative, presentationPath, presets = [], preserveIdentity = false } = {}) {
+/**
+ * `preserveIdentity`: o projeto tem marca (salva ou configurada na criação).
+ * `colorSource` ('brand' | 'style'): a escolha "Cores da marca / Cores do
+ * estilo"; com marca, o padrão é a marca (defeitos 09/12, item 2). Estilo
+ * escolhido com a marca guarda destaque, fontes e logo (`keepBrandIdentity`).
+ */
+export function resolveCreationVisualSelection({ selection = 'auto', productKind, narrative, presentationPath, presets = [], preserveIdentity = false, colorSource = 'brand' } = {}) {
   const recommended = recommendedGenerationVisualPreset({ productKind, narrative, presentationPath, presets });
   const selected = selection === 'auto' ? recommended : presets.find(p => p.id === selection) || null;
+  const brandColors = !!preserveIdentity && colorSource !== 'style';
   return {
     preset: selected,
     presetId: selected?.id || null,
     recommendedId: recommended?.id || null,
     automatic: selection === 'auto',
-    preserveBrandIdentity: !selected || (selection === 'auto' && preserveIdentity),
+    preserveBrandIdentity: !selected || (selection === 'auto' && brandColors),
+    keepBrandIdentity: !!selected && brandColors && !selected.isFree,
+    brandColorSource: preserveIdentity ? (brandColors ? 'brand' : 'style') : null,
   };
 }

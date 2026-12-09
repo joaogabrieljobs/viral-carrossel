@@ -3,7 +3,7 @@ import { ensurePresentationFonts } from './src/utils/presentation-font-manifest.
 import { copyTextToClipboard } from './src/utils/export-package.js';
 import { GenerationScopePicker } from './src/components/GenerationScopePicker.jsx';
 import { joinSlideCaptions } from './src/utils/import-text.js';
-import { applyVisualPresetToCard, clearOwnVisualsBeforePresetOnAll, editCardVisualBrand, preserveVisualPresetContent } from './src/utils/visual-scope.js';
+import { applyVisualPresetToCard, clearOwnVisualsBeforePresetOnAll, editCardVisualBrand, preserveVisualPresetContent, projectBrandAfterStyle, projectKeepsBrandIdentity, applyBrandColorSourceToDoc } from './src/utils/visual-scope.js';
 import { ProjectSaveStatus } from './src/components/ProjectSaveStatus.jsx';
 import CardThumbnail from './src/components/card/CardThumbnail.jsx';
 import FontSizeWheel from './src/components/card/FontSizeWheel.jsx';
@@ -602,6 +602,7 @@ import {
   clearLogoOffsetOnSlide,
   projectLogoFromStored,
   ownPhotoOverlay,
+  logoDragPatch,
 } from './src/utils/slide-logo.js';
 import { appModeLabel } from './src/utils/ui-depth-labels.js';
 import {
@@ -1525,22 +1526,27 @@ export default function App() {
         replacedOwnVisuals = countSlidesWithOwnVisuals(d.slides);
         d = clearOwnVisualsBeforePresetOnAll(d, preset);
       }
+      // "Cores da marca" (09/12, item 2): o estilo novo mantém destaque, fontes e logo do projeto.
+      const keepIdentity = { keepBrandIdentity: projectKeepsBrandIdentity(d, preset) };
       if (isPresentationVisual) {
-        return preserveVisualPresetContent(applyPresentationVisualPresetToDoc(d, resolvedPresetId, visualPresets, {
+        const styledDeck = applyPresentationVisualPresetToDoc(d, resolvedPresetId, visualPresets, {
           initialize: d.productKind !== 'apresentacao' || !isApresentacaoPreset(d.creativePreset),
-        }), d);
+        });
+        return preserveVisualPresetContent({ ...styledDeck, brand: projectBrandAfterStyle(styledDeck, d.brand, preset) }, d);
       }
-      const next = d.productKind === 'apresentacao' || isApresentacaoPreset(d.creativePreset)
-        ? applyCarouselVisualPresetToDoc(d, resolvedPresetId, visualPresets, { fmt: 'carrossel' })
+      const toCarousel = d.productKind === 'apresentacao' || isApresentacaoPreset(d.creativePreset)
+        ? applyCarouselVisualPresetToDoc(d, resolvedPresetId, visualPresets, { fmt: 'carrossel' }) : null;
+      const next = toCarousel
+        ? { ...toCarousel, brand: projectBrandAfterStyle(toCarousel, d.brand, preset) }
         : {
             ...d,
             visualPreset: resolvedPresetId,
-            brand: applyVisualPreset(d.brand, resolvedPresetId, visualPresets),
+            brand: applyVisualPreset(d.brand, resolvedPresetId, visualPresets, keepIdentity),
             // Projeto gerado é recomposto com o padrão novo; só o reset
             // deixava texto sem véu nem sombra sobre a foto.
             slides: restyleSocialSlides(Array.isArray(d.slides) ? d.slides : [], {
               preset,
-              brand: applyVisualPreset(d.brand, resolvedPresetId, visualPresets),
+              brand: applyVisualPreset(d.brand, resolvedPresetId, visualPresets, keepIdentity),
               formato: d.fmt && d.fmt !== 'apresentacao' ? d.fmt : 'carrossel',
               overrides: getSlideOverridesForPreset(resolvedPresetId, visualPresets),
               narrative: d.quickNarrativeMode || 'editorial',
@@ -1559,6 +1565,14 @@ export default function App() {
     });
     trackEvent('visual_preset_applied', { preset: resolvedPresetId, creativePreset: fromPreset || null });
   }, [history, visualPresets]);
+  // "Cores da marca / Cores do estilo" no editor (defeitos 09/12, item 2).
+  const savedBrandIdentity = brandRoster.find(item => item?.id && item.id === brand?.id) || null;
+  const setBrandColorSource = useCallback((source) => {
+    history.set(d => applyBrandColorSourceToDoc(d, source, {
+      identity: brandRoster.find(item => item?.id && item.id === d.brand?.id) || null,
+      preset: resolvePresentationVisualPresetDefinition(d.visualPreset, visualPresets),
+    }));
+  }, [history, brandRoster, visualPresets]);
   const setSlideTextDensity = useCallback(next => history.set(d => ({
     ...d,
     slideTextDensity: typeof next==='function' ? next(d.slideTextDensity ?? '1_1') : next,
@@ -4719,6 +4733,11 @@ export default function App() {
       const viewed = displaySlides[idx];
       const anchor = chave === 'photo' && viewed?.photoFraming === 'auto' && viewed.id === d.slides?.[idx]?.id
         ? { bgX: viewed.bgX, bgY: viewed.bgY } : {};
+      // Logo: grava o canto desenhado junto com o deslocamento (defeitos 09/12, item 13).
+      if (chave === 'logo') {
+        const shown = slideForFormatDisplay(d.slides?.[idx], d.fmt, d.formatViews, d.creativePreset);
+        if (shown) return applyFormatEdit(d, idx, logoDragPatch(brandForFormatDisplay(d.brand, d.fmt, d.formatViews, d.creativePreset), shown, offset));
+      }
       return applyFormatEdit(d, idx, { ...anchor, elementOffsets: { [chave]: offset } });
     });
   }, [history, displaySlides]);
@@ -6153,6 +6172,9 @@ export default function App() {
     // assistente. Sem escolha, 'all': todo card com cena recebe imagem, como antes.
     carouselImageDensity = 'all',
     preserveBrandIdentity = false,
+    // "Cores da marca" com estilo escolhido: destaque, fontes e logo da marca (09/12, item 2).
+    keepBrandIdentity = false,
+    brandColorSource = null,
     brandVisualOverrides = null,
     announcement = false,
     remix = false,
@@ -6566,7 +6588,7 @@ ${jsonShapeLine}`;
           topic, count: Number(count), niche: n || '', tone, audience: audience || '', imgMode: chosenMode, imgParams: effectiveAxes,
           mode: chosenNarrativeMode, creativePreset: presetArg ?? cp, contentObjective: objectiveArg, slideTextDensity: densityArg ?? td,
           cardVisualStyle: cardStyleArg, visualPreset: visualPresetArg === undefined ? effectiveVisualPreset : visualPresetArg,
-          preserveBrandIdentity, brandVisualOverrides, fetchImagesNow,
+          preserveBrandIdentity, keepBrandIdentity, brandColorSource, brandVisualOverrides, fetchImagesNow,
           // A escrita a partir do roteiro aprovado usa a mesma quantidade de imagens.
           carouselImageDensity: normalizeCarouselImageDensity(carouselImageDensity),
         },
@@ -6767,7 +6789,7 @@ ${jsonShapeLine}`;
             totalCount: metadata.totalCount ?? Number(count),
             presentationPath: presentationPathId,
             visualPreset: effectiveVisualPreset,
-            preserveBrandIdentity, brandVisualOverrides,
+            preserveBrandIdentity, keepBrandIdentity, brandColorSource, brandVisualOverrides,
             referenceVisual: referenceVisual?.record || null,
             referenceVisualSourceKit: referenceVisual ? referenceKit : null,
           };
@@ -6835,7 +6857,7 @@ ${jsonShapeLine}`;
           topic, count: Number(count), niche: n || '', tone, audience: audience || '', imgMode: chosenMode, imgParams: effectiveAxes,
           mode: chosenNarrativeMode, creativePreset: cp, contentObjective: objectiveArg, presentationPath: presentationPathArg ?? presentationPathId,
           slideTextDensity: densityArg ?? td, cardVisualStyle: cardStyleArg, visualPreset: visualPresetArg === undefined ? effectiveVisualPreset : visualPresetArg,
-          preserveBrandIdentity, brandVisualOverrides, fetchImagesNow,
+          preserveBrandIdentity, keepBrandIdentity, brandColorSource, brandVisualOverrides, fetchImagesNow,
           // A escrita a partir do roteiro aprovado usa a mesma quantidade de imagens.
           imageDensity: generationRequest.config.imageDensity,
         },
@@ -6921,7 +6943,7 @@ ${jsonShapeLine}`;
     const textOnlyPlan = imageGenerationAvailability.reason === 'plan_without_images' && !isPresentationGeneration;
     const generationPresetId = effectiveVisualPreset || (textOnlyPlan ? 'minimal_clean' : null);
     const presetBrand = generationPresetId && !preserveBrandIdentity
-      ? applyVisualPreset(brand, generationPresetId, visualPresets)
+      ? applyVisualPreset(brand, generationPresetId, visualPresets, { keepBrandIdentity: keepBrandIdentity && generationPresetId === effectiveVisualPreset })
       : brand;
     let generationBrand = {
       ...presetBrand,
@@ -7840,7 +7862,7 @@ ${jsonShapeLine}`;
         const recoveredVisual = referenceVisualRecordForKit(verifiedReferenceVisual, referenceKit, current.styleKit);
         const identity = {
           ...(snapshot.visualPreset && !snapshot.preserveBrandIdentity
-            ? applyVisualPreset(current.brand, snapshot.visualPreset, visualPresets) : current.brand),
+            ? applyVisualPreset(current.brand, snapshot.visualPreset, visualPresets, { keepBrandIdentity: snapshot.keepBrandIdentity === true }) : current.brand),
           ...explicitBrandColorsFromKit(current.styleKit),
           ...sanitizeCustomVisualPresetBrand(snapshot.brandVisualOverrides),
           ...(recoveredDeckDesign ? freeBrandPatch(recoveredDeckDesign) : {}),
@@ -8012,6 +8034,8 @@ ${jsonShapeLine}`;
       slideTextDensity: draft.generation.slideTextDensity,
       cardVisualStyle: normalizeCardVisualStyle(draft.generation.cardVisualStyle),
       visualPreset: draft.generation.visualPreset || null,
+      // "Cores da marca / Cores do estilo" (09/12, item 2): vale também para os estilos trocados no editor.
+      ...(draft.generation.brandColorSource ? { brandColorSource: draft.generation.brandColorSource } : {}),
       imgParams: draft.generation.imgParams,
       quickCardCount: count,
       quickPromptDraft: draft.generation.topic,
@@ -9479,6 +9503,8 @@ Retorne APENAS JSON: ${refineAllWantsBody
     exportPhotosOnly,
     visualPreset,
     applyVisualPreset: applyVisualStylePreset,
+    brandColorSource: doc.brandColorSource || (savedBrandIdentity ? 'style' : null),
+    setBrandColorSource: savedBrandIdentity || doc.brandColorSource ? setBrandColorSource : null,
     visualPresets,
     saveCustomVisualPreset,
     quickCardCount,

@@ -1,5 +1,5 @@
 import { sanitizeCustomVisualPresetBrand } from '../../utils/custom-visual-presets.js';
-import { brandWithSlideLogo, LOGO_SIZE_DEFAULT, logoContainHitRect, visibleLogoPosition, classifyLogoPixels, logoToneForSurface } from '../../utils/slide-logo.js';
+import { brandWithSlideLogo, LOGO_SIZE_DEFAULT, logoContainHitRect, visibleLogoPosition, classifyLogoPixels, logoToneForSurface, logoRectPct, logoSurfaceOverPhoto, photoRegionForCover } from '../../utils/slide-logo.js';
 // Extraído de ViralCarrossel.jsx pelo extrator AST (scripts/extract-module.mjs).
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { Layout, Minus, Plus, Video, User } from 'lucide-react';
@@ -492,6 +492,59 @@ function logoWithoutWhitePlate(img) {
   }
 }
 
+/**
+ * Cor média da foto embaixo da logo (defeitos 09/12, item 12). A região segue
+ * o recorte "cobrir" da moldura. Sem leitura possível (foto de outro domínio
+ * sem CORS, ou ainda carregando), devolve '' e a logo usa o tom claro.
+ */
+function usePhotoSurfaceSample(src, logoRect, photoRect, f, bgPos) {
+  const [sample, setSample] = useState({ key: '', color: '' });
+  const rel = logoRect && photoRect ? (() => {
+    const x0 = Math.max(logoRect.x, photoRect.x);
+    const y0 = Math.max(logoRect.y, photoRect.y);
+    const x1 = Math.min(logoRect.x + logoRect.w, photoRect.x + photoRect.w);
+    const y1 = Math.min(logoRect.y + logoRect.h, photoRect.y + photoRect.h);
+    if (x1 <= x0 || y1 <= y0) return null;
+    return { x: (x0 - photoRect.x) / photoRect.w, y: (y0 - photoRect.y) / photoRect.h, w: (x1 - x0) / photoRect.w, h: (y1 - y0) / photoRect.h };
+  })() : null;
+  const pos = String(bgPos || '').match(/-?\d+(\.\d+)?%/g) || [];
+  const posX = pos[0] ? parseFloat(pos[0]) : 50;
+  const posY = pos[1] ? parseFloat(pos[1]) : 50;
+  const frameW = photoRect ? photoRect.w * f.w / 100 : 0;
+  const frameH = photoRect ? photoRect.h * f.h / 100 : 0;
+  const key = src && rel && typeof window !== 'undefined'
+    ? [src.length, src.slice(0, 48), src.slice(-48), ...Object.values(rel).map(v => v.toFixed(3)), Math.round(frameW), Math.round(frameH), posX, posY].join('|')
+    : '';
+  useEffect(() => {
+    if (!key) return undefined;
+    let alive = true;
+    const img = new Image();
+    if (!/^(data|blob):/i.test(src)) img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (!alive) return;
+      let color = '';
+      try {
+        const region = photoRegionForCover({ imageW: img.naturalWidth, imageH: img.naturalHeight, frameW, frameH, posX, posY }, rel);
+        const canvas = document.createElement('canvas');
+        canvas.width = 16; canvas.height = 16;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, region.x, region.y, region.w, region.h, 0, 0, 16, 16);
+        const data = ctx.getImageData(0, 0, 16, 16).data;
+        let r = 0; let g = 0; let b = 0; const n = data.length / 4;
+        for (let i = 0; i < data.length; i += 4) { r += data[i]; g += data[i + 1]; b += data[i + 2]; }
+        const hex = v => Math.round(v / n).toString(16).padStart(2, '0');
+        color = `#${hex(r)}${hex(g)}${hex(b)}`;
+      } catch { color = ''; }
+      setSample({ key, color });
+    };
+    img.onerror = () => { if (alive) setSample({ key, color: '' }); };
+    img.src = src;
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return sample.key === key ? sample.color : '';
+}
+
 function vcApplyLogoPosition(style, pos, margin, sizePx, topOffset = margin, verticalMargin = margin) {
   if (pos === 'tl') Object.assign(style, { top: verticalMargin, left: margin });
   else if (pos === 'tr') Object.assign(style, { top: topOffset, right: margin });
@@ -952,8 +1005,11 @@ const ClassicCanvasInner = React.forwardRef(({
   const padYZn = canvasClassicTextPaddingYPx(f, slide);
   const titleTypography = presentationTypographyToken(slide, 'title');
   const subtitleTypography = presentationTypographyToken(slide, 'subtitle');
-  const resolvedTitleFF = getTextFont(slide, 'title', titleTypography?.fontFamily || titleFF);
-  const resolvedSubtitleFF = getTextFont(slide, 'subtitle', subtitleTypography?.fontFamily || subtitleFF);
+  // A fonte do projeto vence a gravada na composição (defeitos 09/12, item 4):
+  // ao aplicar um estilo a marca já recebe a fonte dele; trocar a fonte do
+  // projeto depois precisa chegar ao título e ao apoio de todos os slides.
+  const resolvedTitleFF = getTextFont(slide, 'title', titleFF || titleTypography?.fontFamily);
+  const resolvedSubtitleFF = getTextFont(slide, 'subtitle', subtitleFF || subtitleTypography?.fontFamily);
   const bodyAfterFF = getTextFont(slide, 'bodyAfterImage', bodyFF);
   const resolvedTitleWeight = finiteNumber(titleTypography?.weight) ?? slide.titleWeight ?? 800;
   const resolvedSubtitleWeight = finiteNumber(subtitleTypography?.weight) ?? finiteNumber(slide.subtitleWeight) ?? brand.subtitleWeight ?? 400;
@@ -1004,6 +1060,26 @@ const ClassicCanvasInner = React.forwardRef(({
   ].join('|'));
   const titleLineHeight = Math.max(presentationTitleLeadingPercent(slide) / 100, titleStack.leading);
   const photoLoaded = !!(slide.bgImage && imgReady && !imgErr);
+  // Logo: canto, margem e caixa (a margem própria da página vem da composição,
+  // defeitos 09/12 item 11) e o tom medido contra o que está embaixo dela,
+  // foto ou fundo (item 12).
+  const logoGeometry = (() => {
+    if (!brand.logo) return null;
+    const pos = visibleLogoPosition(brand, slide);
+    const margin = f.w * 0.045;
+    const sizePx = logoRenderPx(fmt, f.w, brand.logoSize ?? LOGO_SIZE_DEFAULT);
+    const automatic = freeChromeGeometry && !hasElementOffset(slide, 'logo');
+    const inset = slide.presentationLogoInset;
+    const insetPx = inset && inset.corner === pos && Number.isFinite(Number(inset.y)) ? Number(inset.y) * f.h / 100 : null;
+    const topOffset = insetPx ?? (automatic ? freeChromeGeometry.logoTopPx : brand.showHandle && pos.startsWith('t') && pos.endsWith('r') ? margin + f.h * 0.05 : margin);
+    const verticalMargin = insetPx ?? (automatic ? pos.startsWith('b') ? freeChromeGeometry.logoBottomPx : freeChromeGeometry.logoTopPx : undefined);
+    return { pos, margin, sizePx, topOffset, verticalMargin,
+      rect: logoRectPct({ pos, sizePx, margin, topOffset, verticalMargin, f, offset: getElementOffset(slide, 'logo') }) };
+  })();
+  const logoOverPhoto = !!(logoGeometry && (photoLoaded || slide.videoId) && !slide.presentationSuppressPhoto
+    && logoSurfaceOverPhoto({ logoRect: logoGeometry.rect, photoRect: pr, photoVisible: true, bg: '' }));
+  const logoPhotoSample = usePhotoSurfaceSample(logoOverPhoto && !slide.videoId ? slide.bgImage : '', logoGeometry?.rect, pr, f, bgPos);
+  const logoSurface = logoSurfaceOverPhoto({ logoRect: logoGeometry?.rect, photoRect: pr, photoVisible: logoOverPhoto, bg, photoSurface: logoPhotoSample });
   const photoZone = zcv.photo;
   const photoBehindText = photoLoaded && (!photoZone || zonesOverlap(photoZone, tr) || zonesOverlap(photoZone, sr));
   const shadow = textShadowFor(slide, photoBehindText);
@@ -1528,25 +1604,20 @@ const ClassicCanvasInner = React.forwardRef(({
         </div>
       )}
 
-      {brand.logo && (() => {
-        const handleAtTop = brand.showHandle;
-        const pos = visibleLogoPosition(brand, slide);
-        const margin = f.w * 0.045;
-        const sizePx = logoRenderPx(fmt, f.w, brand.logoSize ?? LOGO_SIZE_DEFAULT);
-        const automatic = freeChromeGeometry && !hasElementOffset(slide, 'logo');
-        const topOffset = automatic ? freeChromeGeometry.logoTopPx : handleAtTop && pos.startsWith('t') && pos.endsWith('r') ? margin + f.h * 0.05 : margin;
+      {brand.logo && logoGeometry && (() => {
+        const { pos, margin, sizePx, topOffset, verticalMargin } = logoGeometry;
         return (
           <BrandLogoLayer
             src={brand.logo}
             fallbackSrc={logoFallback}
             tone={slide.logoTone}
-            surface={bg}
+            surface={logoSurface}
             sizePx={sizePx}
             opacity={(brand.logoOpacity ?? 90) / 100}
             pos={pos}
             margin={margin}
             topOffset={topOffset}
-            verticalMargin={automatic ? pos.startsWith('b') ? freeChromeGeometry.logoBottomPx : freeChromeGeometry.logoTopPx : undefined}
+            verticalMargin={verticalMargin}
             zIndex={23}
             movable={!forExport && !showCanvasChrome}
             elementProps={movOu('logo', {})}

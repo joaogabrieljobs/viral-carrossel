@@ -283,6 +283,7 @@ export function creationStateFromPlanReview({ name = '', doc = {}, generation = 
       params: { fidelity: 50, creativity: 50, irreverence: 50, objectivity: 50, ...(choices.imgParams || {}) },
       identityVisualEdited: choices.preserveBrandIdentity === true,
       brandVisualOverrides: { ...(choices.brandVisualOverrides || {}) },
+      ...(choices.brandColorSource ? { brandColorSource: choices.brandColorSource } : {}),
     };
   }
   return {
@@ -308,6 +309,7 @@ export function creationStateFromPlanReview({ name = '', doc = {}, generation = 
     params: { fidelity: 50, creativity: 50, irreverence: 50, objectivity: 50, ...(choices.imgParams || {}) },
     identityVisualEdited: choices.preserveBrandIdentity === true,
     brandVisualOverrides: { ...(choices.brandVisualOverrides || {}) },
+    ...(choices.brandColorSource ? { brandColorSource: choices.brandColorSource } : {}),
   };
 }
 

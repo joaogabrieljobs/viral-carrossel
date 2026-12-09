@@ -185,7 +185,10 @@ describe.each([['preview', false], ['exportação', true]])('fontes na %s', (_mo
     expect(fontAtText(html, 'CTA_MARKER')).toBe('CTAChoice, sans-serif');
   });
 
-  it('a fonte individual tem prioridade sobre o token da apresentação; remover restaura o token', () => {
+  // Defeitos 09/12 (item 4): a fonte do projeto vence o token gravado na
+  // composição; antes, remover a fonte individual voltava ao token e trocar a
+  // fonte do projeto não chegava ao título nem ao apoio.
+  it('a fonte individual tem prioridade sobre o token da apresentação; remover restaura a fonte do projeto', () => {
     const slide = makeSlide({
       canvas: { applied: true, variant: 'classic', zones: DEFAULT_CANVAS_ZONES_CLASSIC },
       presentationComposition: 'cover',
@@ -198,8 +201,8 @@ describe.each([['preview', false], ['exportação', true]])('fontes na %s', (_mo
     expect(fontAtText(html, 'TITLE_MARKER')).toBe(textFonts.title);
     expect(fontAtText(html, 'SUBTITLE_MARKER')).toBe(textFonts.subtitle);
     const inherited = render({ ...slide, textFonts: {} }, forExport);
-    expect(fontAtText(inherited, 'TITLE_MARKER')).toBe('PresentationTitle, serif');
-    expect(fontAtText(inherited, 'SUBTITLE_MARKER')).toBe('PresentationSubtitle, sans-serif');
+    expect(fontAtText(inherited, 'TITLE_MARKER')).toBe(brand.titleFont);
+    expect(fontAtText(inherited, 'SUBTITLE_MARKER')).toBe(brand.subtitleFont);
   });
 
   it('alterar apenas o título não muda oferta, subtítulo, assinatura ou overlays sem escolha própria', () => {

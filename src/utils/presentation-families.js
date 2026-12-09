@@ -1079,3 +1079,156 @@ export function libraryFontFamilies() {
   }
   return [...names];
 }
+
+/* ------------------------------------------------------------------------ */
+/* Logo                                                                     */
+/* ------------------------------------------------------------------------ */
+/*
+ * Defeitos 09/12 (22 e 30): toda página punha a logo no canto de cima à
+ * esquerda, onde o Suíço desenha o título e o Luxo o filete. Cada família
+ * declara, por tipo de página, a ordem dos cantos da logo; a composição
+ * confere essa ordem contra a página real (com ou sem foto, com ou sem
+ * quadro) e usa o primeiro canto que não toca título, filete nem texto.
+ * Quando nenhum canto serve na margem padrão, a logo desce (ou sobe) até
+ * passar do filete do cabeçalho (ou do rodapé) do mesmo canto.
+ *
+ * Geometria igual à do renderer no 16:9: caixa quadrada de `logoRenderPx`,
+ * a 4,5% da largura das bordas (BrandLogoLayer).
+ */
+const TOP_FIRST = Object.freeze(['tr', 'tl', 'br', 'bl']);
+const cornersFor = (order, byKind = {}) => Object.freeze(Object.fromEntries(
+  PAGE_KINDS.map(kind => [kind, Object.freeze([...(byKind[kind] || order)])]),
+));
+export const FAMILY_LOGO_CORNERS = Object.freeze({
+  // Cabeçalho de revista (rótulo + fio) ocupa o alto da página inteira.
+  editorial: cornersFor(['br', 'bl', 'tr', 'tl'], { demo: ['br', 'tl', 'tr', 'bl'] }),
+  executive: cornersFor(TOP_FIRST),
+  // Título no alto à esquerda em quase toda página.
+  swiss: cornersFor(['tr', 'br', 'bl', 'tl']),
+  cinematic: cornersFor(TOP_FIRST),
+  // Filete fino acima do título à esquerda.
+  luxury: cornersFor(['tr', 'br', 'tl', 'bl']),
+  typographic: cornersFor(['tr', 'br', 'bl', 'tl'], { demo: ['br', 'tr', 'bl', 'tl'] }),
+  cultural: cornersFor(TOP_FIRST),
+  technical: cornersFor(TOP_FIRST),
+  photo: cornersFor(TOP_FIRST),
+  modular: cornersFor(TOP_FIRST),
+});
+
+const LOGO_FRAME = { w: 1920, h: 1080 };
+const LOGO_SIZE_RANGE = { min: 48, max: 900 };
+const LOGO_GAP = 0.5;
+const LOGO_MAX_INSET = 30;
+const isZone = r => !!r && [r.x, r.y, r.w, r.h].every(Number.isFinite) && r.w > 0 && r.h > 0;
+const overlapArea = (a, b) => {
+  const dx = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const dy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  return dx > 0 && dy > 0 ? dx * dy : 0;
+};
+
+/** Caixa da logo em % do slide 16:9. `placement` é `{ corner, inset? }` ou só o canto. */
+export function logoPlacementBox(placement, logoSize = 80) {
+  const corner = typeof placement === 'string' ? placement : placement?.corner || 'tr';
+  const inset = typeof placement === 'object' && placement?.inset?.corner === corner && Number.isFinite(placement.inset.y)
+    ? placement.inset.y : null;
+  const t = Math.max(0, Math.min(1, ((Number(logoSize) || 80) - LOGO_SIZE_RANGE.min) / (LOGO_SIZE_RANGE.max - LOGO_SIZE_RANGE.min)));
+  const px = LOGO_FRAME.h * (0.12 + t * 0.5);
+  const w = px / LOGO_FRAME.w * 100;
+  const h = px / LOGO_FRAME.h * 100;
+  const mx = LOGO_FRAME.w * 0.045 / LOGO_FRAME.w * 100;
+  const my = inset ?? (LOGO_FRAME.w * 0.045 / LOGO_FRAME.h * 100);
+  return {
+    x: corner.endsWith('r') ? 100 - mx - w : mx,
+    y: corner.startsWith('b') ? 100 - my - h : my,
+    w, h,
+  };
+}
+
+/**
+ * O que a logo não pode tocar: título, filetes e textos do chrome (rótulos,
+ * numerais); apoio e quadro de evidência pesam menos; a foto, menos ainda
+ * (o tom da logo se ajusta sobre ela). Fundo, blocos de cor e grade não contam.
+ */
+export function familyLogoObstacles(layout = {}) {
+  const rules = [];
+  const text = [];
+  for (const device of Array.isArray(layout.chrome) ? layout.chrome : []) {
+    if (!device || !Number.isFinite(device.x) || !Number.isFinite(device.y)) continue;
+    if (device.t === 'rule' && isZone(device)) rules.push({ x: device.x, y: device.y, w: device.w, h: device.h });
+    if (device.t === 'text') {
+      const size = Number(device.size) || 22;
+      text.push({ x: device.x, y: device.y, w: Number.isFinite(device.w) ? device.w : 12,
+        h: size * (Number(device.leading) || 1.2) / LOGO_FRAME.h * 100 });
+    }
+  }
+  return {
+    title: isZone(layout.title) ? layout.title : null,
+    rules,
+    text,
+    soft: [layout.subtitle, layout.evidence].filter(isZone),
+    photo: isZone(layout.photo) && layout.photo.w >= 3 && layout.photo.h >= 3 ? layout.photo : null,
+  };
+}
+
+function logoScore(box, obstacles) {
+  const grown = { x: box.x - LOGO_GAP, y: box.y - LOGO_GAP, w: box.w + 2 * LOGO_GAP, h: box.h + 2 * LOGO_GAP };
+  const hard = [obstacles.title, ...obstacles.rules, ...obstacles.text].filter(Boolean)
+    .reduce((sum, r) => sum + overlapArea(grown, r), 0);
+  const soft = obstacles.soft.reduce((sum, r) => sum + overlapArea(grown, r), 0);
+  const photo = obstacles.photo ? overlapArea(grown, obstacles.photo) : 0;
+  return { hard, soft, photo };
+}
+
+/** Margem que leva a caixa além das linhas finas (filete, rótulo) que a cortam no canto. */
+function logoInsetPast(corner, box, obstacles) {
+  const thin = [...obstacles.rules, ...obstacles.text].filter(r => r.h <= 6 && overlapArea(box, r) > 0);
+  if (!thin.length) return null;
+  const y = corner.startsWith('t')
+    ? Math.max(...thin.map(r => r.y + r.h)) + LOGO_GAP * 2
+    : 100 - (Math.min(...thin.map(r => r.y)) - LOGO_GAP * 2);
+  return y > 0 && y <= LOGO_MAX_INSET ? Math.round(y * 100) / 100 : null;
+}
+
+/**
+ * Canto da logo para a página `layout` (familyLayout ou a página composta).
+ * `preferred`: o canto que a logo já tinha; fica se estiver livre.
+ * Devolve `{ corner, inset }`; `inset` é `{ corner, y }` (margem vertical em %
+ * da altura) só quando a logo precisa sair da margem padrão.
+ */
+export function familyLogoPlacement(layout = {}, { preferred = null, logoSize = 80 } = {}) {
+  const obstacles = familyLogoObstacles(layout);
+  const family = normalizeFamilyKey(layout.family);
+  const kind = PAGE_KINDS.includes(layout.kind) ? layout.kind : 'content';
+  const order = FAMILY_LOGO_CORNERS[family]?.[kind] || TOP_FIRST;
+  if (preferred && order.includes(preferred)) {
+    const score = logoScore(logoPlacementBox(preferred, logoSize), obstacles);
+    if (score.hard === 0 && score.soft === 0) return { corner: preferred, inset: null };
+  }
+  const candidates = [];
+  order.forEach((corner, index) => {
+    const box = logoPlacementBox(corner, logoSize);
+    candidates.push({ corner, inset: null, index, shifted: 0, ...logoScore(box, obstacles) });
+    const y = logoInsetPast(corner, box, obstacles);
+    if (y != null) {
+      const inset = { corner, y };
+      candidates.push({ corner, inset, index, shifted: 1, ...logoScore(logoPlacementBox({ corner, inset }, logoSize), obstacles) });
+    }
+  });
+  const eps = 1e-6;
+  candidates.sort((a, b) => (Math.abs(a.hard - b.hard) > eps ? a.hard - b.hard
+    : Math.abs(a.soft - b.soft) > eps ? a.soft - b.soft
+      : Math.abs(a.photo - b.photo) > eps ? a.photo - b.photo
+        : a.shifted - b.shifted || a.index - b.index));
+  const best = candidates[0];
+  return { corner: best.corner, inset: best.inset };
+}
+
+/**
+ * O canto `corner` está livre nesta página (nada de título, filete, texto,
+ * apoio ou quadro embaixo da logo)? Usado ao aplicar um estilo num slide só:
+ * a logo fica onde estava quando o desenho novo deixa o canto livre.
+ */
+export function logoCornerIsFree(layout = {}, placement, logoSize = 80) {
+  const score = logoScore(logoPlacementBox(placement, logoSize), familyLogoObstacles(layout));
+  return score.hard === 0 && score.soft === 0;
+}
