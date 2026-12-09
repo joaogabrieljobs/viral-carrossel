@@ -8,7 +8,7 @@
  * quadro exige o quadro conferido no mesmo pedido, para nunca ficar
  * desatualizado no slide.
  */
-import { normalizePresentationBlocks } from '../src/utils/presentation-quality.js';
+import { comparisonSizeMessage, comparisonSizeProblem, normalizePresentationBlocks } from '../src/utils/presentation-quality.js';
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value)
   && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
@@ -93,7 +93,11 @@ export function validateContentPatch(value) {
         if (!Array.isArray(edit.presentationBlocks)) bad(`${path}.presentationBlocks`);
         const blocks = normalizePresentationBlocks(edit.presentationBlocks);
         // Quadro fora do contrato é recusado inteiro, nunca gravado pela metade.
-        if (edit.presentationBlocks.length && !blocks.length) bad(`${path}.presentationBlocks`);
+        // Tabela grande demais diz o motivo (defeitos 09/12, item 10).
+        if (edit.presentationBlocks.length && !blocks.length) {
+          const size = comparisonSizeMessage(comparisonSizeProblem(edit.presentationBlocks[0]));
+          bad(`${path}.presentationBlocks`, size ? `Quadro fora do contrato: ${size}.` : undefined);
+        }
         clean.presentationBlocks = blocks;
       }
       if (Object.keys(clean).length === 1) bad(path, 'Informe ao menos um campo de texto para alterar.');

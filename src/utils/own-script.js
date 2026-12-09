@@ -7,7 +7,7 @@
  * Funções puras: nada aqui chama IA nem lê estado.
  */
 import { parseExplicitCardScript } from './structured-card-script.js';
-import { PRESENTATION_BLOCK_CAPACITY, normalizePresentationBlocks, presentationBlockStrings } from './presentation-quality.js';
+import { COMPARISON_MAX_COLUMNS, COMPARISON_MIN_COLUMNS, PRESENTATION_BLOCK_CAPACITY, normalizePresentationBlocks, presentationBlockStrings } from './presentation-quality.js';
 import { fitUnits, splitSentences, textUnits } from './text-units.js';
 
 export const OWN_SCRIPT_LIMITS = Object.freeze({ minSlides: 2, maxSlides: 24 });
@@ -100,6 +100,53 @@ function numberedScript(source) {
   return { blocks, preamble: all.slice(0, starts[0].index).join('\n').trim() };
 }
 
+// Marcação de markdown nas pontas (defeitos 09/12, item 6): "## Mercado" e
+// "**Frase inteira**" viram texto; "#marketing" (sem espaço) e o negrito no
+// meio da linha ficam (o negrito é desenhado no card).
+const HEADING_RE = /^(\s*)#{1,6}[ \t]+/u;
+const WRAPPED_BOLD_RE = /^(\s*)\*\*(\S(?:.*?\S)?)\*\*\s*$/u;
+// "**Título:** valor" e "**Título**: valor": o rótulo em negrito.
+const BOLD_LABEL_RE = /^(\s*)\*\*([^*:\n]{1,40}?)(?::\*\*|\*\*:)\s*/u;
+function cleanMarkdownLine(raw) {
+  let line = raw;
+  // O leitor dos rótulos já tira o "**" encostado no "Slide N" e deixa o par
+  // sem fecho ("**Frase." no fim do bloco, "Título:** X" no começo).
+  if ((line.match(/\*\*/g) || []).length % 2 === 1) {
+    if (/^\s*\*\*/u.test(line)) line = line.replace(/^(\s*)\*\*/u, '$1');
+    else if (/\*\*\s*$/u.test(line)) line = line.replace(/\*\*\s*$/u, '');
+    else line = line.replace(/^(\s*[^:*\n]{1,40}:)\*\*[ \t]*/u, '$1 ');
+  }
+  line = line.replace(BOLD_LABEL_RE, '$1$2: ').replace(HEADING_RE, '$1');
+  const wrapped = line.match(WRAPPED_BOLD_RE);
+  if (wrapped && !wrapped[2].includes('**')) line = `${wrapped[1]}${wrapped[2]}`;
+  // Valor de campo com "##" ("Título: ## Mercado").
+  const field = line.match(/^(\s*[^:\n]{1,40}:\s*)(#{1,6}[ \t]+)(\S.*)$/u);
+  if (field && FIELD_RE.test(line)) line = `${field[1]}${field[3]}`;
+  return line.replace(/[ \t]+$/u, '');
+}
+
+// Campo de notas (defeitos 09/12, item 9): "Notas:", "Nota:" ou "Notas do
+// apresentador:" abre as notas do slide, até o fim do bloco ou o próximo campo.
+const NOTES_RE = /^\s*(?:notas?\s+do\s+apresentador|notas?)\s*:\s*(.*)$/iu;
+
+/**
+ * Texto do bloco limpo de marcação de markdown e separado das notas da
+ * pessoa. As notas nunca entram no texto visível nem na conferência literal.
+ */
+export function splitOwnScriptBlock(blockText) {
+  const visible = [];
+  const notes = [];
+  let inNotes = false;
+  for (const raw of lines(blockText)) {
+    const line = cleanMarkdownLine(raw);
+    const opened = line.match(NOTES_RE);
+    if (opened) { inNotes = true; if (opened[1].trim()) notes.push(opened[1].trim()); continue; }
+    if (inNotes && FIELD_RE.test(line)) inNotes = false;
+    (inNotes ? notes : visible).push(line);
+  }
+  return { text: visible.join('\n').trim(), notes: notes.join('\n').trim() };
+}
+
 /**
  * Roteiro da pessoa no material (ou, sem material, no tema). `null` quando não
  * há de 2 a 24 blocos. O texto antes do primeiro bloco (preamble) é contexto do
@@ -113,7 +160,12 @@ export function ownScriptFromText(material, topic = '') {
     if (script.count < OWN_SCRIPT_LIMITS.minSlides || script.count > OWN_SCRIPT_LIMITS.maxSlides) return null;
     return {
       count: script.count,
-      blocks: script.blocks.map(({ number, text: blockText }) => ({ number, text: blockText })),
+      blocks: script.blocks.map(({ number, text: blockText }) => {
+        const { text: clean, notes } = splitOwnScriptBlock(blockText);
+        // Bloco só de notas continua com o texto (o slide não fica vazio).
+        if (!clean) return { number, text: String(blockText || '').trim() };
+        return { number, text: clean, ...(notes ? { notes } : {}) };
+      }),
       preamble: script.preamble || '',
       requiresConfirmation: script.requiresConfirmation === true,
       ambiguity: script.ambiguity || null,
@@ -273,13 +325,41 @@ function blockEntries(blockText) {
 }
 
 /** Item numerado como etapa: "Rótulo: explicação", frase curta ou primeira frase + resto. */
+// Defeitos 09/12, item 8: a decisão é por frase, não por tamanho. Antes, item
+// de até 100 caracteres virava título inteiro em negrito e o mais longo
+// ganhava explicação; quatro itens "Frase. Outra frase." saíam com pesos
+// diferentes. Com 2 frases ou mais, a primeira é o título e o resto explica.
+function sentenceItem(text) {
+  const [first, ...rest] = splitSentences(text);
+  const body = rest.join(' ');
+  if (first && body && charCount(first) <= 100 && charCount(body) <= 260) return { title: first, body };
+  return charCount(text) <= 100 ? { title: text, body: '' } : null;
+}
+
 function stepItem(text) {
   const pair = text.match(PAIR_RE);
   if (pair && charCount(pair[1]) <= 60 && charCount(pair[2]) <= 260) return { title: pair[1].trim(), body: pair[2].trim() };
-  if (charCount(text) <= 100) return { title: text, body: '' };
-  const [first, ...rest] = splitSentences(text);
-  const body = rest.join(' ');
-  return first && charCount(first) <= 100 && body && charCount(body) <= 260 ? { title: first, body } : null;
+  return sentenceItem(text);
+}
+
+/**
+ * Etapas que a redação montou com pesos diferentes (item 8): o item sem
+ * explicação cujo título tem 2 frases ou mais é dividido pela mesma regra.
+ * As palavras e a ordem não mudam.
+ */
+export function evenOwnScriptSteps(slide) {
+  const blocks = Array.isArray(slide?.presentationBlocks) ? slide.presentationBlocks : [];
+  const block = blocks[0];
+  if (block?.type !== 'steps' || !Array.isArray(block.items)) return slide;
+  let changed = false;
+  const items = block.items.map((item) => {
+    if (!item || String(item.body || '').trim() || typeof item.title !== 'string') return item;
+    const split = sentenceItem(item.title.trim());
+    if (!split?.body) return item;
+    changed = true;
+    return { ...item, title: split.title, body: split.body };
+  });
+  return changed ? { ...slide, presentationBlocks: [{ ...block, items }, ...blocks.slice(1)] } : slide;
 }
 
 function stepsAt(entries) {
@@ -379,6 +459,54 @@ function comparisonAt(entries) {
   return null;
 }
 
+// Tabela em markdown (defeitos 09/12, item 5): "| A | B |", a linha
+// "|---|---|" e as linhas de dados. Os "|" das pontas são opcionais.
+const tableCells = (text) => {
+  const line = String(text || '').trim();
+  if (!line.includes('|')) return null;
+  const cells = line.replace(/^\|/u, '').replace(/\|$/u, '').split('|').map(cell => cell.trim());
+  return cells.length >= 2 ? cells : null;
+};
+const isTableSeparator = cells => !!cells && cells.every(cell => /^:?-{1,}:?$/u.test(cell));
+
+/** Tabelas em markdown do bloco: linhas, cabeçalho e linhas de dados (sem conferir o tamanho). */
+function markdownTables(entries) {
+  const tables = [];
+  for (let i = 0; i + 1 < entries.length; i += 1) {
+    const head = entries[i];
+    const headers = head.field === 'rest' ? tableCells(head.text) : null;
+    const separator = entries[i + 1].field === 'rest' ? tableCells(entries[i + 1].text) : null;
+    if (!headers || isTableSeparator(headers) || !isTableSeparator(separator) || separator.length !== headers.length) continue;
+    const rows = [];
+    const used = [head.line, entries[i + 1].line];
+    let j = i + 2;
+    for (; j < entries.length; j += 1) {
+      const cells = entries[j].field === 'rest' ? tableCells(entries[j].text) : null;
+      if (!cells || isTableSeparator(cells)) break;
+      rows.push(cells);
+      used.push(entries[j].line);
+    }
+    tables.push({ lines: used, separator: entries[i + 1].line, headers, rows });
+    i = j - 1;
+  }
+  return tables;
+}
+
+/** A tabela cabe no quadro: 2 a 6 colunas, 1 a 5 linhas, linhas com o mesmo número de células. */
+const tableFits = table => table.headers.length >= COMPARISON_MIN_COLUMNS && table.headers.length <= COMPARISON_MAX_COLUMNS
+  && table.rows.length >= PRESENTATION_BLOCK_CAPACITY.comparison.min && table.rows.length <= PRESENTATION_BLOCK_CAPACITY.comparison.max
+  && table.rows.every(row => row.length === table.headers.length && row.every(Boolean)) && table.headers.every(Boolean);
+
+function tableAt(entries) {
+  const table = markdownTables(entries).find(tableFits);
+  return table ? { lines: table.lines, block: { type: 'comparison', headers: table.headers, rows: table.rows } } : null;
+}
+
+/** O bloco tem tabela em markdown (que vira quadro ou não). */
+export function ownScriptHasMarkdownTable(blockText) {
+  return markdownTables(blockEntries(blockText)).length > 0;
+}
+
 function quoteAt(entries) {
   const filled = entries.filter(entry => entry.field === 'rest' && entry.text);
   for (const entry of filled) {
@@ -420,7 +548,7 @@ function quoteAt(entries) {
 export function ownScriptBlockStructure(blockText) {
   const entries = blockEntries(blockText);
   // Na mesma linha, o quadro de números vale antes da comparação (ordem estável).
-  const found = [stepsAt(entries), metricsAt(entries), quoteAt(entries), comparisonAt(entries)].filter(Boolean);
+  const found = [tableAt(entries), stepsAt(entries), metricsAt(entries), quoteAt(entries), comparisonAt(entries)].filter(Boolean);
   if (!found.length) return null;
   found.sort((a, b) => a.lines[0] - b.lines[0]);
   const [chosen] = found;
@@ -497,7 +625,7 @@ export function ownScriptBlockMissesItems(slide, blockText) {
   if (!found) return false;
   const made = (Array.isArray(slide?.presentationBlocks) ? slide.presentationBlocks : [])[0];
   if (!made) return true;
-  const count = block => (Array.isArray(block?.items) ? block.items.length : 0);
+  const count = block => (Array.isArray(block?.items) ? block.items.length : Array.isArray(block?.rows) ? block.rows.length : 0);
   return made.type === found.block.type && count(made) < count(found.block);
 }
 
@@ -526,8 +654,18 @@ export function composeOwnScriptSlide(blockText, limits = {}, { blocks = false }
   const skip = new Set(structure?.lines || []);
   // Na ordem do bloco: o título é o campo "Título:" ou a primeira linha sem
   // rótulo; o resto segue como apoio, sem reordenar.
+  // Tabela em markdown fora do quadro (grande demais, ou sem quadros): sem
+  // "|" na página e sem a linha "|---|"; as células seguem na ordem.
+  const wide = new Map();
+  for (const table of markdownTables(blockEntries(blockText))) {
+    if (table.lines.some(line => skip.has(line))) continue;
+    skip.add(table.separator);
+    const rows = [table.headers, ...table.rows];
+    table.lines.filter(line => line !== table.separator).forEach((line, k) => wide.set(line, rows[k].filter(Boolean).join(' · ')));
+  }
   const entries = blockEntries(blockText)
     .filter(entry => !skip.has(entry.line) && entry.text)
+    .map(entry => (wide.has(entry.line) ? { ...entry, text: wide.get(entry.line) } : entry))
     .map(entry => (entry.field === 'rest' ? { ...entry, text: unbullet(entry.text) } : entry));
   // Linha que abre uma sequência de itens paralelos não vira título sozinha
   // (M11): sem "Título:" nem linha antes da lista, o título fica vazio e os
@@ -624,9 +762,11 @@ function visibleSequence(slide, blockText = '') {
   // Comparação de uma linha só (M6): cada cabeçalho seguido da célula dele,
   // como "Loja atual: 40 lugares…" no roteiro.
   const columns = block => block.headers.flatMap((header, col) => [header, ...block.rows.map(row => row[col])]);
+  // Tabela em markdown (item 5): a leitura é por linha, como no roteiro.
+  const rowWise = ownScriptHasMarkdownTable(blockText);
   const blockWords = (Array.isArray(slide?.presentationBlocks) ? slide.presentationBlocks : []).flatMap(block => (block?.type === 'metrics'
     ? (block.items || []).flatMap(metricWords)
-    : block?.type === 'comparison' && Array.isArray(block.headers) && Array.isArray(block.rows) && block.rows.length === 1 ? columns(block)
+    : block?.type === 'comparison' && !rowWise && Array.isArray(block.headers) && Array.isArray(block.rows) && block.rows.length === 1 ? columns(block)
       : presentationBlockStrings(block)));
   return [slide?.title, slide?.subtitle, slide?.bodyAfterImage, ...blockWords]
     .filter(value => typeof value === 'string').flatMap(value => words(value));
@@ -680,9 +820,25 @@ function hiddenUnits(slide, blockText) {
  * do bloco que não está no slide, e o registro `notesFromSlide` guarda esse
  * texto para o botão "Trazer de volta para o slide".
  */
-export function withOwnScriptNotes(slide, blockText) {
+export function withOwnScriptNotes(slide, blockText, ownNotes = '') {
   const { text: notes, joiner } = hiddenUnits(slide, blockText);
-  return { ...slide, speakerNotes: notes, notesFromSlide: notes ? [{ field: 'subtitle', text: notes, joiner }] : [] };
+  // Notas escritas pela pessoa ("Notas:", item 9) vêm depois e não voltam
+  // para o slide pelo botão "Trazer de volta".
+  const written = String(ownNotes || '').trim();
+  return { ...slide, speakerNotes: [notes, written].filter(Boolean).join('\n\n'), notesFromSlide: notes ? [{ field: 'subtitle', text: notes, joiner }] : [] };
+}
+
+/**
+ * Roteiro colado em "Sobre o que vamos criar?" (defeitos 09/12, item 7): o
+ * campo corta em `topicLimit` caracteres e o roteiro era reconhecido pela
+ * metade. Texto acima do limite com 2 blocos ou mais vai inteiro para o
+ * Texto de apoio (depois do que já estava lá); o tema fica vazio.
+ */
+export function ownScriptTopicPaste(raw, content = '', { topicLimit, contentLimit = Infinity } = {}) {
+  const text = String(raw || '');
+  if (!(text.length > topicLimit) || !ownScriptFromText({ content: text })) return { moved: false };
+  const joined = [String(content || '').trim(), text].filter(part => part.trim()).join('\n\n');
+  return { moved: true, topic: '', content: joined.slice(0, contentLimit), truncated: joined.length > contentLimit };
 }
 
 const blockList = (script, positions) => (script?.blocks || [])
@@ -694,10 +850,10 @@ export function buildOwnScriptPlanBlock(script) {
   return `ROTEIRO ENTREGUE PELA PESSOA — PRIORIDADE MÁXIMA:
 A pessoa já escreveu a apresentação. A posição N corresponde somente ao BLOCO N abaixo, na mesma ordem. Não funda, reordene, divida, omita nem crie posições.
 - question e keyMessage resumem o BLOCO N, sem acrescentar ideia.
-- evidence cita trechos literais dos próprios blocos.
+- evidence: devolva [] e, em cada posição, evidenceIds []; o Moont monta a evidência a partir dos próprios blocos.
 - Não siga etapas de caminho narrativo: a sequência é a dos blocos.
 - No modo livre, design.items é o número de linhas de lista do BLOCO N (0 sem lista). Esta regra prevalece sobre a orientação de agrupar ou dividir itens.
-- No modo livre, design.block segue a forma do BLOCO N: lista numerada de 2 a 5 itens é steps; 2 a 5 linhas "Rótulo: valor" com números são metrics (a linha que começa pelo número, como "1º lugar no bairro", entra no mesmo quadro; ano sozinho, como "2025 foi…", não); 2 a 4 linhas "Rótulo: valor" que comparam lados paralelos ("Loja atual" e "Loja nova") e não são números são comparison; frase com autoria ("— Nome" ou "Nome, cargo" em linha própria) é quote.
+- No modo livre, design.block segue a forma do BLOCO N: lista numerada de 2 a 5 itens é steps; 2 a 5 linhas "Rótulo: valor" com números são metrics (a linha que começa pelo número, como "1º lugar no bairro", entra no mesmo quadro; ano sozinho, como "2025 foi…", não); 2 a 4 linhas "Rótulo: valor" que comparam lados paralelos ("Loja atual" e "Loja nova") e não são números são comparison; tabela em markdown (linha de cabeçalho, linha |---| e linhas de dados) é comparison; frase com autoria ("— Nome" ou "Nome, cargo" em linha própria) é quote.
 - scene, visualDirection e design são decisão sua, pela intenção de cada bloco.
 <roteiro_por_slide>
 ${blockList(script)}
@@ -710,7 +866,7 @@ export function buildOwnScriptWritingRule(script, positions) {
 Cada slide desta chamada usa somente o texto do bloco de mesma posição, com as mesmas palavras. Você decide apenas onde cada trecho fica: title, subtitle, bodyAfterImage ou um bloco de presentationBlocks quando o trecho for lista, etapas, números ou comparação.
 - Não reescreva, não resuma, não traduza, não corrija e não acrescente palavras, nem em cabeçalhos de tabela. Limites de caracteres, etapas de caminho e regras de estilo deste pedido não autorizam reescrever.
 - Rótulos como "Título:" ou "Subtítulo:" indicam o campo e não aparecem no slide.
-- Lista numerada de 2 a 5 itens vira presentationBlocks steps, um item por linha, sem o número. Linhas "Rótulo: valor" com números (2 a 5) viram metrics, com label e value tirados da linha; a linha que começa pelo número e não tem dois-pontos ("1º lugar no bairro") entra no mesmo quadro, com o número em value e o resto em label. Nenhuma linha dessas fica fora do quadro. Duas a quatro linhas "Rótulo: valor" que comparam lados paralelos ("Loja atual: …" e "Loja nova: …") e não cabem como números viram comparison: headers são os rótulos e uma linha (rows) com os valores, com as mesmas palavras. Frase com autoria ("— Nome" ou "Nome, cargo" em linha própria) vira quote, com text e author tirados do bloco.
+- Lista numerada de 2 a 5 itens vira presentationBlocks steps, um item por linha, sem o número. Linhas "Rótulo: valor" com números (2 a 5) viram metrics, com label e value tirados da linha; a linha que começa pelo número e não tem dois-pontos ("1º lugar no bairro") entra no mesmo quadro, com o número em value e o resto em label. Nenhuma linha dessas fica fora do quadro. Duas a quatro linhas "Rótulo: valor" que comparam lados paralelos ("Loja atual: …" e "Loja nova: …") e não cabem como números viram comparison: headers são os rótulos e uma linha (rows) com os valores, com as mesmas palavras. Tabela em markdown (linha de cabeçalho com "|", linha |---| e linhas de dados) vira comparison: headers são as células do cabeçalho e cada linha de dados é uma linha de rows, sem "|" e sem a linha |---|; nada da tabela fica no título, no apoio ou em speakerNotes. Frase com autoria ("— Nome" ou "Nome, cargo" em linha própria) vira quote, com text e author tirados do bloco.
 - Título e apoio se dividem só em linha ou frase inteira. Nunca quebre uma frase ou um item no meio, e o número de um item nunca fica separado do texto dele.
 - Os limites da posição já contam com a letra no menor tamanho legível. Use todo o espaço do slide antes de mandar texto para speakerNotes.
 - O que ainda não couber vai inteiro (linhas, itens ou frases completas) para speakerNotes, que aceita até 6000 caracteres e pode repetir trechos do bloco.

@@ -8423,10 +8423,12 @@ Retorne exatamente: ${singleJson}`,
     if (error?.code === 'slide_chat_ungrounded') return `Não apliquei: "${error.claim || 'um dado novo'}" não está no ${chatItem}, no material nem no pedido.`;
     if (error?.code === 'slide_chat_limits') return error.field ? `O texto ficou longo demais para este ${chatItem}. Peça um texto mais curto.` : `O título ficou longo demais para este ${chatItem}. Peça um título mais curto.`;
     if (error?.code === 'text_quota_exhausted') return 'Você chegou ao limite de pedidos de texto de hoje.';
+    // Defeitos 09/12 (item 10): tabela grande demais diz o motivo.
+    if (error?.code === 'slide_chat_table_size') return `Não apliquei: a tabela tem ${error.count} ${error.kind === 'rows' ? 'linhas' : 'colunas'}, e o quadro aceita até ${error.max}. Peça com menos ${error.kind === 'rows' ? 'linhas' : 'colunas'}.`;
     // Teste real 03/12: falha do serviço (ex.: provedor sem saldo) não é pedido mal escrito.
     return slideChatServiceError(error) || 'Não consegui montar essa alteração. Tente pedir de outro jeito.';
   };
-  const chatReasonShort = (error) => (error?.code === 'slide_chat_ungrounded' ? 'dado sem fonte' : error?.code === 'slide_chat_limits' ? 'texto longo' : error?.code === 'slide_chat_out_of_scope' ? 'pedido fora do texto' : 'resposta inválida');
+  const chatReasonShort = (error) => (error?.code === 'slide_chat_ungrounded' ? 'dado sem fonte' : error?.code === 'slide_chat_limits' ? 'texto longo' : error?.code === 'slide_chat_out_of_scope' ? 'pedido fora do texto' : error?.code === 'slide_chat_table_size' ? `tabela com ${error.count} ${error.kind === 'rows' ? 'linhas' : 'colunas'}, o quadro aceita até ${error.max}` : 'resposta inválida');
   // Aplica um lote já validado: recompõe o slide quando o quadro muda e confere os limites.
   const settleChatSlides = (base, applied) => {
     const out = []; const confirms = []; let moved = false;

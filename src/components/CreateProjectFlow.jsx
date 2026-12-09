@@ -22,7 +22,7 @@ import { storeProjectReference } from '../utils/style-kit-storage.js';
 import { clearLiveImageIds, draftImageIds, setLiveImageIds } from '../utils/image-gc-protection.js';
 import { projectLogoFromStored, storeSlideLogo } from '../utils/slide-logo.js';
 import { canAutoApplyExplicitCardScript, parseExplicitCardScript } from '../utils/structured-card-script.js';
-import { ownScriptFromText, ownScriptLooksUnmarked } from '../utils/own-script.js';
+import { ownScriptFromText, ownScriptLooksUnmarked, ownScriptTopicPaste } from '../utils/own-script.js';
 import { OWN_SCRIPT_OPTION, OWN_SCRIPT_CAROUSEL_OPTION, OWN_SCRIPT_REVIEW_LABEL, OwnScriptCountNote, OwnScriptGuide, OwnScriptNotice, OwnScriptUnmarkedNotice } from './OwnScriptParts.jsx';
 import { CREATION_STEPS, NARRATIVE_CHOICES, CREATION_DENSITIES, creationImageConsumptionLabel, creationImageShortfall, cloneCreationBrand, validCreationCount, creationMinCount, ownScriptGeneration, creationMaterialHasContent, readCreationTextFile, neutralCreationIdentity, creationIdentitySummary, captureCreationVisualIdentity, applyCreationVisualChoice, freeStyleIdentityNotice, creationMaterialForSubmission, creationMaterialLimits, creationMaterialOverageMessage, CREATION_FALLBACK_TOPIC } from '../utils/create-project-flow.js';
 import { resolveCreationVisualSelection } from '../utils/generation-visual-choice.js';
@@ -413,6 +413,17 @@ export default function CreateProjectFlow({
   };
   const updateTopic = value => {
     const raw = String(value || '');
+    // Roteiro colado no tema (defeitos 09/12, item 7): com 2 blocos ou mais,
+    // vai inteiro para o Texto de apoio em vez de ser cortado em 1.500 caracteres.
+    const pasted = ownScriptTopicPaste(raw, material.content, { topicLimit: GENERATION_TOPIC_MAX_CHARS, contentLimit: materialLimits.content });
+    if (pasted.moved) {
+      setNotice(pasted.truncated
+        ? `O roteiro foi para o Texto de apoio, que guarda até ${materialLimits.content.toLocaleString('pt-BR')} caracteres; revise o fim antes de gerar.`
+        : 'O roteiro era longo para este campo e foi inteiro para o Texto de apoio.');
+      setMaterial(old => ({ ...old, content: pasted.content }));
+      setTopic(pasted.topic);
+      return;
+    }
     if (raw.length > GENERATION_TOPIC_MAX_CHARS) {
       setNotice(`Ideia principal: o limite usado pela geração é ${GENERATION_TOPIC_MAX_CHARS.toLocaleString('pt-BR')} caracteres. O excedente não foi incluído.`);
     }

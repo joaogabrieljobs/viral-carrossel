@@ -13,6 +13,15 @@ const stringValue = (value, max, optional = false) => {
 export const COMPARISON_PAIRS_MAX_ROWS = 7;
 
 /**
+ * Colunas da tabela (defeitos 09/12, itens 5 e 10): a tabela da pessoa com 5
+ * ou 6 colunas (benchmark de empresas) vira quadro; o render usa letra e
+ * respiro menores acima de 4 colunas. Os pedidos de geração continuam
+ * orientando 2 a 4 colunas.
+ */
+export const COMPARISON_MIN_COLUMNS = 2;
+export const COMPARISON_MAX_COLUMNS = 6;
+
+/**
  * Quadro pela quantidade de itens (01/12): a única tabela de quantos itens
  * (ou linhas, na tabela comum) cada quadro comporta. O normalizador, o
  * diagnóstico, os pedidos de redação e de revisão e o roteiro do Livre leem
@@ -75,7 +84,7 @@ export function normalizePresentationBlocks(raw) {
     // até 7 linhas. Qualquer outro quadro continua com o teto de 5.
     const pairs = block.variant === 'pairs';
     const maxRows = pairs ? COMPARISON_PAIRS_MAX_ROWS : CAPACITY.comparison.max;
-    if (!Array.isArray(block.headers) || block.headers.length < 2 || block.headers.length > 4
+    if (!Array.isArray(block.headers) || block.headers.length < COMPARISON_MIN_COLUMNS || block.headers.length > COMPARISON_MAX_COLUMNS
       || !Array.isArray(block.rows) || block.rows.length < CAPACITY.comparison.min || block.rows.length > maxRows) return [];
     const headers = block.headers.map((value) => stringValue(value, 80));
     const rows = block.rows.map((row) => Array.isArray(row) && row.length === headers.length
@@ -123,6 +132,28 @@ export function normalizePresentationBlocks(raw) {
 
 const QUOTE_MAX = 240;
 
+/**
+ * Tamanho da tabela fora do quadro (defeitos 09/12, item 10): "Em tabela" com
+ * colunas ou linhas demais era recusado sem motivo. Devolve o que passou
+ * ({ kind: 'columns' | 'rows', count, max }) ou null.
+ */
+export function comparisonSizeProblem(block) {
+  if (block?.type !== 'comparison') return null;
+  const columns = Array.isArray(block.headers) ? block.headers.length : 0;
+  if (columns > COMPARISON_MAX_COLUMNS) return { kind: 'columns', count: columns, max: COMPARISON_MAX_COLUMNS };
+  const rows = Array.isArray(block.rows) ? block.rows.length : 0;
+  const maxRows = block.variant === 'pairs' ? COMPARISON_PAIRS_MAX_ROWS : CAPACITY.comparison.max;
+  if (rows > maxRows) return { kind: 'rows', count: rows, max: maxRows };
+  return null;
+}
+
+/** Frase curta do problema de tamanho: "a tabela tem 7 colunas, o quadro aceita até 6". */
+export function comparisonSizeMessage(problem) {
+  if (!problem) return '';
+  const unit = problem.kind === 'columns' ? 'colunas' : 'linhas';
+  return `a tabela tem ${problem.count} ${unit}, o quadro aceita até ${problem.max}`;
+}
+
 const BLOCK_ITEM_LIMITS = Object.freeze({
   metrics: { ...CAPACITY.metrics, text: { label: 100, value: 48, detail: 180 }, optional: ['detail'] },
   steps: { ...CAPACITY.steps, text: { title: 100, body: 260 }, optional: ['body'] },
@@ -163,7 +194,7 @@ export function describePresentationBlockProblem(raw) {
     }
     return `${type}: campos fora do contrato`;
   }
-  if (type === 'comparison') return `comparison: 2 a 4 colunas, ${CAPACITY.comparison.min} a ${CAPACITY.comparison.max} linhas, cada linha com o mesmo número de células do cabeçalho (cabeçalho até 80, célula até 240 caracteres)`;
+  if (type === 'comparison') return `comparison: ${COMPARISON_MIN_COLUMNS} a ${COMPARISON_MAX_COLUMNS} colunas, ${CAPACITY.comparison.min} a ${CAPACITY.comparison.max} linhas, cada linha com o mesmo número de células do cabeçalho (cabeçalho até 80, célula até 240 caracteres)`;
   if (type === 'quote') return `quote: text até ${QUOTE_MAX} caracteres e author até 80`;
   if (type === 'bignumber') return 'bignumber: value até 16 caracteres com algarismo, label até 90, detail até 160';
   return 'tipo de bloco desconhecido';

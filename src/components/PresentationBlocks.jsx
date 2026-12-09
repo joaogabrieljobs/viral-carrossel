@@ -323,6 +323,10 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
   // Gráficos nativos: apresentação e Livre social, direção v2 (allowChart). Qualquer
   // dúvida na leitura das células desenha a tabela de sempre.
   const chart = allowChart && block.type === 'comparison' ? chartModel(block, { lang }) : null;
+  // Tabela de 5 ou 6 colunas (defeitos 09/12, item 10): letra e respiro
+  // menores para caber na largura; até 4 colunas, nada muda.
+  const wideTable = block.type === 'comparison' && block.headers.length > 4;
+  const tablePad = wideTable ? `${12 * unit}px ${12 * unit}px` : `${14 * unit}px ${18 * unit}px`;
   const cell = (value, path, label, style, attrs) => <EditableCell
     key={path.join('.')}
     value={value}
@@ -387,16 +391,16 @@ export default function PresentationBlocks({ blocks: raw, rect, frame, ink, stro
           {cell(value, ['rows', rowIndex, col], `linha ${rowIndex + 1}, coluna ${col + 1}`)}
         </td>)}</tr>)}</tbody>
       </table>;
-    })() : block.type === 'comparison' ? <table aria-label="Comparação" style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: 'inherit', color: panelInk,
+    })() : block.type === 'comparison' ? <table aria-label="Comparação" data-vc-comparison-columns={block.headers.length} style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: wideTable ? readable(22) : 'inherit', color: panelInk,
       ...(panel ? { backgroundColor: st.panelColor, borderRadius: st.radius * unit, overflow: 'hidden', boxShadow: st.offsetShadow ? `${10 * unit}px ${10 * unit}px 0 ${st.offsetShadow}` : 'none' } : {}) }}>
-      <thead><tr>{block.headers.map((value, col) => <th key={col} scope="col" style={{ textAlign: 'left', verticalAlign: 'bottom', padding: `${14 * unit}px ${18 * unit}px`, borderBottom: `${Math.max(1, st.headerRule * unit)}px solid ${panelInk}`,
+      <thead><tr>{block.headers.map((value, col) => <th key={col} scope="col" style={{ textAlign: 'left', verticalAlign: 'bottom', padding: tablePad, borderBottom: `${Math.max(1, st.headerRule * unit)}px solid ${panelInk}`,
         fontFamily: headerFont.css, fontWeight: st.headerRole === 'display' ? headerFont.weight : 600, fontSynthesisWeight: 'none',
-        fontSize: readable(st.headerRole === 'label' ? 19 : st.headerRole === 'display' ? 30 : 23),
+        fontSize: readable((st.headerRole === 'label' ? 19 : st.headerRole === 'display' ? 30 : 23) - (wideTable ? 3 : 0)),
         textTransform: st.headerCase === 'upper' ? 'uppercase' : 'none', letterSpacing: `${st.headerTracking}em` }}>
         {cell(value, ['headers', col], `cabeçalho ${col + 1}`)}
       </th>)}</tr></thead>
-      <tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex} style={{ backgroundColor: rowIndex % 2 === 0 ? st.zebra : 'transparent' }}>{row.map((value, col) => <td key={col} style={{ verticalAlign: 'top', padding: `${14 * unit}px ${18 * unit}px`, borderBottom: `${Math.max(1, unit)}px solid ${panel ? 'rgba(0,0,0,0.12)' : 'rgba(127,127,127,0.3)'}`, fontWeight: col === 0 ? 600 : 400,
-        ...(col === 0 && key === 'technical' ? { fontFamily: numberFont, fontSize: readable(23) } : {}) }}>
+      <tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex} style={{ backgroundColor: rowIndex % 2 === 0 ? st.zebra : 'transparent' }}>{row.map((value, col) => <td key={col} style={{ verticalAlign: 'top', padding: tablePad, borderBottom: `${Math.max(1, unit)}px solid ${panel ? 'rgba(0,0,0,0.12)' : 'rgba(127,127,127,0.3)'}`, fontWeight: col === 0 ? 600 : 400,
+        ...(col === 0 && key === 'technical' ? { fontFamily: numberFont, fontSize: readable(wideTable ? 20 : 23) } : {}) }}>
         {cell(value, ['rows', rowIndex, col], `linha ${rowIndex + 1}, coluna ${col + 1}`)}
       </td>)}</tr>)}</tbody>
     </table> : block.type === 'metrics' ? <div style={{ display: 'grid', gridTemplateColumns: `repeat(${metricsGridColumns(block.items.length, frame.h > frame.w)}, minmax(0, 1fr))`, gap: 28 * unit,

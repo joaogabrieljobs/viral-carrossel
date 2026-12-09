@@ -18,7 +18,7 @@ import { finishFreeDraft, purposeLabel } from './free-draft.js';
 import { textUnits } from './text-units.js';
 import { generatedTableChart, withGeneratedTableCharts } from './chart-data.js';
 import { applyCarouselImageDensity, carouselImageDensityPrompt, normalizeCarouselImageDensity } from './carousel-image-density.js';
-import { auditOwnScriptFidelity, buildOwnScriptWritingRule, composeOwnScriptSlide, fitOwnScriptSlide, ownScriptBlockMissesItems, ownScriptKeepsLevels, ownScriptKeepsUnits, ownScriptOnlyInNotes, withOwnScriptNotes } from './own-script.js';
+import { auditOwnScriptFidelity, buildOwnScriptWritingRule, composeOwnScriptSlide, evenOwnScriptSteps, fitOwnScriptSlide, ownScriptBlockMissesItems, ownScriptHasMarkdownTable, ownScriptKeepsLevels, ownScriptKeepsUnits, ownScriptOnlyInNotes, withOwnScriptNotes } from './own-script.js';
 import { buildOwnScriptCarouselRule, composeOwnScriptCard, fitOwnScriptCard, ownScriptPostCaption } from './own-script-carousel.js';
 import { requiresSocialTitles, recoverSocialTitle, recoverSocialTitleForEditing, missingSocialTitleIndexes, auditSocialTextDensity, buildSocialTextLimitsPrompt } from './social-generation.js';
 import { auditDraftFactuality, auditUnsupportedCommercialClaims, buildFactualGroundingPrompt, cleanSpeakerNotes, buildReviewFactCheckPrompt, goalTitleAsFactSlides, groundPresentationBlocks, replaceEmDashes, splitBriefingNotes } from './factual-grounding.js';
@@ -2246,6 +2246,8 @@ export function ownScriptPresentationNotice(report) {
 function finishOwnScriptPresentation({ written, plan, config, plannedConfig, planningDiagnostics, writingDiagnostics, reviewDiagnostics, aiOptions, onDraft }) {
   const own = config.ownScript;
   const textAt = index => own.blocks[index]?.text || '';
+  // Notas escritas no roteiro ("Notas:", defeitos 09/12, item 9): só nas notas do slide.
+  const notesAt = index => own.blocks[index]?.notes || '';
   const limitsFor = slides => (typeof config.presentationLimitsForPlan === 'function'
     ? config.presentationLimitsForPlan(plan, slides) : plannedConfig.presentationTextLimits);
   const composedInCode = writingDiagnostics.filter(item => item?.outcome === 'own_script_composed').flatMap(item => item.slideIndexes || []);
@@ -2259,7 +2261,10 @@ function finishOwnScriptPresentation({ written, plan, config, plannedConfig, pla
     // Sem quadro, ou com quadro do mesmo tipo e menos itens que o bloco (M8:
     // 4 números no quadro e o 5º solto), o slide é montado em código.
     const structured = config.nativeBlocks !== false && ownScriptBlockMissesItems(slide, text);
-    if (!structured && ownScriptKeepsUnits(slide, text)) return slide;
+    // Tabela em markdown deixada como texto (item 5): nenhum "|" fica na página.
+    const piped = ownScriptHasMarkdownTable(text) && [slide.title, slide.subtitle, slide.bodyAfterImage].some(value => String(value || '').includes('|'));
+    // Etapas do mesmo formato com o mesmo peso (item 8): frase a frase.
+    if (!structured && !piped && ownScriptKeepsUnits(slide, text)) return evenOwnScriptSteps(slide);
     arrangedInCode.push(index);
     return ownScriptComposed(slide, text, draftLimits[index], config);
   });
@@ -2273,19 +2278,20 @@ function finishOwnScriptPresentation({ written, plan, config, plannedConfig, pla
       composedInCode.push(index);
       next = ownScriptComposed(slide, text, limits[index] || {}, config);
     }
-    const noted = withOwnScriptNotes(next, text);
-    if (!noted.speakerNotes || composedInCode.includes(index)) return noted;
+    const noted = withOwnScriptNotes(next, text, notesAt(index));
+    if (!noted.notesFromSlide.length || composedInCode.includes(index)) return noted;
     // Só o que não cabe vai para as notas (teste real 03/12: 2 de 7 slides de
     // um roteiro comum foram para as notas): se a montagem em código deixa
     // mais texto no slide do que a redação deixou, ela vale.
-    const composed = withOwnScriptNotes(ownScriptComposed(slide, text, limits[index] || {}, config), text);
+    const composed = withOwnScriptNotes(ownScriptComposed(slide, text, limits[index] || {}, config), text, notesAt(index));
     if (composed.speakerNotes.length >= noted.speakerNotes.length) return noted;
     if (!arrangedInCode.includes(index)) arrangedInCode.push(index);
     return composed;
   });
   const result = { ...finished, slides };
   const ownScriptReport = {
-    movedToNotes: slides.flatMap((slide, index) => (slide.speakerNotes ? [index] : [])),
+    // Só o texto do bloco que não coube; as notas escritas pela pessoa não contam.
+    movedToNotes: slides.flatMap((slide, index) => (slide.notesFromSlide?.length ? [index] : [])),
     composedInCode: [...new Set(composedInCode)].sort((a, b) => a - b),
     arrangedInCode: [...new Set(arrangedInCode)].filter(index => !composedInCode.includes(index)).sort((a, b) => a - b),
   };
