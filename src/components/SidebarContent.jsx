@@ -63,6 +63,7 @@ import { slideImageGenerationState, slidesPendingImageGeneration } from '../util
 import { deckNeedsArt } from '../utils/deck-art.js';
 import { creationMaterialLimits, creationMaterialOverages } from '../utils/create-project-flow.js';
 import { activeZonePhotoRegion, photoRegionZonePatch, slideUsesPhotoZones } from '../utils/photo-region-zones.js';
+import { activePhotoFilterPreset, photoFilterPresetPatch, slideStyleTreatment } from '../utils/photo-treatment.js';
 
 function guessFontFileFormat(file) {
   const n = (file?.name || '').toLowerCase();
@@ -141,9 +142,12 @@ const BG_PATTERN_OPTIONS = [
 ];
 
 /** Presets de filtro pré-configurados — atalho pra ajuste rápido na sidebar.
- *  Aplicados via `updateSlide({ presentationImgAdjust: PRESET[id] })`. */
+ *  Aplicados via `photoFilterPresetPatch`. "Neutro" grava a cor original e
+ *  "Do estilo" volta ao tratamento do estilo (09/12, item 17); "Do estilo" só
+ *  aparece quando o estilo trata a foto (ex.: P&B do Suíço e do Tipográfico). */
 const PRESENTATION_IMG_FILTER_PRESETS = [
-  { id: 'neutro',    label: 'Neutro',    desc: 'Sem filtro', vals: { ...DEFAULT_PRESENTATION_IMG_ADJUST } },
+  { id: 'estilo',    label: 'Do estilo', desc: 'Tratamento do estilo', vals: { ...DEFAULT_PRESENTATION_IMG_ADJUST } },
+  { id: 'neutro',    label: 'Neutro',    desc: 'Cor original, sem filtro', vals: { ...DEFAULT_PRESENTATION_IMG_ADJUST } },
   { id: 'editorial', label: 'Editorial', desc: 'Contraste +, cor sutil', vals: { exposure:0, brightness:-3, contrast:14, color:-6, blacks:6, tonalidade:0 } },
   { id: 'vintage',   label: 'Vintage',   desc: 'Quente + suave',           vals: { exposure:4, brightness:2, contrast:-6, color:10, blacks:-8, tonalidade:12 } },
   { id: 'bw',        label: 'P&B',       desc: 'Preto e branco contrastado', vals: { exposure:0, brightness:0, contrast:18, color:-50, blacks:8, tonalidade:0 } },
@@ -1234,22 +1238,18 @@ function SidebarContent({
             {(tab==='imagem'||tab==='slide') && slide.bgImage ? (
               <S title="Filtro da foto (preset)" hint="Atalho rápido. Pra ajuste fino use o painel «Ajustes da foto» em tela cheia.">
                 <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:6 }}>
-                  {PRESENTATION_IMG_FILTER_PRESETS.map((p) => {
+                  {PRESENTATION_IMG_FILTER_PRESETS.filter(p => p.id !== 'estilo' || !!slideStyleTreatment(slide)).map((p) => {
                     const isActive = (() => {
-                      if (p.id === 'neutro') return presentationAdjustIsNeutral(slide.presentationImgAdjust);
-                      return presentationImgAdjustEquivalent(slide.presentationImgAdjust, p.vals);
+                      if (p.id === 'neutro' || p.id === 'estilo') return activePhotoFilterPreset(slide) === p.id;
+                      return !presentationAdjustIsNeutral(slide.presentationImgAdjust)
+                        && presentationImgAdjustEquivalent(slide.presentationImgAdjust, p.vals);
                     })();
                     return (
                       <button
                         key={p.id}
                         type="button"
-                        onClick={() => {
-                          if (p.id === 'neutro') {
-                            updateSlide({ presentationImgAdjust: undefined });
-                          } else {
-                            updateSlide({ presentationImgAdjust: { ...p.vals } });
-                          }
-                        }}
+                        aria-pressed={isActive}
+                        onClick={() => updateSlide(photoFilterPresetPatch(slide, p.id, p.vals))}
                         className={`vc-panel-card ${isActive ? 'is-selected' : ''}`}
                         style={{ padding:'10px 12px', display:'flex', flexDirection:'column', gap:2 }}
                       >
