@@ -62,7 +62,7 @@ export const OFFSET_KEYS = new Set([
   'text', 'title', 'subtitle', 'eyebrow', 'bodyAfterImage', 'offer', 'photo',
   'headerBar', 'pageBadge', 'handleBadge', 'logo', 'star', 'pill', 'footerBar',
 ]);
-export const ZONE_KEYS = new Set(['photo', 'title', 'subtitle', 'top', 'bottom']);
+export const ZONE_KEYS = new Set(['photo', 'title', 'subtitle', 'top', 'bottom', 'evidence']);
 /** Participantes da pilha: os que se arrastam e os blocos da apresentação. */
 export const LAYER_KEYS = new Set([...OFFSET_KEYS, 'blocks']);
 const OVERLAY_KEY = /^ov_[A-Za-z0-9_-]{1,40}$/;
@@ -95,6 +95,7 @@ export const VISUAL_PATCH_SCHEMA = Object.freeze({
     'A patch is a flat slide style object; patch.brand is an explicit project-wide style object.',
     'patch.brand requires brandScope="project" even when a subset of slideIds is selected.',
     'Text, image, logo asset and reference fields cannot be written by this API. The exceptions are copyCtaFrom and duplicateOverlay, which copy an existing element without changing other text.',
+    'slide.canvas.zones.evidence is the area of the native board (table, steps, metrics, chart) on slides with presentation blocks; move or resize it like the other zones.',
     'slide.elementLayers sets the stacking order: { key: zIndex } with integers from 0 to 38, higher in front; null removes the stored value and the element returns to its default. Keys are layerKeys; inserted elements use ov_<overlayId>. Defaults differ by layout (background photo 1-2, text 4-7, inserted elements around 27), so set every element whose order matters. Order only changes among elements in the same container; in presentations and cards with zones, photo, text, blocks, logo and inserted elements share one container.',
     'slide.lockedElements replaces the list of elements that cannot be dragged in the editor (same keys as elementLayers); [] unlocks all.',
     'patch.detachPhoto=true needs a card whose photo zone covers at least 95x95; patch.duplicateOverlay needs the overlay on every selected card.',

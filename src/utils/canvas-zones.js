@@ -1,6 +1,7 @@
 // Extraído de ViralCarrossel.jsx pelo extrator AST (scripts/extract-module.mjs).
 import { X } from 'lucide-react';
 import { FORMATS } from './formats.js';
+import { normalizePresentationBlocks } from './presentation-quality.js';
 import { applyCompositionToSlide, getComposition, inferCompositionId } from './slide-design-system.js';
 import { isPersoHybridDensity, isTendenciaCulturaPreset } from './generation-prompts.js';
 import { DEFAULT_SLIDE_TEXT_INSET, CANVAS_ZONE_MIN, SANDWICH_PHOTO_ZONE_MIN_H_PCT, SANDWICH_PHOTO_ZONE_ABSOLUTE_MIN_H_PCT, SANDWICH_TEXT_ZONE_MIN_H_PCT, clampRect, DEFAULT_CANVAS_ZONES_CLASSIC, DEFAULT_CANVAS_ZONES_SANDWICH, DEFAULT_CANVAS_ZONES_STAT, shouldPreserveCanvasZonesDuringAutoAdjust, finalizeCanvasMarginsForAutoAdjust } from './canvas-layout.js';
@@ -491,7 +492,10 @@ function attachGenerationCanvasLayouts(slides, { creativePreset, slideTextDensit
  * pode ter arrastado a foto antes de desativar). Só infere defaults na primeira vez.
  */
 function enableCanvasLayoutSlides(slides, creativePreset) {
-  return slides.map((s) => {
+  return slides.map((s) => withEvidenceZone(enableCanvasLayoutSlide(s, creativePreset)));
+}
+
+function enableCanvasLayoutSlide(s, creativePreset) {
     const hasSaved = !!(s.canvas?.zones && typeof s.canvas.zones === 'object' && s.canvas.variant);
     if (hasSaved) {
       // Sugestões antigas de geração usavam uma foto 88% larga. Na primeira
@@ -507,9 +511,53 @@ function enableCanvasLayoutSlides(slides, creativePreset) {
         : s.canvas.zones;
       return { ...s, canvas: { ...s.canvas, zones, enabled: true, applied: true } };
     }
+    if (slideHasBoard(s)) return { ...s, canvas: { enabled: true, applied: true, variant: 'classic', zones: boardLayoutZones(s) } };
     const d = inferCanvasDefaults(s, creativePreset);
     return { ...s, canvas: { enabled: true, applied: true, variant: d.variant, zones: { ...d.zones } } };
-  });
+}
+
+/** Slide com quadro e sem zonas: título em cima, quadro embaixo, foto (se houver) na coluna direita. */
+function boardLayoutZones(s) {
+  const hasPhoto = !!(s.bgImage || s.bgImageId || s.bgImageAssetId || s.videoId);
+  const hasSub = !!String(s.subtitle || '').trim();
+  const zones = {
+    title: { x: 6, y: 8, w: hasPhoto ? 52 : 88, h: 14 },
+    ...(hasSub ? { subtitle: { x: 6, y: 23, w: hasPhoto ? 52 : 88, h: 9 } } : {}),
+    photo: hasPhoto ? { x: 62, y: 8, w: 32, h: 82 } : { x: 96, y: 94, w: 1, h: 1 },
+  };
+  return { ...zones, evidence: fallbackEvidenceZone(zones, hasSub ? zones.subtitle : null) };
+}
+
+const validRect = (r) => !!r && ['x', 'y', 'w', 'h'].every((k) => Number.isFinite(r[k])) && r.w > 0 && r.h > 0;
+const slideHasBoard = (s) => normalizePresentationBlocks(s?.presentationBlocks).length > 0;
+
+/**
+ * Lugar do quadro (tabela, etapas, métricas) quando o slide tem quadro mas a
+ * composição não guardou a zona dele: abaixo do título e, se houver foto de
+ * verdade (não a zona 1×1 de canto), na coluna livre ao lado dela. Sem esta
+ * zona o card não desenhava o quadro (relatório 09/12, item 19).
+ */
+function fallbackEvidenceZone(zones = {}, below = null) {
+  const title = validRect(below) ? below : validRect(zones.title) ? zones.title : null;
+  let top = Math.max(22, title ? title.y + title.h + 4 : 22);
+  let bottom = 90;
+  // Título embaixo (capa com foto em cima): o quadro vai para cima dele.
+  if (title && bottom - top < 25 && title.y - 11 > bottom - top) { top = 8; bottom = title.y - 3; }
+  else top = Math.min(top, 65);
+  let left = 6;
+  let right = 94;
+  const photo = validRect(zones.photo) && zones.photo.w >= 12 && zones.photo.h >= 12 && zones.photo.w < 70 ? zones.photo : null;
+  if (photo && photo.y < bottom && photo.y + photo.h > top) {
+    if (photo.x + photo.w / 2 >= 50) right = Math.min(right, photo.x - 3);
+    else left = Math.max(left, photo.x + photo.w + 3);
+  }
+  if (right - left < 30) { left = 6; right = 94; }
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
+function withEvidenceZone(s) {
+  if (!s?.canvas?.zones || !slideHasBoard(s) || validRect(s.canvas.zones.evidence)) return s;
+  return { ...s, canvas: { ...s.canvas, zones: { ...s.canvas.zones, evidence: fallbackEvidenceZone(s.canvas.zones) } } };
 }
 
 /** «Desativar composição»: sai da edição; as zonas continuam a compor o card. */
@@ -519,13 +567,20 @@ function disableCanvasLayoutSlides(slides) {
 
 /** «Remover composição»: volta ao layout padrão (full-bleed / photoRegion). */
 function removeCanvasLayoutSlides(slides) {
-  return slides.map((s) => (s.canvas ? { ...s, canvas: null } : s));
+  return slides.map((s) => {
+    if (!s.canvas) return s;
+    // O quadro só existe dentro de uma zona: o slide com quadro sai do modo de
+    // edição, mas mantém as zonas para o quadro não sumir (relatório 09/12, 19).
+    if (slideHasBoard(s) && s.canvas.zones) return withEvidenceZone({ ...s, canvas: { ...s.canvas, enabled: false, applied: true } });
+    return { ...s, canvas: null };
+  });
 }
 
 export {
   enableCanvasLayoutSlides,
   disableCanvasLayoutSlides,
   removeCanvasLayoutSlides,
+  fallbackEvidenceZone,
   slideAutoAdjustPatch,
   DEFAULT_CANVAS_ZONES_COVER_FULLBLEED,
   slideHasPendingPhotoIntent,

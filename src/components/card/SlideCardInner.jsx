@@ -43,7 +43,7 @@ import { readTypedText } from '../../utils/inline-edit-text.js';
 import { headerCenterText, dedupeHeaderColumns } from '../../utils/card-header.js';
 import { useElementDrag } from './useElementDrag.js';
 import { textNudgePosition } from '../../utils/text-nudge-position.js';
-import { slideHasPendingPhotoIntent, inferCanvasDefaults, sandwichPhotoZoneImgStyle } from '../../utils/canvas-zones.js';
+import { slideHasPendingPhotoIntent, inferCanvasDefaults, sandwichPhotoZoneImgStyle, fallbackEvidenceZone } from '../../utils/canvas-zones.js';
 import { cardPhotoZoneHasMedia } from '../../utils/card-photo-zone.js';
 import { DEFAULT_SLIDE_TEXT_INSET, SANDWICH_PHOTO_ZONE_MIN_H_PCT, clampRect, DEFAULT_CANVAS_ZONES_CLASSIC, CANVAS_AUTO_EDGE_PCT } from '../../utils/canvas-layout.js';
 import { sideScrimGradient } from '../../utils/image-composition.js';
@@ -1419,11 +1419,13 @@ const ClassicCanvasInner = React.forwardRef(({
         )}
       </OverflowScaler>
 
-      {nativeEvidence && zcv.evidence && <PresentationBlocks
+      {nativeEvidence && <PresentationBlocks
         layerZ={storedLayerZ(slide, 'blocks')}
         artDirectionVersion={slide.presentationArtDirectionVersion || 1}
         blocks={slide.presentationBlocks}
-        rect={zcv.evidence}
+        // Sem zona do quadro guardada (composição antiga ou de outro estilo),
+        // o quadro ganha um lugar de reserva em vez de sumir (09/12, item 19).
+        rect={zcv.evidence || fallbackEvidenceZone(zcv)}
         frame={f}
         ink={bodyInk}
         // Modo livre: números, citação e títulos dos blocos na tinta do título.
