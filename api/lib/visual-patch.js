@@ -1,13 +1,15 @@
 /** A small, explicit vocabulary for visual-only edits made by the Moont agent. */
 import { createHash } from 'node:crypto';
-import { MAX_CARD_OVERLAYS, normalizeOverlay } from '../../src/utils/card-overlays.js';
+import { MAX_CARD_OVERLAYS, duplicateOverlayPatch, normalizeOverlay, normalizeOverlays } from '../../src/utils/card-overlays.js';
 import { slideBlockType, slideBlocksView } from '../../shared/content-patch.js';
 import { settleBackgroundChange } from '../../src/utils/chat-background.js';
-import { record, own, bad, TEXT_FONT_KEYS, OFFSET_KEYS, ZONE_KEYS, OVERLAY_STYLE_FIELDS, VISUAL_PATCH_SCHEMA, SLIDE_VISUAL_FIELDS, BRAND_VISUAL_FIELDS, validateVisualPatch, validateSlideIds } from '../../shared/visual-patch-schema.js';
+import { record, own, bad, TEXT_FONT_KEYS, OFFSET_KEYS, ZONE_KEYS, LAYER_KEYS, OVERLAY_STYLE_FIELDS, VISUAL_PATCH_SCHEMA, SLIDE_VISUAL_FIELDS, BRAND_VISUAL_FIELDS, validateVisualPatch, validateSlideIds } from '../../shared/visual-patch-schema.js';
 
 export { VISUAL_PATCH_SCHEMA, SLIDE_VISUAL_FIELDS, BRAND_VISUAL_FIELDS, validateVisualPatch, validateSlideIds };
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** Moldura da foto solta: a mesma do menu "Soltar a foto do fundo" do app. */
+const DETACHED_PHOTO_ZONE = Object.freeze({ x: 25, y: 20, w: 50, h: 60 });
 
 function applySlidePatch(slide, patch, sourceCta) {
   const next = { ...slide };
@@ -38,8 +40,33 @@ function applySlidePatch(slide, patch, sourceCta) {
       changes.push('copyCtaFrom');
     }
   }
+  if (patch.detachPhoto) {
+    // Igual a "Soltar a foto do fundo" no menu do app (ViralCarrossel.jsx):
+    // a moldura sai do tamanho do card e o recorte volta ao padrão.
+    const zone = slide.canvas?.zones?.photo;
+    const hasPhoto = Boolean(slide.bgImageAssetId || slide.bgImageId || slide.bgImage);
+    if (!hasPhoto || !record(slide.canvas) || !record(zone) || !(Number(zone.w) >= 95 && Number(zone.h) >= 95)) {
+      throw Object.assign(new Error('Este card não tem uma foto que ocupa o card para soltar.'), {
+        code: 'visual_photo_not_full', status: 409,
+      });
+    }
+    next.canvas = { ...slide.canvas, zones: { ...slide.canvas.zones, photo: { ...DETACHED_PHOTO_ZONE } }, userEdited: true };
+    Object.assign(next, { bgZoom: 100, bgX: 50, bgY: 50 });
+    changes.push('detachPhoto');
+  }
+  if (patch.duplicateOverlay) {
+    const { overlayId } = patch.duplicateOverlay;
+    const list = normalizeOverlays(next.overlays || []);
+    if (!list.some(item => item.id === overlayId)) bad('patch.duplicateOverlay', 'Elemento não encontrado em um dos cards selecionados.');
+    if (list.length >= MAX_CARD_OVERLAYS) bad('patch.duplicateOverlay', 'Um dos cards selecionados já atingiu o limite de elementos.');
+    const fixedId = `dup_${createHash('sha256').update(`${slide.id}\0${overlayId}\0${list.length}`).digest('hex').slice(0, 20)}`;
+    const result = duplicateOverlayPatch(next, overlayId, 3, fixedId);
+    Object.assign(next, result.patch);
+    next.elementsUnlocked = true;
+    changes.push('duplicateOverlay');
+  }
   for (const [key, value] of Object.entries(patch)) {
-    if (key === 'brand' || key === 'copyCtaFrom') continue;
+    if (['brand', 'copyCtaFrom', 'detachPhoto', 'duplicateOverlay'].includes(key)) continue;
     if (key === 'textFonts') {
       const merged = { ...(record(slide.textFonts) ? slide.textFonts : {}) };
       for (const [slot, family] of Object.entries(value)) {
@@ -54,6 +81,13 @@ function applySlidePatch(slide, patch, sourceCta) {
         else delete merged[slot];
       }
       if (!same(merged, next.elementOffsets || {})) { next.elementOffsets = merged; changes.push('elementOffsets'); }
+    } else if (key === 'elementLayers') {
+      const merged = { ...(record(next.elementLayers) ? next.elementLayers : {}) };
+      for (const [slot, z] of Object.entries(value)) {
+        if (z === null) delete merged[slot];
+        else merged[slot] = z;
+      }
+      if (!same(merged, next.elementLayers || {})) { next.elementLayers = merged; changes.push('elementLayers'); }
     } else if (key === 'canvas') {
       if (!record(slide.canvas) || (slide.canvas.enabled !== true && slide.canvas.applied !== true)
         || !record(slide.canvas.zones)) {
@@ -179,6 +213,16 @@ export function projectDesignView(project, { includeText = false, includeShare =
         (OFFSET_KEYS.has(slot) || /^ov_[A-Za-z0-9_-]{1,40}$/.test(slot))
         && record(offset) && Number.isFinite(offset.x) && Number.isFinite(offset.y))
         .map(([slot, offset]) => [slot, { x: offset.x, y: offset.y }]));
+    }
+    if (key === 'elementLayers') {
+      if (!record(value)) return undefined;
+      return Object.fromEntries(Object.entries(value).filter(([slot, z]) =>
+        (LAYER_KEYS.has(slot) || /^ov_[A-Za-z0-9_-]{1,40}$/.test(slot)) && Number.isFinite(z)));
+    }
+    if (key === 'lockedElements') {
+      if (!Array.isArray(value)) return undefined;
+      return value.filter(slot => typeof slot === 'string'
+        && (LAYER_KEYS.has(slot) || /^ov_[A-Za-z0-9_-]{1,40}$/.test(slot)));
     }
     if (typeof value === 'string') return value.length <= 300 && !value.includes('data:') ? value : undefined;
     if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;

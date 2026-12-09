@@ -369,11 +369,12 @@ export function updateOverlayOnSlide(slide, overlayId, patch) {
  * Devolve `{ patch, newKey }` ou `null` quando não há o elemento ou o card já
  * está no limite de elementos.
  */
-export function duplicateOverlayPatch(slide, overlayId, nudge = 3) {
+export function duplicateOverlayPatch(slide, overlayId, nudge = 3, fixedId = '') {
   const list = normalizeOverlays(slide?.overlays || []);
   const source = list.find((o) => o.id === overlayId);
   if (!source || list.length >= MAX_CARD_OVERLAYS) return null;
-  let id = uid();
+  // O MCP passa um ID calculado do pedido, para a prévia e o apply coincidirem.
+  let id = fixedId && !list.some((o) => o.id === fixedId) ? fixedId : uid();
   while (list.some((o) => o.id === id)) id = uid();
   const copy = normalizeOverlay({
     ...source,

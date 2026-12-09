@@ -14,6 +14,8 @@ const boolean = { type: 'boolean' };
 const font = { type: 'font' };
 const color = { type: 'color' };
 const logoPosition = choice(['tl', 'tr', 'c', 'bl', 'br']);
+/** Teto das camadas: as alças da foto (39) e o recorte (40) ficam por cima. Igual a card-layers.js. */
+export const LAYER_Z_MAX = 38;
 
 export const SLIDE_VISUAL_FIELDS = Object.freeze({
   layout: choice(['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br']),
@@ -39,6 +41,10 @@ export const SLIDE_VISUAL_FIELDS = Object.freeze({
   elementsUnlocked: boolean,
   textFonts: { type: 'textFonts' }, elementOffsets: { type: 'elementOffsets' },
   canvas: { type: 'canvasZones' }, overlayStyles: { type: 'overlayStyles' },
+  // Camadas e trava de posição (app em 08/12, MCP em 09/12): o mesmo formato
+  // que o menu do botão direito grava no slide.
+  elementLayers: { type: 'elementLayers', min: 0, max: LAYER_Z_MAX },
+  lockedElements: { type: 'lockedElements' },
 });
 
 export const BRAND_VISUAL_FIELDS = Object.freeze({
@@ -57,6 +63,10 @@ export const OFFSET_KEYS = new Set([
   'headerBar', 'pageBadge', 'handleBadge', 'logo', 'star', 'pill', 'footerBar',
 ]);
 export const ZONE_KEYS = new Set(['photo', 'title', 'subtitle', 'top', 'bottom']);
+/** Participantes da pilha: os que se arrastam e os blocos da apresentação. */
+export const LAYER_KEYS = new Set([...OFFSET_KEYS, 'blocks']);
+const OVERLAY_KEY = /^ov_[A-Za-z0-9_-]{1,40}$/;
+const isLayerKey = key => LAYER_KEYS.has(key) || OVERLAY_KEY.test(key);
 export const OVERLAY_STYLE_FIELDS = Object.freeze({
   x: number(0, 100), y: number(0, 100), w: number(1, 100),
   color, bg: color, fg: color, border: color, fontFamily: font,
@@ -78,10 +88,16 @@ export const VISUAL_PATCH_SCHEMA = Object.freeze({
   overlayStyles: OVERLAY_STYLE_FIELDS,
   copyCtaFrom: { slideId: 'ID do card de origem', overlayId: 'ID do botão CTA existente',
     style: CTA_COPY_STYLE_FIELDS },
+  detachPhoto: { type: 'true', note: 'Solta a foto que ocupa o card: vira um elemento no meio do card (x 25, y 20, w 50, h 60) com recorte padrão, igual a "Soltar a foto do fundo" no app.' },
+  duplicateOverlay: { overlayId: 'ID do elemento inserido do card', note: 'Copia o elemento logo acima do original, deslocado 3 pontos, com a mesma posição relativa e camada.' },
+  layerKeys: [...LAYER_KEYS, 'ov_<overlayId>'],
   notes: [
     'A patch is a flat slide style object; patch.brand is an explicit project-wide style object.',
     'patch.brand requires brandScope="project" even when a subset of slideIds is selected.',
-    'Text, image, logo asset and reference fields cannot be written by this API. The sole exception is copyCtaFrom, which duplicates an existing CTA without changing other text.',
+    'Text, image, logo asset and reference fields cannot be written by this API. The exceptions are copyCtaFrom and duplicateOverlay, which copy an existing element without changing other text.',
+    'slide.elementLayers sets the stacking order: { key: zIndex } with integers from 0 to 38, higher in front; null removes the stored value and the element returns to its default. Keys are layerKeys; inserted elements use ov_<overlayId>. Defaults differ by layout (background photo 1-2, text 4-7, inserted elements around 27), so set every element whose order matters. Order only changes among elements in the same container; in presentations and cards with zones, photo, text, blocks, logo and inserted elements share one container.',
+    'slide.lockedElements replaces the list of elements that cannot be dragged in the editor (same keys as elementLayers); [] unlocks all.',
+    'patch.detachPhoto=true needs a card whose photo zone covers at least 95x95; patch.duplicateOverlay needs the overlay on every selected card.',
     'patch.copyCtaFrom copies one existing CTA from another card in this project to the selected cards; optional style sets shared CTA colors and position, and the source card is never changed.',
     'slide.titleColor and slide.subtitleColor override brand ink for selected cards, including photo cards.',
     'slide.textBlockWidth narrows the main full-bleed text group in percent of the available card width.',
@@ -138,6 +154,37 @@ function validateOffsets(value, path) {
   }
   if (!Object.keys(out).length) bad(path);
   return out;
+}
+
+function validateLayers(value, path) {
+  if (!record(value)) bad(path);
+  const out = {};
+  for (const [key, z] of Object.entries(value)) {
+    if (dangerous(key) || !isLayerKey(key)) bad(`${path}.${key}`);
+    if (z === null) { out[key] = null; continue; }
+    if (!Number.isInteger(z)) bad(`${path}.${key}`);
+    out[key] = validatePrimitive(z, number(0, LAYER_Z_MAX), `${path}.${key}`);
+  }
+  if (!Object.keys(out).length) bad(path);
+  return out;
+}
+
+function validateLocked(value, path) {
+  if (!Array.isArray(value) || value.length > 60) bad(path);
+  const seen = new Set();
+  for (const key of value) {
+    if (typeof key !== 'string' || dangerous(key) || !isLayerKey(key) || seen.has(key)) bad(path);
+    seen.add(key);
+  }
+  return [...seen];
+}
+
+function validateDuplicateOverlay(value) {
+  const path = 'patch.duplicateOverlay';
+  if (!record(value) || Object.keys(value).join(',') !== 'overlayId'
+    || typeof value.overlayId !== 'string' || dangerous(value.overlayId)
+    || !/^[A-Za-z0-9_-]{1,40}$/.test(value.overlayId)) bad(path);
+  return { overlayId: value.overlayId };
 }
 
 function validateCanvas(value, path) {
@@ -202,6 +249,15 @@ export function validateVisualPatch(value, { brandScope } = {}) {
       patch.copyCtaFrom = validateCopyCtaFrom(item);
       continue;
     }
+    if (key === 'detachPhoto') {
+      if (item !== true) bad('patch.detachPhoto');
+      patch.detachPhoto = true;
+      continue;
+    }
+    if (key === 'duplicateOverlay') {
+      patch.duplicateOverlay = validateDuplicateOverlay(item);
+      continue;
+    }
     if (key === 'brand') {
       if (brandScope !== 'project' || !record(item)) bad('patch.brand', 'A alteração da marca exige brandScope="project".');
       const brand = {};
@@ -219,6 +275,8 @@ export function validateVisualPatch(value, { brandScope } = {}) {
       : type === 'elementOffsets' ? validateOffsets(item, `patch.${key}`)
         : type === 'canvasZones' ? validateCanvas(item, `patch.${key}`)
           : type === 'overlayStyles' ? validateOverlayStyles(item, `patch.${key}`)
+            : type === 'elementLayers' ? validateLayers(item, `patch.${key}`)
+              : type === 'lockedElements' ? validateLocked(item, `patch.${key}`)
             : validatePrimitive(item, SLIDE_VISUAL_FIELDS[key], `patch.${key}`);
   }
   if (!Object.keys(patch).length) bad('patch');

@@ -13,14 +13,16 @@
  * do fundo nem passar por cima do cabeçalho e das alças de edição.
  */
 
+import { LAYER_Z_MAX } from '../../shared/visual-patch-schema.js';
+
 export const LAYER_ACTIONS = Object.freeze(['forward', 'backward', 'front', 'back']);
 
 /** Atributo dos participantes que não são selecionáveis (blocos da apresentação). */
 export const LAYER_ATTR = 'data-vc-layer';
 export const MOVABLE_ATTR = 'data-vc-movable';
 
-/** Teto das camadas: as alças da foto (39) e o recorte (40) ficam por cima. */
-export const LAYER_Z_MAX = 38;
+/** Teto das camadas: as alças da foto (39) e o recorte (40) ficam por cima. Mesmo valor que o MCP valida. */
+export { LAYER_Z_MAX };
 
 export function layerKeyOf(node) {
   if (!node?.getAttribute) return null;
