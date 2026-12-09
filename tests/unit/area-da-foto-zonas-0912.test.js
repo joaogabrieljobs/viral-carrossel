@@ -50,6 +50,15 @@ describe('área da foto em slide com zonas', () => {
     expect(fina.photo.h).toBeLessThan(meio.photo.h);
   });
 
+  it('o título mantém a altura (não corta as letras) em TOPO, MEIO e BASE', () => {
+    const slide = slideDeConteudo();
+    for (const region of ['inset_h_top', 'inset_h_middle', 'inset_h_bottom']) {
+      const zones = photoRegionZonePatch(slide, region).canvas.zones;
+      expect(zones.title.h, region).toBeCloseTo(slide.canvas.zones.title.h, 1);
+      expect(cruza(zones.title, zones.photo), region).toBe(false);
+    }
+  });
+
   it('com quadro, o quadro fica no texto e não sob a foto', () => {
     const base = slideDeConteudo();
     const slide = { ...base, canvas: { ...base.canvas, zones: { ...base.canvas.zones, evidence: { x: 6, y: 50, w: 50, h: 38 } } } };
@@ -66,6 +75,21 @@ describe('área da foto em slide com zonas', () => {
     expect(volta.canvas.zones).toEqual(slide.canvas.zones);
     expect(volta.canvas.zonesBeforePhotoRegion).toBeUndefined();
     expect(activeZonePhotoRegion({ ...meio, ...volta })).toBe('full');
+  });
+
+  it('enfeite do estilo (numeral do Suíço) não fica sob a faixa nem sobre o texto; "Do estilo" devolve', () => {
+    const slide = slideDeConteudo('presentation_swiss_grid');
+    const numeral = slide.presentationChrome.chrome.find(d => d.t === 'text' && d.role === 'display');
+    expect(numeral).toBeTruthy();
+    for (const region of ['inset_h_top', 'inset_h_middle', 'inset_h_bottom']) {
+      const patch = photoRegionZonePatch(slide, region);
+      const box = { x: numeral.x, y: numeral.y, w: numeral.w, h: numeral.size * 1.1 / 1080 * 100 };
+      const ficou = patch.presentationChrome.chrome.includes(numeral);
+      const zones = patch.canvas.zones;
+      if (ficou) for (const key of ['photo', 'title', 'subtitle']) expect(cruza(box, zones[key]), `${region} ${key}`).toBe(false);
+      const volta = photoRegionZonePatch({ ...slide, ...patch }, 'full');
+      expect(volta.presentationChrome.chrome).toEqual(slide.presentationChrome.chrome);
+    }
   });
 
   it('não age em layout de canvas que não é o clássico', () => {
