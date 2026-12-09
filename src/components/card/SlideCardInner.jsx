@@ -498,8 +498,12 @@ function logoWithoutWhitePlate(img) {
  * o recorte "cobrir" da moldura. Sem leitura possível (foto de outro domínio
  * sem CORS, ou ainda carregando), devolve '' e a logo usa o tom claro.
  */
-function usePhotoSurfaceSample(src, logoRect, photoRect, f, bgPos) {
+function usePhotoSurfaceSample(src, logoBox, photoRect, f, bgPos) {
   const [sample, setSample] = useState({ key: '', color: '' });
+  // A caixa da logo é quadrada; a marca (quase sempre mais larga que alta)
+  // ocupa a faixa do meio. Amostrar o quadrado inteiro misturava o que fica
+  // acima e abaixo dela (ex.: mesa branca + calça preta = tom médio).
+  const logoRect = logoBox ? { ...logoBox, y: logoBox.y + logoBox.h * 0.3, h: logoBox.h * 0.4 } : null;
   const rel = logoRect && photoRect ? (() => {
     const x0 = Math.max(logoRect.x, photoRect.x);
     const y0 = Math.max(logoRect.y, photoRect.y);
@@ -942,6 +946,8 @@ const ClassicCanvasInner = React.forwardRef(({
   slide,
   brand,
   bg,
+  /** Fundo que a pessoa vê atrás da logo (o chão escuro do estilo, quando há). */
+  logoSurfaceBg = null,
   titleFF,
   bodyFF,
   subtitleFF,
@@ -1080,7 +1086,7 @@ const ClassicCanvasInner = React.forwardRef(({
   const logoOverPhoto = !!(logoGeometry && (photoLoaded || slide.videoId) && !slide.presentationSuppressPhoto
     && logoSurfaceOverPhoto({ logoRect: logoGeometry.rect, photoRect: pr, photoVisible: true, bg: '' }));
   const logoPhotoSample = usePhotoSurfaceSample(logoOverPhoto && !slide.videoId ? slide.bgImage : '', logoGeometry?.rect, pr, f, bgPos);
-  const logoSurface = logoSurfaceOverPhoto({ logoRect: logoGeometry?.rect, photoRect: pr, photoVisible: logoOverPhoto, bg, photoSurface: logoPhotoSample });
+  const logoSurface = logoSurfaceOverPhoto({ logoRect: logoGeometry?.rect, photoRect: pr, photoVisible: logoOverPhoto, bg: logoSurfaceBg || bg, photoSurface: logoPhotoSample });
   const photoZone = zcv.photo;
   const photoBehindText = photoLoaded && (!photoZone || zonesOverlap(photoZone, tr) || zonesOverlap(photoZone, sr));
   const shadow = textShadowFor(slide, photoBehindText);
@@ -3749,6 +3755,7 @@ const SlideCardInner = React.forwardRef(({
         brand={brand}
         fallbackLogo={profileLogo}
         bg={bg}
+        logoSurfaceBg={slideCardBg}
         titleFF={titleFF}
         bodyFF={bodyFF}
         subtitleFF={subtitleFF}
@@ -3800,6 +3807,7 @@ const SlideCardInner = React.forwardRef(({
         brand={brand}
         fallbackLogo={profileLogo}
         bg={bg}
+        logoSurfaceBg={slideCardBg}
         L={L}
         isBebas={isBebas}
         titleFF={titleFF}

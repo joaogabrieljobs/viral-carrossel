@@ -68,14 +68,17 @@ const hash = value => createHash('sha256').update(JSON.stringify(value)).digest(
 // presentationLogoInset). Com logoPosition 'tl', logoSize 80 e sem
 // presentationLogoInset, os hashes voltam exatamente aos anteriores
 // (conferido): slides f41260853aa60b04 / doc d4484ad4bd9384c6 no Executivo etc.
+// Ainda no item 11 (revisão visual): a logo evita o terço de cima do quadro
+// (cabeçalho da tabela) e prefere a parte de baixo dele; só o canto da logo
+// muda no Suíço, Tipográfico e Modular (familyLogoObstacles só serve à logo).
 const BASELINE = {
   "presentation_executive_minimal": {"sequencia":"cover,content,content,content,content,content,demo,content,data,closing","slides":"6f573b6f54b43797","doc":"5b9909a6727be77e"},
   "presentation_editorial_magazine": {"sequencia":"cover,content,content,content,content,content,demo,content,data,closing","slides":"513c56f0d231cb5e","doc":"5e14732d4368e591"},
   "presentation_data_first": {"sequencia":"cover,content,content,content,content,content,demo,content,data,closing","slides":"ca4c801e7a35f875","doc":"b06d0cd2ab28481a"},
-  "presentation_swiss_grid": {"sequencia":"cover,content,content,content,content,content,demo,content,data,closing","slides":"05c9c253df1516f3","doc":"024d18e673d45a40"},
+  "presentation_swiss_grid": {"sequencia":"cover,content,content,content,content,content,demo,content,data,closing","slides":"e37e24e44143eea3","doc":"b6a400970cd679db"},
   "presentation_cinematic": {"sequencia":"cover,content,content,content,content,content,demo,content,data,closing","slides":"096bb9fb9b83f3f5","doc":"64903c52b33ca06a"},
-  "presentation_typographic_bold": {"sequencia":"cover,content,demo,content,content,demo,content,content,data,closing","slides":"f2d9b748370dcc54","doc":"42e07be02fbd3791"},
-  "presentation_modular_cards": {"sequencia":"cover,content,content,content,content,content,demo,content,data,closing","slides":"2e278da2b77570ce","doc":"2191ac8e66d4b257"},
+  "presentation_typographic_bold": {"sequencia":"cover,content,demo,content,content,demo,content,content,data,closing","slides":"6c2736c1619f3a7f","doc":"d4ac24c05f2f8449"},
+  "presentation_modular_cards": {"sequencia":"cover,content,content,content,content,content,demo,content,data,closing","slides":"8463124fa3319752","doc":"da02360767dd8004"},
   "presentation_photo_essay": {"sequencia":"cover,content,content,content,content,content,demo,content,data,closing","slides":"209b7fe5552d324a","doc":"2d96f6100b7139df"},
   "presentation_technical_blueprint": {"sequencia":"cover,content,content,content,content,content,demo,content,data,closing","slides":"aca2686a9519458f","doc":"a40b07491fa47d4f"},
   "presentation_premium_dark": {"sequencia":"cover,content,content,content,content,content,demo,content,data,closing","slides":"b1b5bdb98bd46a3a","doc":"48f27c6d83e60e72"},

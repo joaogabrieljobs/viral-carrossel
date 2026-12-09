@@ -57,6 +57,24 @@ describe('item 11 — canto livre da logo por família e página', () => {
     }
   });
 
+  it('na página de dados, a logo não cai no topo do quadro (cabeçalho da tabela)', () => {
+    const comparison = { type: 'comparison', headers: ['Zona', 'Nome', 'Condição'], rows: [['Verde', 'Pronto', 'Completo'], ['Amarela', 'Em uso', 'Separado']] };
+    const slide = { id: 's', title: 'A prioridade é conferir: dúvida leva ao vermelho', subtitle: 'Verde = pronto para usar. Amarela = em uso. Vermelha = conferir antes de usar.',
+      presentationBlocks: [comparison], presentationPlan: { visualRole: 'data', purpose: 'explain' } };
+    const falhas = [];
+    for (const preset of PRESENTATION_VISUAL_PRESETS.filter(p => p.sourceId)) {
+      const o = getPresentationCompositionOverrides(preset.id, { slide, stage: { deliveryMode: 'hybrid' }, index: 1, count: 5 });
+      const ev = o.canvas?.zones?.evidence;
+      if (!ev || !o.logoPosition) continue;
+      const box = logoPlacementBox(o.presentationLogoInset ? { corner: o.logoPosition, inset: o.presentationLogoInset } : o.logoPosition, o.logoSize || 80);
+      if (hit(box, { x: ev.x, y: ev.y, w: ev.w, h: ev.h * 0.4 })) falhas.push(`${preset.id}: ${o.logoPosition}`);
+      // Apoio é texto de verdade: só cruza se não houver canto melhor (Tipográfico tinha br livre).
+      const sub = o.canvas.zones.subtitle;
+      if (preset.id === 'presentation_typographic_bold' && sub && hit(box, sub)) falhas.push(`${preset.id}: apoio ${o.logoPosition}`);
+    }
+    expect(falhas).toEqual([]);
+  });
+
   it('logo que a pessoa arrastou fica onde está; canto livre anterior é mantido', () => {
     const layout = familyLayout('swiss', 'content', { photo: false });
     expect(familyLogoPlacement(layout, { preferred: 'bl' }).corner).toBe('bl');

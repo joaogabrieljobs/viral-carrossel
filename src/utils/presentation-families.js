@@ -1222,7 +1222,14 @@ export function familyLogoObstacles(layout = {}) {
     title: isZone(layout.title) ? layout.title : null,
     rules,
     text,
-    soft: [layout.subtitle, layout.evidence].filter(isZone),
+    // Quadro: a parte de baixo quase sempre fica vazia (pesa metade); o terço
+    // de cima, com cabeçalho e primeiras linhas, pesa o dobro (evidenceTop).
+    soft: [layout.subtitle].filter(isZone),
+    evidence: isZone(layout.evidence) ? layout.evidence : null,
+    // O quadro ocupa a zona de cima para baixo (cabeçalho e primeiras linhas no
+    // topo): a logo no terço de cima dele cobre texto; embaixo, quase sempre vazio.
+    evidenceTop: isZone(layout.evidence) && layout.presentationBlockAnchor !== 'bottom'
+      ? { x: layout.evidence.x, y: layout.evidence.y, w: layout.evidence.w, h: layout.evidence.h * 0.4 } : null,
     photo: isZone(layout.photo) && layout.photo.w >= 3 && layout.photo.h >= 3 ? layout.photo : null,
   };
 }
@@ -1231,7 +1238,9 @@ function logoScore(box, obstacles) {
   const grown = { x: box.x - LOGO_GAP, y: box.y - LOGO_GAP, w: box.w + 2 * LOGO_GAP, h: box.h + 2 * LOGO_GAP };
   const hard = [obstacles.title, ...obstacles.rules, ...obstacles.text].filter(Boolean)
     .reduce((sum, r) => sum + overlapArea(grown, r), 0);
-  const soft = obstacles.soft.reduce((sum, r) => sum + overlapArea(grown, r), 0);
+  const soft = obstacles.soft.reduce((sum, r) => sum + overlapArea(grown, r), 0)
+    + (obstacles.evidence ? overlapArea(grown, obstacles.evidence) * 0.5 : 0)
+    + (obstacles.evidenceTop ? overlapArea(grown, obstacles.evidenceTop) * 1.5 : 0);
   const photo = obstacles.photo ? overlapArea(grown, obstacles.photo) : 0;
   return { hard, soft, photo };
 }
