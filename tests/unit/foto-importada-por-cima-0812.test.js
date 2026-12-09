@@ -26,19 +26,26 @@ function paginaComBlocos(preset) {
     presentationBlocks: passos, presentationPlan: { visualRole: 'content' } };
   return { ...slide, ...getPresentationCompositionOverrides(preset, { slide, index: 2, count: 10 }) };
 }
+const cruza = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.01
+  && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.01;
 const visivel = zona => zona && zona.w >= 20 && zona.h >= 20 && zona.x >= 0 && zona.y >= 0
   && zona.x + zona.w <= 100.01 && zona.y + zona.h <= 100.01;
 
-describe('foto importada em página sem lugar de foto aparece por cima do card', () => {
-  it('Ensaio fotográfico, página de passos: a foto importada sai da zona inativa e fica por cima', () => {
+// 09/12 (item 14): nos estilos prontos a página de passos passou a ter coluna
+// de foto. A foto importada sai da zona inativa para essa coluna, ao lado do
+// quadro, em vez de vir por cima dele. "Por cima" continua para zona que a
+// pessoa já moveu (e no Livre).
+describe('foto importada em página de blocos fica visível', () => {
+  it('Ensaio fotográfico, página de passos: a foto importada sai da zona inativa para a coluna ao lado do quadro', () => {
     const pagina = paginaComBlocos('presentation_photo_essay');
     expect(pagina.presentationSuppressPhoto).toBe(true);
     expect(pagina.canvas.zones.photo).toEqual({ x: 96, y: 94, w: 1, h: 1 });
     const importada = { ...pagina, bgImage: FOTO, bgImageId: 'img_1', bgImageSource: 'imported' };
     const vista = slideForFormatDisplay(importada, 'apresentacao', {}, 'apresentacao');
     expect(vista.presentationSuppressPhoto).toBe(false);
-    expect(vista.presentationPhotoOnTop).toBe(true);
+    expect(vista.presentationPhotoOnTop).toBeUndefined();
     expect(visivel(vista.canvas.zones.photo)).toBe(true);
+    expect(cruza(vista.canvas.zones.photo, vista.canvas.zones.evidence)).toBe(false);
     // Os passos continuam na página; só a foto ganha lugar.
     expect(vista.presentationBlocks).toEqual(passos);
     expect(importada.presentationSuppressPhoto).toBe(true);
@@ -51,7 +58,7 @@ describe('foto importada em página sem lugar de foto aparece por cima do card',
       const pagina = paginaComBlocos(preset);
       if (!pagina.presentationSuppressPhoto) continue;
       const vista = restorePresentationPhotoComposition({ ...pagina, bgImage: FOTO, bgImageId: 'x', bgImageSource: 'imported' });
-      if (vista.presentationSuppressPhoto || !vista.presentationPhotoOnTop || !visivel(vista.canvas.zones.photo)) {
+      if (vista.presentationSuppressPhoto || !visivel(vista.canvas.zones.photo) || cruza(vista.canvas.zones.photo, vista.canvas.zones.evidence)) {
         falhas.push(`${family}: suprimida ${vista.presentationSuppressPhoto}, zona ${JSON.stringify(vista.canvas.zones.photo)}`);
       }
     }
@@ -74,7 +81,7 @@ describe('foto importada em página sem lugar de foto aparece por cima do card',
     expect(vista.presentationPhotoOnTop).toBeUndefined();
   });
 
-  it('no card, a foto importada fica acima do texto e dos blocos', () => {
+  it('no card, a foto importada fica na própria coluna, abaixo do texto e dos blocos', () => {
     const pagina = paginaComBlocos('presentation_photo_essay');
     const vista = slideForFormatDisplay({ ...pagina, bgImage: FOTO, bgImageId: 'img_1', bgImageSource: 'imported' }, 'apresentacao', {}, 'apresentacao');
     const html = renderToStaticMarkup(React.createElement(SlideCardInner, {
@@ -83,6 +90,6 @@ describe('foto importada em página sem lugar de foto aparece por cima do card',
     const zona = html.match(/<div[^>]*data-vc-photo-zone="1"[^>]*>/)?.[0] || '';
     expect(zona).not.toBe('');
     const z = Number(zona.match(/z-index:\s*(\d+)/)?.[1]);
-    expect(z).toBeGreaterThan(6);
+    expect(z).toBeLessThan(5);
   });
 });

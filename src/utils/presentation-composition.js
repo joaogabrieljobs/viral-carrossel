@@ -187,8 +187,9 @@ export function presentationDesignFamily(base = {}) {
   return presentationFamily(base.presentationPresetId || base.presentationPatternId);
 }
 
-export function contentAwarePresentationLayout(kind, slide = {}, family = 'executive', format = '16:9') {
-  return presentationArtLayout(kind, slide, family, { visual: hasVisual(slide), structured: hasBlocks(slide), format });
+/** `boardPhoto`: página de quadro dos estilos prontos ganha coluna de foto (09/12, item 14). */
+export function contentAwarePresentationLayout(kind, slide = {}, family = 'executive', format = '16:9', { boardPhoto = false } = {}) {
+  return presentationArtLayout(kind, slide, family, { visual: hasVisual(slide), structured: hasBlocks(slide), format, boardPhoto });
 }
 
 export function contentAwarePresentationZones(kind, slide = {}, family = 'executive', format = '16:9') {
@@ -296,13 +297,14 @@ export function plannedPresentationTextLimits(kind, slide = {}, deliveryMode = '
 }
 
 /** Aplica direção por função sem alterar conteúdo, imagens, cor ou família tipográfica. */
-export function contentAwarePresentationOverrides(base, slide = {}, kind = 'content', { pitch = false, deliveryMode = 'hybrid', layoutOverride } = {}) {
+export function contentAwarePresentationOverrides(base, slide = {}, kind = 'content', { pitch = false, deliveryMode = 'hybrid', layoutOverride, boardPhoto = true } = {}) {
   const structured = hasBlocks(slide);
   const family = presentationDesignFamily(base);
-  const layout = layoutOverride || contentAwarePresentationLayout(kind, slide, family);
-  // O Livre pode reservar uma foto ao lado de um bloco; os presets antigos
-  // continuam usando a exclusividade original entre foto e dados.
-  const visual = hasVisual(slide) && (!structured || !!layoutOverride?.photo);
+  const layout = layoutOverride || contentAwarePresentationLayout(kind, slide, family, '16:9', { boardPhoto });
+  // Página com quadro só mostra foto quando o desenho reserva a coluna dela:
+  // o Livre decide no próprio layout; os estilos prontos, pela coluna de foto
+  // ao lado do quadro (09/12, item 14).
+  const visual = hasVisual(slide) && (!structured || !!layout.photo);
   const zones = {
     title: layout.title, subtitle: layout.subtitle, photo: layout.photo || inactivePhoto(),
     ...(layout.evidence ? { evidence: layout.evidence } : {}),
@@ -479,12 +481,13 @@ export function restorePresentationPhotoComposition(slide) {
   // continuam restaurando a foto; os bytes/IDs originais nunca são apagados.
   if (slide?.presentationPresetId === FREE_PRESENTATION_PRESET_ID && slide.presentationFreeDesign?.photo === 'none'
     && slide.bgImageSource === 'ai' && !slide.presentationPhotoRequested && !slide.presentationImageFallback) return slide;
+  // Foto ativa numa página de quadro sem lugar desenhado (zona inativa de
+  // 1 × 1 no canto): ganha a coluna de foto como as demais.
+  if (slide && [2, 3].includes(slide.presentationCompositionVersion) && !slide.presentationSuppressPhoto && hasBlocks(slide)
+    && (slide.bgImage || slide.bgImageId || slide.bgImageAssetId) && !visibleZone(slide.canvas?.zones?.photo)) return blockPagePhoto(slide);
   if (!slide || ![2, 3].includes(slide.presentationCompositionVersion) || !slide.presentationSuppressPhoto
     || !(slide.bgImage || slide.bgImageId || slide.bgImageAssetId)) return slide;
-  // Página de blocos (passos, métricas, comparação...) não tem lugar de foto
-  // em nenhuma família. A foto que a pessoa importou vem por cima do card
-  // para ela mover e redimensionar; a do roteiro segue o desenho da família.
-  if (hasBlocks(slide)) return slide.bgImageSource === 'imported' ? importedPhotoOnTop(slide) : slide;
+  if (hasBlocks(slide)) return blockPagePhoto(slide);
   if (slide.canvas?.source !== 'presentation-preset'
     || ['title', 'subtitle', 'bodyAfterImage', 'text', 'photo'].some(key => {
       const offset = slide.elementOffsets?.[key];
@@ -525,6 +528,48 @@ export function restorePresentationPhotoComposition(slide) {
   };
 }
 const rolesForRestoredPhoto = new Set(['cover', 'content', 'divider', 'data', 'demo', 'closing']);
+const visibleZone = zone => !!zone && Number(zone.w) > 1 && Number(zone.h) > 1;
+
+/**
+ * Foto numa página de quadro (09/12, item 14). Nos estilos prontos a foto da
+ * pessoa (importada ou editada) e a foto ativa presa na zona inativa de 1 × 1
+ * ganham a coluna de foto ao lado do quadro, sem cobri-lo. Ficam como estavam:
+ * - a foto da IA (ou de origem antiga, sem marca) que a composição anterior
+ *   escondeu: o visual salvo não muda; "aplicar estilo" recompõe com a coluna;
+ * - o Livre, página já ajustada à mão e zona de foto que a pessoa moveu: a
+ *   importada continua vindo por cima, para ser movida.
+ */
+const PERSON_PHOTO_SOURCES = new Set(['imported', 'edited', 'generated']);
+function blockPagePhoto(slide) {
+  if (slide.presentationSuppressPhoto && !PERSON_PHOTO_SOURCES.has(slide.bgImageSource)) return slide;
+  // Zona visível gravada numa página de quadro é ajuste da pessoa (a coluna
+  // e a foto por cima só existem na vista): a foto fica onde ela pôs.
+  const onTop = () => importedPhotoOnTop(slide);
+  if (slide.presentationFreeDesign || slide.canvas?.source !== 'presentation-preset' || manuallyPositioned(slide)
+    || visibleZone(slide.canvas?.zones?.photo)) return onTop();
+  const family = presentationDesignFamily(slide);
+  const layout = contentAwarePresentationLayout('data', slide, family, '16:9', { boardPhoto: true });
+  if (!layout.photo || !layout.evidence) return onTop();
+  const previousTypography = slide.presentationTypographyByComposition || {};
+  const typography = previousTypography.data || {};
+  const zones = { title: layout.title, subtitle: layout.subtitle, photo: layout.photo, evidence: layout.evidence };
+  const titleSize = fittedTitleSize(Math.min(46, typography.title?.sizePercent || slide.titleSize || 44), slide.title, zones.title, typography.title?.fontFamily);
+  const { presentationPhotoOnTop, ...rest } = slide;
+  void presentationPhotoOnTop;
+  return {
+    ...rest,
+    ...(slide.presentationArtDirectionVersion === 2 ? { presentationChrome: familyPresentationFields(layout).presentationChrome } : {}),
+    presentationSuppressPhoto: false,
+    titleSize,
+    imagePosition: 'right-evidence',
+    presentationLayout: { ...slide.presentationLayout, imagePosition: 'right-evidence' },
+    presentationTypographyByComposition: {
+      ...previousTypography,
+      data: { ...typography, title: { ...typography.title, sizePercent: titleSize } },
+    },
+    canvas: { ...slide.canvas, zones },
+  };
+}
 
 /**
  * Foto importada numa página que a família desenha sem foto (blocos, fecho
@@ -628,7 +673,7 @@ export function repairMissingPresentationEvidence(slide) {
   if (!canvas?.zones || !(canvas.applied || canvas.enabled)) return slide;
   if (validZone(canvas.zones.evidence)) return slide;
   if (!slide.presentationPresetId && !slide.presentationPatternId) return slide;
-  const repaired = contentAwarePresentationOverrides(slide, slide, 'data', { deliveryMode: slide.presentationDeliveryMode || 'hybrid' });
+  const repaired = contentAwarePresentationOverrides(slide, slide, 'data', { deliveryMode: slide.presentationDeliveryMode || 'hybrid', boardPhoto: false });
   if (!validZone(repaired.canvas?.zones?.evidence)) return slide;
   return { ...repaired, presentationComposition: 'data', presentationEvidenceRepaired: true };
 }
