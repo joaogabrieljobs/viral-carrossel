@@ -59,8 +59,10 @@ describe('recorte: arrastar a imagem dentro da moldura', () => {
     expect(state).toMatchObject({ bgX: 40, bgY: 55 });
     expect(panPhoto(state, 0, 0, geo)).toEqual({ bgX: 40, bgY: 55, bgZoom: 100, bgFit: 'cover', photoFraming: 'manual', elementOffsets: { photo: { x: 0, y: 0 } } });
   });
-  it('foto "contain" vira "cover" ao recortar, para preencher a moldura', () => {
-    expect(photoCropState({ bgFit: 'contain' }).bgFit).toBe('cover');
+  // 09/12 (item 16): era o defeito. "Foto inteira" continua inteira no recorte;
+  // preencher a moldura é o botão "Preencher" da própria moldura.
+  it('foto "contain" continua "contain" ao recortar', () => {
+    expect(photoCropState({ bgFit: 'contain' }).bgFit).toBe('contain');
   });
 });
 

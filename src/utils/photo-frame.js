@@ -55,7 +55,9 @@ export function resizeFrameRect(rect, handle, dx, dy) {
  */
 export function photoCropState(slide = {}) {
   const off = slide?.elementOffsets?.photo || {};
-  const fit = slide?.bgFit === 'custom' ? 'custom' : 'cover';
+  // "Foto inteira" (contain, o "Mais quadrado" do painel) continua inteira no
+  // recorte; antes virava cover no primeiro arrasto (09/12, item 16).
+  const fit = slide?.bgFit === 'custom' ? 'custom' : slide?.bgFit === 'contain' ? 'contain' : 'cover';
   const zoomMin = fit === 'custom' ? CUSTOM_ZOOM_MIN : PHOTO_ZOOM_MIN;
   return {
     bgX: round2(clamp(finite(slide?.bgX, 50) - finite(off.x, 0), 0, 100)),
@@ -73,8 +75,14 @@ function renderedSize(state, { frameW, frameH, imageW, imageH }) {
     const w = frameW * (state.bgZoom / 100);
     return { w, h: w * (ih / iw) };
   }
-  const cover = Math.max(frameW / iw, frameH / ih) * (state.bgZoom / 100);
-  return { w: iw * cover, h: ih * cover };
+  const fit = state.bgFit === 'contain' ? Math.min(frameW / iw, frameH / ih) : Math.max(frameW / iw, frameH / ih);
+  const scale = fit * (state.bgZoom / 100);
+  return { w: iw * scale, h: ih * scale };
+}
+
+/** "Foto inteira" (contain) ou "Preencher" (cover) direto na moldura; recentraliza sem zoom. */
+export function photoFitPatch(fit) {
+  return { bgFit: fit === 'contain' ? 'contain' : 'cover', bgX: 50, bgY: 50, bgZoom: 100, photoFraming: 'manual' };
 }
 
 function croppedPatch(state) {

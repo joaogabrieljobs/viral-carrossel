@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  moveFrameRect, panPhoto, photoCropState, resizeFrameRect, zoomPhoto,
+  moveFrameRect, panPhoto, photoCropState, photoFitPatch, resizeFrameRect, zoomPhoto,
 } from '../../utils/photo-frame.js';
 
 const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
@@ -260,6 +260,14 @@ export default function PhotoFrameEditor({ rect, frame, slide, imageSrc, onPatch
   const handlePx = Math.max(14, 18 / scale);
   const ui = (px) => px / scale;
   const crop = mode === 'crop';
+  const whole = slide?.bgFit === 'contain';
+  const fitButton = (fit, label) => <button
+    type="button"
+    aria-pressed={(fit === 'contain') === whole}
+    onClick={(event) => { event.stopPropagation(); onPatch?.(photoFitPatch(fit)); }}
+    style={{ ...pill(ui), padding: `0 ${ui(12)}px`, fontSize: ui(13), height: ui(30),
+      ...((fit === 'contain') === whole ? { background: '#FFFFFF', color: '#14121F' } : null) }}
+  >{label}</button>;
   return <div
     ref={rootRef}
     data-vc-photo-frame-editor={mode}
@@ -293,7 +301,20 @@ export default function PhotoFrameEditor({ rect, frame, slide, imageSrc, onPatch
       <button type="button" aria-label="Diminuir o zoom da foto" onClick={zoomBy(1 / 1.15)} style={pill(ui)}>−</button>
       <button type="button" aria-label="Aumentar o zoom da foto" onClick={zoomBy(1.15)} style={pill(ui)}>+</button>
       <button type="button" onClick={(event) => { event.stopPropagation(); setMode('frame'); }} style={{ ...pill(ui), background: '#D9F95B', color: '#14121F', padding: `0 ${ui(14)}px` }}>Concluir</button>
-    </div> : HANDLES.map((handle) => <span
+    </div> : <>
+    {/* Encaixe direto na moldura (09/12, item 16): a foto inteira não se perde no recorte. */}
+    <div
+      role="group"
+      aria-label="Encaixe da foto na moldura"
+      onPointerDown={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => event.stopPropagation()}
+      style={{ position: 'absolute', left: '50%', top: handlePx + ui(6), transform: 'translateX(-50%)', display: 'flex', gap: ui(4),
+        padding: ui(4), borderRadius: ui(999), background: 'rgba(16, 15, 24, 0.88)', zIndex: 2, whiteSpace: 'nowrap' }}
+    >
+      {fitButton('contain', 'Foto inteira')}
+      {fitButton('cover', 'Preencher')}
+    </div>
+    {HANDLES.map((handle) => <span
       key={handle}
       role="button"
       aria-label={`Redimensionar a foto pelo ${HANDLE_LABEL[handle]}`}
@@ -309,6 +330,7 @@ export default function PhotoFrameEditor({ rect, frame, slide, imageSrc, onPatch
         cursor: HANDLE_CURSOR[handle], touchAction: 'none', zIndex: 41,
       }}
     />)}
+    </>}
   </div>;
 }
 
