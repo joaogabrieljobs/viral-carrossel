@@ -47,7 +47,7 @@ Todos incluem o editor e texto com IA pela plataforma. Imagens inclusas usam o s
 
 ## Integrações por MCP
 
-O Moont pode ser conectado ao ChatGPT, Claude Code e Codex pelo MCP hospedado em `https://moont.ai/mcp`. A conexão usa OAuth com os escopos `projects:read` e `projects:write`; no Codex também existe o plugin local em [`plugins/moont`](plugins/moont/README.md).
+O Moont pode ser conectado ao ChatGPT, Claude Code e Codex pelo MCP hospedado em `https://moont.ai/mcp`. A conexão usa OAuth com os escopos `projects:read`, `projects:write` e `images:generate` (este último só para gerar imagens, que gastam crédito do plano); no Codex também existe o plugin local em [`plugins/moont`](plugins/moont/README.md).
 
 O agente pode listar e ler projetos, revisar texto e composição com prévia, aplicar alterações versionadas, desfazer uma aplicação e gerar as fotos dos cards. `generate_slide_image` usa a `imageQuery` já salva em cada card, aceita até oito cards sem foto por job e consome um crédito de imagem por card. A chamada responde `pending`; o agente acompanha o trabalho até `applied` ou `failed`. Créditos de cards que falham são devolvidos, repetir o mesmo `requestId` consulta o mesmo job sem gerar ou cobrar novamente e uma reconciliação periódica conclui settlements interrompidos.
 

@@ -72,7 +72,9 @@ describe('/api/agent-visual-batch', () => {
     await request('POST', { body: { action: 'apply_text', projectId: 'p' } });
     await request('POST', { body: { action: 'generate_image', projectId: 'p', slideIds: ['s1'] } });
     expect(mocked.auth.mock.calls.map(call => call[1].scope))
-      .toEqual(['projects:read', 'projects:read', 'projects:read', 'projects:write', 'projects:write', 'projects:read', 'projects:write', 'projects:write']);
+      .toEqual(['projects:read', 'projects:read', 'projects:read', 'projects:write', 'projects:write', 'projects:read', 'projects:write',
+        // Gerar imagem gasta crédito: escrita + images:generate (MOONT-MCP-01).
+        ['projects:write', 'images:generate']]);
     expect(mocked.apply).toHaveBeenCalledWith('cus_alice', 'token-1', { action: 'apply', projectId: 'p' });
     expect(mocked.applyText).toHaveBeenCalledWith('cus_alice', 'token-1', { action: 'apply_text', projectId: 'p' });
     expect(mocked.image).toHaveBeenCalledWith('cus_alice', 'token-1', { action: 'generate_image', projectId: 'p', slideIds: ['s1'] });

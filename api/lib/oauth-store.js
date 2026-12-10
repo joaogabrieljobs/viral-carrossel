@@ -1,9 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { getCurrentAgentSecurityContext } from './agent-token-store.js';
 import { getPostgresConnection } from './postgres-connection.js';
+import { AGENT_SCOPES } from '../../shared/agent-scopes.js';
 
 const RESOURCE = 'https://moont.ai/mcp';
-const SCOPES = new Set(['projects:read', 'projects:write']);
+const SCOPES = new Set(AGENT_SCOPES);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const hash = value => createHash('sha256').update(String(value)).digest('hex');
 const secret = prefix => `${prefix}${randomBytes(32).toString('base64url')}`;

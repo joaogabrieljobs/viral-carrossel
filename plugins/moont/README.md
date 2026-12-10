@@ -30,11 +30,15 @@ Revogue o token também em **Perfil → Integração Codex** quando não quiser 
 
 A pasta `plugins/moont` é o plugin. No Codex, adicione o marketplace a partir do diretório que contém `.codex-plugin` (a raiz deste repositório, ou uma cópia só da pasta do plugin se ela estiver empacotada com o manifesto). A chave não depende do código do app:
 
+No macOS, `sh plugins/moont/bin/setup.sh add` grava a chave no Chaves. Em Linux ou Windows, guarde a chave num arquivo só seu (permissão 600) e leia de lá. `read -rs` recebe a chave sem mostrar na tela e sem gravar no histórico do terminal:
+
 ```sh
-export MOONT_TOKEN="cole-a-chave-criada-em-Perfil"
+umask 077
+read -rs MOONT_KEY && printf %s "$MOONT_KEY" > "$HOME/.moont-token" && unset MOONT_KEY
+export MOONT_TOKEN="$(cat "$HOME/.moont-token")"
 ```
 
-No macOS, `sh plugins/moont/bin/setup.sh add` grava a mesma chave no Chaves. Em Linux ou Windows, `MOONT_TOKEN` é o caminho. Sem a variável e sem o Chaves, o plugin explica como conectar em vez de exigir um Mac.
+Nunca escreva a chave na própria linha de comando: ela fica no histórico do terminal. Sem a variável e sem o Chaves, o plugin explica como conectar em vez de exigir um Mac.
 
 ## Fluxo de edição
 
@@ -64,13 +68,20 @@ O rótulo (`eyebrow`) e o quadro (`presentationBlocks`, com `blockType`) aparece
 1. `get_project_content` mostra `imageQuery` e `hasPhoto` em cada card.
 2. `generate_slide_image` recebe `projectId`, a `baseVersion` recém-lida, um `requestId` único e, opcionalmente, `slideIds` (sem ele, todos os cards sem foto, até 8 por chamada). A imagem sai da `imageQuery` salva no card; para outra imagem, edite a `imageQuery` com `apply_text_edit` antes.
 3. A chamada é **paga e lenta**: reserva 1 crédito de imagem do plano por card e responde na hora com `status: "pending"` e um estado por card. A geração continua no servidor por alguns minutos.
-4. Acompanhe com `get_batch_status({ requestIds: [requestId] })` (no MCP hospedado, `get_change_status`). Ao terminar, `status` vira `applied` com `afterVersion` (uma única versão nova) e cada card fica `done` ou `failed`; se nenhum card sair, `failed`. Crédito de card `done` é confirmado; crédito de card `failed` é devolvido.
+4. Acompanhe com `get_batch_status({ requestIds: [requestId] })` (no MCP hospedado, `get_change_status`). Ao terminar, `status` vira `applied` com `afterVersion` (uma única versão nova) e cada card fica `done` ou `failed`; se nenhum card sair, `failed`. Crédito de card `done` é confirmado. Crédito de card `failed` é devolvido, **exceto** quando o card volta `failed` com `creditUsed: true`: a imagem foi gerada e gravada na biblioteca, mas não foi aplicada (o card mudou ou ganhou foto durante a geração), e o crédito desse card foi consumido. Desfazer (`undo_project_change`) tira a imagem do card, mas não devolve o crédito.
 5. Repetir o mesmo `requestId` devolve o job atual sem reservar nem gerar de novo. Conflito de versão responde `project_conflict` com `cloudVersion`, sem cobrar. Sem saldo para todos os cards do job, `quota_exhausted` com `needed` e `remaining`, sem cobrar.
 6. `undo_project_change` reverte o job concluído enquanto o projeto estiver na versão produzida por ele.
 
 Códigos de recusa específicos: `image_slide_missing`, `image_already_present`, `image_query_missing`, `image_nothing_to_generate`, `image_too_many_slides`, `image_request_reused`, `quota_exhausted`, `plan_no_images`, `subscription_inactive`, `sjinn_unconfigured`, `quota_store_error`. Em um job concluído, cada card pode trazer `errorCode` como `sjinn_timeout`, `sjinn_failed`, `image_result_missing`, `project_conflict` ou `image_job_timeout` (job travado por mais de 12 minutos, marcado `failed` na próxima consulta e com os créditos devolvidos).
 
-Um lote interrompido pode ser retomado: uma prévia parcial retorna `planId`, usado como `resumePlanId` na próxima chamada; uma aplicação parcial conserva o mesmo `planId` e os mesmos IDs idempotentes; uma reversão parcial retorna `undoPlanId`, usado como `resumeUndoPlanId` para prosseguir. Os planos ficam em `PLUGIN_DATA/plans` (ou `~/.local/share/moont-codex/plans` fora do Codex) com acesso restrito ao usuário. Eles guardam apenas metadados e ajustes visuais; o token fica somente no Chaves.
+Um lote interrompido pode ser retomado: uma prévia parcial retorna `planId`, usado como `resumePlanId` na próxima chamada; uma aplicação parcial conserva o mesmo `planId` e os mesmos IDs idempotentes; uma reversão parcial retorna `undoPlanId`, usado como `resumeUndoPlanId` para prosseguir. Os planos ficam em `PLUGIN_DATA/plans` (ou `~/.local/share/moont-codex/plans` fora do Codex) com acesso restrito ao usuário (pasta 700, arquivos 600). O que fica em disco:
+
+- prévia visual: IDs de projeto e card, versões, o ajuste visual e o resumo da prévia;
+- prévia de texto ainda não aplicada: o patch com o texto novo e o antes/depois de cada campo, necessários para aplicar exatamente o que foi conferido;
+- prévia de texto aplicada: só IDs, versões, `requestId`, o resultado e um hash do patch; o texto sai do disco;
+- reversões: `requestId` e o resultado de cada item.
+
+Planos com mais de 30 dias são apagados na primeira gravação de cada sessão do plugin. O token nunca vai para os planos; fica no Chaves ou em `MOONT_TOKEN`.
 
 Logos e referências de mídia permanecem protegidos contra escrita. Fotos só são gravadas pela ferramenta específica `generate_slide_image`. O conteúdo editável inclui nome e legenda do projeto, título, subtítulo, texto inferior, legenda e direção de imagem de cada card, além do texto de áreas adicionais. `patch.copyCtaFrom` continua copiando um botão CTA existente de outro card do mesmo projeto, com estilo opcional, sem alterar o card de origem. Quando `patch.brand` é usado, indique `brandScope: "project"`: a marca afeta o projeto inteiro, inclusive cards fora da seleção. Toda prévia e aplicação usa controle de versão para evitar sobrescrever mudanças feitas em outro aparelho.
 

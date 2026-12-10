@@ -2,6 +2,7 @@ import { readCurrentAccessCookie, billingDisabled } from '../lib/access.js';
 import { resolveAccountEntitlement } from '../lib/account-entitlements.js';
 import { resolveLibraryOwnerId } from '../lib/library-sync-store.js';
 import { createAuthorizationCode, oauthResource, validateOAuthRequest } from '../lib/oauth-store.js';
+import { SCOPE_IMAGES, SCOPE_WRITE } from '../../shared/agent-scopes.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[char]));
 const TRUSTED_OAUTH_HOSTS = new Set(['chatgpt.com', 'claude.ai']);
@@ -17,11 +18,26 @@ function redirectDisclosure(uri) {
     hostname === allowed || hostname.endsWith(`.${allowed}`));
   return { hostname, loopback, host: loopback ? `${hostname} (aplicativo neste aparelho)` : hostname, trusted };
 }
+/**
+ * O que a conexão poderá fazer, item por item (MOONT-MCP-01 e -13). Gerar
+ * imagem gasta crédito do plano e o desfazer não devolve o crédito: isso
+ * aparece escrito quando o aplicativo pede `images:generate`.
+ */
+export function permissionList(scopes) {
+  const items = ['<li>Ler seus projetos Moont.</li>'];
+  if (scopes.includes(SCOPE_WRITE)) {
+    items.push('<li>Editar textos e visual dos projetos e criar projetos novos. Cada edição passa por prévia e controle de versão e pode ser desfeita enquanto ninguém mexer depois.</li>');
+  }
+  if (scopes.includes(SCOPE_IMAGES)) {
+    items.push('<li><strong>Gerar imagens que usam crédito de imagem do seu plano</strong> (1 crédito por card). Desfazer tira a imagem do card, mas não devolve o crédito.</li>');
+  }
+  return `<p>O aplicativo poderá:</p><ul class="perms">${items.join('')}</ul>`;
+}
 // Campos que só a pessoa decide na tela; vindos no link, não viram ocultos.
 const CONSENT_FIELDS = new Set(['decision', 'trust_host']);
 function page(res, title, body, status = 200) {
   res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'no-store');
-  return res.status(status).send(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(title)} — Moont</title><style>body{margin:0;background:#090a0f;color:#f7f4ed;font:16px system-ui;display:grid;place-items:center;min-height:100vh}.box{width:min(520px,calc(100% - 40px));padding:28px;border:1px solid #343641;border-radius:18px;background:#15161d}h1{font-size:25px;overflow-wrap:anywhere}p{color:#b8b8c1;line-height:1.55}.account{margin:20px 0;padding:14px 16px;border:1px solid #343641;border-radius:12px;color:#b8b8c1}.account strong{display:block;margin-top:4px;color:#f7f4ed;overflow-wrap:anywhere}.destination{margin-top:-8px}.warning{display:inline-flex;margin-top:8px;padding:5px 8px;border-radius:999px;background:#4a2f13;color:#ffd29a;font-size:12px;font-weight:700}button,a{display:inline-flex;padding:12px 18px;border-radius:999px;border:0;background:#7668f7;color:white;font-weight:700;text-decoration:none;cursor:pointer}.muted{background:#292b34;margin-left:8px}.trust{display:flex;gap:10px;align-items:flex-start;margin:0 0 18px;padding:12px 14px;border:1px solid #6b4a1f;border-radius:12px;background:#2a2116;color:#ffd29a;line-height:1.45;overflow-wrap:anywhere}.trust input{width:20px;height:20px;margin:2px 0 0;flex:none}</style><div class="box">${body}</div></html>`);
+  return res.status(status).send(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(title)} — Moont</title><style>body{margin:0;background:#090a0f;color:#f7f4ed;font:16px system-ui;display:grid;place-items:center;min-height:100vh}.box{width:min(520px,calc(100% - 40px));padding:28px;border:1px solid #343641;border-radius:18px;background:#15161d}h1{font-size:25px;overflow-wrap:anywhere}p{color:#b8b8c1;line-height:1.55}.account{margin:20px 0;padding:14px 16px;border:1px solid #343641;border-radius:12px;color:#b8b8c1}.account strong{display:block;margin-top:4px;color:#f7f4ed;overflow-wrap:anywhere}.destination{margin-top:-8px}.warning{display:inline-flex;margin-top:8px;padding:5px 8px;border-radius:999px;background:#4a2f13;color:#ffd29a;font-size:12px;font-weight:700}button,a{display:inline-flex;padding:12px 18px;border-radius:999px;border:0;background:#7668f7;color:white;font-weight:700;text-decoration:none;cursor:pointer}.muted{background:#292b34;margin-left:8px}.trust{display:flex;gap:10px;align-items:flex-start;margin:0 0 18px;padding:12px 14px;border:1px solid #6b4a1f;border-radius:12px;background:#2a2116;color:#ffd29a;line-height:1.45;overflow-wrap:anywhere}.trust input{width:20px;height:20px;margin:2px 0 0;flex:none}.perms{margin:0 0 16px;padding-left:20px;color:#b8b8c1;line-height:1.55}.perms li{margin:4px 0}.perms strong{color:#ffd29a}</style><div class="box">${body}</div></html>`);
 }
 function finishNativeAuthorization(res, target) {
   const destination = target.toString();
@@ -58,7 +74,7 @@ export default async function handler(req, res) {
       const title = disclosure.loopback ? 'Conectar um aplicativo neste aparelho' : `Conectar ${disclosure.hostname}`;
       // Host não verificado: confirmação explícita, conferida de novo no POST.
       const trustBox = disclosure.trusted ? '' : `<label class="trust"><input type="checkbox" name="trust_host" value="${esc(disclosure.hostname)}" required> Confio em ${esc(disclosure.hostname)} e quero que ele receba acesso aos meus projetos.</label>`;
-      return page(res, 'Autorizar', `<h1>${esc(title)}</h1><div class="account destination">Retorno da conexão<strong>${esc(disclosure.host)}</strong>${warning}</div><div class="account">Nome informado pelo aplicativo<strong>${esc(valid.client.client_name)}</strong></div><p>O aplicativo poderá ${valid.scopes.includes('projects:write') ? 'ler e editar' : 'ler'} seus projetos Moont. Alterações usam prévia, controle de versão e podem ser desfeitas.</p><div class="account">Conta Moont<strong>${esc(access.email)}</strong></div><form method="post" action="/oauth/authorize">${hidden}${trustBox}<button name="decision" value="allow">Autorizar conexão</button><button class="muted" name="decision" value="deny" formnovalidate>Cancelar</button></form>`);
+      return page(res, 'Autorizar', `<h1>${esc(title)}</h1><div class="account destination">Retorno da conexão<strong>${esc(disclosure.host)}</strong>${warning}</div><div class="account">Nome informado pelo aplicativo<strong>${esc(valid.client.client_name)}</strong></div>${permissionList(valid.scopes)}<div class="account">Conta Moont<strong>${esc(access.email)}</strong></div><form method="post" action="/oauth/authorize">${hidden}${trustBox}<button name="decision" value="allow">Autorizar conexão</button><button class="muted" name="decision" value="deny" formnovalidate>Cancelar</button></form>`);
     }
     const target = new URL(valid.redirectUri); target.searchParams.set('state', p.state);
     if (p.decision !== 'allow') { target.searchParams.set('error','access_denied'); return res.redirect(302, target.toString()); }

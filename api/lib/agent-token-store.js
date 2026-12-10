@@ -8,12 +8,15 @@ import {
 import { getPostgresConnection } from './postgres-connection.js';
 import { findActiveSubscription, getStripe } from './stripe.js';
 import { accountEntitlementsEnabled, resolveAccountEntitlement } from './account-entitlements.js';
+import { AGENT_SCOPES, SCOPE_IMAGES } from '../../shared/agent-scopes.js';
 
 const TOKEN_PREFIX = 'moont_pat_';
 const TOKEN_PATTERN = /^moont_pat_[A-Za-z0-9_-]{43}$/;
 const OWNER_PATTERN = /^[A-Za-z0-9_.-]{1,80}$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const VALID_SCOPES = new Set(['projects:read', 'projects:write']);
+const VALID_SCOPES = new Set(AGENT_SCOPES);
+/** Chaves manuais ativas por conta (conexões OAuth não contam). */
+export const MAX_MANUAL_TOKENS_PER_ACCOUNT = 10;
 
 export class AgentTokenError extends Error {
   constructor(status, code, message) {
@@ -62,7 +65,7 @@ function validateOwner(ownerId) {
 }
 
 function normalizeScopes(scopes) {
-  if (!Array.isArray(scopes) || scopes.length < 1 || scopes.length > 2
+  if (!Array.isArray(scopes) || scopes.length < 1 || scopes.length > AGENT_SCOPES.length
     || scopes.some((scope) => !VALID_SCOPES.has(scope))) {
     fail(400, 'agent_scopes_invalid', 'Permissões inválidas para a integração.');
   }
@@ -187,15 +190,37 @@ export async function createAgentToken(ownerId, {
     fail(400, 'agent_expiry_invalid', 'Validade inválida para a integração.');
   }
   const sql = connection || getPostgresConnection();
-  const rows = await sql.unsafe(
-    `INSERT INTO moont.agent_tokens
-       (owner_id, agent_epoch, account_id, token_hash, label, scopes, expires_at, oauth_client_id)
-     VALUES ($1, $2, $3::uuid, $4, $5, $6::text[], now() + ($7 * interval '1 second'), $8::uuid)
-     RETURNING id, label, scopes, agent_epoch, account_id, oauth_client_id,
-       created_at, expires_at, revoked_at`,
-    [owner, identity.agentEpoch, identity.accountId, hashToken(token), cleanLabel,
-      cleanScopes, expiresInSec, oauthClientId],
-  );
+  const params = [owner, identity.agentEpoch, identity.accountId, hashToken(token), cleanLabel,
+    cleanScopes, expiresInSec, oauthClientId];
+  const returning = `RETURNING id, label, scopes, agent_epoch, account_id, oauth_client_id,
+       created_at, expires_at, revoked_at`;
+  // MOONT-MCP-06: chave manual tem teto por conta. O limite de ritmo vale por
+  // conta, mas a lista do painel só mostra 100 linhas; sem teto, chaves
+  // esquecidas ficariam ativas e invisíveis. A contagem vai no mesmo INSERT.
+  const rows = oauthClientId == null
+    ? await sql.unsafe(
+      `INSERT INTO moont.agent_tokens
+         (owner_id, agent_epoch, account_id, token_hash, label, scopes, expires_at, oauth_client_id)
+       SELECT $1, $2, $3::uuid, $4, $5, $6::text[], now() + ($7 * interval '1 second'), $8::uuid
+       WHERE (
+         SELECT count(*) FROM moont.agent_tokens
+         WHERE owner_id = $1 AND oauth_client_id IS NULL
+           AND revoked_at IS NULL AND expires_at > now()
+       ) < $9
+       ${returning}`,
+      [...params, MAX_MANUAL_TOKENS_PER_ACCOUNT],
+    )
+    : await sql.unsafe(
+      `INSERT INTO moont.agent_tokens
+         (owner_id, agent_epoch, account_id, token_hash, label, scopes, expires_at, oauth_client_id)
+       VALUES ($1, $2, $3::uuid, $4, $5, $6::text[], now() + ($7 * interval '1 second'), $8::uuid)
+       ${returning}`,
+      params,
+    );
+  if (!rows[0]) {
+    fail(409, 'agent_token_limit',
+      `Esta conta já tem ${MAX_MANUAL_TOKENS_PER_ACCOUNT} chaves ativas. Revogue uma em Perfil → Integração antes de criar outra.`);
+  }
   return { token, credential: publicRow(rows[0], identity) };
 }
 
@@ -400,7 +425,9 @@ export async function revokeIssuedAgentToken(ownerId, tokenId) {
  * @returns {Promise<{ownerId: string, tokenId: string, scopes: string[]}>}
  */
 export async function authenticateAgentRequest(req, { scope } = {}) {
-  if (!VALID_SCOPES.has(scope)) {
+  // Uma permissão ou uma lista; com lista, a credencial precisa de todas.
+  const required = Array.isArray(scope) ? scope : [scope];
+  if (!required.length || required.some((item) => !VALID_SCOPES.has(item))) {
     throw new TypeError('Permissão obrigatória e conhecida para autenticar o agente.');
   }
   const header = req?.headers?.authorization ?? req?.headers?.Authorization;
@@ -426,8 +453,13 @@ export async function authenticateAgentRequest(req, { scope } = {}) {
   }
   const row = rows[0];
   if (!row) fail(401, 'agent_token_invalid', 'Integração inválida, vencida ou revogada. Crie outra chave em Perfil → Integração Codex.');
-  if (!Array.isArray(row.scopes) || !row.scopes.includes(scope)) {
-    fail(403, 'agent_scope_denied', 'Esta integração não permite essa operação.');
+  if (!Array.isArray(row.scopes) || required.some((item) => !row.scopes.includes(item))) {
+    const missing = required.filter((item) => !Array.isArray(row.scopes) || !row.scopes.includes(item));
+    const error = new AgentTokenError(403, 'agent_scope_denied', missing.includes(SCOPE_IMAGES)
+      ? 'Esta integração não tem permissão para gerar imagens com crédito do plano. Reconecte o assistente ou crie uma chave com essa permissão em Perfil → Integração.'
+      : 'Esta integração não permite essa operação.');
+    error.missingScopes = missing;
+    throw error;
   }
 
   // Recuperação de senha/troca de provedor muda agent_epoch. Logout comum

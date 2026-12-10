@@ -33,6 +33,7 @@ async function send(body, headers = { 'content-type': 'application/json', author
 
 beforeEach(() => {
   vi.clearAllMocks();
+  process.env.ACCESS_COOKIE_SECRET = process.env.ACCESS_COOKIE_SECRET || 'segredo-de-teste-mcp';
   mocked.auth.mockResolvedValue({ ownerId: 'cus_test', tokenId: 'token-id', scopes: ['projects:read', 'projects:write'] });
   mocked.limit.mockResolvedValue(null);
 });
@@ -46,7 +47,7 @@ describe('remote MCP endpoint', () => {
     expect(listed.body.result.tools.find(item => item.name === 'apply_text_edit'))
       .toMatchObject({ annotations: { readOnlyHint: false }, securitySchemes: [{ scopes: ['projects:write'] }] });
     expect(listed.body.result.tools.find(item => item.name === 'generate_slide_image'))
-      .toMatchObject({ annotations: { readOnlyHint: false }, securitySchemes: [{ scopes: ['projects:write'] }] });
+      .toMatchObject({ annotations: { readOnlyHint: false }, securitySchemes: [{ scopes: ['projects:write', 'images:generate'] }] });
   });
 
   it('separa escopo de leitura e escrita e retorna conteúdo estruturado', async () => {
@@ -54,11 +55,17 @@ describe('remote MCP endpoint', () => {
     const read = await send({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'list_projects', arguments: {} } });
     expect(read.body.result.structuredContent.total).toBe(1);
     mocked.applyText.mockResolvedValue({ status: 'applied', requestId: 'request-01' });
+    mocked.previewText.mockResolvedValue({ projectId: 'p1', baseVersion: 1, changedSlideCount: 0, changes: [] });
+    const preview = await send({ jsonrpc: '2.0', id: 35, method: 'tools/call', params: {
+      name: 'preview_text_edit', arguments: { projectId: 'p1', baseVersion: 1, patch: { projectName: 'Novo' } },
+    } });
+    const { previewToken } = preview.body.result.structuredContent;
     const write = await send({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: {
-      name: 'apply_text_edit', arguments: { projectId: 'p1', baseVersion: 1, patch: { projectName: 'Novo' }, requestId: 'request-01' },
+      name: 'apply_text_edit', arguments: { projectId: 'p1', baseVersion: 1, patch: { projectName: 'Novo' }, requestId: 'request-01', previewToken },
     } });
     expect(write.body.result.isError).toBeUndefined();
-    expect(mocked.auth.mock.calls.map(call => call[1].scope)).toEqual(['projects:read', 'projects:write']);
+    expect(mocked.applyText).toHaveBeenCalledWith('cus_test', 'token-id', { projectId: 'p1', baseVersion: 1, patch: { projectName: 'Novo' }, requestId: 'request-01' });
+    expect(mocked.auth.mock.calls.map(call => call[1].scope)).toEqual(['projects:read', 'projects:read', 'projects:write']);
   });
 
   it('só pede o código de compartilhamento quando a credencial também pode escrever', async () => {
@@ -87,7 +94,7 @@ describe('remote MCP endpoint', () => {
     } });
     expect(result.body.result.structuredContent).toMatchObject({ status: 'pending', slides: [{ slideId: 's1', status: 'pending' }] });
     expect(mocked.image).toHaveBeenCalledWith('cus_test', 'token-id', { projectId: 'p1', baseVersion: 2, slideIds: ['s1'], requestId: 'image-request-01' });
-    expect(mocked.auth).toHaveBeenCalledWith(expect.anything(), { scope: 'projects:write' });
+    expect(mocked.auth).toHaveBeenCalledWith(expect.anything(), { scope: ['projects:write', 'images:generate'] });
     mocked.job.mockResolvedValue({ requestId: 'image-request-01', status: 'applied', afterVersion: 3, slides: [{ slideId: 's1', status: 'done' }] });
     const status = await send({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'get_change_status', arguments: { requestId: 'image-request-01' } } });
     expect(status.body.result.structuredContent).toMatchObject({ status: 'applied', afterVersion: 3 });
@@ -95,7 +102,7 @@ describe('remote MCP endpoint', () => {
   });
 
   it('devolve os detalhes de recusa da geração sem vazar a stack', async () => {
-    mocked.image.mockRejectedValue(Object.assign(new Error('Quota insuficiente.'), { code: 'quota_exhausted', needed: 3, remaining: 1 }));
+    mocked.image.mockRejectedValue(Object.assign(new Error('Quota insuficiente.'), { status: 402, code: 'quota_exhausted', needed: 3, remaining: 1 }));
     const result = await send({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: {
       name: 'generate_slide_image', arguments: { projectId: 'p1', baseVersion: 2, requestId: 'image-request-02' },
     } });
@@ -115,7 +122,7 @@ describe('remote MCP endpoint', () => {
     expect(result.body.result.structuredContent).toMatchObject({ projectId: 'mcp1', generated: false });
     expect(mocked.create).toHaveBeenCalledWith('cus_test', args);
     expect(mocked.auth.mock.calls.at(-1)[1]).toEqual({ scope: 'projects:write' });
-    mocked.create.mockRejectedValue(Object.assign(new Error('Marca não encontrada.'), { code: 'create_brand_missing', path: 'brandId', brands: [{ id: 'b1', name: 'Sol' }] }));
+    mocked.create.mockRejectedValue(Object.assign(new Error('Marca não encontrada.'), { status: 400, code: 'create_brand_missing', path: 'brandId', brands: [{ id: 'b1', name: 'Sol' }] }));
     const refused = await send({ jsonrpc: '2.0', id: 42, method: 'tools/call', params: { name: 'create_project', arguments: { ...args, brandId: 'x' } } });
     expect(refused.body.result.structuredContent).toEqual({ error: 'Marca não encontrada.', code: 'create_brand_missing', path: 'brandId', brands: [{ id: 'b1', name: 'Sol' }] });
   });

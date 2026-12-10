@@ -156,6 +156,27 @@ function assertAccountCapacity({ count, bytes, maxProjects, maxBytes }) {
   }
 }
 
+/**
+ * MOONT-MCP-12: gravações do agente (texto, visual, imagem, desfazer) atualizam
+ * o projeto direto na transação delas, sem passar por putAccountProject. Mesma
+ * conta do teto de armazenamento, dentro da mesma transação e travas.
+ */
+export async function assertAccountProjectUpdateFits(tx, ownerValue, idValue, storedEntry, {
+  maxBytes = positiveLimit(process.env.PROJECT_BYTES_MAX_PER_ACCOUNT, DEFAULT_MAX_ACCOUNT_PROJECT_BYTES),
+} = {}) {
+  const usage = (await run(tx, 'accountProjectUsage', [ownerValue, idValue]))[0] || {};
+  try {
+    assertAccountCapacity({
+      count: 0,
+      bytes: Math.max(0, integer(usage.total_bytes) - integer(usage.target_bytes)) + serializedBytes(storedEntry),
+      maxProjects: Number.MAX_SAFE_INTEGER,
+      maxBytes,
+    });
+  } catch (error) {
+    throw Object.assign(error, { status: 409 });
+  }
+}
+
 function object(value) {
   if (typeof value === 'string') {
     try { return JSON.parse(value); } catch { return {}; }

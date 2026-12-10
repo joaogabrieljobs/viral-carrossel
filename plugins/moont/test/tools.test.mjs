@@ -206,10 +206,15 @@ test('create_project repassa as escolhas com requestId e a recusa traz os detalh
     },
   };
   await withTools(client, async (tools) => {
-    const out = await tools.invoke('create_project', { kind: 'carrossel', name: 'C', topic: 'T' });
+    // MOONT-MCP-09: sem requestId, recusa antes de chegar ao servidor (antes
+    // o plugin inventava um UUID e a repetição criava outro projeto).
+    await assert.rejects(
+      tools.invoke('create_project', { kind: 'carrossel', name: 'C', topic: 'T' }),
+      (error) => error.code === 'invalid_input',
+    );
+    assert.equal(calls.length, 0);
+    const out = await tools.invoke('create_project', { kind: 'carrossel', name: 'C', topic: 'T', requestId: 'create-0001' });
     assert.equal(out.project.generated, false);
-    assert.match(calls[0].requestId, /^moont:/);
-    await tools.invoke('create_project', { kind: 'carrossel', name: 'C', topic: 'T', requestId: 'create-0001' });
-    assert.equal(calls[1].requestId, 'create-0001');
+    assert.equal(calls[0].requestId, 'create-0001');
   });
 });

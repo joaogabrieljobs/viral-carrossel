@@ -95,7 +95,9 @@ function applySlidePatch(slide, patch, sourceCta) {
           code: 'visual_canvas_unavailable', status: 409,
         });
       }
-      const canvas = slide.canvas;
+      // MOONT-MCP-05: com detachPhoto no mesmo patch, a moldura solta já está
+      // em next.canvas. Partir do slide original a descartava em silêncio.
+      const canvas = record(next.canvas) ? next.canvas : slide.canvas;
       const zones = { ...(record(canvas.zones) ? canvas.zones : {}), ...value.zones };
       const merged = { ...canvas, zones };
       if (!same(merged, canvas)) { next.canvas = merged; changes.push('canvas.zones'); }

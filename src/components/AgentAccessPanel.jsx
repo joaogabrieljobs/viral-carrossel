@@ -36,6 +36,8 @@ export default function AgentAccessPanel() {
   const [credentials, setCredentials] = useState([]);
   const [oneTimeToken, setOneTimeToken] = useState('');
   const [label, setLabel] = useState('Assistente de IA');
+  // Gerar imagem gasta crédito do plano: a chave só recebe isso se a pessoa marcar.
+  const [allowImages, setAllowImages] = useState(false);
   const [confirmId, setConfirmId] = useState('');
   const [copied, setCopied] = useState(false);
   const [urlCopied, setUrlCopied] = useState(false);
@@ -62,7 +64,9 @@ export default function AgentAccessPanel() {
     try {
       const result = await agentRequest('POST', {
         label: label.trim() || 'Assistente de IA',
-        scopes: ['projects:read', 'projects:write'],
+        scopes: allowImages
+          ? ['projects:read', 'projects:write', 'images:generate']
+          : ['projects:read', 'projects:write'],
       });
       setOneTimeToken(result.token);
       setCredentials((current) => [result.credential, ...current]);
@@ -145,7 +149,7 @@ export default function AgentAccessPanel() {
         <KeyRound size={19} color="var(--text-muted)" aria-hidden />
       </div>
       <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: 13, lineHeight: 1.5 }}>
-        O MCP remoto do Moont permite que um assistente leia projetos, mostre prévias, edite textos e visual e desfaça alterações. A assinatura precisa estar ativa e cada conexão pode ser revogada aqui.
+        O MCP remoto do Moont permite que um assistente leia projetos, mostre prévias, edite textos e visual, crie projetos e desfaça alterações. Com sua autorização, ele também pode gerar imagens que usam crédito de imagem do plano; desfazer não devolve esse crédito. A assinatura precisa estar ativa e cada conexão pode ser revogada aqui.
       </p>
 
       <div style={{ display: 'grid', gap: 9, padding: 14, border: '1px solid var(--border)', borderRadius: 12, background: 'var(--bg-pearl)' }}>
@@ -194,6 +198,15 @@ export default function AgentAccessPanel() {
           onChange={(event) => setLabel(event.target.value.slice(0, 40))}
           style={{ minHeight: 38, padding: '0 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: 14, fontWeight: 480 }}
         />
+      </label>
+      <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, lineHeight: 1.45, color: 'var(--text-secondary)' }}>
+        <input
+          type="checkbox"
+          checked={allowImages}
+          onChange={(event) => setAllowImages(event.target.checked)}
+          style={{ marginTop: 2 }}
+        />
+        <span>Permitir que esta chave gere imagens que usam crédito de imagem do plano (1 por card). Desfazer não devolve o crédito.</span>
       </label>
       <div>
         <button type="button" style={{ ...buttonStyle, background: 'var(--text-primary)', color: 'var(--bg-base)', borderColor: 'transparent' }} disabled={!!busy} onClick={create}>

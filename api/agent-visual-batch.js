@@ -10,9 +10,20 @@ import { VISUAL_PATCH_SCHEMA } from './lib/visual-patch.js';
 import { CONTENT_PATCH_SCHEMA } from './lib/content-patch.js';
 import { getAgentChangeStatus, startAgentImageJob } from './lib/agent-image-generation.js';
 import { createAgentProject } from './lib/agent-create-project.js';
+import { SCOPE_IMAGES, SCOPE_READ, SCOPE_WRITE } from '../shared/agent-scopes.js';
 
 export const config = { maxDuration: 300 };
-const MAX_BODY_BYTES = 2 * 1024 * 1024;
+export const MAX_BODY_BYTES = 2 * 1024 * 1024;
+
+/**
+ * Permissão exigida por ação. Gerar imagem consome crédito do plano e exige
+ * `images:generate` além da escrita (MOONT-MCP-01).
+ */
+export function agentScopeFor(method, action) {
+  if (method !== 'POST' || action === 'preview' || action === 'preview_text') return SCOPE_READ;
+  if (action === 'generate_image') return [SCOPE_WRITE, SCOPE_IMAGES];
+  return SCOPE_WRITE;
+}
 
 function parseBody(req) {
   const raw = req.body;
@@ -73,13 +84,18 @@ export default async function handler(req, res) {
     if (req.method === 'POST' && (!body || typeof body !== 'object' || Array.isArray(body))) {
       return res.status(400).json({ error: 'JSON inválido.', code: 'visual_body_invalid' });
     }
-    const previewActions = new Set(['preview', 'preview_text']);
-    const scope = req.method === 'POST' && !previewActions.has(body.action) ? 'projects:write' : 'projects:read';
+    const scope = agentScopeFor(req.method, body?.action);
     const agent = await authenticateAgentRequest(req, { scope });
-    const byAccount = await consumeRateLimit(req, {
+    const byKey = await consumeRateLimit(req, {
       limit: 120, windowMs: 60_000, keyPrefix: 'agent-visual-account', subject: agent.tokenId,
     });
-    if (byAccount) return rateLimitResponse(res, byAccount.retryAfterSec);
+    if (byKey) return rateLimitResponse(res, byKey.retryAfterSec);
+    // MOONT-MCP-06: o limite "por conta" era por chave; várias chaves da mesma
+    // conta somavam vários baldes. Este balde é da conta inteira.
+    const byOwner = await consumeRateLimit(req, {
+      limit: 120, windowMs: 60_000, keyPrefix: 'agent-owner', subject: agent.ownerId,
+    });
+    if (byOwner) return rateLimitResponse(res, byOwner.retryAfterSec);
 
     if (req.method === 'GET') {
       const op = req.query?.op || 'projects';
@@ -94,7 +110,7 @@ export default async function handler(req, res) {
       if (op === 'project') {
         const includeText = req.query?.includeText === '1' || req.query?.includeText === 'true';
         const project = await getAgentProject(agent.ownerId, req.query?.id, {
-          includeText, includeShare: agent.scopes.includes('projects:write'),
+          includeText, includeShare: agent.scopes.includes(SCOPE_WRITE),
         });
         return res.status(200).json({ ok: true, project });
       }

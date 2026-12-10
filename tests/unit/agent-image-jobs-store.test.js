@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocked = vi.hoisted(() => ({ connection: vi.fn(), project: vi.fn(), list: vi.fn() }));
 vi.mock('../../api/lib/postgres-connection.js', () => ({ getPostgresConnection: mocked.connection }));
 vi.mock('../../api/lib/library-sync-postgres.js', () => ({
+  // Teto de armazenamento da conta: coberto em tests/unit/mcp-revisao-0912.test.js.
+  assertAccountProjectUpdateFits: async () => {},
   getAccountProject: mocked.project,
   listAccountProjects: mocked.list,
 }));

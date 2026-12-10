@@ -14,7 +14,8 @@ fi
 
 if [ "$(uname -s)" != 'Darwin' ]; then
   printf 'Fora do macOS, grave a chave num arquivo só seu, com permissão 600:\n' >&2
-  printf '  umask 077 && printf %%s "cole-a-chave" > "$HOME/.moont-token"\n' >&2
+  printf '  umask 077\n' >&2
+  printf '  read -rs MOONT_KEY && printf %%s "$MOONT_KEY" > "$HOME/.moont-token" && unset MOONT_KEY\n' >&2
   printf '  export MOONT_TOKEN="$(cat "$HOME/.moont-token")"\n' >&2
   printf 'Não cole a chave direto no terminal: isso fica no histórico.\n' >&2
   exit 1

@@ -9,7 +9,23 @@ const selectorProperties = {
   allProjects: { type: 'boolean', description: 'Inclui todos os projetos da conta, percorrendo todas as páginas.' },
 };
 
-export const TOOL_DEFINITIONS = [
+/**
+ * MOONT-MCP-01: o cliente usa estas dicas para pedir confirmação. Leitura e
+ * prévia não mudam nada no Moont; apply e desfazer sobrescrevem o projeto;
+ * gerar imagem também gasta crédito e chama o provedor de imagem.
+ */
+const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const WRITE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false };
+const TOOL_ANNOTATIONS = {
+  list_projects: READ, get_project_design: READ, get_project_content: READ,
+  get_visual_schema: READ, get_content_schema: READ,
+  preview_text_edit: READ, preview_visual_batch: READ, get_batch_preview: READ, get_batch_status: READ,
+  apply_text_edit: WRITE, apply_visual_batch: WRITE, undo_project_change: WRITE, undo_visual_batch: WRITE,
+  create_project: { ...WRITE, destructiveHint: false },
+  generate_slide_image: { ...WRITE, openWorldHint: true },
+};
+
+const BASE_TOOL_DEFINITIONS = [
   {
     name: 'list_projects',
     description: 'Lista uma página de projetos Moont da conta conectada. Use nextCursor para percorrer todas as páginas. Nunca retorna fotos. A seleção allProjects nos lotes percorre a biblioteca inteira internamente.',
@@ -55,7 +71,7 @@ export const TOOL_DEFINITIONS = [
   },
   {
     name: 'generate_slide_image',
-    description: 'Gera imagens para cards a partir da imageQuery salva em cada um e grava no projeto. Lento (minutos) e pago: consome 1 crédito de imagem do plano por card; sem crédito, recusa sem cobrar. Sem slideIds, atende todos os cards sem foto (até 8 por chamada). Leia o projeto imediatamente antes e informe a versão atual. Responde na hora com status pending; acompanhe com get_batch_status({ requestIds }) até applied ou failed, que traz o estado por card e a versão nova. Para outra imagem, edite a imageQuery com apply_text_edit antes.',
+    description: 'Gera imagens para cards a partir da imageQuery salva em cada um e grava no projeto. Lento (minutos) e pago: consome 1 crédito de imagem do plano por card; sem crédito, recusa sem cobrar. Sem slideIds, atende todos os cards sem foto (até 8 por chamada). Leia o projeto imediatamente antes e informe a versão atual. Responde na hora com status pending; acompanhe com get_batch_status({ requestIds }) até applied ou failed, que traz o estado por card e a versão nova. Não edite o card nem coloque outra foto enquanto gera: a imagem pronta deixa de ser aplicada, fica na biblioteca e o card volta failed com creditUsed true, ou seja, o crédito desse card foi consumido mesmo sem aplicar. Crédito só volta quando a imagem não chegou a ser gravada. Desfazer tira a imagem do card mas não devolve o crédito. Para outra imagem, edite a imageQuery com apply_text_edit antes.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -69,7 +85,7 @@ export const TOOL_DEFINITIONS = [
   },
   {
     name: 'create_project',
-    description: 'Cria um projeto (carrossel ou apresentação) com as escolhas do assistente de criação do app: nome, tema, material, narrativa (ou own_script = "Já tenho o roteiro", um bloco por slide/card em material.content), quantidade, formato, densidade e identidade. NÃO gera texto nem imagem e não usa crédito: o projeto nasce vazio e a geração roda no app. Ao abrir o projeto em moont.ai, o assistente abre na Revisão com tudo preenchido e a pessoa clica em Gerar. O requestId é criado pelo plugin quando omitido; repetir o mesmo devolve o mesmo projeto.',
+    description: 'Cria um projeto (carrossel ou apresentação) com as escolhas do assistente de criação do app: nome, tema, material, narrativa (ou own_script = "Já tenho o roteiro", um bloco por slide/card em material.content), quantidade, formato, densidade e identidade. NÃO gera texto nem imagem e não usa crédito: o projeto nasce vazio e a geração roda no app. Ao abrir o projeto em moont.ai, o assistente abre na Revisão com tudo preenchido e a pessoa clica em Gerar. Envie um requestId único e guarde-o: repetir a chamada com o mesmo requestId (por exemplo, depois de uma falha de rede) devolve o mesmo projeto em vez de criar outro.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -89,7 +105,7 @@ export const TOOL_DEFINITIONS = [
         withImages: { type: 'boolean' },
         requestId: { type: 'string', minLength: 8, maxLength: 128 },
       },
-      required: ['kind', 'name'], additionalProperties: false,
+      required: ['kind', 'name', 'requestId'], additionalProperties: false,
     },
   },
   {
@@ -193,6 +209,11 @@ export const TOOL_DEFINITIONS = [
   },
 ];
 
+export const TOOL_DEFINITIONS = BASE_TOOL_DEFINITIONS.map((definition) => ({
+  ...definition,
+  annotations: TOOL_ANNOTATIONS[definition.name],
+}));
+
 function requireString(value, label) {
   if (typeof value !== 'string' || !value.trim()) throw new MoontApiError(`${label} é obrigatório.`, { code: 'invalid_input' });
   return value.trim();
@@ -230,6 +251,11 @@ function summarizeChanges(changes) {
     else if (change?.fields && typeof change.fields === 'object') Object.keys(change.fields).forEach((field) => fields.add(field));
   }
   return { changeCount: changes.length, fields: [...fields].sort() };
+}
+
+/** Item que o servidor não encontrou mais: não foi desfeito (planos antigos gravaram `skipped`). */
+function isUndoNotFound(result) {
+  return result?.status === 'not_found' || (result?.status === 'skipped' && result?.code === 'visual_job_not_found');
 }
 
 function undoId(requestId) {
@@ -534,6 +560,11 @@ export function createMoontTools(client, { plans = new FilePlanStore(), timeBudg
     });
     item.result = response.job || { projectId: item.projectId, requestId: item.requestId, status: 'applied' };
     plan.status = 'applied';
+    // MOONT-MCP-08: aplicado, o plano guarda só o necessário para status e
+    // desfazer. O texto (patch e antes/depois da prévia) sai do disco.
+    plan.patchHash = createHash('sha256').update(JSON.stringify(plan.patch ?? null)).digest('hex');
+    delete plan.patch;
+    delete item.preview;
     await plans.set(planId, plan);
     return { ok: true, status: 'applied', planId, job: item.result };
   }
@@ -614,7 +645,12 @@ export function createMoontTools(client, { plans = new FilePlanStore(), timeBudg
           return client.generateImage({ projectId, baseVersion, slideIds, requestId });
         }
         case 'create_project': {
-          const requestId = args.requestId === undefined ? `moont:${randomUUID()}` : requireString(args.requestId, 'requestId');
+          // MOONT-MCP-09: um UUID novo a cada chamada fazia a repetição após
+          // falha de rede criar um segundo projeto. O requestId vem do agente.
+          const requestId = requireString(args.requestId, 'requestId');
+          if (requestId.length < 8 || requestId.length > 128) {
+            throw new MoontApiError('requestId deve ter entre 8 e 128 caracteres.', { code: 'invalid_input' });
+          }
           return client.createProject({ ...args, requestId });
         }
         case 'preview_text_edit':
@@ -690,7 +726,7 @@ export function createMoontTools(client, { plans = new FilePlanStore(), timeBudg
             await plans.set(undoPlanId, undoPlan);
           }
           for (const item of undoPlan.items) {
-            if (item.result?.status === 'undone' || item.result?.status === 'skipped') continue;
+            if (item.result?.status === 'undone' || item.result?.status === 'not_found' || item.result?.status === 'skipped') continue;
             try {
               const response = await client.undo({ requestId: item.requestId, undoRequestId: item.undoRequestId });
               item.result = response.job || { requestId: item.requestId, status: 'undone' };
@@ -701,33 +737,50 @@ export function createMoontTools(client, { plans = new FilePlanStore(), timeBudg
                   ok: true,
                   status: 'in_progress',
                   undoPlanId: undoPlan.planId,
-                  undoneCount: completedCount,
+                  undoneCount: undoPlan.items.filter((entry) => entry.result && !isUndoNotFound(entry.result)).length,
                   pendingProjectCount: undoPlan.items.length - completedCount,
                   instruction: 'Continue com undo_visual_batch({resumeUndoPlanId: undoPlanId}).',
                 };
               }
             } catch (error) {
               if (error.code === 'visual_job_not_found') {
-                item.result = { requestId: item.requestId, status: 'skipped', code: error.code };
+                // MOONT-MCP-03: o servidor já apagou o registro (limite de
+                // histórico ou 30 dias). Nada foi desfeito; não conta como desfeito.
+                item.result = { requestId: item.requestId, status: 'not_found', code: error.code, undone: false };
                 await plans.set(undoPlan.planId, undoPlan);
                 continue;
               }
               const completed = undoPlan.items.filter((entry) => entry.result);
+              const notFound = completed.filter((entry) => isUndoNotFound(entry.result)).length;
               return {
                 ok: false,
                 status: completed.length ? 'partial' : 'failed',
                 undoPlanId: undoPlan.planId,
-                undoneCount: completed.length,
+                undoneCount: completed.length - notFound,
+                notFoundCount: notFound,
                 undone: completed.slice(0, 20).map((entry) => entry.result),
                 failed: { requestId: item.requestId, code: error.code || 'request_failed', message: error.message, cloudVersion: error.cloudVersion },
                 instruction: 'Retome com undo_visual_batch({resumeUndoPlanId}). O progresso já concluído não será repetido.',
               };
             }
           }
-          undoPlan.status = 'undone';
-          await plans.set(undoPlan.planId, undoPlan);
           const jobs = undoPlan.items.map((item) => item.result);
-          return { ok: true, status: 'undone', undoPlanId: undoPlan.planId, undoneCount: jobs.length, jobs: jobs.slice(0, 20), nextOffset: jobs.length > 20 ? 20 : null };
+          const notFoundCount = jobs.filter(isUndoNotFound).length;
+          const undoneCount = jobs.length - notFoundCount;
+          undoPlan.status = notFoundCount ? 'partial' : 'undone';
+          await plans.set(undoPlan.planId, undoPlan);
+          return {
+            ok: notFoundCount === 0,
+            status: undoPlan.status,
+            undoPlanId: undoPlan.planId,
+            undoneCount,
+            notFoundCount,
+            jobs: jobs.slice(0, 20),
+            nextOffset: jobs.length > 20 ? 20 : null,
+            ...(notFoundCount ? {
+              instruction: 'Alterações com status not_found não foram desfeitas: o Moont não guarda mais o registro delas (histórico de 30 dias ou limite de alterações). Confira o projeto e corrija à mão, se preciso.',
+            } : {}),
+          };
         }
         default:
           throw new MoontApiError(`Ferramenta desconhecida: ${name}`, { code: 'unknown_tool' });

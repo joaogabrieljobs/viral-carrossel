@@ -1,7 +1,7 @@
 /** Atomic, owner-scoped visual edits with a private undo snapshot per project. */
 import { createHash } from 'node:crypto';
 import { getPostgresConnection } from './postgres-connection.js';
-import { getAccountProject, listAccountProjects } from './library-sync-postgres.js';
+import { assertAccountProjectUpdateFits, getAccountProject, listAccountProjects } from './library-sync-postgres.js';
 import { applyVisualPatchToEntry, projectDesignView } from './visual-patch.js';
 import { applyContentPatchToEntry } from './content-patch.js';
 
@@ -318,6 +318,7 @@ async function lockAccountAndProject(tx, owner, id) {
 }
 
 async function updateProject(tx, owner, id, entry, baseVersion, timestamp) {
+  await assertAccountProjectUpdateFits(tx, owner, id, { ...entry, updatedAt: timestamp });
   const rows = await tx.unsafe(
     `UPDATE moont.account_projects
      SET entry = $3::jsonb, version = version + 1, updated_at = $4

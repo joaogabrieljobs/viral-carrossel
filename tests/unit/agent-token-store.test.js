@@ -69,6 +69,7 @@ describe('credenciais pessoais do agente', () => {
       ['projects:read', 'projects:write'],
       90 * 86400,
       null,
+      10,
     ]);
     expect(JSON.stringify(params)).not.toContain(created.token);
 
