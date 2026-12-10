@@ -136,7 +136,7 @@ describe('rotas chamam o layout', () => {
       .filter((f) => /\.m?js$/.test(f))
       .filter((f) => /api\.resend\.com|nodemailer|sendgrid|mailgun|postmark/i.test(readFileSync(resolve(raiz, 'api', f), 'utf8')))
       .map((f) => `api/${f}`).sort();
-    expect(achados).toEqual(['api/admin.js', 'api/_lib/password-reset.js']);
+    expect(achados).toEqual(['api/_lib/password-reset.js', 'api/admin.js']);
   });
 });
 

@@ -235,7 +235,7 @@ export default async function handler(req, res) {
         // valia para qualquer pedido pelo mesmo preço. Acima de 8192 conta 2.
         const units = payload.max_tokens > PLATFORM_STANDARD_MAX_TOKENS ? 2 : 1;
         const chargedAt = Date.now();
-        quota = await consumeTextCredit({ customerId: access.customerId, limit: textDailyLimit(access.tier), units, now: chargedAt });
+        quota = await consumeTextCredit({ customerId: access.customerId, limit: textDailyLimit(access.tier), units });
         if (quota.allowed) textCharge = { customerId: access.customerId, units, now: chargedAt };
       } catch (error) {
         console.error('[compatible] text_quota_unavailable', error?.message || error);
