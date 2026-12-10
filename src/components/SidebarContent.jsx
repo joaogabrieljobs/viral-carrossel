@@ -11,7 +11,7 @@ import { footerPillColors } from '../utils/card-chrome.js';
 import { saveHookToLibrary } from '../utils/hooks-library.js';
 import VisualStylePicker from './VisualStylePicker.jsx';
 import { VISUAL_PRESETS } from '../styles/visual-presets.jsx';
-import { hydrateBrandTextColors, effectiveTitleFontFamily, resolveSlideBrandBg } from '../utils/brand-helpers.js';
+import { hydrateBrandTextColors, effectiveTitleFontFamily, resolveSlideBrandBg, applyReadyPalette } from '../utils/brand-helpers.js';
 import { SlideBackgroundRow } from './panels/SlideBackgroundRow.jsx';
 import { SectionLabel as S } from './ui/SectionLabel.jsx';
 import { PALETTES, TITLE_FONTS } from '../utils/design-data.js';
@@ -2766,17 +2766,7 @@ function SidebarContent({
                     type="button"
                     className={`palette-swatch vc-panel-card ${brandMatchesPalette(brand, p) ? 'is-selected' : ''}`}
                     aria-label={`Paleta ${p.name}`}
-                    onClick={() =>
-                      setBrand((b) => ({
-                        ...b,
-                        visualIdentityLocked: true,
-                        bg: p.bg,
-                        titleColor: p.title,
-                        subtitleColor: p.subtitle,
-                        textColor: p.text,
-                        accent: p.accent,
-                      }))
-                    }
+                    onClick={() => applyReadyPalette(p, { setBrand, setSlides })}
                     style={{ padding:'10px 10px 8px' }}
                   >
                     <div style={{ display:'flex', flexWrap:'wrap', gap:4, marginBottom:6 }}>

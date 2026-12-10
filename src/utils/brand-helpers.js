@@ -35,3 +35,38 @@ export function resolveSlideBrandBg(brand, slideIndex0, slide) {
   }
   return brand?.bg || '#fafafc';
 }
+
+/** Cores salvas por slide que vencem a marca (SlideCardInner, resolveSlideBrandBg). */
+export const SLIDE_COLOR_OVERRIDE_KEYS = Object.freeze(['titleColor', 'subtitleColor', 'textColor', 'customBg']);
+
+/** Tira as cores próprias dos slides para a paleta da marca valer em todos. */
+export function clearSlideColorOverrides(slides) {
+  if (!Array.isArray(slides)) return slides;
+  let changed = false;
+  const next = slides.map((slide) => {
+    if (!slide || !SLIDE_COLOR_OVERRIDE_KEYS.some((key) => slide[key] != null)) return slide;
+    changed = true;
+    const copy = { ...slide };
+    for (const key of SLIDE_COLOR_OVERRIDE_KEYS) delete copy[key];
+    return copy;
+  });
+  return changed ? next : slides;
+}
+
+/**
+ * Clique numa paleta pronta (MOONT-0912-04): troca a marca e limpa as cores
+ * próprias dos slides. As duas gravações acontecem no mesmo clique, dentro da
+ * janela de agrupamento do histórico, então um único Desfazer volta as duas.
+ */
+export function applyReadyPalette(palette, { setBrand, setSlides } = {}) {
+  setBrand((b) => ({
+    ...b,
+    visualIdentityLocked: true,
+    bg: palette.bg,
+    titleColor: palette.title,
+    subtitleColor: palette.subtitle,
+    textColor: palette.text,
+    accent: palette.accent,
+  }));
+  if (typeof setSlides === 'function') setSlides((current) => clearSlideColorOverrides(current));
+}
