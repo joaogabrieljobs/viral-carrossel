@@ -78,6 +78,26 @@ describe('MOONT-0912-05 reembolso e contestação', () => {
     vi.unstubAllEnvs();
   });
 
+  it('falha ao marcar responde 503 e o reenvio marca mesmo com o evento já na trilha', async () => {
+    const charge = { id: 'ch_retry', customer: 'cus_retry', amount: 100, amount_refunded: 100, refunded: true };
+    const real = h.store;
+    h.store = { ...real, openHold: vi.fn().mockRejectedValueOnce(new Error('pg caiu')) };
+    const body = JSON.stringify({ id: 'evt_retry', type: 'charge.refunded', data: { object: charge } });
+    const envia = () => {
+      const t = Math.floor(Date.now() / 1000);
+      const sig = crypto.createHmac('sha256', SECRET).update(`${t}.${body}`).digest('hex');
+      return webhookHandler(new Request('https://moont.ai/api/stripe/webhook', {
+        method: 'POST', body, headers: { 'stripe-signature': `t=${t},v1=${sig}` },
+      }));
+    };
+    expect((await envia()).status).toBe(503);
+    expect(h.record).not.toHaveBeenCalled();
+    h.store = real;
+    h.record.mockResolvedValue({ inserted: false });
+    expect((await envia()).status).toBe(200);
+    expect(await abertas('cus_retry')).toEqual([{ reason: 'refund', object_id: 'ch_retry' }]);
+  });
+
   it('isFullRefund reconhece reembolso total sem a flag', () => {
     expect(isFullRefund({ amount: 500, amount_refunded: 500 })).toBe(true);
     expect(isFullRefund({ amount: 500, amount_refunded: 499 })).toBe(false);

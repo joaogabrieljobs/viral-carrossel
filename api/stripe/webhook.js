@@ -44,6 +44,48 @@ function send(request, response, body, status = 200) {
   return undefined;
 }
 
+/**
+ * MOONT-0912-05: reembolso total e contestação marcam a conta para revisão e
+ * pausam a geração de imagens. Não cancelam a assinatura. Idempotente: pode
+ * rodar de novo em cada reenvio do mesmo evento.
+ */
+async function applyBillingHoldEffects(event, stripe) {
+  switch (event.type) {
+    case 'charge.refunded': {
+      const charge = event.data.object;
+      if (!isFullRefund(charge)) {
+        console.log('[stripe/webhook] charge.refunded parcial', { id: charge?.id });
+        return;
+      }
+      const customerId = typeof charge.customer === 'string' ? charge.customer : charge.customer?.id;
+      const hold = await billingHolds().openHold({ customerId, reason: 'refund', objectId: charge.id, eventId: event.id });
+      console.log('[stripe/webhook] charge.refunded total', { id: charge.id, customer: customerId, hold: hold.opened });
+      return;
+    }
+    case 'charge.dispute.created': {
+      const dispute = event.data.object;
+      const customerId = await resolveDisputeCustomer(stripe, dispute);
+      const chargeId = typeof dispute.charge === 'string' ? dispute.charge : dispute.charge?.id;
+      const hold = await billingHolds().openHold({
+        customerId, reason: 'dispute', objectId: chargeId || dispute.id, eventId: event.id,
+      });
+      console.log('[stripe/webhook] charge.dispute.created', { id: dispute.id, customer: customerId, hold: hold.opened });
+      return;
+    }
+    case 'charge.dispute.closed': {
+      const dispute = event.data.object;
+      const chargeId = typeof dispute.charge === 'string' ? dispute.charge : dispute.charge?.id;
+      // Só contestação ganha libera sozinha; perdida fica para revisão humana.
+      if (dispute.status === 'won') {
+        await billingHolds().releaseHold({ reason: 'dispute', objectId: chargeId || dispute.id, releasedBy: `stripe:${event.id}` });
+      }
+      console.log('[stripe/webhook] charge.dispute.closed', { id: dispute.id, status: dispute.status });
+      return;
+    }
+    default:
+  }
+}
+
 export default async function handler(request, response) {
   if (request.method !== 'POST') {
     return send(request, response, { error: 'Method not allowed' }, 405);
@@ -81,6 +123,10 @@ export default async function handler(request, response) {
   }
 
   try {
+    // MOONT-0912-05: a marca de revisão vem ANTES da trilha. Se ela falhar,
+    // o 503 faz o Stripe reenviar e o evento ainda não está registrado; se a
+    // trilha falhar depois, o reenvio repete a marca sem duplicar (UNIQUE).
+    await applyBillingHoldEffects(event, stripe);
     const trace = await recordBillingEvent(event);
     if (!trace.inserted) {
       console.log('[stripe/webhook] evento já registrado', { id: event.id, type: event.type });
@@ -107,39 +153,11 @@ export default async function handler(request, response) {
         });
         break;
       }
-      // MOONT-0912-05: reembolso total e contestação marcam a conta para
-      // revisão e pausam a geração de imagens. Não cancelam a assinatura.
-      case 'charge.refunded': {
-        const charge = event.data.object;
-        if (isFullRefund(charge)) {
-          const customerId = typeof charge.customer === 'string' ? charge.customer : charge.customer?.id;
-          const hold = await billingHolds().openHold({ customerId, reason: 'refund', objectId: charge.id, eventId: event.id });
-          console.log('[stripe/webhook] charge.refunded total', { id: charge.id, customer: customerId, hold: hold.opened });
-        } else {
-          console.log('[stripe/webhook] charge.refunded parcial', { id: event.data.object?.id });
-        }
+      case 'charge.refunded':
+      case 'charge.dispute.created':
+      case 'charge.dispute.closed':
+        // Efeito já aplicado em applyBillingHoldEffects, antes da trilha.
         break;
-      }
-      case 'charge.dispute.created': {
-        const dispute = event.data.object;
-        const customerId = await resolveDisputeCustomer(stripe, dispute);
-        const chargeId = typeof dispute.charge === 'string' ? dispute.charge : dispute.charge?.id;
-        const hold = await billingHolds().openHold({
-          customerId, reason: 'dispute', objectId: chargeId || dispute.id, eventId: event.id,
-        });
-        console.log('[stripe/webhook] charge.dispute.created', { id: dispute.id, customer: customerId, hold: hold.opened });
-        break;
-      }
-      case 'charge.dispute.closed': {
-        const dispute = event.data.object;
-        const chargeId = typeof dispute.charge === 'string' ? dispute.charge : dispute.charge?.id;
-        // Só contestação ganha libera sozinha; perdida fica para revisão humana.
-        if (dispute.status === 'won') {
-          await billingHolds().releaseHold({ reason: 'dispute', objectId: chargeId || dispute.id, releasedBy: `stripe:${event.id}` });
-        }
-        console.log('[stripe/webhook] charge.dispute.closed', { id: dispute.id, status: dispute.status });
-        break;
-      }
       default:
         console.log(`[stripe/webhook] ignored ${event.type}`);
     }
