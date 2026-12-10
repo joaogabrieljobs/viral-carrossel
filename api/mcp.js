@@ -59,7 +59,7 @@ const tools = [
     projectId: { type: 'string' }, baseVersion: { type: 'integer', minimum: 1 }, patch: object,
     requestId: { type: 'string', minLength: 8, maxLength: 128 }, previewToken,
   }, ['projectId', 'baseVersion', 'patch', 'requestId', 'previewToken'], WRITE_DESTRUCTIVE),
-  tool('preview_visual_edit', 'Mostra uma alteração visual em um projeto sem gravar. Devolve previewToken, exigido por apply_visual_edit.', {
+  tool('preview_visual_edit', 'Mostra uma alteração visual em um projeto sem gravar. Devolve previewToken, exigido por apply_visual_edit. Mover elemento travado no app (lockedElements) é recusado com visual_element_locked; envie patch.unlock: true só se a pessoa pediu para mover mesmo travado.', {
     projectId: { type: 'string' }, baseVersion: { type: 'integer', minimum: 1 },
     slideIds: { type: 'array', items: { type: 'string' } }, patch: object,
     brandScope: { type: 'string', enum: ['project'] },
@@ -137,7 +137,7 @@ export function mcpToolError(cause, toolName = '') {
   }
   const safe = { error: cause?.message || 'Não foi possível executar a ferramenta.', code: cause?.code || 'mcp_tool_error' };
   if (cause?.cloudVersion !== undefined) safe.cloudVersion = cause.cloudVersion;
-  for (const key of ['slideIds', 'needed', 'remaining', 'limit', 'max', 'path', 'brands', 'projectId', 'count']) {
+  for (const key of ['slideIds', 'needed', 'remaining', 'limit', 'max', 'path', 'brands', 'projectId', 'count', 'lockedHits']) {
     if (cause?.[key] !== undefined) safe[key] = cause[key];
   }
   return safe;

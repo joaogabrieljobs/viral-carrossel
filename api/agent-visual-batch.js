@@ -57,6 +57,7 @@ function errorResponse(res, cause) {
     ...(status === 400 && cause?.path ? { path: cause.path } : {}),
     ...(Array.isArray(cause?.brands) ? { brands: cause.brands } : {}),
     ...(typeof cause?.projectId === 'string' ? { projectId: cause.projectId } : {}),
+    ...(Array.isArray(cause?.lockedHits) ? { lockedHits: cause.lockedHits } : {}),
   });
 }
 

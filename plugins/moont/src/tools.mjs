@@ -149,7 +149,7 @@ const BASE_TOOL_DEFINITIONS = [
         ...selectorProperties,
         slideIds: { type: 'array', items: { type: 'string' }, description: 'IDs de cards quando projectId identifica um único projeto. Omitir aplica a todos os cards.' },
         slideIdsByProject: { type: 'object', additionalProperties: { type: 'array', items: { type: 'string' } }, description: 'Seleção opcional de cards por ID de projeto.' },
-        patch: { ...objectSchema, description: 'Apenas campos visuais retornados por get_visual_schema. Campos de texto ou mídia são recusados pelo servidor.' },
+        patch: { ...objectSchema, description: 'Apenas campos visuais retornados por get_visual_schema. Campos de texto ou mídia são recusados pelo servidor. Mover elemento travado no app (lockedElements) é recusado com visual_element_locked; patch.unlock: true libera só quando a pessoa pediu.' },
         brandScope: { type: 'string', enum: ['project'], description: 'Obrigatório quando patch.brand está presente; mudanças da marca afetam o projeto inteiro.' },
         resumePlanId: { type: 'string', description: 'Retoma uma prévia parcial sem alterar sua seleção ou patch.' },
       },
@@ -409,10 +409,13 @@ export function createMoontTools(client, { plans = new FilePlanStore(), timeBudg
           planId: plan.planId,
           previewedProjectCount: plan.items.length,
           pendingProjectCount: plan.projectIds.length - plan.items.length,
-          failed: { projectId, code: error.code || 'request_failed', message: error.message },
+          failed: { projectId, code: error.code || 'request_failed', message: error.message,
+            ...(error.details?.lockedHits ? { lockedHits: error.details.lockedHits } : {}) },
           instruction: error.code === 'visual_patch_invalid'
             ? `Campo recusado (${error.message}). Não retome com resumePlanId: o mesmo ajuste será recusado de novo. Marque os projetos pendentes como não aplicáveis.`
-            : 'Retome com preview_visual_batch({resumePlanId: planId}); nenhum projeto foi alterado.',
+            : error.code === 'visual_element_locked'
+              ? 'Elemento travado no app. Pergunte à pessoa: destravar no app, ou refazer a prévia com patch.unlock: true só se ela pediu para mover mesmo travado. Nenhum projeto foi alterado.'
+              : 'Retome com preview_visual_batch({resumePlanId: planId}); nenhum projeto foi alterado.',
         };
       }
     }

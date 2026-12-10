@@ -11,6 +11,43 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /** Moldura da foto solta: a mesma do menu "Soltar a foto do fundo" do app. */
 const DETACHED_PHOTO_ZONE = Object.freeze({ x: 25, y: 20, w: 50, h: 60 });
 
+/**
+ * MOONT-MCP-04 (decisão de 10/12): no app, elemento travado continua
+ * selecionável, mas não anda — nem arrasto nem moldura da foto. O agente segue
+ * a mesma trava: mover um elemento travado é recusado (409), salvo quando a
+ * pessoa pediu e o patch traz `unlock: true`. Camada, cor e fonte não movem e
+ * continuam livres. Zona do quadro (evidence) trava junto com `blocks`.
+ */
+const ZONE_LOCK_KEY = Object.freeze({ photo: 'photo', title: 'title', subtitle: 'subtitle', evidence: 'blocks' });
+export function lockedElementHits(slide, patch) {
+  const locked = new Set(Array.isArray(slide?.lockedElements) ? slide.lockedElements : []);
+  if (!locked.size || !record(patch)) return [];
+  const hits = new Set();
+  const offsets = record(slide.elementOffsets) ? slide.elementOffsets : {};
+  if (record(patch.elementOffsets)) {
+    for (const [key, offset] of Object.entries(patch.elementOffsets)) {
+      if (locked.has(key) && !same(offset ?? undefined, offsets[key])) hits.add(key);
+    }
+  }
+  const zones = record(slide.canvas?.zones) ? slide.canvas.zones : {};
+  if (record(patch.canvas?.zones)) {
+    for (const [zone, rect] of Object.entries(patch.canvas.zones)) {
+      const key = ZONE_LOCK_KEY[zone];
+      if (key && locked.has(key) && !same(rect, zones[zone])) hits.add(key);
+    }
+  }
+  if (patch.detachPhoto && locked.has('photo')) hits.add('photo');
+  if (record(patch.overlayStyles)) {
+    const overlays = Array.isArray(slide.overlays) ? slide.overlays : [];
+    for (const [id, style] of Object.entries(patch.overlayStyles)) {
+      if (!locked.has(`ov_${id}`) || !record(style)) continue;
+      const current = overlays.find(item => record(item) && item.id === id) || {};
+      if (['x', 'y'].some(axis => own(style, axis) && style[axis] !== current[axis])) hits.add(`ov_${id}`);
+    }
+  }
+  return [...hits];
+}
+
 function applySlidePatch(slide, patch, sourceCta) {
   const next = { ...slide };
   const changes = [];
@@ -123,8 +160,15 @@ export function applyVisualPatchToEntry(entry, rawPatch, slideIds, { brandScope 
   if (!record(entry) || !record(entry.doc) || !Array.isArray(entry.doc.slides)) {
     throw Object.assign(new Error('Documento do projeto inválido.'), { code: 'visual_project_invalid', status: 409 });
   }
+  let unlock = false;
+  if (record(rawPatch) && own(rawPatch, 'unlock')) {
+    if (rawPatch.unlock !== true) bad('patch.unlock', 'patch.unlock só aceita true.');
+    unlock = true;
+    rawPatch = Object.fromEntries(Object.entries(rawPatch).filter(([key]) => key !== 'unlock'));
+  }
   const patch = validateVisualPatch(rawPatch, { brandScope });
   const selected = validateSlideIds(slideIds);
+  const lockedHits = [];
   let sourceCta = null;
   if (patch.copyCtaFrom) {
     const sourceSlide = entry.doc.slides.find(slide => record(slide) && slide.id === patch.copyCtaFrom.slideId);
@@ -144,6 +188,8 @@ export function applyVisualPatchToEntry(entry, rawPatch, slideIds, { brandScope 
     if (!record(slide) || (selected && !selected.has(slide.id))) return slide;
     if (selected) found.add(slide.id);
     if (sourceCta && slide.id === patch.copyCtaFrom.slideId) return slide;
+    const hits = lockedElementHits(slide, patch);
+    if (hits.length) lockedHits.push({ slideId: slide.id, index, elements: hits });
     const result = applySlidePatch(slide, patch, sourceCta);
     // Fundo trocado: tinta e superfície medidas contra a cor nova (reteste 21d1877, M1).
     let next = result.slide;
@@ -156,6 +202,12 @@ export function applyVisualPatchToEntry(entry, rawPatch, slideIds, { brandScope 
   });
   if (selected && found.size !== selected.size) {
     throw Object.assign(new Error('Um ou mais cards não existem neste projeto.'), { code: 'visual_slide_missing', status: 404 });
+  }
+  if (lockedHits.length && !unlock) {
+    const where = lockedHits.map(hit => `card ${hit.index + 1} (${hit.elements.join(', ')})`).join('; ');
+    throw Object.assign(new Error(`Elemento travado no app não pode ser movido: ${where}. Peça à pessoa para destravar no app, ou envie patch.unlock: true só se ela pediu para mover mesmo travado.`), {
+      code: 'visual_element_locked', status: 409, lockedHits,
+    });
   }
   const brandChanges = [];
   let brand = entry.doc.brand;
@@ -172,6 +224,7 @@ export function applyVisualPatchToEntry(entry, rawPatch, slideIds, { brandScope 
   return {
     entry: changed ? { ...entry, doc: { ...entry.doc, slides, ...(brandChanges.length ? { brand } : {}) } } : entry,
     changes, brandChanges, selectedSlideCount: selected?.size ?? entry.doc.slides.length,
+    ...(lockedHits.length ? { lockedOverrides: lockedHits } : {}),
   };
 }
 

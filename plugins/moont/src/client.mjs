@@ -143,7 +143,7 @@ export class MoontApiClient {
         code,
         cloudVersion: payload?.cloudVersion,
         // Detalhes que ajudam a corrigir o pedido: campo, cards, marcas e projeto já criado.
-        details: Object.fromEntries(['path', 'slideIds', 'brands', 'projectId']
+        details: Object.fromEntries(['path', 'slideIds', 'brands', 'projectId', 'lockedHits']
           .filter(key => payload?.[key] !== undefined).map(key => [key, payload[key]])),
       });
     }

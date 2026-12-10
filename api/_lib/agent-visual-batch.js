@@ -214,6 +214,7 @@ export async function previewAgentVisualBatch(ownerValue, input) {
     changedSlideCount: result.changes.length,
     brandChanges: result.brandChanges,
     changes: result.changes,
+    ...(result.lockedOverrides ? { lockedOverrides: result.lockedOverrides } : {}),
   };
 }
 
