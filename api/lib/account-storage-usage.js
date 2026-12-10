@@ -133,7 +133,9 @@ export async function reserveLibraryAssetBytes(ownerId, key, bytes, env = proces
   const current = sum(Object.values(ledger.assets)) - (Number(ledger.assets[key]) || 0);
   if (current + bytes > libraryAssetBytes) {
     throw Object.assign(new Error(
-      'Sua conta chegou ao limite de imagens guardadas na nuvem. Apague projetos antigos para liberar espaço.',
+      // Imagens da biblioteca não são apagadas da nuvem quando o projeto sai
+      // (endereçadas por conteúdo), então apagar projeto não libera espaço.
+      'Sua conta chegou ao limite de imagens guardadas na nuvem. As imagens novas continuam neste aparelho. Para ampliar o espaço, escreva para contato@elevessytech.com.br.',
     ), { code: 'library_account_storage_full', usedBytes: current, limitBytes: libraryAssetBytes });
   }
   if (ledger.assets[key] === bytes) return;
