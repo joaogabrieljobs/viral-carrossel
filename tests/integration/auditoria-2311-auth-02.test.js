@@ -116,6 +116,25 @@ describe('AUTH-02: checkout de outro plano fecha a sessão de pagamento anterior
     expect(keys[0]).not.toBe(keys[1]);
   });
 
+  // Auditoria 09/12 (B10): a mesma chave com success_url de outro host fazia
+  // o Stripe recusar o pedido (idempotency_error) e o checkout dava 500.
+  it('mesmo plano e mesma janela por outro host não repete a chave da sessão', async () => {
+    stripeMock.checkout.sessions.list.mockResolvedValue({ data: [] });
+    stripeMock.checkout.sessions.create.mockResolvedValue({ id: 'cs_host', url: 'https://checkout.stripe.com/c/pay/cs_host' });
+    for (const host of ['moont.ai', 'www.moont.ai']) {
+      const req = post({ email: EMAIL, tier: 'creator' }, provaDeLogin());
+      req.headers.host = host;
+      const res = makeRes();
+      await checkoutHandler(req, res);
+      expect(res.statusCode).toBe(200);
+    }
+    const calls = stripeMock.checkout.sessions.create.mock.calls;
+    expect(calls.map(([params]) => params.success_url)).toEqual([
+      'https://moont.ai/?billing=success', 'https://www.moont.ai/?billing=success',
+    ]);
+    expect(calls[0][1].idempotencyKey).not.toBe(calls[1][1].idempotencyKey);
+  });
+
   it('sessão que outra requisição já expirou não impede o novo checkout', async () => {
     stripeMock.checkout.sessions.list.mockResolvedValue({ data: [sessaoAberta('cs_criador', 'creator')] });
     stripeMock.checkout.sessions.expire.mockRejectedValue(new Error('Only open sessions can be expired'));

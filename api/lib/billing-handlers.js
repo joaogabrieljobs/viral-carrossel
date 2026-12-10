@@ -406,7 +406,9 @@ export async function handleCheckout(req, res) {
         idempotencyKey: checkoutIdempotencyKey(
           // As sessões fechadas entram na chave: sem isso, voltar ao mesmo plano
           // na mesma janela receberia do Stripe a resposta guardada da sessão expirada.
-          'session', `viral-carrossel:${customer.id}:${priceId}:${tier}:${checkoutWindow}${
+          // O endereço de retorno também (auditoria 09/12, B10): a mesma chave
+          // com success_url de outro host faz o Stripe recusar (idempotency_error, 500).
+          'session', `viral-carrossel:${customer.id}:${priceId}:${tier}:${checkoutWindow}:${appUrl}${
             closedSessionIds.length ? `:${[...closedSessionIds].sort().join(',')}` : ''}`,
         ),
       });
