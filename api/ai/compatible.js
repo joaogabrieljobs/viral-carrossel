@@ -312,8 +312,10 @@ export default async function handler(req, res) {
             data: [{ ...data.data[0], url: undefined, b64_json, mime }],
           });
         } catch (e) {
+          // Auditoria 09/12 (B06): o erro de rede ou de URL fica no log.
+          console.error('[ai/compatible] image_download', e?.message || e);
           return res.status(502).json({
-            error: { message: e?.message || 'Não foi possível baixar a imagem gerada.' },
+            error: { message: 'Não foi possível baixar a imagem gerada. Tente novamente em instantes.', code: 'image_download_failed' },
           });
         }
       }

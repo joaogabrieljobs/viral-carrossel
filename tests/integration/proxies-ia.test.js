@@ -211,3 +211,19 @@ it('referência sem bytes de imagem é recusada antes de consumir crédito ou ch
   expect(res.body.code).toBe('reference_invalid');
   expect(fetchMock).not.toHaveBeenCalled();
 });
+
+// Auditoria 09/12 (B06): a falha ao baixar a imagem gerada devolvia a mensagem
+// crua da rede ("fetch failed", host interno) para a pessoa.
+describe('B06 — proxy de texto não ecoa erro cru ao baixar a imagem', () => {
+  it('falha de rede no download vira frase padrão com código', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, headers: { get: () => 'application/json' },
+        text: async () => JSON.stringify({ data: [{ url: 'https://cdn.exemplo.com/img.png' }] }) })
+      .mockRejectedValueOnce(new TypeError('fetch failed: getaddrinfo ENOTFOUND cdn-interno.zai.local'));
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await callCompatible({ provider: 'zai', operation: 'images', apiKey: 'chave-do-usuario', payload: { model: 'cogview-4-250304', prompt: 'um gato' } });
+    expect(res.statusCode).toBe(502);
+    expect(res.body.error).toEqual({ message: 'Não foi possível baixar a imagem gerada. Tente novamente em instantes.', code: 'image_download_failed' });
+  });
+});
