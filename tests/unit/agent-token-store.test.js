@@ -37,8 +37,9 @@ const row = {
   account_id: null,
   label: 'Codex',
   scopes: ['projects:read', 'projects:write'],
-  created_at: new Date('2026-10-15T12:00:00Z'),
-  expires_at: new Date('2027-01-13T12:00:00Z'),
+  // MOONT-0912-10: datas relativas ao relógio; a data fixa (13/01/2027) vencia e quebrava o teste.
+  created_at: new Date(Date.now() - 30 * 86_400_000),
+  expires_at: new Date(Date.now() + 60 * 86_400_000),
   revoked_at: null,
 };
 
