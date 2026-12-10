@@ -135,3 +135,25 @@ describe('remote MCP endpoint', () => {
     expect(result.headers['WWW-Authenticate']).toContain('/.well-known/oauth-protected-resource');
   });
 });
+
+// Auditoria 09/12 (B08): sem chave, os conectores dividiam 30/min por IP e
+// recebiam 429 no lugar do 401 que abre o login.
+describe('B08 — 401 antes do 429 no MCP', () => {
+  it('pedido sem chave recebe 401 com desafio sem consultar balde algum', async () => {
+    const { AgentTokenError } = await import('../../api/lib/agent-token-store.js');
+    mocked.auth.mockRejectedValue(new AgentTokenError(401, 'agent_token_missing', 'sem chave'));
+    mocked.limit.mockResolvedValue({ retryAfterSec: 30 });
+    const out = await send({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, { 'content-type': 'application/json' });
+    expect(out.status).toBe(401);
+    expect(out.headers['WWW-Authenticate']).toMatch(/resource_metadata/);
+    expect(mocked.limit).not.toHaveBeenCalled();
+  });
+
+  it('chave vencida usa balde próprio, mais largo, e responde 401 enquanto há folga', async () => {
+    const { AgentTokenError } = await import('../../api/lib/agent-token-store.js');
+    mocked.auth.mockRejectedValue(new AgentTokenError(401, 'agent_token_invalid', 'vencida'));
+    const out = await send({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    expect(out.status).toBe(401);
+    expect(mocked.limit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ keyPrefix: 'mcp-bad-token', limit: 240 }));
+  });
+});

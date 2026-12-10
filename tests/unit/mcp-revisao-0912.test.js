@@ -236,13 +236,16 @@ describe('MOONT-MCP-06: limites por conta, teto de chaves e IP', () => {
       .rejects.toMatchObject({ status: 409, code: 'agent_token_limit' });
   });
 
-  it('/mcp sem chave recebe 429 depois do limite por IP', async () => {
+  // Auditoria 09/12 (B08) substitui o balde por IP de pedido sem chave: o
+  // conector de Claude/ChatGPT sai de poucos IPs e recebia 429 no lugar do 401
+  // que abre o login. Sem chave o pedido não chega ao banco.
+  it('/mcp sem chave recebe 401 sempre, sem consultar o banco', async () => {
     const statuses = [];
     for (let index = 0; index < 31; index += 1) {
       statuses.push((await mcp({ jsonrpc: '2.0', id: index, method: 'initialize' }, { ip: '203.0.113.9' })).status);
     }
-    expect(statuses.slice(0, 30).every((status) => status === 401)).toBe(true);
-    expect(statuses[30]).toBe(429);
+    expect(statuses.every((status) => status === 401)).toBe(true);
+    expect(deps.query).not.toHaveBeenCalled();
   });
 
   it('corpo acima de 2 MB recebe 413 antes da autenticação', async () => {

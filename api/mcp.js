@@ -205,14 +205,11 @@ export default async function handler(req, res) {
     return res.status(415).json({ error: 'Envie JSON.', code: 'mcp_json_required' });
   }
   if (bodyTooLarge(req.body)) return res.status(413).json({ error: 'Pedido demasiado grande.', code: 'mcp_body_too_large' });
-  // MOONT-MCP-06: pedido sem chave não chega ao banco além do limite por IP.
-  // Pedido com chave não entra neste balde: Claude e ChatGPT chamam de poucos
-  // IPs compartilhados por todos os usuários; o limite deles é por chave e conta.
+  // Auditoria 09/12 (B08): pedido sem chave recebe o 401 com o desafio OAuth
+  // sem passar por balde nenhum. Ele não chega ao banco, e Claude e ChatGPT
+  // chamam de poucos IPs compartilhados: um balde por IP devolvia 429 a quem
+  // só ia descobrir como conectar, e o cliente não abria o login.
   const bearer = hasBearer(req);
-  if (!bearer) {
-    const byIp = await consumeRateLimit(req, { limit: 30, windowMs: 60_000, keyPrefix: 'mcp-ip' });
-    if (byIp) return rateLimitResponse(res, byIp.retryAfterSec);
-  }
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = null; } }
   if (!body || typeof body !== 'object' || Array.isArray(body)) return res.status(400).json(rpcError(null, -32700, 'JSON inválido.'));
@@ -222,9 +219,12 @@ export default async function handler(req, res) {
   try { agent = await authenticateAgentRequest(req, { scope }); }
   catch (cause) {
     if (cause instanceof AgentTokenError && cause.status === 401) {
-      // Chave inválida em série também gasta o balde do IP (sem chave já gastou acima).
+      // Chave vencida ou inválida consultou o banco: tem balde próprio por IP,
+      // largo o bastante para os IPs compartilhados dos conectores, onde
+      // tokens vencidos de muitas contas chegam juntos (B08). Sem chave, o
+      // 401 sai direto.
       if (bearer) {
-        const byIp = await consumeRateLimit(req, { limit: 30, windowMs: 60_000, keyPrefix: 'mcp-ip' });
+        const byIp = await consumeRateLimit(req, { limit: 240, windowMs: 60_000, keyPrefix: 'mcp-bad-token' });
         if (byIp) return rateLimitResponse(res, byIp.retryAfterSec);
       }
       return sendChallenge(res, challengeScope);
