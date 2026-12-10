@@ -1,4 +1,5 @@
 import { applyCors } from './lib/cors.js';
+import { publicErrorBody } from './lib/public-error.js';
 import { requireActiveSubscription } from './lib/require-access.js';
 import { billingDisabled, readAccessCookie, readCurrentAccessCookie } from './lib/access.js';
 import { consumeRateLimit, rateLimitResponse } from './lib/rate-limit.js';
@@ -547,6 +548,12 @@ export default async function handler(req, res) {
           || e?.code === 'share_account_too_large') ? 413
           : (e?.code === 'share_storage_unconfigured' || e?.code === 'account_storage_unavailable') ? 503 : 500;
     console.error('[project-share]', msg, e?.code || '', e?.stack?.slice?.(0, 200) || '');
-    return res.status(status).json({ error: msg });
+    // MOONT-0912-12: só os erros da própria partilha (códigos acima) levam a
+    // mensagem adiante; o resto (Blob, Redis, rede) vira frase padrão.
+    if (status === 500) {
+      return res.status(500).json(publicErrorBody(e, 'share_error',
+        'Não foi possível concluir o compartilhamento agora. Tente novamente em instantes.'));
+    }
+    return res.status(status).json({ error: msg, code: e.code });
   }
 }

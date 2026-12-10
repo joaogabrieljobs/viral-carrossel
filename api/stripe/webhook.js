@@ -74,7 +74,10 @@ export default async function handler(request, response) {
     event = await stripe.webhooks.constructEventAsync(rawBody, signature, secret);
   } catch (error) {
     console.error('[stripe/webhook] assinatura/body', error.message || error);
-    return send(request, response, { error: `Webhook Error: ${error.message}` }, error.status || 400);
+    // MOONT-0912-12: o detalhe do SDK fica só no log.
+    return error.status === 413
+      ? send(request, response, { error: 'Corpo do webhook grande demais.', code: 'webhook_too_large' }, 413)
+      : send(request, response, { error: 'Assinatura do webhook inválida.', code: 'webhook_signature_invalid' }, 400);
   }
 
   try {

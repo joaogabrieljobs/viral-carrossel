@@ -4,6 +4,7 @@
  * POST → action: push | putAsset | putAssetChunk | status
  */
 import { applyCors } from './lib/cors.js';
+import { publicErrorBody } from './lib/public-error.js';
 import { requireActiveSubscription } from './lib/require-access.js';
 import { consumeRateLimit, rateLimitResponse } from './lib/rate-limit.js';
 import {
@@ -96,7 +97,9 @@ function mapStoreError(e) {
   if (code === 'library_bad_owner' || code === 'library_bad_manifest' || code === 'library_bad_asset') {
     return { status: 400, body: { error: e.message, code } };
   }
-  return { status: 500, body: { error: e?.message || 'Falha no sync da biblioteca.' } };
+  // MOONT-0912-12: erro de biblioteca externa (pg, rede, Blob) não chega cru ao usuário.
+  return { status: 500, body: publicErrorBody(e, 'library_sync_error',
+    'Não foi possível sincronizar a biblioteca agora. Seus projetos continuam neste aparelho; tente novamente em instantes.') };
 }
 
 export default async function handler(req, res) {

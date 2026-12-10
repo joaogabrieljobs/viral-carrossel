@@ -121,4 +121,28 @@ describe('geração com quota Postgres', () => {
       customerId, periodStartSec, operationId: 'failed-generation-1', taskId: 'task-1',
     });
   });
+
+  it('MOONT-0912-12: erro cru do provedor não chega ao usuário; o código do app segue', async () => {
+    sjinn.waitForSjinnTask.mockRejectedValueOnce(Object.assign(
+      new Error('upstream 500: {"trace":"sjinn-internal-xyz","host":"10.2.3.4"}'), { code: 'sjinn_timeout' },
+    ));
+    const result = await generate('failed-generation-2');
+    expect(result.statusCode).toBe(502);
+    expect(result.body.error).not.toMatch(/upstream|10\.2\.3\.4|trace/);
+    expect(result.body.error).toMatch(/Não foi possível gerar a imagem agora/);
+    expect(result.body.code).toBe('sjinn_timeout');
+  });
+
+  it('MOONT-0912-12: prompt curto responde em português do Brasil', async () => {
+    const response = makeRes();
+    await handler(makeReq({
+      method: 'POST',
+      headers: { origin: 'https://viralcarrossel.com.br' },
+      cookie: `${COOKIE_NAME}=${encodeURIComponent(createAccessToken({ customerId, email: 'x@teste.exemplo' }))}`,
+      body: { prompt: 'curto', operationId: 'short-1' },
+    }), response);
+    expect(response.statusCode).toBe(400);
+    expect(response.body.error).not.toMatch(/demasiado/);
+    expect(response.body).toMatchObject({ code: 'prompt_too_short' });
+  });
 });

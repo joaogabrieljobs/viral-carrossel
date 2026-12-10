@@ -5,6 +5,7 @@
  * Body: { prompt: string, aspectRatio?: '2:3'|'1:1'|..., imageList?: (HTTPS | data URL)[] }
  * Resposta: { b64_json, mime, quota: { used, limit, remaining, tier } }
  */
+import { publicErrorBody } from '../lib/public-error.js';
 import { waitUntil } from '@vercel/functions';
 import { randomUUID } from 'node:crypto';
 import { applyCors } from '../lib/cors.js';
@@ -68,7 +69,7 @@ export default async function handler(req, res) {
   const body = readBody(req);
   const prompt = String(body.prompt || '').trim();
   if (prompt.length < 8) {
-    return res.status(400).json({ error: 'Prompt de imagem demasiado curto.' });
+    return res.status(400).json({ error: 'O pedido de imagem está curto demais. Escreva pelo menos 8 caracteres.', code: 'prompt_too_short' });
   }
   // O navegador monta o pedido completo dentro deste mesmo limite (blocos
   // opcionais saem inteiros). Acima dele o pedido é recusado antes de reservar
@@ -297,9 +298,12 @@ export default async function handler(req, res) {
       console.error('[sjinn-image] refund', refundErr?.message || refundErr);
     }
     const usage = await getQuotaUsage({ customerId, periodStartSec, limit }).catch(() => null);
+    // MOONT-0912-12: a mensagem do provedor fica no log; o código do app segue.
+    const publicBody = publicErrorBody(e, 'sjinn_error',
+      'Não foi possível gerar a imagem agora. O crédito foi devolvido; tente novamente em instantes.');
     return res.status(502).json({
-      error: e?.message || 'Falha ao gerar imagem.',
-      code: e?.code || 'sjinn_error',
+      error: publicBody.error,
+      code: /^[a-z]+(?:_[a-z]+)+$/.test(String(e?.code || '')) ? e.code : publicBody.code,
       tier,
       quota: usage
         ? { used: usage.used, limit: usage.limit, remaining: usage.remaining, tier, status: 'available', available: true, allowed: usage.allowed }
