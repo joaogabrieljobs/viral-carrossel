@@ -4,10 +4,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { stripeMock, resetStripeMock, subAtiva } from '../helpers/stripe-mock.js';
 
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
-const textQuota = vi.hoisted(() => ({ consume: vi.fn() }));
+const textQuota = vi.hoisted(() => ({ consume: vi.fn(), refund: vi.fn() }));
 vi.mock('../../api/lib/text-quota.js', async (importOriginal) => ({
   ...(await importOriginal()),
   consumeTextCredit: textQuota.consume,
+  refundTextCredit: textQuota.refund,
 }));
 
 import { makeReq, makeRes } from '../helpers/http.js';
@@ -32,7 +33,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, headers: { get: () => 'application/json' },
     text: async () => JSON.stringify({ choices: [{ message: { content: 'ok' } }] }) })));
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); delete process.env.ZAI_API_KEY; textQuota.consume.mockReset(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); delete process.env.ZAI_API_KEY; textQuota.consume.mockReset(); textQuota.refund.mockReset(); });
 
 describe('MOO-11 — texto incluso com cota por conta', () => {
   it('cota esgotada responde 429 sem chamar o provedor', async () => {
@@ -90,5 +91,40 @@ describe('MOO-11 — texto incluso com cota por conta', () => {
     const sub = { ...subAtiva('cus_ok'), metadata: { product: 'viral-carrossel', tier: 'max' } };
     await call(body(), sub);
     expect(textQuota.consume).toHaveBeenCalledWith(expect.objectContaining({ limit: 800 }));
+  });
+
+  // Auditoria 09/12 (B03): cada troca de modelo na cascata do app era um
+  // pedido novo e custava mais uma unidade, mesmo quando o provedor falhava.
+  it('provedor em 5xx, 429 ou tempo esgotado devolve a unidade; resposta boa não devolve', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    textQuota.consume.mockResolvedValue({ allowed: true, used: 3, limit: 800 });
+    textQuota.refund.mockResolvedValue({ refunded: true, used: 2 });
+    const upstream = (status) => vi.fn(async () => ({ ok: false, status, headers: { get: () => 'application/json' },
+      text: async () => JSON.stringify({ error: { message: 'falhou', code: String(status) } }) }));
+    for (const status of [500, 503, 429]) {
+      vi.stubGlobal('fetch', upstream(status));
+      const pending = call(body());
+      await vi.runAllTimersAsync();
+      expect((await pending).statusCode).toBe(status);
+      expect(textQuota.refund).toHaveBeenLastCalledWith(expect.objectContaining({ customerId: 'cus_ok', units: 1 }));
+    }
+    vi.useRealTimers();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw Object.assign(new Error('timeout'), { name: 'TimeoutError' }); }));
+    expect((await call(body({ payload: { model: 'glm-4.7', max_tokens: 16384, messages: [{ role: 'user', content: 'oi' }] } }))).statusCode).toBe(504);
+    expect(textQuota.refund).toHaveBeenLastCalledWith(expect.objectContaining({ units: 2 }));
+    const refunds = textQuota.refund.mock.calls.length;
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 400, headers: { get: () => 'application/json' },
+      text: async () => JSON.stringify({ error: { message: 'pedido inválido' } }) })));
+    await call(body());
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, headers: { get: () => 'application/json' },
+      text: async () => JSON.stringify({ choices: [{ message: { content: 'ok' } }] }) })));
+    await call(body());
+    expect(textQuota.refund.mock.calls.length).toBe(refunds);
+  });
+
+  it('chave própria com provedor fora não mexe na cota', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500, headers: { get: () => 'application/json' }, text: async () => '{}' })));
+    await call(body({ apiKey: 'chave-do-usuario' }));
+    expect(textQuota.refund).not.toHaveBeenCalled();
   });
 });

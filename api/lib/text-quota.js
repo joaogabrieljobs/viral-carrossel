@@ -45,8 +45,22 @@ export function createTextQuota({ sql: injectedSql } = {}) {
     if (rows.length) return { allowed: true, used: Number(rows[0].used), limit };
     return { allowed: false, used: limit, limit };
   }
-  return { consume };
+  // Auditoria 09/12 (B03): falha do provedor (5xx, 429, saldo, tempo
+  // esgotado) devolve o que o pedido contou, no mesmo dia em que contou. A
+  // troca de modelo na cascata do app passa a custar só o pedido que respondeu.
+  async function refund({ customerId, units = 1, now = Date.now() }) {
+    const owner = String(customerId || '').slice(0, 255);
+    const weight = Number.isSafeInteger(units) && units > 0 ? units : 1;
+    if (!owner) return { refunded: false };
+    const rows = await connection().unsafe(
+      `UPDATE moont.text_daily_usage SET used = GREATEST(0, used - $3), updated_at = now()
+       WHERE owner_id = $1 AND quota_day = $2::date AND used > 0
+       RETURNING used`, [owner, ocrQuotaDay(now), weight]);
+    return rows.length ? { refunded: true, used: Number(rows[0].used) } : { refunded: false };
+  }
+  return { consume, refund };
 }
 
 const production = createTextQuota();
 export const consumeTextCredit = (input) => production.consume(input);
+export const refundTextCredit = (input) => production.refund(input);

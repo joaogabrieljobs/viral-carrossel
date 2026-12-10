@@ -1,4 +1,4 @@
-import { consumeTextCredit, textDailyLimit } from '../lib/text-quota.js';
+import { consumeTextCredit, refundTextCredit, textDailyLimit } from '../lib/text-quota.js';
 const PROVIDERS = {
   zai: {
     chat: 'https://api.z.ai/api/paas/v4/chat/completions',
@@ -144,6 +144,15 @@ async function fetchProviderImageAsBase64(imageUrl) {
 }
 
 export default async function handler(req, res) {
+  // Crédito de texto descontado neste pedido; volta se o provedor falhar (B03).
+  let textCharge = null;
+  const refundTextCharge = async () => {
+    if (!textCharge) return;
+    const charge = textCharge;
+    textCharge = null;
+    try { await refundTextCredit(charge); }
+    catch (error) { console.error('[compatible] text_quota_refund', error?.message || error); }
+  };
   applyCors(req, res, { credentials: true });
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({ error: { message: 'Method not allowed' } });
@@ -225,7 +234,9 @@ export default async function handler(req, res) {
         // Reteste 01/12: o teto subiu para 16384 por causa do roteiro longo e
         // valia para qualquer pedido pelo mesmo preço. Acima de 8192 conta 2.
         const units = payload.max_tokens > PLATFORM_STANDARD_MAX_TOKENS ? 2 : 1;
-        quota = await consumeTextCredit({ customerId: access.customerId, limit: textDailyLimit(access.tier), units });
+        const chargedAt = Date.now();
+        quota = await consumeTextCredit({ customerId: access.customerId, limit: textDailyLimit(access.tier), units, now: chargedAt });
+        if (quota.allowed) textCharge = { customerId: access.customerId, units, now: chargedAt };
       } catch (error) {
         console.error('[compatible] text_quota_unavailable', error?.message || error);
         return res.status(503).json({ error: { message: 'Não foi possível conferir seu limite diário de texto agora. Tente novamente em instantes, ou use sua própria chave em Configurar IA.' } });
@@ -276,6 +287,11 @@ export default async function handler(req, res) {
       raw = await upstream.text();
     }
 
+    // Falha do provedor não conta no limite diário (auditoria 09/12, B03).
+    if (!upstream.ok && (upstream.status >= 500 || upstream.status === 429 || balanceError())) {
+      await refundTextCharge();
+    }
+
     // A frase crua do provedor ("Insufficient balance...") não chega à pessoa.
     if (balanceError()) {
       const ownKey = !!userKey;
@@ -307,6 +323,7 @@ export default async function handler(req, res) {
     return res.send(raw);
   } catch (error) {
     console.error(`[ai/compatible] ${provider}/${operation}`, error?.message || error);
+    await refundTextCharge();
     const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
     return res.status(timedOut ? 504 : 502).json({
       error: {

@@ -64,4 +64,15 @@ describe('teto diário de texto por plano', () => {
     for (let i = 0; i < 151; i += 1) last = await quota.consume({ customerId: 'cus_essencial', limit, now });
     expect(last).toMatchObject({ allowed: false, limit: 150 });
   });
+
+  // Auditoria 09/12 (B03): falha do provedor devolve as unidades do dia em que contou.
+  it('refund devolve as unidades, nunca abaixo de zero, e libera o pedido seguinte', async () => {
+    const now = Date.parse('2026-12-10T10:00:00-03:00');
+    await quota.consume({ customerId: 'cus_refund', limit: 2, now, units: 2 });
+    expect((await quota.consume({ customerId: 'cus_refund', limit: 2, now })).allowed).toBe(false);
+    expect(await quota.refund({ customerId: 'cus_refund', units: 2, now })).toEqual({ refunded: true, used: 0 });
+    expect(await quota.refund({ customerId: 'cus_refund', units: 1, now })).toEqual({ refunded: false });
+    expect((await quota.consume({ customerId: 'cus_refund', limit: 2, now })).allowed).toBe(true);
+    expect(await quota.refund({ customerId: 'cus_refund', units: 1, now: now + 86_400_000 })).toEqual({ refunded: false });
+  });
 });
