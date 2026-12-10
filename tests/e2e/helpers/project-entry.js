@@ -88,3 +88,15 @@ export async function createTextProject(page, { name = 'Projeto novo', newBrand,
     await page.unroute('**/api/ai/compatible', ai);
   }
 }
+
+/** Troca o formato do projeto. No celular em pé (10/12/2026) as opções ficam
+ * atrás do botão "Formato"; no desktop e com o celular deitado, em linha. */
+export async function chooseFormat(page, label) {
+  const trigger = page.locator('[data-vc-format-trigger]:visible').first();
+  if (await trigger.count()) {
+    await trigger.click();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  }
+  await page.getByRole('group', { name: 'Formato do card (exportação)' }).first()
+    .getByRole('button', { name: label, exact: true }).click();
+}

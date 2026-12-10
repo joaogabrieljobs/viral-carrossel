@@ -82,10 +82,21 @@ test('toque: tocar seleciona, um dedo move, duplo toque recorta, pinça dá zoom
   // Ponto pela moldura na tela (o armazenamento local grava com atraso).
   const eb = await stableBox(editor);
   // Altura de 45% do card: dentro da moldura e sem texto por cima.
-  const p = { x: eb.x + eb.width / 2, y: b.y + b.height * 0.45 };
+  let p = { x: eb.x + eb.width / 2, y: b.y + b.height * 0.45 };
   expect(p.y).toBeGreaterThan(eb.y); expect(p.y).toBeLessThan(eb.y + eb.height * 0.8);
   await tap(p); await page.waitForTimeout(80); await tap(p);
   await expect(editor).toHaveAttribute('data-vc-photo-frame-editor', 'crop');
+  // No recorte, a barra − + Concluir fica sobre a foto e tem tamanho fixo; num
+  // card menor (10/12, barra inferior com a linha de atalhos) ela pode cobrir
+  // esse ponto. O arrasto começa na foto: o ponto livre mais próximo, abaixo
+  // do texto e acima de 80% da moldura.
+  const livre = await page.evaluate(({ x, ys }) => ys.find((y) => {
+    // O toque cai na própria superfície de recorte, não na barra sobre ela.
+    const el = document.elementFromPoint(x, y);
+    return el?.getAttribute('data-vc-photo-frame-editor') === 'crop';
+  }) ?? null, { x: p.x, ys: [0.45, 0.5, 0.42, 0.55, 0.4, 0.38, 0.35].map((k) => b.y + b.height * k).filter((y) => y > eb.y && y < eb.y + eb.height * 0.8) });
+  expect(livre, 'ponto livre na foto para arrastar').not.toBeNull();
+  p = { x: p.x, y: livre };
   const y0 = (await shown()).bgY;
   await swipe(p, { x: p.x, y: p.y + 40 });
   await expect.poll(async () => (await shown()).bgY).toBeLessThan(y0);

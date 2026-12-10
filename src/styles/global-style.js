@@ -1098,7 +1098,9 @@ export const GLOBAL_STYLE = `
   @media (max-width: 767px) {
     .toast-stack {
       left: 12px; right: 12px; width: auto; align-items: stretch;
-      bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+      /* Acima da barra inferior do editor, que mede a própria altura (com a
+         linha de atalhos ela tem duas linhas). */
+      bottom: var(--vc-mobile-bar-h, calc(76px + env(safe-area-inset-bottom, 0px)));
     }
   }
   .toast-item {

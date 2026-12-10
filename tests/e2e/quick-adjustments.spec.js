@@ -327,8 +327,9 @@ for (const width of [390, 360]) test(`no celular (${width} px), estilo aplicado 
   await expect(headerUndo).toBeVisible();
   await expect(headerUndo).toBeInViewport();
   await expect(strip.getByRole('button', { name: 'Refazer', exact: true })).toBeInViewport();
-  // As duas linhas do topo continuam inteiras: os quatro formatos e as ações.
-  for (const name of ['Feed 4:5', 'Quadrado', 'Stories', 'Apresentação 16:9', 'Abrir biblioteca', 'Configurar IA']) {
+  // As duas linhas do topo continuam inteiras: o seletor de formato (10/12/2026:
+  // um botão "Formato" com a proporção ativa) e as ações.
+  for (const name of ['Formato: Feed 4:5', 'Abrir biblioteca', 'Configurar IA']) {
     await expect(page.locator('header').getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
   }
   await page.screenshot({ path: testInfo.outputPath(`topo-celular-desfazer-${width}.png`) });

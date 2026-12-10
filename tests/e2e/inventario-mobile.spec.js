@@ -156,7 +156,7 @@ test('inventário 390×844: abrir, editar texto, trocar estilo, exportar', async
   await abrirAba('Narrativa', '09-profissional-aba-narrativa');
   await abrirAba('Texto', '10-profissional-aba-texto');
   await abrirAba('Imagem', '11-profissional-aba-imagem');
-  await abrirAba('Mais', '12-profissional-aba-mais');
+  await abrirAba('Marca', '12-profissional-aba-marca');
 });
 
 // Caso do João (19/11): Stories, projeto com contexto e referência ativos.

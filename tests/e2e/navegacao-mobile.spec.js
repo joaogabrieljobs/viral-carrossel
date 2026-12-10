@@ -2,7 +2,7 @@
 // compacto e miniatura do card acima do painel de edição.
 import { test, expect } from '@playwright/test';
 import { mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
-import { enterEditorFromHome } from './helpers/project-entry.js';
+import { enterEditorFromHome, chooseFormat } from './helpers/project-entry.js';
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -60,8 +60,18 @@ test.describe('Navegação no celular', () => {
 
   test('formato troca pela linha do topo, com o nome completo para leitor de tela', async ({ page }) => {
     await abrir(page);
-    await page.getByRole('button', { name: 'Stories', exact: true }).click();
+    // 10/12/2026: um botão "Formato" com a proporção ativa abre as quatro opções.
+    const formato = page.getByRole('button', { name: 'Formato: Feed 4:5', exact: true });
+    await expect(formato).toContainText('4:5');
+    expect((await caixa(formato)).height).toBeGreaterThanOrEqual(44);
+    await chooseFormat(page, 'Stories');
+    const gatilho = page.getByRole('button', { name: 'Formato: Stories', exact: true });
+    await expect(gatilho).toContainText('9:16');
+    await expect(gatilho).toHaveAttribute('aria-expanded', 'false');
+    await gatilho.click();
     await expect(page.getByRole('button', { name: 'Stories', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await expect(gatilho).toHaveAttribute('aria-expanded', 'false');
     const card = await caixa(cardAtivo(page));
     expect(card.height / card.width).toBeGreaterThan(1.7);
     expect(card.y + card.height).toBeLessThanOrEqual(844 - 72);

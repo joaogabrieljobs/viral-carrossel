@@ -621,6 +621,11 @@ const MOBILE_ARROW_SIZE = 44;
 const MOBILE_BOARD_TOP = 8;
 const MOBILE_CARD_ACTIONS = 56;
 const MOBILE_BOARD_BOTTOM = 84;
+/* Controle profissional e Studio: a barra inferior ganha a linha de atalhos
+   (Início · Marca · Visual · Layout) acima de Narrativa · Texto · Imagem. */
+const MOBILE_NAV_SHORTCUT_TABS = ['home', 'brand', 'visual', 'layout'];
+const MOBILE_NAV_MAIN_TABS = ['narrativa', 'texto', 'imagem'];
+const MOBILE_NAV_SHORTCUTS_ROW = 60;
 const LANDSCAPE_BOARD_PAD_Y = 12;
 const LANDSCAPE_CARD_ACTIONS = 56;
 const PROJECTS_V2 = import.meta.env.VITE_PROJECTS_V2 === 'true';
@@ -4353,6 +4358,8 @@ export default function App() {
   const headerVeryTight = !isMobile && vw < 1000;
   const f = FORMATS[fmt] || FORMATS.carrossel;
   const [mobileBoardHeight, setMobileBoardHeight] = useState(0);
+  // Reserva da barra inferior fixa; com a linha de atalhos ela fica mais alta.
+  const mobileBoardBottom = MOBILE_BOARD_BOTTOM + (isMobile && appMode !== 'criador' ? MOBILE_NAV_SHORTCUTS_ROW : 0);
   useLayoutEffect(() => {
     if (!isMobile && !shortLandscape) return undefined;
     const root = boardScrollRef.current;
@@ -4370,7 +4377,7 @@ export default function App() {
       // o formato for alto (Stories), cabe na altura livre do quadro — acima
       // da fila de ações do card e da barra inferior.
       const byWidth = (vw - MOBILE_BOARD_SIDE * 2) / f.w;
-      const freeHeight = mobileBoardHeight - MOBILE_BOARD_TOP - MOBILE_CARD_ACTIONS - MOBILE_BOARD_BOTTOM;
+      const freeHeight = mobileBoardHeight - MOBILE_BOARD_TOP - MOBILE_CARD_ACTIONS - mobileBoardBottom;
       const byHeight = freeHeight > 160 ? freeHeight / f.h : byWidth;
       const base = Math.min(byWidth, byHeight, 0.92);
       return thumbQaMode ? base * 0.72 : base;
@@ -4389,7 +4396,7 @@ export default function App() {
       base = Math.min(base, Math.max(120, mobileBoardHeight - LANDSCAPE_BOARD_PAD_Y * 2 - LANDSCAPE_CARD_ACTIONS) / f.h);
     }
     return thumbQaMode ? Math.min(base * 0.7, 0.28) : base;
-  }, [isMobile, vw, f, fmt, thumbQaMode, mobileBoardHeight, shortLandscape]);
+  }, [isMobile, vw, f, fmt, thumbQaMode, mobileBoardHeight, mobileBoardBottom, shortLandscape]);
   const previewScale = previewBaseScale * canvasZoom;
   // Setas do celular fora do card: ao lado dele quando sobra espaço (Stories),
   // senão na linha de ações abaixo (João, 28/11: sobre a foto não apareciam).
@@ -9944,7 +9951,7 @@ Retorne APENAS JSON: ${refineAllWantsBody
             </div>
             <div style={{ display:'flex', alignItems:'center', gap:6, width:'100%', minHeight:40 }}>
               {editorHeaderActions}
-              <EditorFormatSelector fmt={fmt} setFmt={setFmt} layout="mobile" />
+              <EditorFormatSelector fmt={fmt} setFmt={setFmt} layout="mobile" compact />
             </div>
           </>
         ) : (
@@ -10469,7 +10476,7 @@ Retorne APENAS JSON: ${refineAllWantsBody
               <div
                 style={{
                   display:'flex', flexDirection:'column', alignItems:'center',
-                  padding:`${MOBILE_BOARD_TOP}px ${MOBILE_BOARD_SIDE}px calc(${MOBILE_BOARD_BOTTOM}px + env(safe-area-inset-bottom, 0)) ${MOBILE_BOARD_SIDE}px`,
+                  padding:`${MOBILE_BOARD_TOP}px ${MOBILE_BOARD_SIDE}px calc(${mobileBoardBottom}px + env(safe-area-inset-bottom, 0)) ${MOBILE_BOARD_SIDE}px`,
                   minWidth: Math.max(vw, f.w * previewScale + MOBILE_BOARD_SIDE * 2), boxSizing: 'border-box',
                   minHeight:'100%', position:'relative',
                 }}
@@ -10619,146 +10626,150 @@ Retorne APENAS JSON: ${refineAllWantsBody
                     />
                   </div>
                 ) : null}
-                <div style={{ display:'flex', justifyContent:'center', alignItems:'center', gap:8, marginTop:8 }}>
-                  {!mobileArrowsBeside && (activeIdx > 0 ? renderMobileSlideArrow('prev') : <span aria-hidden style={{ width:MOBILE_ARROW_SIZE, flexShrink:0 }}/>)}
-                  <div style={{
-                    display:'inline-flex', alignItems:'center', gap:2,
-                    padding:4, borderRadius:9999,
-                    background:'var(--bg-card)', border:'1px solid var(--border)',
-                    boxShadow:'0 2px 8px rgba(0,0,0,0.06)',
-                  }}>
-                    <button
-                      type="button"
-                      onClick={() => setFullscreenOpen(true)}
-                      title="Visualizar em tela cheia"
-                      aria-label={`Visualizar card ${activeIdx+1} em tela cheia`}
-                      style={{
-                        minWidth:36, minHeight:36, borderRadius:9999, cursor:'pointer',
-                        background:'transparent', border:'none', color:'var(--text-secondary)',
-                        display:'inline-flex', alignItems:'center', justifyContent:'center',
-                        transition:'background 0.12s, color 0.12s',
-                      }}
-                      onMouseEnter={e => { e.currentTarget.style.background='var(--bg-pearl)'; e.currentTarget.style.color='var(--text-primary)'; }}
-                      onMouseLeave={e => { e.currentTarget.style.background='transparent'; e.currentTarget.style.color='var(--text-secondary)'; }}
+                {/* Navegação e zoom (10/12/2026): setas e contador juntos logo
+                    abaixo do card; o zoom fica ao lado, fora da arte, e mexe
+                    no mesmo zoom da pinça. Com folga ao lado do card (Stories)
+                    as setas continuam lá e aqui fica só o contador. */}
+                <div data-vc-mobile-card-nav style={{ display:'flex', justifyContent:'center', alignItems:'center', gap:12, marginTop:8, minHeight:44 }}>
+                  <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+                    {!mobileArrowsBeside && (activeIdx > 0 ? renderMobileSlideArrow('prev') : <span aria-hidden style={{ width:MOBILE_ARROW_SIZE, flexShrink:0 }}/>)}
+                    <span
+                      data-vc-mobile-counter
+                      aria-label={`${isPresentationProject ? 'Slide' : 'Card'} ${activeIdx + 1} de ${slides.length}`}
+                      style={{ minWidth:58, textAlign:'center', fontSize:14, fontWeight:600, color:'var(--text-primary)', fontFamily:'var(--font-mono)', letterSpacing:'0.02em' }}
                     >
-                      <Maximize2 size={15}/>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCaptionEditorIdx(activeIdx)}
-                      title={isPresentationProject ? "Notas deste slide" : "Legenda da publicação"}
-                      aria-label={isPresentationProject ? `Notas do slide ${activeIdx + 1}` : `Legenda do card ${activeIdx + 1}`}
-                      style={{
-                        minWidth:36, minHeight:36, borderRadius:9999, cursor:'pointer',
-                        background: String(isPresentationProject ? slide?.caption || '' : caption).trim() ? 'var(--accent-surface)' : 'transparent',
-                        border:'none',
-                        color: String(isPresentationProject ? slide?.caption || '' : caption).trim() ? 'var(--accent)' : 'var(--text-secondary)',
-                        display:'inline-flex', alignItems:'center', justifyContent:'center',
-                        transition:'background 0.12s, color 0.12s',
-                      }}
-                      onMouseEnter={e => { e.currentTarget.style.background='var(--bg-pearl)'; e.currentTarget.style.color='var(--text-primary)'; }}
-                      onMouseLeave={e => {
-                        const has = String(isPresentationProject ? slide?.caption || '' : caption).trim();
-                        e.currentTarget.style.background = has ? 'var(--accent-surface)' : 'transparent';
-                        e.currentTarget.style.color = has ? 'var(--accent)' : 'var(--text-secondary)';
-                      }}
-                    >
-                      <AlignLeft size={15}/>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteCardTarget(activeIdx)}
-                      disabled={slides.length <= 1 && selectedCardElement?.slideId !== slide.id}
-                      title={selectedCardElement?.slideId === slide.id ? 'Excluir elemento selecionado' : (slides.length <= 1 ? 'O projeto precisa manter pelo menos um card' : `Excluir card ${activeIdx + 1}`)}
-                      aria-label={selectedCardElement?.slideId === slide.id ? 'Excluir elemento selecionado' : `Excluir card ${activeIdx + 1}`}
-                      style={{
-                        minWidth:36, minHeight:36, borderRadius:9999,
-                        cursor: slides.length <= 1 && selectedCardElement?.slideId !== slide.id ? 'not-allowed' : 'pointer',
-                        background:'transparent', border:'none', color:'#f87171',
-                        display:'inline-flex', alignItems:'center', justifyContent:'center',
-                        opacity: slides.length <= 1 && selectedCardElement?.slideId !== slide.id ? 0.35 : 1,
-                      }}
-                    >
-                      <Trash2 size={15}/>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => exportSlide(activeIdx)}
-                      disabled={exporting}
-                      title={`Baixar card ${activeIdx+1} em PNG`}
-                      aria-label={`Baixar card ${activeIdx+1}`}
-                      style={{
-                        minWidth:36, minHeight:36, borderRadius:9999, cursor: exporting ? 'not-allowed' : 'pointer',
-                        background:'transparent', border:'none', color:'var(--text-secondary)',
-                        display:'inline-flex', alignItems:'center', justifyContent:'center',
-                        transition:'background 0.12s, color 0.12s',
-                        opacity: exporting ? 0.5 : 1,
-                      }}
-                      onMouseEnter={e => { if(!exporting){ e.currentTarget.style.background='var(--bg-pearl)'; e.currentTarget.style.color='var(--text-primary)'; } }}
-                      onMouseLeave={e => { e.currentTarget.style.background='transparent'; e.currentTarget.style.color='var(--text-secondary)'; }}
-                    >
-                      {exporting ? <Loader2 size={15} style={{animation:'spin 0.8s linear infinite'}}/> : <Download size={15}/>}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowPreviewAlignGrid(g => !g)}
-                      title={showPreviewAlignGrid ? 'Esconder grade de alinhamento' : 'Mostrar grade de alinhamento'}
-                      aria-label={showPreviewAlignGrid ? 'Esconder grade' : 'Mostrar grade'}
-                      aria-pressed={showPreviewAlignGrid}
-                      style={{
-                        minWidth:36, minHeight:36, borderRadius:9999, cursor:'pointer',
-                        background: showPreviewAlignGrid ? 'var(--accent-surface)' : 'transparent',
-                        border:'none', color: showPreviewAlignGrid ? 'var(--accent)' : 'var(--text-secondary)',
-                        display:'inline-flex', alignItems:'center', justifyContent:'center',
-                        transition:'background 0.12s, color 0.12s',
-                      }}
-                      onMouseEnter={e => { if(!showPreviewAlignGrid){ e.currentTarget.style.background='var(--bg-pearl)'; e.currentTarget.style.color='var(--text-primary)'; } }}
-                      onMouseLeave={e => { if(!showPreviewAlignGrid){ e.currentTarget.style.background='transparent'; e.currentTarget.style.color='var(--text-secondary)'; } }}
-                    >
-                      <LayoutGrid size={15}/>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setThumbQaMode((v) => !v)}
-                      title={thumbQaMode ? 'Sair da prévia no tamanho do celular' : 'Ver no tamanho do celular'}
-                      aria-label="Prévia no tamanho do celular"
-                      aria-pressed={thumbQaMode}
-                      style={{
-                        minWidth:36, minHeight:36, borderRadius:9999, cursor:'pointer',
-                        background: thumbQaMode ? 'var(--accent-surface)' : 'transparent',
-                        border:'none', color: thumbQaMode ? 'var(--accent)' : 'var(--text-secondary)',
-                        display:'inline-flex', alignItems:'center', justifyContent:'center',
-                        transition:'background 0.12s, color 0.12s',
-                        fontSize: 11, fontWeight: 700, fontFamily: 'var(--font-mono)',
-                      }}
-                    >
-                      Aa
-                    </button>
+                      {String(activeIdx+1).padStart(2,'0')} / {String(slides.length).padStart(2,'0')}
+                    </span>
+                    {!mobileArrowsBeside && (activeIdx < slides.length-1 ? renderMobileSlideArrow('next') : <span aria-hidden style={{ width:MOBILE_ARROW_SIZE, flexShrink:0 }}/>)}
                   </div>
-                  {!mobileArrowsBeside && (activeIdx < slides.length-1 ? renderMobileSlideArrow('next') : <span aria-hidden style={{ width:MOBILE_ARROW_SIZE, flexShrink:0 }}/>)}
+                  <div
+                    role="group"
+                    aria-label="Zoom do card"
+                    style={{
+                      display:'inline-flex', alignItems:'center', gap:2, padding:2, borderRadius:9999,
+                      background:'var(--bg-card)', border:'1px solid var(--border)',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      aria-label="Diminuir zoom do card"
+                      disabled={canvasZoom <= 0.25}
+                      onClick={() => changeZoom(Math.round((canvasZoom - 0.1) * 10) / 10)}
+                      style={{ width:40, height:40, borderRadius:9999, border:'none', background:'transparent', color:'var(--text-primary)', cursor:'pointer', display:'inline-flex', alignItems:'center', justifyContent:'center', opacity: canvasZoom <= 0.25 ? 0.35 : 1 }}
+                    ><Minus size={16}/></button>
+                    <span aria-hidden style={{ minWidth:44, textAlign:'center', fontSize:12, fontWeight:600, color:'var(--text-secondary)', fontVariantNumeric:'tabular-nums' }}>{Math.round(canvasZoom * 100)}%</span>
+                    <button
+                      type="button"
+                      aria-label="Aumentar zoom do card"
+                      disabled={canvasZoom >= 3}
+                      onClick={() => changeZoom(Math.round((canvasZoom + 0.1) * 10) / 10)}
+                      style={{ width:40, height:40, borderRadius:9999, border:'none', background:'transparent', color:'var(--text-primary)', cursor:'pointer', display:'inline-flex', alignItems:'center', justifyContent:'center', opacity: canvasZoom >= 3 ? 0.35 : 1 }}
+                    ><Plus size={16}/></button>
+                  </div>
                 </div>
 
-                {/* Dots + contador */}
-                <div style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:8, marginTop:14 }}>
-                  <div style={{ display:'flex', gap:5 }}>
-                    {slides.map((_, i) => (
-                      <button
-                        key={i}
-                        onClick={()=>setActiveIdx(i)}
-                        aria-label={`Ir para slide ${i+1}`}
-                        style={{
-                          width: i===activeIdx ? 18 : 6, height:6, borderRadius:99,
-                          background: i===activeIdx ? 'var(--accent)' : 'var(--border)',
-                          border:'none', cursor:'pointer', padding:0,
-                          transition:'width 0.18s var(--ease-smooth), background 0.18s',
-                        }}
-                      />
-                    ))}
-                  </div>
-                  <span style={{ fontSize:10, color:'var(--text-muted)', fontFamily:'var(--font-mono)', letterSpacing:'0.06em' }}>
-                    {String(activeIdx+1).padStart(2,'0')} / {String(slides.length).padStart(2,'0')} — arraste ou use setas
-                  </span>
+                {/* Dots */}
+                <div style={{ display:'flex', justifyContent:'center', gap:5, marginTop:10 }}>
+                  {slides.map((_, i) => (
+                    <button
+                      key={i}
+                      onClick={()=>setActiveIdx(i)}
+                      aria-label={`Ir para slide ${i+1}`}
+                      style={{
+                        width: i===activeIdx ? 18 : 6, height:6, borderRadius:99,
+                        background: i===activeIdx ? 'var(--accent)' : 'var(--border)',
+                        border:'none', cursor:'pointer', padding:0,
+                        transition:'width 0.18s var(--ease-smooth), background 0.18s',
+                      }}
+                    />
+                  ))}
                 </div>
+
+                {/* Ferramentas do card: as seis ações de sempre, agora com rótulo
+                    curto (função confirmada no código). */}
+                {(() => {
+                  const hasNote = !!String(isPresentationProject ? slide?.caption || '' : caption).trim();
+                  const deleteBlocked = slides.length <= 1 && selectedCardElement?.slideId !== slide.id;
+                  const toolStyle = (on = false, color = null) => ({
+                    flex:'1 1 0', minWidth:0, minHeight:52, padding:'6px 2px', borderRadius:12, cursor:'pointer',
+                    background: on ? 'var(--accent-surface)' : 'transparent', border:'none',
+                    color: color || (on ? 'var(--accent)' : 'var(--text-secondary)'),
+                    display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', gap:4,
+                    fontFamily:'var(--font-ui)', fontSize:11, fontWeight:600, letterSpacing:'-0.011em',
+                    transition:'background 0.12s, color 0.12s',
+                  });
+                  const toolLabel = (text) => <span style={{ lineHeight:1.1, whiteSpace:'nowrap' }}>{text}</span>;
+                  return (
+                    <div
+                      data-vc-mobile-card-tools
+                      style={{
+                        display:'flex', alignItems:'stretch', gap:2, marginTop:12,
+                        alignSelf:'stretch', width:'100%', boxSizing:'border-box',
+                        padding:4, borderRadius:16,
+                        background:'var(--bg-card)', border:'1px solid var(--border)',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setFullscreenOpen(true)}
+                        title="Visualizar em tela cheia"
+                        aria-label={`Visualizar card ${activeIdx+1} em tela cheia`}
+                        style={toolStyle()}
+                      >
+                        <Maximize2 size={17}/>{toolLabel('Ampliar')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCaptionEditorIdx(activeIdx)}
+                        title={isPresentationProject ? "Notas deste slide" : "Legenda da publicação"}
+                        aria-label={isPresentationProject ? `Notas do slide ${activeIdx + 1}` : `Legenda do card ${activeIdx + 1}`}
+                        style={toolStyle(hasNote)}
+                      >
+                        <AlignLeft size={17}/>{toolLabel(isPresentationProject ? 'Notas' : 'Legenda')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteCardTarget(activeIdx)}
+                        disabled={deleteBlocked}
+                        title={selectedCardElement?.slideId === slide.id ? 'Excluir elemento selecionado' : (slides.length <= 1 ? 'O projeto precisa manter pelo menos um card' : `Excluir card ${activeIdx + 1}`)}
+                        aria-label={selectedCardElement?.slideId === slide.id ? 'Excluir elemento selecionado' : `Excluir card ${activeIdx + 1}`}
+                        style={{ ...toolStyle(false, '#f87171'), cursor: deleteBlocked ? 'not-allowed' : 'pointer', opacity: deleteBlocked ? 0.35 : 1 }}
+                      >
+                        <Trash2 size={17}/>{toolLabel('Excluir')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => exportSlide(activeIdx)}
+                        disabled={exporting}
+                        title={`Baixar card ${activeIdx+1} em PNG`}
+                        aria-label={`Baixar card ${activeIdx+1}`}
+                        style={{ ...toolStyle(), cursor: exporting ? 'not-allowed' : 'pointer', opacity: exporting ? 0.5 : 1 }}
+                      >
+                        {exporting ? <Loader2 size={17} style={{animation:'spin 0.8s linear infinite'}}/> : <Download size={17}/>}{toolLabel('Baixar')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowPreviewAlignGrid(g => !g)}
+                        title={showPreviewAlignGrid ? 'Esconder grade de alinhamento' : 'Mostrar grade de alinhamento'}
+                        aria-label={showPreviewAlignGrid ? 'Esconder grade' : 'Mostrar grade'}
+                        aria-pressed={showPreviewAlignGrid}
+                        style={toolStyle(showPreviewAlignGrid)}
+                      >
+                        <LayoutGrid size={17}/>{toolLabel('Grade')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setThumbQaMode((v) => !v)}
+                        title={thumbQaMode ? 'Sair da prévia no tamanho do celular' : 'Ver no tamanho do celular'}
+                        aria-label="Prévia no tamanho do celular"
+                        aria-pressed={thumbQaMode}
+                        style={toolStyle(thumbQaMode)}
+                      >
+                        <span aria-hidden style={{ fontSize:13, fontWeight:700, fontFamily:'var(--font-mono)', lineHeight:'17px' }}>Aa</span>{toolLabel('Celular')}
+                      </button>
+                    </div>
+                  );
+                })()}
 
                 {imageGenerationAvailability.reason === 'plan_without_images' && (
                   <p role="status" style={{ margin: '12px 0 0', fontSize: 14, lineHeight: 1.45, color: 'var(--text-primary)', textAlign: 'center' }}>
@@ -10998,20 +11009,84 @@ Retorne APENAS JSON: ${refineAllWantsBody
           </div>
 
           {/* Mobile bottom bar — tabs sempre visíveis (também no empty) + Exportar
-              compacto. Chrome claro alinhado ao DS Figma (sem glow saturado). */}
-          {isMobile && !drawerOpen && (
+              compacto. Chrome claro alinhado ao DS Figma (sem glow saturado).
+              Controle profissional e Studio (10/12/2026, pedido do João): duas
+              linhas. Em cima, Início · Marca · Visual · Layout (os que o modo
+              mostra); embaixo, Narrativa · Texto · Imagem e Exportar. Cada
+              atalho abre o mesmo painel que a aba abria dentro de "Mais",
+              que saiu. Criar rápido continua com Início · Ajustes. */}
+          {isMobile && !drawerOpen && (() => {
+            const modeTabs = visibleEditorTabs(appMode);
+            const ordered = (ids) => modeTabs.filter(item => ids.includes(item.id)).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+            const proNav = appMode !== 'criador';
+            const mainTabs = proNav ? ordered(MOBILE_NAV_MAIN_TABS) : modeTabs;
+            const shortcutTabs = proNav ? ordered(MOBILE_NAV_SHORTCUT_TABS) : [];
+            const renderTab = ({ id, label, icon:Icon }, compactRow = false) => {
+              const active = tab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className="vc-pressable"
+                  onClick={() => { setTab(id); setDrawerOpen(true); }}
+                  style={{
+                    flex:'1 1 0',
+                    minWidth:44,
+                    minHeight: compactRow ? 48 : 56,
+                    padding: compactRow ? '4px 1px' : '6px 1px',
+                    borderRadius:12,
+                    border: active
+                      ? '1px solid var(--accent)'
+                      : '1px solid transparent',
+                    background: active
+                      ? 'var(--accent-surface)'
+                      : 'transparent',
+                    color: active ? 'var(--text-primary)' : 'var(--text-muted)',
+                    fontSize:11, fontWeight:600, fontFamily:'var(--font-ui)', cursor:'pointer',
+                    display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', gap: compactRow ? 2 : 3,
+                    letterSpacing:'-0.011em',
+                    transition:'background 0.15s var(--ease-smooth), border-color 0.15s, color 0.15s',
+                  }}
+                  aria-label={`Abrir aba ${label}`}
+                  aria-pressed={active}
+                >
+                  <Icon size={compactRow ? 17 : 18} strokeWidth={active ? 2.35 : 2}/>
+                  <span style={{ lineHeight:1.1, whiteSpace:'nowrap' }}>{label}</span>
+                </button>
+              );
+            };
+            return (
             <nav
               data-vc-tour="mobile-bar"
               aria-label="Abas do editor"
+              ref={(el) => {
+                // Os avisos (toasts) sobem acima da barra, que mudou de altura.
+                const root = document.documentElement;
+                if (el) root.style.setProperty('--vc-mobile-bar-h', `${el.offsetHeight + 4}px`);
+                else root.style.removeProperty('--vc-mobile-bar-h');
+              }}
               style={{
               position:'fixed', bottom:0, left:0, right:0, zIndex:20,
               background:'var(--bg-sidebar)',
               borderTop:'1px solid var(--hairline)',
               padding:'8px 8px calc(8px + env(safe-area-inset-bottom, 0))',
-              display:'flex', gap:8, alignItems:'stretch',
+              display:'flex', flexDirection:'column', gap:6,
               boxShadow:'0 -4px 16px rgba(0,0,0,0.06)',
             }}
             >
+              {shortcutTabs.length > 0 && (
+                <div
+                  data-vc-mobile-shortcuts
+                  style={{
+                    display:'flex', gap:4,
+                    paddingBottom:6,
+                    borderBottom:'1px solid var(--hairline)',
+                  }}
+                >
+                  {shortcutTabs.map(item => renderTab(item, true))}
+                </div>
+              )}
+              <div style={{ display:'flex', gap:8, alignItems:'stretch' }}>
               <div style={{
                 flex:1, display:'flex',
                 gap:4,
@@ -11019,46 +11094,15 @@ Retorne APENAS JSON: ${refineAllWantsBody
                 WebkitOverflowScrolling:'touch',
                 scrollbarWidth:'none',
               }}>
-              {(appMode === 'criador' ? visibleEditorTabs(appMode) : [...visibleEditorTabs(appMode).filter(item => ['narrativa', 'texto', 'imagem'].includes(item.id)).sort((a, b) => ['narrativa', 'texto', 'imagem'].indexOf(a.id) - ['narrativa', 'texto', 'imagem'].indexOf(b.id)), { id:'home', label:'Mais', icon:Layers }]).map(({ id, label, icon:Icon }) => {
-                const active = tab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    className="vc-pressable"
-                    onClick={() => { setTab(id); setDrawerOpen(true); }}
-                    style={{
-                      flex:'1 1 0',
-                      minWidth:44,
-                      minHeight:56,
-                      padding:'6px 1px',
-                      borderRadius:12,
-                      border: active
-                        ? '1px solid var(--accent)'
-                        : '1px solid transparent',
-                      background: active
-                        ? 'var(--accent-surface)'
-                        : 'transparent',
-                      color: active ? 'var(--text-primary)' : 'var(--text-muted)',
-                      fontSize:11, fontWeight:600, fontFamily:'var(--font-ui)', cursor:'pointer',
-                      display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', gap:3,
-                      letterSpacing:'-0.011em',
-                      transition:'background 0.15s var(--ease-smooth), border-color 0.15s, color 0.15s',
-                    }}
-                    aria-label={`Abrir aba ${label}`}
-                    aria-pressed={active}
-                  >
-                    <Icon size={18} strokeWidth={active ? 2.35 : 2}/>
-                    <span style={{ lineHeight:1.1, whiteSpace:'nowrap' }}>{label}</span>
-                  </button>
-                );
-              })}
+              {mainTabs.map(item => renderTab(item))}
               </div>
               {!empty && (
               <ExportMoreFormats slides={slides} isPresentation={isPresentationProject} exporting={exporting} exportProgress={exportProgress} activeIdx={activeIdx} onExportSlide={exportSlide} onExportAll={exportAll} onExportPDF={exportPDF} onExportPhotosOnly={exportPhotosOnly} align="right" caption={caption} genCaption={genCaption} onGenerateCaption={generateCaption} onCopyCaption={handleCopyCaption} onExportPackage={handleExportPackage} onExportBackup={() => exportDoc(activeDocId)} />
               )}
+              </div>
             </nav>
-          )}
+            );
+          })()}
         </main>
       </div>
       </>

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
-import { enterEditorFromHome } from './helpers/project-entry.js';
+import { enterEditorFromHome, chooseFormat } from './helpers/project-entry.js';
 
 // Apoteose 9 (27/11, iPhone): ao trocar a apresentação Livre de 16:9 para
 // 9:16, o apoio dos slides 6 e 7 virava uma linha de ~6 px. Piso de leitura
@@ -124,7 +124,7 @@ test('apresentação Livre: apoio legível em Stories, Feed e Quadrado; 16:9 vol
 test('iPhone em pé: Stories mostra o apoio das páginas 6 e 7 no piso de leitura', async ({ page }, testInfo) => {
   test.setTimeout(90_000);
   await openDeck(page, { width: 430, height: 932 });
-  await page.getByRole('button', { name: 'Stories', exact: true }).click();
+  await chooseFormat(page, 'Stories');
   for (const [id, position] of [['apoteose9-6', 10], ['apoteose9-7', 11]]) {
     await page.getByRole('button', { name: `Ir para slide ${position}`, exact: true }).click();
     const card = page.locator(`main [data-vc-card-surface="${id}"]`);

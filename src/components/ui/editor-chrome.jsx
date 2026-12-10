@@ -10,7 +10,88 @@ const FORMAT_RATIO_LABEL = { carrossel: '4:5', quadrado: '1:1', stories: '9:16',
 
 /** Proporção de exportação — uma linha no desktop; grelha largura total no mobile (evita barra apertada). */
 /** `touch`: celular deitado, onde a linha do topo tem altura para alvos de 44 px. */
-function EditorFormatSelector({ fmt, setFmt, layout, touch = false }) {
+/**
+ * Celular em pé (10/12/2026, pedido do João): um botão "Formato" com a
+ * proporção ativa abre as quatro opções. As opções são os mesmos botões do
+ * seletor em linha (nome completo para leitor de tela e aria-pressed).
+ */
+function CompactFormatSelector({ fmt, setFmt }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (event) => { if (!rootRef.current?.contains(event.target)) setOpen(false); };
+    const escape = (event) => { if (event.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape); };
+  }, [open]);
+  const active = FORMATS[fmt] || FORMATS.carrossel;
+  const activeRatio = FORMAT_RATIO_LABEL[fmt] || active.label;
+  return (
+    <div ref={rootRef} style={{ position: 'relative', flex: '1 1 auto', minWidth: 0 }}>
+      <button
+        type="button"
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-label={`Formato: ${active.label}`}
+        data-vc-format-trigger
+        onClick={() => setOpen((v) => !v)}
+        style={{
+          width: '100%', minHeight: 44, padding: '0 14px', borderRadius: 9999,
+          border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+          fontFamily: 'var(--font-ui)', fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap',
+        }}
+      >
+        <span style={{ color: 'var(--text-muted)' }}>Formato</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
+          {activeRatio}
+          <ChevronDown size={14} aria-hidden style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
+        </span>
+      </button>
+      {open && (
+        <div
+          role="group"
+          aria-label="Formato do card (exportação)"
+          style={{
+            position: 'absolute', top: 'calc(100% + 6px)', right: 0, zIndex: 60, minWidth: 200,
+            display: 'grid', gap: 2, padding: 6, borderRadius: 14,
+            background: 'var(--bg-sidebar)', border: '1px solid var(--border)',
+            boxShadow: '0 12px 32px rgba(0,0,0,0.4)',
+          }}
+        >
+          {Object.entries(FORMATS).map(([k, v]) => {
+            const isActive = fmt === k;
+            return (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={isActive}
+                aria-label={v.label}
+                title={`${v.label} · ${v.w}×${v.h}`}
+                onClick={() => { setFmt(k); setOpen(false); }}
+                style={{
+                  minHeight: 44, padding: '0 12px', borderRadius: 10, border: 'none', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+                  background: isActive ? 'var(--accent-surface)' : 'transparent',
+                  color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
+                  fontFamily: 'var(--font-ui)', fontSize: 13, fontWeight: isActive ? 600 : 400, textAlign: 'left',
+                }}
+              >
+                <span>{FORMAT_RATIO_LABEL[k]} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>· {v.label.replace(/\s*\d+:\d+$/, '')}</span></span>
+                {isActive ? <Check size={15} aria-hidden style={{ color: 'var(--accent)' }} /> : null}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EditorFormatSelector({ fmt, setFmt, layout, touch = false, compact = false }) {
+  if (compact && layout === 'mobile' && !touch) return <CompactFormatSelector fmt={fmt} setFmt={setFmt} />;
   // Mobile: segmented pill compacto (38px) em vez de grid 3-cards 80px+.
   // Liberta espaço vertical pro user ver os cards no preview enquanto
   // o drawer está aberto (drawer já é 55dvh).
