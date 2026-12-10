@@ -485,6 +485,32 @@ describe('POST /api/project-share', () => {
     expect(missing.statusCode).toBe(404);
   });
 
+  it('MOONT-0912-06: dono no plano grátis revoga o próprio código; outro grátis não; sem sessão 401', async () => {
+    const code = await createShare();
+    // A assinatura da dona acabou: plano grátis.
+    stripeMock.subscriptions.list.mockImplementation(async () => ({ data: [] }));
+    resetActiveAccessCacheForTests();
+
+    const outro = makeRes();
+    await handler(post({ action: 'revoke', code }, 'cus_other', 'outro@teste.exemplo'), outro);
+    expect(outro.statusCode).toBe(403);
+
+    const anonimo = makeRes();
+    await handler(makeReq({ method: 'POST', body: { action: 'revoke', code } }), anonimo);
+    expect(anonimo.statusCode).toBe(401);
+
+    const dona = makeRes();
+    await handler(post({ action: 'revoke', code }, 'cus_owner', 'dona@teste.exemplo'), dona);
+    expect(dona.statusCode).toBe(200);
+    expect(dona.body).toMatchObject({ ok: true, code, revoked: true });
+    expect(await getSharedProject(code)).toBeNull();
+
+    // Criar e editar continuam exigindo assinatura.
+    const criar = makeRes();
+    await handler(post({ action: 'create', doc: { slides: [] } }, 'cus_owner', 'dona@teste.exemplo'), criar);
+    expect(criar.statusCode).toBe(402);
+  });
+
   it('bypass de desenvolvimento mantém dono estável, mas não abre escrita em produção', async () => {
     vi.stubEnv('BILLING_DISABLED', 'true');
     vi.stubEnv('VERCEL_ENV', 'development');

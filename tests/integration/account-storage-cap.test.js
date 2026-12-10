@@ -6,6 +6,10 @@ const auth = vi.hoisted(() => ({ customerId: 'cus_cheia' }));
 vi.mock('../../api/lib/require-access.js', () => ({
   requireActiveSubscription: async () => ({ customerId: auth.customerId, email: 'dona@teste.exemplo' }),
 }));
+// A revogação do dono lê a sessão direto (MOONT-0912-06), sem exigir plano.
+vi.mock('../../api/lib/access.js', async (original) => ({
+  ...await original(), readCurrentAccessCookie: async () => ({ customerId: auth.customerId }),
+}));
 vi.mock('../../api/lib/rate-limit.js', () => ({ consumeRateLimit: async () => null, rateLimitResponse: vi.fn() }));
 
 import librarySync from '../../api/library-sync.js';

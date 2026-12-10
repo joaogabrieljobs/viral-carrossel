@@ -1,6 +1,6 @@
 import { applyCors } from './lib/cors.js';
 import { requireActiveSubscription } from './lib/require-access.js';
-import { billingDisabled, readAccessCookie } from './lib/access.js';
+import { billingDisabled, readAccessCookie, readCurrentAccessCookie } from './lib/access.js';
 import { consumeRateLimit, rateLimitResponse } from './lib/rate-limit.js';
 import { getStripe } from './lib/stripe.js';
 import {
@@ -281,6 +281,31 @@ async function assetOwnersForRevision(doc, actor, previous, hasAsset) {
   return owners;
 }
 
+async function revokeAsOwner(req, res, body) {
+  let session;
+  try { session = await readCurrentAccessCookie(req); }
+  catch { return res.status(503).json({ error: 'Não foi possível verificar sua sessão. Tente novamente.' }); }
+  if (!session?.customerId) {
+    return res.status(401).json({ error: 'Faça login para revogar esta partilha.' });
+  }
+  try {
+    const share = await getSharedProject(body.code);
+    if (!share) return res.status(404).json({ error: 'Código inválido ou expirado.' });
+    if (!callerIsOwner(share, session)) {
+      return res.status(403).json({ error: 'Só o dono pode revogar esta partilha.' });
+    }
+    await deleteSharedProject(body.code);
+    await releaseShare(share.ownerId, share.code).catch((error) => {
+      console.warn('[project-share] release_storage', error?.code || error?.message || error);
+    });
+    return res.status(200).json({ ok: true, code: share.code, revoked: true });
+  } catch (e) {
+    console.error('[project-share] revoke', e?.message || e, e?.code || '');
+    return res.status(e?.code === 'share_storage_unconfigured' ? 503 : 500)
+      .json({ error: 'Não foi possível revogar a partilha agora. Tente novamente.' });
+  }
+}
+
 export default async function handler(req, res) {
   applyCors(req, res, { credentials: true });
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -296,6 +321,16 @@ export default async function handler(req, res) {
     keyPrefix: readingShareAsset ? 'project-share-asset' : 'project-share',
   });
   if (limited) return rateLimitResponse(res, limited.retryAfterSec);
+
+  // MOONT-0912-06: o dono revoga o próprio código mesmo sem assinatura ativa
+  // (plano grátis). Só a revogação passa sem plano; o resto continua pago.
+  if (req.method === 'POST' && !billingDisabled()) {
+    const early = parseBody(req);
+    const earlyAction = String(early.action || '').toLowerCase();
+    if (earlyAction === 'revoke' || earlyAction === 'delete') {
+      return revokeAsOwner(req, res, early);
+    }
+  }
 
   const access = await requireActiveSubscription(req, res, { asJson: true });
   if (!access) return;
