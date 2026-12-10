@@ -179,6 +179,15 @@ async function defaultRetrieveCustomer(id) {
   return getStripe().customers.retrieve(id);
 }
 
+/**
+ * MOONT-0912-07: depois que salt e hash foram copiados para
+ * account_password_credentials, o metadata do Stripe deixa de guardá-los
+ * (igual ao vínculo Google em auth/google/callback.js).
+ */
+async function defaultClearLegacyPassword(id) {
+  await getStripe().customers.update(id, { metadata: { vc_pw_salt: '', vc_pw_hash: '' } });
+}
+
 async function guardStorage(work) {
   try {
     return await work();
@@ -199,7 +208,9 @@ async function guardStorage(work) {
  * A factory permite testes sem rede; nunca aceite ID/email de um corpo HTTP como
  * prova de titularidade. O login atual já fornece um customerId autenticado.
  */
-export function createAccountIdentityStore({ sql: injectedSql, retrieveCustomer = defaultRetrieveCustomer } = {}) {
+export function createAccountIdentityStore({
+  sql: injectedSql, retrieveCustomer = defaultRetrieveCustomer, clearLegacyPassword = defaultClearLegacyPassword,
+} = {}) {
   async function connection() { return injectedSql || defaultSql(); }
 
   async function getAccountByStripeCustomerId(value) {
@@ -271,7 +282,8 @@ export function createAccountIdentityStore({ sql: injectedSql, retrieveCustomer 
 
     const email = normalizedEmail(customer.email);
     const legacy = legacyMetadata(customer);
-    return guardStorage(async () => {
+    let copiedPassword = false;
+    const migrated = await guardStorage(async () => {
       const sql = await connection();
       return sql.begin(async (tx) => {
         // Evita contas órfãs quando dois logins migram o mesmo customer juntos.
@@ -296,12 +308,21 @@ export function createAccountIdentityStore({ sql: injectedSql, retrieveCustomer 
         if (legacy.salt && legacy.hash) {
           await linkProvider('password', id);
           await query(tx, 'insertCredential', [accountId, legacy.salt, legacy.hash]);
+          copiedPassword = true;
         }
         if (legacy.googleSub) await linkProvider('google', legacy.googleSub);
 
         return accountFromRow((await query(tx, 'accountByStripe', [id]))[0]);
       });
     });
+    // Só depois do COMMIT: se a transação falhar, o hash segue no Stripe.
+    if (copiedPassword) {
+      try { await clearLegacyPassword(id); }
+      catch (error) {
+        console.warn('[account-identity] limpar vc_pw_* no Stripe falhou', id, error?.message || error);
+      }
+    }
+    return migrated;
   }
 
   async function setAccountPassword(value, { salt, hash, expectedHash, expectedEpoch } = {}) {

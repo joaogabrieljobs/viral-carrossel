@@ -8,6 +8,7 @@ import {
   getAuthRecordsMatchingPassword,
   passwordAuthConfigured,
   verifyPassword,
+  legacyStripePasswordLoginAllowed,
 } from '../lib/password-auth.js';
 import { getStripe } from '../lib/stripe.js';
 import { FREE_PLAN } from '../../shared/plans.js';
@@ -32,7 +33,8 @@ async function confirmCurrentPassword(req, res, password) {
   if (accountIdentityBackendEnabled()) {
     record = await getPasswordRecordByStripeCustomerId(access.customerId);
   } else {
-    const customer = await getStripe().customers.retrieve(access.customerId);
+    const customer = legacyStripePasswordLoginAllowed()
+      ? await getStripe().customers.retrieve(access.customerId) : null;
     record = customer && !customer.deleted
       ? { salt: customer.metadata?.vc_pw_salt || null, hash: customer.metadata?.vc_pw_hash || null }
       : null;

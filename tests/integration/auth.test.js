@@ -611,6 +611,23 @@ describe('identidade para renovar assinatura por senha', () => {
     expect((await readCurrentAccessCookie(makeReq({ cookie: access })))?.customerId).toBe(customer.id);
   });
 
+  it('MOONT-0912-07: com STRIPE_PASSWORD_LOGIN_DISABLED=1 a senha certa no metadata do Stripe não entra', async () => {
+    vi.stubEnv('STRIPE_PASSWORD_LOGIN_DISABLED', '1');
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { salt, hash } = hashPassword('MinhaSenha123!');
+    const customer = { id: 'cus_antigo', email: 'dona@teste.exemplo', metadata: { vc_pw_salt: salt, vc_pw_hash: hash } };
+    stripeMock.customers.list.mockResolvedValue({ data: [customer] });
+    stripeMock.customers.retrieve.mockResolvedValue(customer);
+    const res = makeRes();
+    await loginHandler(makeReq({ method: 'POST', body: { email: customer.email, password: 'MinhaSenha123!' } }), res);
+    expect(res.statusCode).toBe(401);
+    expect(cookieValue(res, COOKIE_NAME)).toBeFalsy();
+    vi.unstubAllEnvs();
+    const liberado = makeRes();
+    await loginHandler(makeReq({ method: 'POST', body: { email: customer.email, password: 'MinhaSenha123!' } }), liberado);
+    expect(liberado.statusCode).toBe(200);
+  });
+
   it('senha errada não emite prova para renovar assinatura', async () => {
     const { salt, hash } = hashPassword('MinhaSenha123!');
     stripeMock.customers.list.mockResolvedValue({ data: [{

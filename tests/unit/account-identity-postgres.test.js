@@ -151,9 +151,15 @@ function fakeDatabase() {
 function makeStore(customers) {
   const database = fakeDatabase();
   const retrieveCustomer = vi.fn(async (id) => customers.get(id) || null);
+  // MOONT-0912-07: limpa vc_pw_* no Stripe (simulado) depois de copiar.
+  const clearLegacyPassword = vi.fn(async (id) => {
+    const customer = customers.get(id);
+    if (customer) customer.metadata = { ...customer.metadata, vc_pw_salt: '', vc_pw_hash: '' };
+  });
   return {
-    store: createAccountIdentityStore({ sql: database.sql, retrieveCustomer }),
+    store: createAccountIdentityStore({ sql: database.sql, retrieveCustomer, clearLegacyPassword }),
     retrieveCustomer,
+    clearLegacyPassword,
     snapshot: database.snapshot,
   };
 }
@@ -182,6 +188,35 @@ describe('account-identity-postgres', () => {
     expect(candidate.salt).toBe(secret.salt);
     expect(candidate.hash).toBe(secret.hash);
     expect(verifyPassword('SenhaSegura123', candidate)).toBe(true);
+  });
+
+  it('MOONT-0912-07: depois de copiar a senha, salt e hash saem do metadata do Stripe', async () => {
+    const secret = hashPassword('SenhaSegura123');
+    const customers = new Map([['cus_limpa', {
+      id: 'cus_limpa', email: 'limpa@example.com', metadata: { vc_pw_salt: secret.salt, vc_pw_hash: secret.hash, outro: 'fica' },
+    }]]);
+    const { store, clearLegacyPassword } = makeStore(customers);
+    await store.getOrCreateAccountForStripeCustomer('cus_limpa');
+    expect(clearLegacyPassword).toHaveBeenCalledWith('cus_limpa');
+    expect(customers.get('cus_limpa').metadata).toMatchObject({ vc_pw_salt: '', vc_pw_hash: '', outro: 'fica' });
+    const [candidate] = await store.findPasswordCandidatesByEmail('limpa@example.com');
+    expect(verifyPassword('SenhaSegura123', candidate)).toBe(true);
+  });
+
+  it('MOONT-0912-07: falha ao limpar o Stripe não derruba a migração; transação falha não limpa', async () => {
+    const secret = hashPassword('SenhaSegura123');
+    const customers = new Map([['cus_falha', { id: 'cus_falha', email: 'f@example.com', metadata: { vc_pw_salt: secret.salt, vc_pw_hash: secret.hash } }]]);
+    const database = fakeDatabase();
+    const clearLegacyPassword = vi.fn(async () => { throw new Error('Stripe fora'); });
+    const store = createAccountIdentityStore({ sql: database.sql, retrieveCustomer: async (id) => customers.get(id), clearLegacyPassword });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect((await store.getOrCreateAccountForStripeCustomer('cus_falha')).stripeCustomerId).toBe('cus_falha');
+    const semHash = createAccountIdentityStore({
+      sql: database.sql, retrieveCustomer: async () => ({ id: 'cus_nada', email: 'n@example.com', metadata: {} }), clearLegacyPassword,
+    });
+    clearLegacyPassword.mockClear();
+    await semHash.getOrCreateAccountForStripeCustomer('cus_nada');
+    expect(clearLegacyPassword).not.toHaveBeenCalled();
   });
 
   it('clientes Stripe com o mesmo email continuam contas distintas', async () => {

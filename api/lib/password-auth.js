@@ -172,12 +172,24 @@ function matchPasswordCandidates(records, password) {
   return withPassword.filter((record) => verifyPassword(password, record));
 }
 
+/**
+ * MOONT-0912-07: com STRIPE_PASSWORD_LOGIN_DISABLED=1 o login nunca volta a ler
+ * salt e hash do metadata do Stripe, mesmo se ACCOUNT_IDENTITY_BACKEND cair.
+ */
+export function legacyStripePasswordLoginAllowed(env = process.env) {
+  return env.STRIPE_PASSWORD_LOGIN_DISABLED !== '1';
+}
+
 /** A senha deve conferir no customer exato; e-mail igual não prova que sejam a mesma conta. */
 export async function getAuthRecordsMatchingPassword(email, password) {
   if (accountIdentityBackendEnabled()) {
     await importStripeIdentitiesForEmail(email);
     return matchPasswordCandidates(await findPasswordCandidatesByEmail(email), password)
       .map(dbAuthRecord);
+  }
+  if (!legacyStripePasswordLoginAllowed()) {
+    console.warn('[password-auth] login pelo metadata do Stripe desligado (STRIPE_PASSWORD_LOGIN_DISABLED)');
+    return matchPasswordCandidates([], password);
   }
   const customers = await customersByEmail(email);
   return matchPasswordCandidates(customers.map((customer) => authRecord(customer, email)), password);
