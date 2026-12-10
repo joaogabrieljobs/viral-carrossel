@@ -16,6 +16,8 @@ const sjinn = vi.hoisted(() => ({
 }));
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
 vi.mock('../../api/lib/image-quota-postgres.js', () => quota);
+// MOONT-0912-05: a rota consulta a marca de revisão antes da quota; aqui não há marca.
+vi.mock('../../api/lib/billing-holds.js', () => ({ billingHolds: () => ({ hasOpenHold: async () => false }) }));
 vi.mock('../../api/lib/sjinn.js', () => ({
   isSjinnConfigured: () => true,
   SJINN_DEADLINE_MS: 240_000,

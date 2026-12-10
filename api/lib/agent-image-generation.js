@@ -185,6 +185,11 @@ async function reserveCredits(ownerId, quota, slides, projectContext = {}) {
         'Este requestId já foi encerrado. Gere um novo requestId para tentar novamente.',
         { ownedReservations:[...ownedReservations] });
     }
+    if (consumed.reason === 'billing_review') {
+      await refundAll(ownerId, quota.periodStartSec, ownedReservations);
+      fail(403, 'billing_review', 'A geração de imagens está pausada enquanto revisamos um reembolso ou contestação desta conta. Nenhum crédito foi usado.',
+        { ownedReservations:[...ownedReservations] });
+    }
     if (!consumed.allowed && !consumed.replayed) {
       await refundAll(ownerId, quota.periodStartSec, ownedReservations);
       fail(402, 'quota_exhausted', 'Quota de imagens insuficiente para este job. Nenhum crédito foi usado.',

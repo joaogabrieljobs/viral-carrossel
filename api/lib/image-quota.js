@@ -223,6 +223,11 @@ export async function getImageQuotaActivity({ customerId, periodStartSec, limit 
  */
 export async function consumeImageCredit({ customerId, periodStartSec, periodEndSec, limit, operationId, metadata }) {
   if (usesPostgresQuota()) {
+    // MOONT-0912-05: conta em revisão por reembolso total ou contestação.
+    const { billingHolds } = await import('./billing-holds.js');
+    if (await billingHolds().hasOpenHold(customerId)) {
+      return { allowed: false, used: 0, limit: Math.max(0, Number(limit) || 0), remaining: 0, reason: 'billing_review' };
+    }
     const { consumeImageCreditPostgres } = await import('./image-quota-postgres.js');
     return consumeImageCreditPostgres({ customerId, periodStartSec, periodEndSec, limit, operationId, metadata });
   }

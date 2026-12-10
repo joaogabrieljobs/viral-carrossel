@@ -191,6 +191,12 @@ export default async function handler(req, res) {
   }
 
   if (!consumed.allowed) {
+    if (consumed.reason === 'billing_review') {
+      return res.status(403).json({
+        error: 'A geração de imagens está pausada enquanto revisamos um reembolso ou contestação desta conta. Fale com o suporte.',
+        code: 'billing_review',
+      });
+    }
     if (consumed.replayed) {
       // Mesma operação já paga (resposta perdida): devolve a mesma imagem,
       // sem gerar nem cobrar de novo (MOO-10).
