@@ -145,6 +145,16 @@ export function jsonbSafeText(value) {
   return value;
 }
 
+/** A gravação nova não ocupa mais bytes que a versão que ela substitui. */
+function doesNotGrow(previousEntry, nextEntry) {
+  if (!previousEntry || typeof previousEntry !== 'object') return false;
+  if (!nextEntry || typeof nextEntry !== 'object') return false;
+  // updatedAt muda a cada gravação; não conta como crescimento do conteúdo.
+  const { updatedAt: _a, ...next } = nextEntry;
+  const { updatedAt: _b, ...previous } = previousEntry;
+  return serializedBytes(next) <= serializedBytes(previous);
+}
+
 function assertAccountCapacity({ count, bytes, maxProjects, maxBytes }) {
   if (count > maxProjects) {
     throw fail(`Sua conta atingiu o limite de ${maxProjects} projetos. Exclua um projeto antes de criar outro.`,
@@ -163,7 +173,11 @@ function assertAccountCapacity({ count, bytes, maxProjects, maxBytes }) {
  */
 export async function assertAccountProjectUpdateFits(tx, ownerValue, idValue, storedEntry, {
   maxBytes = positiveLimit(process.env.PROJECT_BYTES_MAX_PER_ACCOUNT, DEFAULT_MAX_ACCOUNT_PROJECT_BYTES),
+  previousEntry,
 } = {}) {
+  // Auditoria 09/12 (B11): conta acima do teto ainda grava o que não cresce,
+  // como o desfazer que devolve o projeto ao tamanho anterior.
+  if (doesNotGrow(previousEntry, storedEntry)) return;
   const usage = (await run(tx, 'accountProjectUsage', [ownerValue, idValue]))[0] || {};
   try {
     assertAccountCapacity({
@@ -746,7 +760,9 @@ export function createLibraryPostgresStore({
         const targetBytes = integer(usage.target_bytes);
         assertAccountCapacity({
           count: currentCount + (previous ? 0 : 1),
-          bytes: Math.max(0, totalBytes - targetBytes) + serializedBytes(stored),
+          // B11: editar um projeto sem aumentar o tamanho dele não esbarra no teto.
+          bytes: previous && doesNotGrow(previous.entry, stored)
+            ? 0 : Math.max(0, totalBytes - targetBytes) + serializedBytes(stored),
           maxProjects,
           maxBytes: maxAccountBytes,
         });

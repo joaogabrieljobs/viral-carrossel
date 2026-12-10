@@ -317,8 +317,8 @@ async function lockAccountAndProject(tx, owner, id) {
   return row;
 }
 
-async function updateProject(tx, owner, id, entry, baseVersion, timestamp) {
-  await assertAccountProjectUpdateFits(tx, owner, id, { ...entry, updatedAt: timestamp });
+async function updateProject(tx, owner, id, entry, baseVersion, timestamp, previousEntry) {
+  await assertAccountProjectUpdateFits(tx, owner, id, { ...entry, updatedAt: timestamp }, { previousEntry });
   const rows = await tx.unsafe(
     `UPDATE moont.account_projects
      SET entry = $3::jsonb, version = version + 1, updated_at = $4
@@ -374,7 +374,7 @@ export async function applyAgentVisualBatch(ownerValue, tokenId, input) {
     const result = applyVisualPatchToEntry(row.entry, input.patch, input.slideIds, { brandScope: input.brandScope });
     const changed = result.changes.length > 0 || result.brandChanges.length > 0;
     const afterVersion = changed
-      ? await updateProject(tx, owner, id, result.entry, currentVersion, Date.now())
+      ? await updateProject(tx, owner, id, result.entry, currentVersion, Date.now(), row.entry)
       : currentVersion;
     const jobs = await tx.unsafe(
       `INSERT INTO moont.agent_visual_jobs
@@ -414,7 +414,7 @@ export async function applyAgentTextEdit(ownerValue, tokenId, input) {
     const result = applyContentPatchToEntry(row.entry, input.patch);
     const changed = result.changedSlideCount > 0 || Object.keys(result.projectChanges).length > 0;
     const afterVersion = changed
-      ? await updateProject(tx, owner, id, result.entry, currentVersion, Date.now())
+      ? await updateProject(tx, owner, id, result.entry, currentVersion, Date.now(), row.entry)
       : currentVersion;
     const changedFields = [
       ...Object.keys(result.projectChanges),
@@ -696,7 +696,7 @@ export async function finishAgentImageJob(ownerValue, requestIdValue, outcomes) 
       const nextSlides = (row.entry?.doc?.slides || []).map(slide => (assets.has(slide?.id)
         ? withGeneratedImage(slide, assets.get(slide.id)) : slide));
       const nextEntry = { ...row.entry, doc: { ...row.entry.doc, slides: nextSlides } };
-      afterVersion = await updateProject(tx, owner, found.projectId, nextEntry, currentVersion, Date.now());
+      afterVersion = await updateProject(tx, owner, found.projectId, nextEntry, currentVersion, Date.now(), row.entry);
     }
     return { ...await settleImageJob(tx, owner, rid, {
       status: assets.size ? 'applied' : 'failed', afterVersion, slides: applicable,
@@ -799,7 +799,7 @@ export async function undoAgentVisualBatch(ownerValue, input) {
       ? undoGeneratedImages(row.entry, job.before_entry, job.slides)
       : restoreRuntimeMedia(job.before_entry, row.entry, { preserveRuntimeMedia: true });
     const undoVersion = changed
-      ? await updateProject(tx, owner, found.projectId, beforeEntry, currentVersion, Date.now())
+      ? await updateProject(tx, owner, found.projectId, beforeEntry, currentVersion, Date.now(), row.entry)
       : currentVersion;
     const updated = await tx.unsafe(
       `UPDATE moont.agent_visual_jobs SET status = 'undone', undone_at = now(),

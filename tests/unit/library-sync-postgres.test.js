@@ -162,6 +162,20 @@ describe('biblioteca Postgres por conta', () => {
     expect((await adapter.listAccountProjects('cus_bytes', { limit: 10 })).total).toBe(1);
   });
 
+  // Auditoria 09/12 (B11): conta acima do teto (teto baixado depois, por
+  // exemplo) ainda salva a edição que não aumenta o projeto.
+  it('conta acima do teto salva edição que diminui o projeto e recusa a que aumenta', async () => {
+    const db = fakeDatabase();
+    const big = store(db, vi.fn(async () => null), { maxProjects: 10, maxAccountBytes: 10_000 });
+    await big.putAccountProject('cus_cheia', { id: 'um', doc: { text: 'x'.repeat(400) } }, { baseVersion: 0 });
+    await big.putAccountProject('cus_cheia', { id: 'dois', doc: { text: 'y'.repeat(400) } }, { baseVersion: 0 });
+    const tight = store(db, vi.fn(async () => null), { maxProjects: 10, maxAccountBytes: 300 });
+    await expect(tight.putAccountProject('cus_cheia', { id: 'um', doc: { text: 'x'.repeat(100) } }, { baseVersion: 1 }))
+      .resolves.toBeTruthy();
+    await expect(tight.putAccountProject('cus_cheia', { id: 'um', doc: { text: 'x'.repeat(380) } }, { baseVersion: 2 }))
+      .rejects.toMatchObject({ code: 'project_account_too_large' });
+  });
+
   it('importa o manifesto Blob uma vez e preserva documentos, metadados e exclusões', async () => {
     const db = fakeDatabase();
     const legacy = vi.fn(async (owner) => owner === 'cus_janine' ? {

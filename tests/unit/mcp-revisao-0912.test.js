@@ -330,6 +330,29 @@ describe('MOONT-MCP-12: gravação do agente respeita o teto de armazenamento da
   });
 });
 
+// Auditoria 09/12 (B11): conta acima do teto não conseguia nem diminuir o
+// projeto pelo agente, e o desfazer (que devolve o tamanho anterior) falhava.
+describe('B11: conta acima do teto grava o que não aumenta o projeto', () => {
+  it('apply_text_edit que encurta o título passa mesmo com a conta acima do teto', async () => {
+    process.env.PROJECT_BYTES_MAX_PER_ACCOUNT = '1000';
+    usage = { project_count: 3, total_bytes: 5000, target_bytes: 100 };
+    const result = await applyAgentTextEdit('cus_alice', TOKENS.writer.id, {
+      projectId: 'p1', baseVersion: 4, requestId: 'texto-menor-01', patch: { slideEdits: [{ slideId: 's1', title: 'T' }] },
+    });
+    expect(result).toMatchObject({ status: 'applied', afterVersion: 5 });
+    expect(deps.query.mock.calls.some(([sql]) => sql.includes('UPDATE moont.account_projects'))).toBe(true);
+  });
+
+  it('o que aumenta o projeto continua recusado com 409', async () => {
+    process.env.PROJECT_BYTES_MAX_PER_ACCOUNT = '1000';
+    usage = { project_count: 3, total_bytes: 5000, target_bytes: 100 };
+    const error = await applyAgentTextEdit('cus_alice', TOKENS.writer.id, {
+      projectId: 'p1', baseVersion: 4, requestId: 'texto-maior-01', patch: { caption: 'Legenda mais longa' },
+    }).catch((cause) => cause);
+    expect(error).toMatchObject({ status: 409, code: 'project_account_too_large' });
+  });
+});
+
 describe('MOONT-MCP-13: apply do MCP hospedado exige a prévia', () => {
   it('apply sem previewToken válido recebe 409 preview_required; com o token da prévia, aplica', async () => {
     const args = { projectId: 'p1', baseVersion: 4, patch: { caption: 'Nova legenda' } };
