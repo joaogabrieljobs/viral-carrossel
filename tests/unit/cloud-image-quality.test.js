@@ -5,7 +5,7 @@ import { SK, unlockAccountDataWrites } from '../../src/utils/storage.js';
 import {
   putLibraryManifest, getLibraryManifest, getLibrarySyncMeta, putLibraryAsset,
   putLibraryAssetChunk, getLibraryAsset, resetLibrarySyncStoreForTests,
-} from '../../api/lib/library-sync-store.js';
+} from '../../api/_lib/library-sync-store.js';
 
 const images = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn() }));
 vi.mock('../../src/utils/image-store.js', async (original) => ({

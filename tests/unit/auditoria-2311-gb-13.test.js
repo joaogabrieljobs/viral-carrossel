@@ -8,8 +8,8 @@ import { resetStripeMock, stripeMock } from '../helpers/stripe-mock.js';
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
 
 import { makeReq, makeRes } from '../helpers/http.js';
-import { createAccessToken, COOKIE_NAME } from '../../api/lib/access.js';
-import { hashPassword } from '../../api/lib/password-auth.js';
+import { createAccessToken, COOKIE_NAME } from '../../api/_lib/access.js';
+import { hashPassword } from '../../api/_lib/password-auth.js';
 import loginHandler from '../../api/auth/login.js';
 import { accountHasPassword } from '../../src/lib/billing.js';
 import { WipeDeviceDialog } from '../../src/components/AccountProfile.jsx';

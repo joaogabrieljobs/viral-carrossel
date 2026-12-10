@@ -6,7 +6,7 @@ import {
   isValidPassword,
   normalizeEmail,
   generatePassword,
-} from '../../api/lib/password-auth.js';
+} from '../../api/_lib/password-auth.js';
 
 describe('password-auth', () => {
   it('normaliza e valida e-mail', () => {

@@ -4,15 +4,15 @@ import crypto from 'node:crypto';
 import { stripeMock, resetStripeMock } from '../helpers/stripe-mock.js';
 
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
-vi.mock('../../api/lib/library-sync-store.js', () => ({
+vi.mock('../../api/_lib/library-sync-store.js', () => ({
   getLibrarySyncMeta: vi.fn().mockResolvedValue(null),
 }));
 const tasks = vi.hoisted(() => []);
 vi.mock('@vercel/functions', () => ({ waitUntil: promise => tasks.push(promise) }));
 
 import { makeReq, makeRes, cookieValue } from '../helpers/http.js';
-import { COOKIE_NAME } from '../../api/lib/access.js';
-import { hashPassword } from '../../api/lib/password-auth.js';
+import { COOKIE_NAME } from '../../api/_lib/access.js';
+import { hashPassword } from '../../api/_lib/password-auth.js';
 import loginHandler from '../../api/auth/login.js';
 import registerHandler from '../../api/auth/register.js';
 import checkoutHandler from '../../api/stripe/checkout.js';

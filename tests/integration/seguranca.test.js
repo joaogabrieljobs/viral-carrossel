@@ -6,7 +6,7 @@ import { stripeMock, resetStripeMock, subAtiva } from '../helpers/stripe-mock.js
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
 
 import { makeReq, makeRes } from '../helpers/http.js';
-import { createAccessToken, billingDisabled, COOKIE_NAME } from '../../api/lib/access.js';
+import { createAccessToken, billingDisabled, COOKIE_NAME } from '../../api/_lib/access.js';
 import sessionHandler from '../../api/auth/session.js';
 import anthropicProxy from '../../api/anthropic/v1/messages.js';
 

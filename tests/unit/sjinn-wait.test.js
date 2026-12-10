@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../urlSourceFetch.js', () => ({ assertPublicHttpUrl: (url) => url }));
 
-import { waitForSjinnTask, SJINN_DEADLINE_MS } from '../../api/lib/sjinn.js';
+import { waitForSjinnTask, SJINN_DEADLINE_MS } from '../../api/_lib/sjinn.js';
 
 const status = (data) => ({ status: 200, json: async () => ({ success: true, data }) });
 const pending = () => status({ status: 0 });

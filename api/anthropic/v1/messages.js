@@ -8,9 +8,9 @@
  * O único caminho que usa chave de env é o proxy de dev do Vite (`vite.config.js`).
  */
 
-import { applyCors } from '../../lib/cors.js';
-import { requireActiveSubscription } from '../../lib/require-access.js';
-import { consumeRateLimit, rateLimitResponse } from '../../lib/rate-limit.js';
+import { applyCors } from '../../_lib/cors.js';
+import { requireActiveSubscription } from '../../_lib/require-access.js';
+import { consumeRateLimit, rateLimitResponse } from '../../_lib/rate-limit.js';
 
 const TARGET = 'https://api.anthropic.com/v1/messages';
 

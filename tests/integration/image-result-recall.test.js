@@ -3,7 +3,7 @@
 import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
-import { createImageQuotaPostgres } from '../../api/lib/image-quota-postgres.js';
+import { createImageQuotaPostgres } from '../../api/_lib/image-quota-postgres.js';
 
 vi.setConfig({ testTimeout: 30_000 });
 let db; let quota;

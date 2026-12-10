@@ -3,22 +3,22 @@ import { stripeMock, resetStripeMock, subAtiva } from '../helpers/stripe-mock.js
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
 vi.mock('@vercel/blob', () => ({ put: vi.fn(), del: vi.fn(), list: vi.fn(), issueSignedToken: vi.fn(), presignUrl: vi.fn() }));
 vi.mock('@vercel/functions', () => ({ waitUntil: vi.fn() }));
-vi.mock('../../api/lib/sjinn.js', () => ({
+vi.mock('../../api/_lib/sjinn.js', () => ({
   isSjinnConfigured: () => true, SJINN_DEADLINE_MS: 240000,
   createGptImage2Task: vi.fn(), waitForSjinnTask: vi.fn(), extractSjinnOutputUrl: () => 'https://example.com/result.png', downloadImageAsBase64: vi.fn(),
 }));
 import { put, del, list, issueSignedToken, presignUrl } from '@vercel/blob';
 import { waitUntil } from '@vercel/functions';
-import { createGptImage2Task, waitForSjinnTask, downloadImageAsBase64 } from '../../api/lib/sjinn.js';
-import { parseImageReferences, stageImageReferences, cleanupStaleImageReferences, REFERENCE_PREFIX, REFERENCE_URL_TTL_MS } from '../../api/lib/image-references.js';
+import { createGptImage2Task, waitForSjinnTask, downloadImageAsBase64 } from '../../api/_lib/sjinn.js';
+import { parseImageReferences, stageImageReferences, cleanupStaleImageReferences, REFERENCE_PREFIX, REFERENCE_URL_TTL_MS } from '../../api/_lib/image-references.js';
 import { MAX_REFERENCE_BYTES } from '../../shared/image-references.js';
 import { SJINN_PROMPT_LIMIT } from '../../shared/image-prompt.js';
 import handler from '../../api/ai/sjinn-image.js';
 import cleanupHandler from '../../api/cron/cleanup-image-references.js';
 import middleware from '../../middleware.js';
 import { makeReq, makeRes } from '../helpers/http.js';
-import { createAccessToken, COOKIE_NAME } from '../../api/lib/access.js';
-import { consumeImageCredit, getQuotaUsage, resetMemoryQuotas } from '../../api/lib/image-quota.js';
+import { createAccessToken, COOKIE_NAME } from '../../api/_lib/access.js';
+import { consumeImageCredit, getQuotaUsage, resetMemoryQuotas } from '../../api/_lib/image-quota.js';
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';
 
 beforeEach(() => {

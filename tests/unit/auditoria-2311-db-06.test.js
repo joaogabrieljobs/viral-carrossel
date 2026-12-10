@@ -7,14 +7,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const stores = vi.hoisted(() => ({ auth: vi.fn(), limit: vi.fn(), pgManifest: vi.fn() }));
 
-vi.mock('../../api/lib/require-access.js', () => ({ requireActiveSubscription: stores.auth }));
-vi.mock('../../api/lib/rate-limit.js', () => ({ consumeRateLimit: stores.limit, rateLimitResponse: vi.fn() }));
-vi.mock('../../api/lib/library-sync-store.js', () => ({
+vi.mock('../../api/_lib/require-access.js', () => ({ requireActiveSubscription: stores.auth }));
+vi.mock('../../api/_lib/rate-limit.js', () => ({ consumeRateLimit: stores.limit, rateLimitResponse: vi.fn() }));
+vi.mock('../../api/_lib/library-sync-store.js', () => ({
   getLibrarySyncMeta: vi.fn(), getLibraryManifest: vi.fn(), putLibraryManifest: vi.fn(),
   putLibraryAsset: vi.fn(), putLibraryAssetChunk: vi.fn(), getLibraryAsset: vi.fn(),
   resolveLibraryOwnerId: (access) => access.customerId || '',
 }));
-vi.mock('../../api/lib/library-sync-postgres.js', () => ({
+vi.mock('../../api/_lib/library-sync-postgres.js', () => ({
   getLibrarySyncMeta: vi.fn(), getLibraryManifest: stores.pgManifest, putLibraryManifest: vi.fn(),
 }));
 

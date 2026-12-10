@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
-import { cleanupStaleImageReferences } from '../lib/image-references.js';
-import { cleanupExpiredAgentTokens } from '../lib/agent-token-store.js';
-import { cleanupExpiredOAuthArtifacts } from '../lib/oauth-store.js';
+import { cleanupStaleImageReferences } from '../_lib/image-references.js';
+import { cleanupExpiredAgentTokens } from '../_lib/agent-token-store.js';
+import { cleanupExpiredOAuthArtifacts } from '../_lib/oauth-store.js';
 
 export const config = { maxDuration: 120 };
 

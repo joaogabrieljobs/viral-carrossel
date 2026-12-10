@@ -4,13 +4,13 @@ import { describe, expect, it, vi } from 'vitest';
 // criação de senha devolvia ao usuário a mensagem crua da exceção (inglês,
 // endereço do banco) ou o código "login_error".
 const records = vi.hoisted(() => vi.fn());
-vi.mock('../../api/lib/password-auth.js', async (original) => ({
+vi.mock('../../api/_lib/password-auth.js', async (original) => ({
   ...(await original()),
   passwordAuthConfigured: () => true,
   getAuthRecordsMatchingPassword: records,
 }));
 const { default: login } = await import('../../api/auth/login.js');
-const { publicErrorBody } = await import('../../api/lib/public-error.js');
+const { publicErrorBody } = await import('../../api/_lib/public-error.js');
 
 function res() {
   const out = { statusCode: 200, headers: {} };

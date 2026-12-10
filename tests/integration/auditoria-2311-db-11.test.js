@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { makeReq, makeRes } from '../helpers/http.js';
 import { createTemplatesHandler } from '../../api/templates.js';
-import { createPublishedTemplatesStore, MAX_PUBLISHES_PER_DAY } from '../../api/lib/published-templates-store.js';
+import { createPublishedTemplatesStore, MAX_PUBLISHES_PER_DAY } from '../../api/_lib/published-templates-store.js';
 import { buildTemplateContent } from '../../src/utils/published-template.js';
 
 let db;

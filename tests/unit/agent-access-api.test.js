@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const deps = vi.hoisted(() => ({
   access: vi.fn(), rate: vi.fn(), create: vi.fn(), list: vi.fn(), revoke: vi.fn(), revokeOAuth: vi.fn(),
 }));
-vi.mock('../../api/lib/require-access.js', () => ({ requireActiveSubscription: deps.access }));
-vi.mock('../../api/lib/rate-limit.js', () => ({
+vi.mock('../../api/_lib/require-access.js', () => ({ requireActiveSubscription: deps.access }));
+vi.mock('../../api/_lib/rate-limit.js', () => ({
   consumeRateLimit: deps.rate,
   rateLimitResponse: vi.fn(),
 }));
-vi.mock('../../api/lib/agent-token-store.js', () => ({
+vi.mock('../../api/_lib/agent-token-store.js', () => ({
   AgentTokenError: class AgentTokenError extends Error {},
   createAgentToken: deps.create,
   listAgentTokens: deps.list,

@@ -2,7 +2,7 @@
 // no slide, e a prévia cortava o texto em 500 caracteres sem avisar.
 import { describe, expect, it } from 'vitest';
 import { applyContentPatchToEntry, CONTENT_PATCH_SCHEMA, previewText, PREVIEW_TEXT_MAX, slideBlockType, slideBlocksView } from '../../shared/content-patch.js';
-import { projectDesignView } from '../../api/lib/visual-patch.js';
+import { projectDesignView } from '../../api/_lib/visual-patch.js';
 
 const table = [{ type: 'comparison', headers: ['Item', 'Valor'], rows: [['A', '10'], ['B', '20']] }];
 const table2 = [{ type: 'comparison', headers: ['Item', 'Valor'], rows: [['A', '15'], ['B', '25']] }];

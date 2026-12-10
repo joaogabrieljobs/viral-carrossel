@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createImageQuotaPostgres } from '../../api/lib/image-quota-postgres.js';
+import { createImageQuotaPostgres } from '../../api/_lib/image-quota-postgres.js';
 
 function fakeDatabase() {
   const periods = new Map();

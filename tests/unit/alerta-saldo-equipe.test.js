@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { sendProviderBalanceAlertEmail, resetTeamAlertThrottleForTests } from '../../api/lib/team-alert.js';
+import { sendProviderBalanceAlertEmail, resetTeamAlertThrottleForTests } from '../../api/_lib/team-alert.js';
 
 // Alerta de saldo do provedor por e-mail (docs/engineering/alerta-saldo-ia.md).
 const ok = () => vi.fn(async () => ({ ok: true, status: 200 }));

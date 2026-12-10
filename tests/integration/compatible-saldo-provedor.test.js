@@ -7,9 +7,9 @@ import { stripeMock, resetStripeMock, subAtiva } from '../helpers/stripe-mock.js
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
 
 import { makeReq, makeRes } from '../helpers/http.js';
-import { createAccessToken, COOKIE_NAME } from '../../api/lib/access.js';
+import { createAccessToken, COOKIE_NAME } from '../../api/_lib/access.js';
 import compatibleHandler from '../../api/ai/compatible.js';
-import { resetActiveAccessCacheForTests } from '../../api/lib/require-access.js';
+import { resetActiveAccessCacheForTests } from '../../api/_lib/require-access.js';
 import { PROVIDER_UNAVAILABLE_MESSAGE } from '../../shared/ai-provider-errors.js';
 
 const cookie = `${COOKIE_NAME}=${encodeURIComponent(createAccessToken({ customerId: 'cus_ok', email: 'x@teste.exemplo' }))}`;
@@ -75,7 +75,7 @@ describe('saldo do provedor de IA (teste real 03/12)', () => {
   });
 
   it('04/12: chave da plataforma também manda e-mail para a equipe; chave própria não', async () => {
-    const { resetTeamAlertThrottleForTests } = await import('../../api/lib/team-alert.js');
+    const { resetTeamAlertThrottleForTests } = await import('../../api/_lib/team-alert.js');
     resetTeamAlertThrottleForTests();
     process.env.RESEND_API_KEY = 're_fake';
     process.env.AUTH_EMAIL_FROM = 'Moont <nao-responda@moont.ai>';

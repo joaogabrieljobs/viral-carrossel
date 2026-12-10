@@ -1,7 +1,7 @@
-import { readCurrentAccessCookie, billingDisabled } from '../lib/access.js';
-import { resolveAccountEntitlement } from '../lib/account-entitlements.js';
-import { resolveLibraryOwnerId } from '../lib/library-sync-store.js';
-import { createAuthorizationCode, oauthResource, validateOAuthRequest } from '../lib/oauth-store.js';
+import { readCurrentAccessCookie, billingDisabled } from '../_lib/access.js';
+import { resolveAccountEntitlement } from '../_lib/account-entitlements.js';
+import { resolveLibraryOwnerId } from '../_lib/library-sync-store.js';
+import { createAuthorizationCode, oauthResource, validateOAuthRequest } from '../_lib/oauth-store.js';
 import { SCOPE_IMAGES, SCOPE_WRITE } from '../../shared/agent-scopes.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[char]));

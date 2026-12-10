@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocked = vi.hoisted(() => ({ connection: vi.fn(), project: vi.fn(), list: vi.fn() }));
-vi.mock('../../api/lib/postgres-connection.js', () => ({ getPostgresConnection: mocked.connection }));
-vi.mock('../../api/lib/library-sync-postgres.js', () => ({
+vi.mock('../../api/_lib/postgres-connection.js', () => ({ getPostgresConnection: mocked.connection }));
+vi.mock('../../api/_lib/library-sync-postgres.js', () => ({
   // Teto de armazenamento da conta: coberto em tests/unit/mcp-revisao-0912.test.js.
   assertAccountProjectUpdateFits: async () => {},
   getAccountProject: mocked.project,
@@ -12,7 +12,7 @@ vi.mock('../../api/lib/library-sync-postgres.js', () => ({
 import {
   applyAgentTextEdit, applyAgentVisualBatch, getAgentVisualJob,
   previewAgentTextEdit, previewAgentVisualBatch, undoAgentVisualBatch,
-} from '../../api/lib/agent-visual-batch.js';
+} from '../../api/_lib/agent-visual-batch.js';
 
 const clone = value => structuredClone(value);
 const owner = 'cus_alice';

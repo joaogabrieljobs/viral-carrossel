@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 const stripe = vi.hoisted(() => ({ list: vi.fn() }));
-vi.mock('../../api/lib/stripe.js', async (importOriginal) => ({
+vi.mock('../../api/_lib/stripe.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getStripe: () => ({ subscriptions: { list: stripe.list } }),
 }));

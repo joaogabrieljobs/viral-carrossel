@@ -10,10 +10,10 @@
 |---|---|---|
 | Entrada no editor | Um único portão: sem assinatura ativa, a tela é a de planos | `ViralCarrossel.jsx:7426` (`paywallOpen \|\| !accessActive`) |
 | Conta sem assinatura | Já existe. Cadastro cria a conta e manda escolher plano; login com senha certa e sem plano responde 402 `needCheckout`. Em nenhum dos dois casos o cookie de sessão `vc_access` é emitido | `api/auth/register.js`, `api/auth/login.js:76-89`, `api/auth/google/callback.js:155-174` |
-| Sessão | `GET /api/auth/session` já separa três estados: `anonymous`, `inactive` (tem e-mail, não tem plano) e ativo | `api/lib/billing-handlers.js:59-166` |
-| IA no servidor | Toda rota de IA confere a assinatura a cada chamada, independente do cookie: `ai/compatible`, `ai/ocr`, `ai/sjinn-image`, `anthropic/v1/messages`, `fetch-source`. Sem sessão 401, sem plano 402 | `api/lib/require-access.js` |
+| Sessão | `GET /api/auth/session` já separa três estados: `anonymous`, `inactive` (tem e-mail, não tem plano) e ativo | `api/_lib/billing-handlers.js:59-166` |
+| IA no servidor | Toda rota de IA confere a assinatura a cada chamada, independente do cookie: `ai/compatible`, `ai/ocr`, `ai/sjinn-image`, `anthropic/v1/messages`, `fetch-source`. Sem sessão 401, sem plano 402 | `api/_lib/require-access.js` |
 | Nuvem no servidor | Projetos, biblioteca, metadados da conta e compartilhamento por código também exigem assinatura | `api/projects.js`, `api/library-sync.js`, `api/account-library-meta.js`, `api/project-share.js` |
-| Agentes (ChatGPT/Codex) | Exigem assinatura | `api/oauth/authorize.js`, `api/agent-access.js`, `api/lib/agent-token-store.js` |
+| Agentes (ChatGPT/Codex) | Exigem assinatura | `api/oauth/authorize.js`, `api/agent-access.js`, `api/_lib/agent-token-store.js` |
 | IA no cliente | Passa por poucas funções: `callAI`, `callAIwithSearch`, `generateDALLE*`, `generateZaiImage` (`src/utils/ai-client.js`), leitura de carrossel por imagem (`src/utils/carousel-ocr.js`) e importação por link | 11 arquivos chamam essas funções |
 | Chave própria | Com chave própria de imagem, o navegador pode falar direto com o provedor, sem passar pelo servidor do Moont | `src/utils/ai-client.js`, `KeysModal.jsx` |
 | Criar sem IA | Já existe: "Quer começar do zero? … Ir para o editor" abre projeto com um card vazio | `CreateProjectFlow.jsx:334`, `ViralCarrossel.jsx:6205` |
@@ -80,7 +80,7 @@ Conta sem assinatura cria, edita e exporta um carrossel manual; todo ponto de IA
 
 - `shared/plans.js`: `FREE_PLAN` e `FREE_PROJECT_LIMIT` (3), fora de `PLAN_ORDER`.
 - `api/auth/register.js`, `api/auth/login.js`, `api/auth/google/callback.js`: emitem `vc_access` para conta sem assinatura. O Google passa a criar a conta na primeira entrada (antes devolvia `?login=no_subscription`).
-- `api/lib/billing-handlers.js`: a sessão de conta sem assinatura responde `{ active: false, free: true, tier: 'free', plan, customerId }`.
+- `api/_lib/billing-handlers.js`: a sessão de conta sem assinatura responde `{ active: false, free: true, tier: 'free', plan, customerId }`.
 - Nenhuma rota de IA, nuvem ou agente foi alterada.
 
 ### Editor

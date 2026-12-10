@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { makeRes } from '../helpers/http.js';
-import { rateLimitResponse } from '../../api/lib/rate-limit.js';
+import { rateLimitResponse } from '../../api/_lib/rate-limit.js';
 import { VISUAL_PRESETS } from '../../src/styles/visual-presets.jsx';
 
 const source = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
@@ -22,8 +22,8 @@ const FORBIDDEN = {
   'src/components/panels/SlideLogoPanel.jsx': ['Carrega uma logo', 'Carrega a logo', 'importa um PNG', 'ajuste no slider', 'mantém-se', 'Desfazer: Cmd+Z'],
   'src/components/panels/BrandWorkspacePanel.jsx': ['Gerir'],
   'src/components/AccountHomeShell.jsx': ['eliminação'],
-  'api/lib/rate-limit.js': ['Demasiados pedidos'],
-  'api/lib/oauth-rate-limit.js': ['Demasiados pedidos'],
+  'api/_lib/rate-limit.js': ['Demasiados pedidos'],
+  'api/_lib/oauth-rate-limit.js': ['Demasiados pedidos'],
 };
 
 describe('UX-09 — texto de interface sem jargão, inglês ou português de Portugal', () => {

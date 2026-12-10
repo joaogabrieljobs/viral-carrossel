@@ -3,10 +3,10 @@
  * GET  → meta ou manifesto completo (?full=1) ou asset (?asset=id)
  * POST → action: push | putAsset | putAssetChunk | status
  */
-import { applyCors } from './lib/cors.js';
-import { publicErrorBody } from './lib/public-error.js';
-import { requireActiveSubscription } from './lib/require-access.js';
-import { consumeRateLimit, rateLimitResponse } from './lib/rate-limit.js';
+import { applyCors } from './_lib/cors.js';
+import { publicErrorBody } from './_lib/public-error.js';
+import { requireActiveSubscription } from './_lib/require-access.js';
+import { consumeRateLimit, rateLimitResponse } from './_lib/rate-limit.js';
 import {
   getLibrarySyncMeta as getLegacyLibrarySyncMeta,
   getLibraryManifest as getLegacyLibraryManifest,
@@ -15,12 +15,12 @@ import {
   putLibraryAssetChunk,
   getLibraryAsset,
   resolveLibraryOwnerId,
-} from './lib/library-sync-store.js';
+} from './_lib/library-sync-store.js';
 import {
   getLibrarySyncMeta as getPostgresLibrarySyncMeta,
   getLibraryManifest as getPostgresLibraryManifest,
   putLibraryManifest as putPostgresLibraryManifest,
-} from './lib/library-sync-postgres.js';
+} from './_lib/library-sync-postgres.js';
 
 export const config = { maxDuration: 60 };
 

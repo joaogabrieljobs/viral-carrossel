@@ -2,7 +2,7 @@
 // assistente; a geração continua no app, que abre o assistente na Revisão.
 import { describe, expect, it, vi } from 'vitest';
 import { buildAgentProject, normalizePendingCreation, pendingCreationToResume, CREATE_PROJECT_INPUT_PROPERTIES } from '../../shared/agent-create-project.js';
-import { agentProjectId, createAgentProject, CREATE_PROJECT_NEXT_STEP } from '../../api/lib/agent-create-project.js';
+import { agentProjectId, createAgentProject, CREATE_PROJECT_NEXT_STEP } from '../../api/_lib/agent-create-project.js';
 import { creationStateFromPendingCreation } from '../../src/utils/create-project-flow.js';
 import { ensureDocShape } from '../../src/utils/doc-schema.js';
 import { projectHasCarouselContent } from '../../src/utils/context-status.js';

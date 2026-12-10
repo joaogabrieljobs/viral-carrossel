@@ -8,15 +8,15 @@
 
 | Tema | Como está | Onde |
 |---|---|---|
-| Padrão visual salvo | Objeto com marca visual (cores, fontes, tipografia, ornamentos) e padrões de card (layout, zonas, deslocamentos, sobreposição, tamanhos). Até 24 por conta. Sincroniza com a conta dentro dos metadados (limite de 512 KB para todos os metadados juntos) | `src/utils/custom-visual-presets.js`, `api/lib/library-sync-postgres.js:15-18` |
+| Padrão visual salvo | Objeto com marca visual (cores, fontes, tipografia, ornamentos) e padrões de card (layout, zonas, deslocamentos, sobreposição, tamanhos). Até 24 por conta. Sincroniza com a conta dentro dos metadados (limite de 512 KB para todos os metadados juntos) | `src/utils/custom-visual-presets.js`, `api/_lib/library-sync-postgres.js:15-18` |
 | O que o padrão captura | **Um card só** (o card ativo no momento de salvar). Não leva logo, @, nome, bio, fotos, título, texto nem legenda | `ViralCarrossel.jsx:2549-2561` |
 | Vazamento possível | Alguns campos capturados são texto livre: `footerPillText`, `footerBarLeft/Center/Right`, `cultureHeaderLeft/Center/Year` (marca) e `eyebrowText`, `strikethroughText`, `afterTitleText` (card). Os padrões oficiais usam `{handle}`, `{marca}`, `{ano}`; o do usuário grava o que estiver escrito | `custom-visual-presets.js:4-37`, `src/utils/preset-tokens.js` |
 | Gestão do padrão | Só salvar. Não há excluir nem renomear. O texto de ajuda diz "neste navegador", mas ele sincroniza | `SidebarContent.jsx:2258-2290` |
 | Aplicar padrão | Já preserva o conteúdo do projeto de destino (título, textos, fotos, legenda) e recompõe os cards | `ViralCarrossel.jsx:1376-1408`, `src/utils/visual-scope.js:7-24` |
 | Composição social | Zonas em porcentagem do card (`photo`, `title`, `subtitle`, `top`, `bottom`), quatro composições oficiais, escolhidas pelo conteúdo do card. Não age sobre padrão do usuário | `src/utils/social-visual-composition.js` |
-| Compartilhar por código | Projeto inteiro, com conteúdo, por código de 8 caracteres; exige assinatura; expira em 30 dias; guarda em Redis ou arquivo, não no banco | `api/project-share.js`, `api/lib/project-share-store.js` |
-| Banco | Postgres, esquema `moont`, 14 migrações. Nenhuma política de linha: só o servidor acessa. Dono dos dados é o cliente Stripe (`cus_…`) | `db/migrations/`, `api/lib/postgres-connection.js` |
-| Listas do que é visual | O servidor já tem listas de campos visuais permitidos (usadas pelo agente) | `api/lib/visual-patch.js:17-55` |
+| Compartilhar por código | Projeto inteiro, com conteúdo, por código de 8 caracteres; exige assinatura; expira em 30 dias; guarda em Redis ou arquivo, não no banco | `api/project-share.js`, `api/_lib/project-share-store.js` |
+| Banco | Postgres, esquema `moont`, 14 migrações. Nenhuma política de linha: só o servidor acessa. Dono dos dados é o cliente Stripe (`cus_…`) | `db/migrations/`, `api/_lib/postgres-connection.js` |
+| Listas do que é visual | O servidor já tem listas de campos visuais permitidos (usadas pelo agente) | `api/_lib/visual-patch.js:17-55` |
 | "Templates" no app | Já existe um modal "Templates": 16 arcos de conteúdo oficiais. É outra coisa; o nome colide | `src/components/TemplatesModal.jsx` |
 | Funções no servidor | 33 funções em `api/` | — |
 
@@ -89,7 +89,7 @@ Publicar, listar, aplicar e despublicar funcionam de ponta a ponta entre duas co
 |---|---|
 | Modelo: montar, limpar por lista permitida, aplicar, prévia | `src/utils/published-template.js` (o servidor usa o mesmo módulo) |
 | Banco | `db/migrations/015_published_templates.sql` (`published_templates`, `published_template_reports`) |
-| Loja (dono conferido no SQL) | `api/lib/published-templates-store.js` |
+| Loja (dono conferido no SQL) | `api/_lib/published-templates-store.js` |
 | Rota | `api/templates.js` (exige conta; não exige assinatura) |
 | Interface | `src/components/TemplateGalleryModal.jsx` (Galeria · Meus modelos · Publicar), entrada em Ajustes (Criar rápido) e em Visual |
 

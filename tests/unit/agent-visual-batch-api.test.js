@@ -6,13 +6,13 @@ const mocked = vi.hoisted(() => ({
   previewText: vi.fn(), applyText: vi.fn(),
   image: vi.fn(), create: vi.fn(),
 }));
-vi.mock('../../api/lib/agent-create-project.js', () => ({ createAgentProject: mocked.create }));
-vi.mock('../../api/lib/agent-image-generation.js', () => ({ startAgentImageJob: mocked.image, getAgentChangeStatus: mocked.job }));
-vi.mock('../../api/lib/agent-token-store.js', () => ({ authenticateAgentRequest: mocked.auth }));
-vi.mock('../../api/lib/rate-limit.js', () => ({
+vi.mock('../../api/_lib/agent-create-project.js', () => ({ createAgentProject: mocked.create }));
+vi.mock('../../api/_lib/agent-image-generation.js', () => ({ startAgentImageJob: mocked.image, getAgentChangeStatus: mocked.job }));
+vi.mock('../../api/_lib/agent-token-store.js', () => ({ authenticateAgentRequest: mocked.auth }));
+vi.mock('../../api/_lib/rate-limit.js', () => ({
   consumeRateLimit: mocked.limit, rateLimitResponse: mocked.rateResponse,
 }));
-vi.mock('../../api/lib/agent-visual-batch.js', () => ({
+vi.mock('../../api/_lib/agent-visual-batch.js', () => ({
   listAgentProjects: mocked.list, getAgentProject: mocked.project,
   getAgentVisualJob: mocked.job, previewAgentVisualBatch: mocked.preview,
   applyAgentVisualBatch: mocked.apply, undoAgentVisualBatch: mocked.undo,

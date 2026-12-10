@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyVisualPatchToEntry, projectDesignView, validateVisualPatch } from '../../api/lib/visual-patch.js';
+import { applyVisualPatchToEntry, projectDesignView, validateVisualPatch } from '../../api/_lib/visual-patch.js';
 import { mkSlide } from '../../src/utils/doc-schema.js';
 
 describe('per-card procedure label emphasis', () => {

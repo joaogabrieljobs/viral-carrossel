@@ -1,15 +1,15 @@
 /** Gestão de credenciais pessoais para ligar o Codex ao Moont. */
-import { allowedOrigins, applyCors } from './lib/cors.js';
-import { requireActiveSubscription } from './lib/require-access.js';
-import { resolveLibraryOwnerId } from './lib/library-sync-store.js';
-import { consumeRateLimit, rateLimitResponse } from './lib/rate-limit.js';
+import { allowedOrigins, applyCors } from './_lib/cors.js';
+import { requireActiveSubscription } from './_lib/require-access.js';
+import { resolveLibraryOwnerId } from './_lib/library-sync-store.js';
+import { consumeRateLimit, rateLimitResponse } from './_lib/rate-limit.js';
 import {
   AgentTokenError,
   createAgentToken,
   listAgentTokens,
   revokeAgentToken,
   revokeOAuthConnection,
-} from './lib/agent-token-store.js';
+} from './_lib/agent-token-store.js';
 
 export const config = { maxDuration: 30 };
 

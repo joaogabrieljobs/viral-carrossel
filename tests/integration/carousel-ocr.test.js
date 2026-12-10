@@ -69,7 +69,7 @@ describe('/api/ai/ocr — estorno só para falha do provedor, com teto diário',
     // Módulos novos: o 401 do teste anterior deixa o provedor em pausa por 5 min.
     vi.resetModules();
     freshHandler = (await import('../../api/ai/ocr.js')).default;
-    const { resetRateLimits } = await import('../../api/lib/rate-limit.js');
+    const { resetRateLimits } = await import('../../api/_lib/rate-limit.js');
     resetRateLimits();
   });
   afterEach(() => {

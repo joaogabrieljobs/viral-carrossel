@@ -8,26 +8,26 @@ const mocked = vi.hoisted(() => ({
   waitUntil: vi.fn(),
 }));
 vi.mock('@vercel/functions', () => ({ waitUntil: mocked.waitUntil }));
-vi.mock('../../api/lib/stripe.js', () => ({ findActiveSubscription: mocked.subscription }));
-vi.mock('../../api/lib/plans.js', () => ({
+vi.mock('../../api/_lib/stripe.js', () => ({ findActiveSubscription: mocked.subscription }));
+vi.mock('../../api/_lib/plans.js', () => ({
   resolveTierFromSubscription: () => 'creator', imageQuotaForTier: () => 50,
   imageLimitForEntitlement: (entitlement) => (entitlement?.unlimitedImages === true ? 1_000_000 : 50),
   periodBoundsFromSubscription: () => ({ periodStartSec: 100, periodEndSec: 200 }),
 }));
-vi.mock('../../api/lib/image-quota.js', () => ({
+vi.mock('../../api/_lib/image-quota.js', () => ({
   getQuotaUsage: mocked.usage, consumeImageCredit: mocked.consume,
   refundImageCredit: mocked.refund, settleImageCredit: mocked.settle,
 }));
-vi.mock('../../api/lib/sjinn.js', () => ({
+vi.mock('../../api/_lib/sjinn.js', () => ({
   isSjinnConfigured: () => true, createGptImage2Task: mocked.create,
   waitForSjinnTask: mocked.wait, downloadImageAsBase64: mocked.download,
   extractSjinnOutputUrl: data => data?.url || null, SJINN_DEADLINE_MS: 240000,
 }));
-vi.mock('../../api/lib/library-sync-store.js', () => ({
+vi.mock('../../api/_lib/library-sync-store.js', () => ({
   putLibraryAsset: mocked.put, putLibraryAssetChunk: mocked.putChunk, ASSET_CHUNK_CHARS: 40,
 }));
-vi.mock('../../api/lib/library-sync-postgres.js', () => ({ getAccountProject: mocked.project }));
-vi.mock('../../api/lib/agent-visual-batch.js', async importOriginal => {
+vi.mock('../../api/_lib/library-sync-postgres.js', () => ({ getAccountProject: mocked.project }));
+vi.mock('../../api/_lib/agent-visual-batch.js', async importOriginal => {
   const actual = await importOriginal();
   return {
     selectImageSlides: actual.selectImageSlides, isImageJobStale: actual.isImageJobStale,
@@ -43,8 +43,8 @@ vi.mock('../../api/lib/agent-visual-batch.js', async importOriginal => {
 import {
   startAgentImageJob, runAgentImageJob, getAgentChangeStatus, imageAspectRatio,
   imageOperationId, reconcileAgentImageCredits, storeGeneratedAsset,
-} from '../../api/lib/agent-image-generation.js';
-import { imageJobHash } from '../../api/lib/agent-visual-batch.js';
+} from '../../api/_lib/agent-image-generation.js';
+import { imageJobHash } from '../../api/_lib/agent-visual-batch.js';
 
 const owner = 'cus_1';
 const requestId = 'image-request-01';

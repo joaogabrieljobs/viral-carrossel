@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { periodBoundsFromSubscription } from '../../api/lib/plans.js';
+import { periodBoundsFromSubscription } from '../../api/_lib/plans.js';
 
 const start = 1791846000;
 const end = 1794524400;

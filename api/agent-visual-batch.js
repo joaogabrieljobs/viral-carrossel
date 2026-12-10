@@ -1,15 +1,15 @@
 /** Bearer-only, visual-only batch operations for the local Moont MCP plugin. */
-import { applyCors } from './lib/cors.js';
-import { consumeRateLimit, rateLimitResponse } from './lib/rate-limit.js';
-import { authenticateAgentRequest } from './lib/agent-token-store.js';
+import { applyCors } from './_lib/cors.js';
+import { consumeRateLimit, rateLimitResponse } from './_lib/rate-limit.js';
+import { authenticateAgentRequest } from './_lib/agent-token-store.js';
 import {
   applyAgentTextEdit, applyAgentVisualBatch, getAgentProject,
   listAgentProjects, previewAgentTextEdit, previewAgentVisualBatch, undoAgentVisualBatch,
-} from './lib/agent-visual-batch.js';
-import { VISUAL_PATCH_SCHEMA } from './lib/visual-patch.js';
-import { CONTENT_PATCH_SCHEMA } from './lib/content-patch.js';
-import { getAgentChangeStatus, startAgentImageJob } from './lib/agent-image-generation.js';
-import { createAgentProject } from './lib/agent-create-project.js';
+} from './_lib/agent-visual-batch.js';
+import { VISUAL_PATCH_SCHEMA } from './_lib/visual-patch.js';
+import { CONTENT_PATCH_SCHEMA } from './_lib/content-patch.js';
+import { getAgentChangeStatus, startAgentImageJob } from './_lib/agent-image-generation.js';
+import { createAgentProject } from './_lib/agent-create-project.js';
 import { SCOPE_IMAGES, SCOPE_READ, SCOPE_WRITE } from '../shared/agent-scopes.js';
 
 export const config = { maxDuration: 300 };

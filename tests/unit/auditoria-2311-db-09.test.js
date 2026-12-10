@@ -6,7 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
-import { createLibraryPostgresStore } from '../../api/lib/library-sync-postgres.js';
+import { createLibraryPostgresStore } from '../../api/_lib/library-sync-postgres.js';
 
 vi.setConfig({ testTimeout: 60_000 });
 let db; let store; let clock = 1_800_000_000_000;

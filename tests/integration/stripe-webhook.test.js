@@ -7,7 +7,7 @@ import { beforeEach, describe, it, expect, vi } from 'vitest';
 import crypto from 'node:crypto';
 
 const trace = vi.hoisted(() => ({ record: vi.fn() }));
-vi.mock('../../api/lib/billing-event-store.js', () => ({ recordBillingEvent: trace.record }));
+vi.mock('../../api/_lib/billing-event-store.js', () => ({ recordBillingEvent: trace.record }));
 import webhookHandler from '../../api/stripe/webhook.js';
 
 const SECRET = process.env.STRIPE_WEBHOOK_SECRET;

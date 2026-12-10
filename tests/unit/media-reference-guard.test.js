@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { preserveDroppedMediaReferences } from '../../api/lib/media-reference-guard.js';
+import { preserveDroppedMediaReferences } from '../../api/_lib/media-reference-guard.js';
 
 const previous = { id: 'p', doc: { slides: [
   { id: 's1', title: 'A', bgImageAssetId: 'original_chunks_aaa', bgImageId: 'img_1' },

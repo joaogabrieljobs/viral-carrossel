@@ -8,10 +8,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 
 const holder = vi.hoisted(() => ({ sql: null }));
-vi.mock('../../api/lib/postgres-connection.js', () => ({ getPostgresConnection: () => holder.sql }));
+vi.mock('../../api/_lib/postgres-connection.js', () => ({ getPostgresConnection: () => holder.sql }));
 
-import { createLibraryPostgresStore } from '../../api/lib/library-sync-postgres.js';
-import { closeAgentImageJobWithoutProject } from '../../api/lib/agent-visual-batch.js';
+import { createLibraryPostgresStore } from '../../api/_lib/library-sync-postgres.js';
+import { closeAgentImageJobWithoutProject } from '../../api/_lib/agent-visual-batch.js';
 
 vi.setConfig({ testTimeout: 30_000 });
 const OWNER = 'cus_mcp';

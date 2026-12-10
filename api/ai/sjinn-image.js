@@ -5,14 +5,14 @@
  * Body: { prompt: string, aspectRatio?: '2:3'|'1:1'|..., imageList?: (HTTPS | data URL)[] }
  * Resposta: { b64_json, mime, quota: { used, limit, remaining, tier } }
  */
-import { publicErrorBody } from '../lib/public-error.js';
+import { publicErrorBody } from '../_lib/public-error.js';
 import { waitUntil } from '@vercel/functions';
 import { randomUUID } from 'node:crypto';
-import { applyCors } from '../lib/cors.js';
-import { requireActiveSubscription } from '../lib/require-access.js';
-import { resolveAccountEntitlement } from '../lib/account-entitlements.js';
-import { billingDisabled } from '../lib/access.js';
-import { imageLimitForEntitlement } from '../lib/plans.js';
+import { applyCors } from '../_lib/cors.js';
+import { requireActiveSubscription } from '../_lib/require-access.js';
+import { resolveAccountEntitlement } from '../_lib/account-entitlements.js';
+import { billingDisabled } from '../_lib/access.js';
+import { imageLimitForEntitlement } from '../_lib/plans.js';
 import {
   consumeImageCredit,
   refundImageCredit,
@@ -21,9 +21,9 @@ import {
   rememberImageResult,
   recallImageResult,
   rememberImageTask,
-} from '../lib/image-quota.js';
-import { consumeRateLimit, rateLimitResponse } from '../lib/rate-limit.js';
-import { parseImageReferences, assertReferenceStorageConfigured, stageImageReferences } from '../lib/image-references.js';
+} from '../_lib/image-quota.js';
+import { consumeRateLimit, rateLimitResponse } from '../_lib/rate-limit.js';
+import { parseImageReferences, assertReferenceStorageConfigured, stageImageReferences } from '../_lib/image-references.js';
 import { SJINN_PROMPT_LIMIT } from '../../shared/image-prompt.js';
 import {
   isSjinnConfigured,
@@ -32,7 +32,7 @@ import {
   downloadImageAsBase64,
   extractSjinnOutputUrl,
   SJINN_DEADLINE_MS,
-} from '../lib/sjinn.js';
+} from '../_lib/sjinn.js';
 
 export const config = {
   // Plano Pro permite 300 s. Geração típica ~82 s, com cauda bem acima disso.

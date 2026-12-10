@@ -15,10 +15,10 @@ const sjinn = vi.hoisted(() => ({
   downloadImageAsBase64: vi.fn(),
 }));
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
-vi.mock('../../api/lib/image-quota-postgres.js', () => quota);
+vi.mock('../../api/_lib/image-quota-postgres.js', () => quota);
 // MOONT-0912-05: a rota consulta a marca de revisão antes da quota; aqui não há marca.
-vi.mock('../../api/lib/billing-holds.js', () => ({ billingHolds: () => ({ hasOpenHold: async () => false }) }));
-vi.mock('../../api/lib/sjinn.js', () => ({
+vi.mock('../../api/_lib/billing-holds.js', () => ({ billingHolds: () => ({ hasOpenHold: async () => false }) }));
+vi.mock('../../api/_lib/sjinn.js', () => ({
   isSjinnConfigured: () => true,
   SJINN_DEADLINE_MS: 240_000,
   createGptImage2Task: sjinn.createGptImage2Task,
@@ -28,7 +28,7 @@ vi.mock('../../api/lib/sjinn.js', () => ({
 }));
 
 import handler from '../../api/ai/sjinn-image.js';
-import { createAccessToken, COOKIE_NAME } from '../../api/lib/access.js';
+import { createAccessToken, COOKIE_NAME } from '../../api/_lib/access.js';
 import { makeReq, makeRes } from '../helpers/http.js';
 
 const customerId = 'cus_pg_img';

@@ -1,6 +1,6 @@
-import { publicErrorBody } from '../lib/public-error.js';
+import { publicErrorBody } from '../_lib/public-error.js';
 import { timingSafeEqual } from 'crypto';
-import { applyCors } from '../lib/cors.js';
+import { applyCors } from '../_lib/cors.js';
 import {
   normalizeEmail,
   isValidEmail,
@@ -8,11 +8,11 @@ import {
   generatePassword,
   upsertPassword,
   passwordAuthConfigured,
-} from '../lib/password-auth.js';
-import { getStripe } from '../lib/stripe.js';
-import { resolveAccountEntitlement } from '../lib/account-entitlements.js';
-import { consumeRateLimit, rateLimitResponse } from '../lib/rate-limit.js';
-import { accountIdentityBackendEnabled } from '../lib/account-identity-postgres.js';
+} from '../_lib/password-auth.js';
+import { getStripe } from '../_lib/stripe.js';
+import { resolveAccountEntitlement } from '../_lib/account-entitlements.js';
+import { consumeRateLimit, rateLimitResponse } from '../_lib/rate-limit.js';
+import { accountIdentityBackendEnabled } from '../_lib/account-identity-postgres.js';
 
 function readBody(req) {
   if (!req.body) return {};

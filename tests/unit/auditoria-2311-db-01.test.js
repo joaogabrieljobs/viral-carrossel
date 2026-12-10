@@ -6,7 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
-import { createLibraryPostgresStore, jsonbSafeText } from '../../api/lib/library-sync-postgres.js';
+import { createLibraryPostgresStore, jsonbSafeText } from '../../api/_lib/library-sync-postgres.js';
 
 vi.setConfig({ testTimeout: 30_000 });
 const OWNER = 'cus_db01';

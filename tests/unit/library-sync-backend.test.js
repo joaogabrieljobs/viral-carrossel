@@ -7,12 +7,12 @@ const stores = vi.hoisted(() => ({
   asset: vi.fn(),
 }));
 
-vi.mock('../../api/lib/require-access.js', () => ({ requireActiveSubscription: stores.auth }));
-vi.mock('../../api/lib/rate-limit.js', () => ({
+vi.mock('../../api/_lib/require-access.js', () => ({ requireActiveSubscription: stores.auth }));
+vi.mock('../../api/_lib/rate-limit.js', () => ({
   consumeRateLimit: stores.limit,
   rateLimitResponse: vi.fn(),
 }));
-vi.mock('../../api/lib/library-sync-store.js', () => ({
+vi.mock('../../api/_lib/library-sync-store.js', () => ({
   getLibrarySyncMeta: stores.legacyMeta,
   getLibraryManifest: stores.legacyManifest,
   putLibraryManifest: stores.legacyPut,
@@ -21,7 +21,7 @@ vi.mock('../../api/lib/library-sync-store.js', () => ({
   getLibraryAsset: stores.asset,
   resolveLibraryOwnerId: (access) => access.customerId || '',
 }));
-vi.mock('../../api/lib/library-sync-postgres.js', () => ({
+vi.mock('../../api/_lib/library-sync-postgres.js', () => ({
   getLibrarySyncMeta: stores.pgMeta,
   getLibraryManifest: stores.pgManifest,
   putLibraryManifest: stores.pgPut,

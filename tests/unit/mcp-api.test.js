@@ -5,14 +5,14 @@ const mocked = vi.hoisted(() => ({
   previewText: vi.fn(), applyText: vi.fn(), previewVisual: vi.fn(), applyVisual: vi.fn(), undo: vi.fn(),
   image: vi.fn(), create: vi.fn(),
 }));
-vi.mock('../../api/lib/agent-create-project.js', () => ({ createAgentProject: mocked.create }));
-vi.mock('../../api/lib/agent-image-generation.js', () => ({ startAgentImageJob: mocked.image, getAgentChangeStatus: mocked.job }));
-vi.mock('../../api/lib/agent-token-store.js', async () => {
+vi.mock('../../api/_lib/agent-create-project.js', () => ({ createAgentProject: mocked.create }));
+vi.mock('../../api/_lib/agent-image-generation.js', () => ({ startAgentImageJob: mocked.image, getAgentChangeStatus: mocked.job }));
+vi.mock('../../api/_lib/agent-token-store.js', async () => {
   class AgentTokenError extends Error { constructor(status, code, message) { super(message); this.status = status; this.code = code; } }
   return { AgentTokenError, authenticateAgentRequest: mocked.auth };
 });
-vi.mock('../../api/lib/rate-limit.js', () => ({ consumeRateLimit: mocked.limit, rateLimitResponse: vi.fn() }));
-vi.mock('../../api/lib/agent-visual-batch.js', () => ({
+vi.mock('../../api/_lib/rate-limit.js', () => ({ consumeRateLimit: mocked.limit, rateLimitResponse: vi.fn() }));
+vi.mock('../../api/_lib/agent-visual-batch.js', () => ({
   listAgentProjects: mocked.list, getAgentProject: mocked.project, getAgentVisualJob: mocked.job,
   previewAgentTextEdit: mocked.previewText, applyAgentTextEdit: mocked.applyText,
   previewAgentVisualBatch: mocked.previewVisual, applyAgentVisualBatch: mocked.applyVisual,
@@ -128,7 +128,7 @@ describe('remote MCP endpoint', () => {
   });
 
   it('responde 401 com descoberta OAuth quando a credencial falta', async () => {
-    const { AgentTokenError } = await import('../../api/lib/agent-token-store.js');
+    const { AgentTokenError } = await import('../../api/_lib/agent-token-store.js');
     mocked.auth.mockRejectedValue(new AgentTokenError(401, 'agent_token_missing', 'ausente'));
     const result = await send({ jsonrpc: '2.0', id: 1, method: 'initialize' }, { 'content-type': 'application/json' });
     expect(result.status).toBe(401);
@@ -140,7 +140,7 @@ describe('remote MCP endpoint', () => {
 // recebiam 429 no lugar do 401 que abre o login.
 describe('B08 — 401 antes do 429 no MCP', () => {
   it('pedido sem chave recebe 401 com desafio sem consultar balde algum', async () => {
-    const { AgentTokenError } = await import('../../api/lib/agent-token-store.js');
+    const { AgentTokenError } = await import('../../api/_lib/agent-token-store.js');
     mocked.auth.mockRejectedValue(new AgentTokenError(401, 'agent_token_missing', 'sem chave'));
     mocked.limit.mockResolvedValue({ retryAfterSec: 30 });
     const out = await send({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, { 'content-type': 'application/json' });
@@ -150,7 +150,7 @@ describe('B08 — 401 antes do 429 no MCP', () => {
   });
 
   it('chave vencida usa balde próprio, mais largo, e responde 401 enquanto há folga', async () => {
-    const { AgentTokenError } = await import('../../api/lib/agent-token-store.js');
+    const { AgentTokenError } = await import('../../api/_lib/agent-token-store.js');
     mocked.auth.mockRejectedValue(new AgentTokenError(401, 'agent_token_invalid', 'vencida'));
     const out = await send({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
     expect(out.status).toBe(401);

@@ -1,6 +1,6 @@
 /**
  * Vocabulário dos ajustes visuais (só estilo, nunca texto ou imagem) e a
- * validação de um patch. Usado pelo agente (api/lib/visual-patch.js) e pela
+ * validação de um patch. Usado pelo agente (api/_lib/visual-patch.js) e pela
  * conversa do editor (src/utils/slide-chat-visual.js): o mesmo contrato nos dois.
  */
 export const record = value => value !== null && typeof value === 'object' && !Array.isArray(value)

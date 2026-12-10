@@ -58,7 +58,7 @@ Reembolso e mudança de plano no Stripe (continuam no painel do Stripe), envio d
 
 - **Banco:** `db/migrations/018_admin_console.sql` cria `moont.admin_roles` (papel `admin` ou `suporte`), `moont.admin_actions` (trilha; trigger recusa UPDATE, DELETE e TRUNCATE) e `moont.admin_challenges` (códigos por e-mail: hash do código, 10 minutos, 5 tentativas, uso único, amarrado ao pedido exato).
 - **Quem entra:** `admin_roles` sem revogação, ou a lista de emergência `MOONT_ADMIN_ACCOUNTS` (ids `cus_…`). Quem tem papel também modera modelos (`published-templates-store.js`). Papel se dá por SQL nesta entrega; não há tela para isso.
-- **API:** `api/admin.js` + `api/lib/admin-store.js`. Sem papel: 404 em tudo. `suporte` só lê. Conceder e revogar isenção usam `grantAccess`/`revokeAccess` com ganchos que conferem o código e gravam a trilha dentro da mesma transação. A concessão nova usa como âncora o ciclo de cota em uso pela conta (sem zerar contador).
+- **API:** `api/admin.js` + `api/_lib/admin-store.js`. Sem papel: 404 em tudo. `suporte` só lê. Conceder e revogar isenção usam `grantAccess`/`revokeAccess` com ganchos que conferem o código e gravam a trilha dentro da mesma transação. A concessão nova usa como âncora o ciclo de cota em uso pela conta (sem zerar contador).
 - **Tela:** `/admin` (`src/admin/AdminEntry.jsx` confere o papel antes de baixar `src/admin/AdminConsole.jsx`). Abas Início, Contas (busca e ficha), Isenções, Moderação (a mesma fila da galeria), Saúde e Trilha. Tabela a partir de 900 px; cards no celular.
 - **Testes:** `tests/integration/admin-console.test.js` (PGlite com todas as migrações) e `tests/e2e/console-admin.spec.js`.
 

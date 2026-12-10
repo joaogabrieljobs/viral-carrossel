@@ -6,7 +6,7 @@ import {
   findActiveSubscription,
   findRecoverableSubscription,
   isSubscriptionActive,
-} from '../lib/stripe.js';
+} from './stripe.js';
 import {
   createAccessToken,
   setAccessCookie,
@@ -20,7 +20,7 @@ import {
   setCheckoutIdentityCookie,
   clearCheckoutIdentityCookie,
   billingDisabled,
-} from '../lib/access.js';
+} from './access.js';
 import {
   PLAN_ORDER,
   getPlan,

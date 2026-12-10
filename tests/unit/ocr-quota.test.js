@@ -3,7 +3,7 @@ import {
   consumeOcrCredit,
   refundOcrCredit,
   resetOcrQuotaForTests,
-} from '../../api/lib/ocr-quota.js';
+} from '../../api/_lib/ocr-quota.js';
 
 beforeEach(() => {
   process.env.OCR_DAILY_LIMIT = '2';

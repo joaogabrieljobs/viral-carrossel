@@ -4,13 +4,13 @@ import {
   getQuotaUsage,
   refundImageCredit,
   resetMemoryQuotas,
-} from '../../api/lib/image-quota.js';
+} from '../../api/_lib/image-quota.js';
 import {
   resolveTierFromPriceId,
   resolveTierFromSubscription,
   imageQuotaForTier,
   getPlan,
-} from '../../api/lib/plans.js';
+} from '../../api/_lib/plans.js';
 import { PLAN_TIERS, PLAN_ORDER } from '../../shared/plans.js';
 
 describe('shared plans', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyVisualPatchToEntry, projectDesignView, validateVisualPatch, VISUAL_PATCH_SCHEMA } from '../../api/lib/visual-patch.js';
+import { applyVisualPatchToEntry, projectDesignView, validateVisualPatch, VISUAL_PATCH_SCHEMA } from '../../api/_lib/visual-patch.js';
 
 const DATA_URL = `data:image/png;base64,${'A'.repeat(200)}`;
 

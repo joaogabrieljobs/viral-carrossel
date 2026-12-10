@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 // IPs dava para testar senhas sem fim contra o mesmo e-mail, e cada tentativa
 // consultava o Stripe.
 const records = vi.hoisted(() => vi.fn(async () => []));
-vi.mock('../../api/lib/password-auth.js', async (original) => ({
+vi.mock('../../api/_lib/password-auth.js', async (original) => ({
   ...(await original()),
   passwordAuthConfigured: () => true,
   getAuthRecordsMatchingPassword: records,

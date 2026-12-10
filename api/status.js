@@ -1,6 +1,6 @@
 // Health-check: em produção não revela se o host tem API keys.
-import { applyCors } from './lib/cors.js';
-import { isUpstashDisabled } from './lib/upstash-config.js';
+import { applyCors } from './_lib/cors.js';
+import { isUpstashDisabled } from './_lib/upstash-config.js';
 
 export default function handler(req, res) {
   applyCors(req, res);

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { callAnthropic, callCompatibleChat, setAIRuntimeSettings } from '../../src/utils/ai-client.js';
 import { DEFAULT_AI_SETTINGS } from '../../src/config/ai-providers.js';
-import { requireActiveSubscription, resetActiveAccessCacheForTests } from '../../api/lib/require-access.js';
+import { requireActiveSubscription, resetActiveAccessCacheForTests } from '../../api/_lib/require-access.js';
 import { makeReq, makeRes } from '../helpers/http.js';
 
 // Auditoria 23/11 (IA-07): o 401 do provedor (chave própria errada, chave da

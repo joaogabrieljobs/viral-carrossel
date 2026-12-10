@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createLibraryPostgresStore } from '../../api/lib/library-sync-postgres.js';
+import { createLibraryPostgresStore } from '../../api/_lib/library-sync-postgres.js';
 
 function fakeDatabase() {
   let states = new Map();

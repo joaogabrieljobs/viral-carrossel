@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const database = vi.hoisted(() => ({ unsafe: vi.fn(), begin: vi.fn() }));
-vi.mock('../../api/lib/postgres-connection.js', () => ({
+vi.mock('../../api/_lib/postgres-connection.js', () => ({
   getPostgresConnection: () => database,
 }));
 
-import { consumeRateLimit, resetRateLimits } from '../../api/lib/rate-limit.js';
-import { consumeOcrCredit, refundOcrCredit, resetOcrQuotaForTests } from '../../api/lib/ocr-quota.js';
+import { consumeRateLimit, resetRateLimits } from '../../api/_lib/rate-limit.js';
+import { consumeOcrCredit, refundOcrCredit, resetOcrQuotaForTests } from '../../api/_lib/ocr-quota.js';
 
 beforeEach(() => {
   database.unsafe.mockReset();

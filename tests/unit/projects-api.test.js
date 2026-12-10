@@ -4,11 +4,11 @@ const auth = vi.hoisted(() => ({ require: vi.fn(), limit: vi.fn(), limitedRespon
 const pg = vi.hoisted(() => ({
   list: vi.fn(), get: vi.fn(), put: vi.fn(), remove: vi.fn(),
 }));
-vi.mock('../../api/lib/require-access.js', () => ({ requireActiveSubscription: auth.require }));
-vi.mock('../../api/lib/rate-limit.js', () => ({
+vi.mock('../../api/_lib/require-access.js', () => ({ requireActiveSubscription: auth.require }));
+vi.mock('../../api/_lib/rate-limit.js', () => ({
   consumeRateLimit: auth.limit, rateLimitResponse: auth.limitedResponse,
 }));
-vi.mock('../../api/lib/library-sync-postgres.js', () => ({
+vi.mock('../../api/_lib/library-sync-postgres.js', () => ({
   listAccountProjects: pg.list,
   getAccountProject: pg.get,
   putAccountProject: pg.put,

@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { getAppUrl, getBillingReturnUrl } from '../../api/lib/stripe.js';
-import { getGoogleRedirectUri } from '../../api/lib/google-auth.js';
+import { getAppUrl, getBillingReturnUrl } from '../../api/_lib/stripe.js';
+import { getGoogleRedirectUri } from '../../api/_lib/google-auth.js';
 
 const ORIG = {
   APP_URL: process.env.APP_URL,

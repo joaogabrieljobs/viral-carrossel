@@ -1,16 +1,16 @@
 /** Streamable HTTP MCP endpoint for authenticated Moont subscribers. */
-import { authenticateAgentRequest, AgentTokenError } from './lib/agent-token-store.js';
+import { authenticateAgentRequest, AgentTokenError } from './_lib/agent-token-store.js';
 import {
   applyAgentTextEdit, applyAgentVisualBatch, getAgentProject,
   listAgentProjects, previewAgentTextEdit, previewAgentVisualBatch, undoAgentVisualBatch,
-} from './lib/agent-visual-batch.js';
-import { getAgentChangeStatus, startAgentImageJob } from './lib/agent-image-generation.js';
-import { createAgentProject } from './lib/agent-create-project.js';
+} from './_lib/agent-visual-batch.js';
+import { getAgentChangeStatus, startAgentImageJob } from './_lib/agent-image-generation.js';
+import { createAgentProject } from './_lib/agent-create-project.js';
 import { CREATE_PROJECT_INPUT_PROPERTIES } from '../shared/agent-create-project.js';
-import { CONTENT_PATCH_SCHEMA } from './lib/content-patch.js';
-import { VISUAL_PATCH_SCHEMA } from './lib/visual-patch.js';
-import { consumeRateLimit, rateLimitResponse } from './lib/rate-limit.js';
-import { previewSubject, signPreviewToken, verifyPreviewToken } from './lib/agent-preview-token.js';
+import { CONTENT_PATCH_SCHEMA } from './_lib/content-patch.js';
+import { VISUAL_PATCH_SCHEMA } from './_lib/visual-patch.js';
+import { consumeRateLimit, rateLimitResponse } from './_lib/rate-limit.js';
+import { previewSubject, signPreviewToken, verifyPreviewToken } from './_lib/agent-preview-token.js';
 import { SCOPE_IMAGES, SCOPE_READ, SCOPE_WRITE } from '../shared/agent-scopes.js';
 
 export const config = { maxDuration: 300 };

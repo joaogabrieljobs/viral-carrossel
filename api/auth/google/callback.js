@@ -1,28 +1,28 @@
 import crypto from 'crypto';
-import { getStripe } from '../../lib/stripe.js';
-import { resolveAccountEntitlement } from '../../lib/account-entitlements.js';
-import { getLibrarySyncMeta as getLegacyLibrarySyncMeta } from '../../lib/library-sync-store.js';
-import { getLibrarySyncMeta as getPostgresLibrarySyncMeta } from '../../lib/library-sync-postgres.js';
-import { invalidateActiveAccessForCustomer } from '../../lib/require-access.js';
+import { getStripe } from '../../_lib/stripe.js';
+import { resolveAccountEntitlement } from '../../_lib/account-entitlements.js';
+import { getLibrarySyncMeta as getLegacyLibrarySyncMeta } from '../../_lib/library-sync-store.js';
+import { getLibrarySyncMeta as getPostgresLibrarySyncMeta } from '../../_lib/library-sync-postgres.js';
+import { invalidateActiveAccessForCustomer } from '../../_lib/require-access.js';
 import {
   createAccessToken,
   setAccessCookie,
   setLoginHintCookie,
   setCheckoutIdentityCookie,
   clearCheckoutIdentityCookie,
-} from '../../lib/access.js';
+} from '../../_lib/access.js';
 import {
   googleAuthConfigured,
   readOAuthStateCookie,
   clearOAuthStateCookie,
   exchangeGoogleCode,
   getGoogleCanonicalOrigin,
-} from '../../lib/google-auth.js';
+} from '../../_lib/google-auth.js';
 import {
   accountIdentityBackendEnabled,
   getAccountByGoogleSubject,
   linkVerifiedGoogleIdentity,
-} from '../../lib/account-identity-postgres.js';
+} from '../../_lib/account-identity-postgres.js';
 
 const normalizedEmail = (value) => String(value || '').trim().toLowerCase();
 

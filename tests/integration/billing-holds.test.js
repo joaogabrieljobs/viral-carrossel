@@ -7,15 +7,15 @@ import { PGlite } from '@electric-sql/pglite';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ store: null, record: vi.fn(), disputeCustomer: vi.fn() }));
-vi.mock('../../api/lib/billing-event-store.js', () => ({ recordBillingEvent: h.record }));
-vi.mock('../../api/lib/billing-holds.js', async (original) => ({
+vi.mock('../../api/_lib/billing-event-store.js', () => ({ recordBillingEvent: h.record }));
+vi.mock('../../api/_lib/billing-holds.js', async (original) => ({
   ...await original(),
   billingHolds: () => h.store,
   resolveDisputeCustomer: h.disputeCustomer,
 }));
-import { createBillingHoldStore, isFullRefund } from '../../api/lib/billing-holds.js';
+import { createBillingHoldStore, isFullRefund } from '../../api/_lib/billing-holds.js';
 import webhookHandler from '../../api/stripe/webhook.js';
-import { consumeImageCredit } from '../../api/lib/image-quota.js';
+import { consumeImageCredit } from '../../api/_lib/image-quota.js';
 
 const SECRET = process.env.STRIPE_WEBHOOK_SECRET;
 let db;

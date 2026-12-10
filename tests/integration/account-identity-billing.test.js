@@ -6,7 +6,7 @@ const identityState = vi.hoisted(() => ({
   revoke: vi.fn(),
 }));
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
-vi.mock('../../api/lib/account-identity-postgres.js', () => ({
+vi.mock('../../api/_lib/account-identity-postgres.js', () => ({
   accountIdentityBackendEnabled: () => process.env.ACCOUNT_IDENTITY_BACKEND === 'postgres',
   getOrCreateAccountForStripeCustomer: async (id) =>
     identityState.account?.stripeCustomerId === id ? identityState.account : null,
@@ -18,7 +18,7 @@ import {
   CHECKOUT_IDENTITY_COOKIE, COOKIE_NAME, createAccessToken,
   readCurrentAccessCookie, setCheckoutCookie, setCheckoutIdentityCookie,
   verifyAccessToken,
-} from '../../api/lib/access.js';
+} from '../../api/_lib/access.js';
 import checkoutHandler from '../../api/stripe/checkout.js';
 import confirmHandler from '../../api/stripe/confirm.js';
 import logoutHandler from '../../api/auth/logout.js';

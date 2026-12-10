@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const access = vi.hoisted(() => ({ require: vi.fn(), limit: vi.fn(), rateLimited: vi.fn() }));
 const store = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }));
-vi.mock('../../api/lib/require-access.js', () => ({ requireActiveSubscription: access.require }));
-vi.mock('../../api/lib/rate-limit.js', () => ({
+vi.mock('../../api/_lib/require-access.js', () => ({ requireActiveSubscription: access.require }));
+vi.mock('../../api/_lib/rate-limit.js', () => ({
   consumeRateLimit: access.limit, rateLimitResponse: access.rateLimited,
 }));
-vi.mock('../../api/lib/library-sync-postgres.js', () => ({
+vi.mock('../../api/_lib/library-sync-postgres.js', () => ({
   getAccountLibraryMeta: store.get, putAccountLibraryMeta: store.put,
 }));
 

@@ -1,9 +1,9 @@
-import { applyCors } from './lib/cors.js';
-import { publicErrorBody } from './lib/public-error.js';
-import { requireActiveSubscription } from './lib/require-access.js';
-import { billingDisabled, readAccessCookie, readCurrentAccessCookie } from './lib/access.js';
-import { consumeRateLimit, rateLimitResponse } from './lib/rate-limit.js';
-import { getStripe } from './lib/stripe.js';
+import { applyCors } from './_lib/cors.js';
+import { publicErrorBody } from './_lib/public-error.js';
+import { requireActiveSubscription } from './_lib/require-access.js';
+import { billingDisabled, readAccessCookie, readCurrentAccessCookie } from './_lib/access.js';
+import { consumeRateLimit, rateLimitResponse } from './_lib/rate-limit.js';
+import { getStripe } from './_lib/stripe.js';
 import {
   getSharedProject,
   putSharedProject,
@@ -11,9 +11,9 @@ import {
   deleteSharedProject,
   makeCode,
   SHARE_TTL_SEC,
-} from './lib/project-share-store.js';
-import { getLibraryAsset } from './lib/library-sync-store.js';
-import { reserveShare, releaseShare } from './lib/account-storage-usage.js';
+} from './_lib/project-share-store.js';
+import { getLibraryAsset } from './_lib/library-sync-store.js';
+import { reserveShare, releaseShare } from './_lib/account-storage-usage.js';
 
 /** Partilhas com fotos embutidas podem demorar a gravar no Blob. */
 export const config = { maxDuration: 60 };

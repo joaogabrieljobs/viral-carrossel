@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyContentPatchToEntry, validateContentPatch } from '../../api/lib/content-patch.js';
+import { applyContentPatchToEntry, validateContentPatch } from '../../api/_lib/content-patch.js';
 
 const entry = () => ({
   id: 'project-1', name: 'Original', doc: { caption: 'Legenda antiga', brand: { bg: '#000' }, slides: [

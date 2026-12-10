@@ -1,7 +1,7 @@
 import Stripe from 'stripe';
-import { recordBillingEvent } from '../lib/billing-event-store.js';
-import { isSubscriptionActive } from '../lib/stripe.js';
-import { billingHolds, isFullRefund, resolveDisputeCustomer } from '../lib/billing-holds.js';
+import { recordBillingEvent } from '../_lib/billing-event-store.js';
+import { isSubscriptionActive } from '../_lib/stripe.js';
+import { billingHolds, isFullRefund, resolveDisputeCustomer } from '../_lib/billing-holds.js';
 
 /**
  * O runtime Node permite gravar a trilha no Postgres. O body parser precisa

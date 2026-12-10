@@ -2,8 +2,8 @@
 
 Status: rascunho para aprovação · 04/12/2026 · só documento, nada implementado.
 Base lida: `CLAUDE.md`, `api/mcp.js`, `plugins/moont/README.md`, `shared/content-patch.js`, `src/hooks/useExport.js`,
-`src/utils/library-sync.js`, `src/utils/cloud-image-assets.js`, `api/library-sync.js`, `api/lib/library-sync-store.js`,
-`api/lib/agent-image-generation.js`, `api/lib/agent-visual-batch.js`, `vercel.json`, `src/main.jsx`, `ViralCarrossel.jsx` (árvore de export).
+`src/utils/library-sync.js`, `src/utils/cloud-image-assets.js`, `api/library-sync.js`, `api/_lib/library-sync-store.js`,
+`api/_lib/agent-image-generation.js`, `api/_lib/agent-visual-batch.js`, `vercel.json`, `src/main.jsx`, `ViralCarrossel.jsx` (árvore de export).
 
 ## 0. O que o código confirma ou corrige na avaliação anterior
 

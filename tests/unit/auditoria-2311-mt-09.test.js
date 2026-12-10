@@ -1,9 +1,9 @@
 // Auditoria 23/11 — MT-09: isenção "Essencial + sem limite de imagens".
-// O servidor libera pela quota (api/lib/plans.js, imageLimitForEntitlement);
+// O servidor libera pela quota (api/_lib/plans.js, imageLimitForEntitlement);
 // o editor bloqueava pelo nome do plano.
 import { describe, expect, it } from 'vitest';
 import { imageGenerationAccess } from '../../src/utils/image-generation-readiness.js';
-import { imageLimitForEntitlement } from '../../api/lib/plans.js';
+import { imageLimitForEntitlement } from '../../api/_lib/plans.js';
 
 describe('MT-09 — o editor decide pela quota que o servidor mandou', () => {
   it('Essencial com isenção sem limite pode gerar imagem', () => {

@@ -4,10 +4,10 @@ import { stripeMock, resetStripeMock, subAtiva } from '../helpers/stripe-mock.js
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
 
 import { makeReq, makeRes } from '../helpers/http.js';
-import { createAccessToken, COOKIE_NAME } from '../../api/lib/access.js';
-import { resetActiveAccessCacheForTests } from '../../api/lib/require-access.js';
-import { getSharedProject, putSharedProject, resetShareMemory } from '../../api/lib/project-share-store.js';
-import * as librarySyncStore from '../../api/lib/library-sync-store.js';
+import { createAccessToken, COOKIE_NAME } from '../../api/_lib/access.js';
+import { resetActiveAccessCacheForTests } from '../../api/_lib/require-access.js';
+import { getSharedProject, putSharedProject, resetShareMemory } from '../../api/_lib/project-share-store.js';
+import * as librarySyncStore from '../../api/_lib/library-sync-store.js';
 import handler from '../../api/project-share.js';
 
 const cookieFor = (customerId, email) =>

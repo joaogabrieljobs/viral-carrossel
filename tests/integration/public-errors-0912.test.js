@@ -5,13 +5,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeReq, makeRes } from '../helpers/http.js';
 
 const h = vi.hoisted(() => ({ meta: vi.fn(), share: vi.fn() }));
-vi.mock('../../api/lib/require-access.js', () => ({
+vi.mock('../../api/_lib/require-access.js', () => ({
   requireActiveSubscription: async () => ({ customerId: 'cus_erro', email: 'x@teste.exemplo' }),
 }));
-vi.mock('../../api/lib/rate-limit.js', () => ({ consumeRateLimit: async () => null, rateLimitResponse: vi.fn() }));
-vi.mock('../../api/lib/library-sync-store.js', async (original) => ({ ...await original(), getLibrarySyncMeta: h.meta }));
-vi.mock('../../api/lib/project-share-store.js', async (original) => ({ ...await original(), getSharedProject: h.share }));
-vi.mock('../../api/lib/billing-event-store.js', () => ({ recordBillingEvent: vi.fn() }));
+vi.mock('../../api/_lib/rate-limit.js', () => ({ consumeRateLimit: async () => null, rateLimitResponse: vi.fn() }));
+vi.mock('../../api/_lib/library-sync-store.js', async (original) => ({ ...await original(), getLibrarySyncMeta: h.meta }));
+vi.mock('../../api/_lib/project-share-store.js', async (original) => ({ ...await original(), getSharedProject: h.share }));
+vi.mock('../../api/_lib/billing-event-store.js', () => ({ recordBillingEvent: vi.fn() }));
 
 import librarySync from '../../api/library-sync.js';
 import projectShare from '../../api/project-share.js';

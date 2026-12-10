@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // MOO-03 (auditoria 20/11): um <form> em outro site fazia POST em
 // /api/auth/login com a senha do atacante e o navegador gravava o cookie de
 // sessão; a vítima passava a usar a conta do atacante (CSRF de login).
-vi.mock('../../api/lib/rate-limit.js', async (original) => ({
+vi.mock('../../api/_lib/rate-limit.js', async (original) => ({
   ...(await original()),
   consumeRateLimit: vi.fn(async () => { throw Object.assign(new Error('passou da checagem de origem'), { passed: true }); }),
 }));

@@ -6,7 +6,7 @@ import { stripeMock, resetStripeMock } from '../helpers/stripe-mock.js';
 
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
 
-import { stripeQuotaGet, stripeQuotaConsume, stripeQuotaRefund, _LOCK_KEY } from '../../api/lib/quota-stripe-store.js';
+import { stripeQuotaGet, stripeQuotaConsume, stripeQuotaRefund, _LOCK_KEY } from '../../api/_lib/quota-stripe-store.js';
 
 const CUS = 'cus_quota';
 const PERIODO = 1700000000;
@@ -135,7 +135,7 @@ describe('encadeamento do armazenamento de quota', () => {
     clienteStateful({ [CHAVE]: '7' });
     const redisFetch = vi.fn().mockRejectedValue(new Error('Redis indisponível'));
     vi.stubGlobal('fetch', redisFetch);
-    const { getLegacyQuotaUsage } = await import('../../api/lib/image-quota.js');
+    const { getLegacyQuotaUsage } = await import('../../api/_lib/image-quota.js');
     expect(await getLegacyQuotaUsage({ customerId: CUS, periodStartSec: PERIODO }))
       .toEqual({ used: 7 });
     expect(redisFetch).not.toHaveBeenCalled();
@@ -154,7 +154,7 @@ describe('encadeamento do armazenamento de quota', () => {
     vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'test-token');
     clienteStateful({ [CHAVE]: '7' });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ result: '3' }))));
-    const { getLegacyQuotaUsage } = await import('../../api/lib/image-quota.js');
+    const { getLegacyQuotaUsage } = await import('../../api/_lib/image-quota.js');
     expect(await getLegacyQuotaUsage({ customerId: CUS, periodStartSec: PERIODO }))
       .toEqual({ used: 7 });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ result: '9' }))));
@@ -171,7 +171,7 @@ describe('encadeamento do armazenamento de quota', () => {
     vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'test-token');
     clienteStateful({ [CHAVE]: '7' });
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Redis indisponível')));
-    const { getLegacyQuotaUsage } = await import('../../api/lib/image-quota.js');
+    const { getLegacyQuotaUsage } = await import('../../api/_lib/image-quota.js');
     await expect(getLegacyQuotaUsage({ customerId: CUS, periodStartSec: PERIODO }))
       .rejects.toMatchObject({ code: 'quota_store_unavailable' });
   });
@@ -186,7 +186,7 @@ describe('encadeamento do armazenamento de quota', () => {
       ? vi.fn().mockRejectedValue(new TypeError('fetch failed', { cause: { code: 'ENOTFOUND' } }))
       : vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: 'command failed' }))));
     clienteStateful({ [CHAVE]: '7' });
-    const { getQuotaUsage } = await import('../../api/lib/image-quota.js');
+    const { getQuotaUsage } = await import('../../api/_lib/image-quota.js');
     expect(await getQuotaUsage({ customerId: CUS, periodStartSec: PERIODO, limit: 50 }))
       .toMatchObject({ used: 7, remaining: 43, allowed: true });
     expect(stripeMock.customers.retrieve).toHaveBeenCalledWith(CUS);
@@ -197,7 +197,7 @@ describe('encadeamento do armazenamento de quota', () => {
     vi.stubEnv('STRIPE_SECRET_KEY', '');
     vi.stubEnv('UPSTASH_REDIS_REST_URL', '');
     vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '');
-    const { getQuotaUsage, consumeImageCredit } = await import('../../api/lib/image-quota.js');
+    const { getQuotaUsage, consumeImageCredit } = await import('../../api/_lib/image-quota.js');
     const args = { customerId: CUS, periodStartSec: PERIODO, limit: 50 };
     await expect(getQuotaUsage(args)).rejects.toMatchObject({ code: 'quota_store_unavailable' });
     await expect(consumeImageCredit(args)).rejects.toMatchObject({ code: 'quota_store_unavailable' });
@@ -207,7 +207,7 @@ describe('encadeamento do armazenamento de quota', () => {
     process.env.VC_QUOTA_ALLOW_STRIPE = '1';
     delete process.env.UPSTASH_REDIS_REST_URL;
     delete process.env.UPSTASH_REDIS_REST_TOKEN;
-    const { consumeImageCredit, refundImageCredit, getQuotaUsage } = await import('../../api/lib/image-quota.js');
+    const { consumeImageCredit, refundImageCredit, getQuotaUsage } = await import('../../api/_lib/image-quota.js');
 
     const snap = clienteStateful({ [CHAVE]: '49' });
 
@@ -231,7 +231,7 @@ describe('encadeamento do armazenamento de quota', () => {
     process.env.VERCEL_ENV = 'production';
     delete process.env.UPSTASH_REDIS_REST_URL;
     delete process.env.UPSTASH_REDIS_REST_TOKEN;
-    const { consumeImageCredit } = await import('../../api/lib/image-quota.js');
+    const { consumeImageCredit } = await import('../../api/_lib/image-quota.js');
 
     stripeMock.customers.retrieve = vi.fn().mockRejectedValue(new Error('stripe down'));
 

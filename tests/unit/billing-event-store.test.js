@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const database = vi.hoisted(() => ({ unsafe: vi.fn(), connection: vi.fn() }));
-vi.mock('../../api/lib/postgres-connection.js', () => ({ getPostgresConnection: database.connection }));
+vi.mock('../../api/_lib/postgres-connection.js', () => ({ getPostgresConnection: database.connection }));
 
-import { recordBillingEvent } from '../../api/lib/billing-event-store.js';
+import { recordBillingEvent } from '../../api/_lib/billing-event-store.js';
 
 const event = {
   id: 'evt_trace_123',

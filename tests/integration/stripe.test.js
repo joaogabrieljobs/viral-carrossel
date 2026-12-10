@@ -8,7 +8,7 @@ import { makeReq, makeRes, cookieValue } from '../helpers/http.js';
 import {
   createAccessToken, COOKIE_NAME, CHECKOUT_IDENTITY_COOKIE,
   checkoutCookieName, setCheckoutCookie, setCheckoutIdentityCookie,
-} from '../../api/lib/access.js';
+} from '../../api/_lib/access.js';
 import checkoutHandler from '../../api/stripe/checkout.js';
 import confirmHandler from '../../api/stripe/confirm.js';
 import portalHandler from '../../api/stripe/portal.js';

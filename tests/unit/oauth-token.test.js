@@ -13,13 +13,13 @@ const deps = vi.hoisted(() => ({
   consumeRateLimit: vi.fn(),
 }));
 
-vi.mock('../../api/lib/agent-token-store.js', () => ({
+vi.mock('../../api/_lib/agent-token-store.js', () => ({
   createAgentToken: deps.createAgentToken,
   getCurrentAgentSecurityContext: deps.getCurrentAgentSecurityContext,
   revokeSupersededOAuthTokens: deps.revokeSupersededOAuthTokens,
   revokeIssuedAgentToken: deps.revokeIssuedAgentToken,
 }));
-vi.mock('../../api/lib/oauth-store.js', () => ({
+vi.mock('../../api/_lib/oauth-store.js', () => ({
   oauthResource: 'https://moont.ai/mcp',
   consumeAuthorizationCode: deps.consumeAuthorizationCode,
   createRefreshToken: deps.createRefreshToken,
@@ -27,7 +27,7 @@ vi.mock('../../api/lib/oauth-store.js', () => ({
   revokeSupersededRefreshTokens: deps.revokeSupersededRefreshTokens,
   rotateRefreshToken: deps.rotateRefreshToken,
 }));
-vi.mock('../../api/lib/rate-limit.js', () => ({
+vi.mock('../../api/_lib/rate-limit.js', () => ({
   consumeRateLimit: deps.consumeRateLimit,
 }));
 

@@ -9,7 +9,7 @@ vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; }
 import { makeReq, makeRes, cookieValue } from '../helpers/http.js';
 import {
   COOKIE_NAME, CHECKOUT_IDENTITY_COOKIE, checkoutCookieName, setCheckoutIdentityCookie,
-} from '../../api/lib/access.js';
+} from '../../api/_lib/access.js';
 import checkoutHandler from '../../api/stripe/checkout.js';
 import confirmHandler from '../../api/stripe/confirm.js';
 

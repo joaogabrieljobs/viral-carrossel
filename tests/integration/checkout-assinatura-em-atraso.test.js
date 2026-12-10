@@ -12,12 +12,12 @@ import {
   checkoutCookieName,
   readCheckoutIdentityCookie,
   setCheckoutIdentityCookie,
-} from '../../api/lib/access.js';
+} from '../../api/_lib/access.js';
 import {
   findActiveSubscription,
   findRecoverableSubscription,
   isSubscriptionActive,
-} from '../../api/lib/stripe.js';
+} from '../../api/_lib/stripe.js';
 import checkoutHandler from '../../api/stripe/checkout.js';
 
 const EMAIL = 'dona@teste.exemplo';

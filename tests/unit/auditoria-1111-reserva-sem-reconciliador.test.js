@@ -10,15 +10,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocked = vi.hoisted(() => ({ listSettlement: vi.fn() }));
 vi.mock('@vercel/functions', () => ({ waitUntil: vi.fn() }));
-vi.mock('../../api/lib/agent-visual-batch.js', async (importOriginal) => ({
+vi.mock('../../api/_lib/agent-visual-batch.js', async (importOriginal) => ({
   ...(await importOriginal()),
   listAgentImageJobsForSettlement: mocked.listSettlement,
 }));
 
-import { reconcileAgentImageCredits } from '../../api/lib/agent-image-generation.js';
+import { reconcileAgentImageCredits } from '../../api/_lib/agent-image-generation.js';
 import {
   consumeImageCredit, getQuotaUsage, reconcileStaleImageReservations, resetMemoryQuotas,
-} from '../../api/lib/image-quota.js';
+} from '../../api/_lib/image-quota.js';
 
 const conta = { customerId: 'cus_reserva_presa', periodStartSec: 1_700_000_000, periodEndSec: 1_702_592_000, limit: 50 };
 

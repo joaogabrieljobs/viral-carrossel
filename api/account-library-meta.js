@@ -1,9 +1,9 @@
 /** Marcas, pastas e preferências globais da conta, sem documentos de projetos. */
-import { applyCors } from './lib/cors.js';
-import { requireActiveSubscription } from './lib/require-access.js';
-import { consumeRateLimit, rateLimitResponse } from './lib/rate-limit.js';
-import { resolveLibraryOwnerId } from './lib/library-sync-store.js';
-import { getAccountLibraryMeta, putAccountLibraryMeta } from './lib/library-sync-postgres.js';
+import { applyCors } from './_lib/cors.js';
+import { requireActiveSubscription } from './_lib/require-access.js';
+import { consumeRateLimit, rateLimitResponse } from './_lib/rate-limit.js';
+import { resolveLibraryOwnerId } from './_lib/library-sync-store.js';
+import { getAccountLibraryMeta, putAccountLibraryMeta } from './_lib/library-sync-postgres.js';
 
 export const config = { maxDuration: 60 };
 

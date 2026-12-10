@@ -2,7 +2,7 @@
 
 A isenção concede acesso ao Moont por uma concessão privada vinculada ao UUID da conta. Ela mantém um plano explícito e sua quota finita. O plano `creator` inclui 50 imagens por ciclo mensal; por padrão, isenção não significa imagens ilimitadas.
 
-**Sem limite de imagens** (migração 017, João, 19/11): a concessão pode levar `unlimitedImages: true` (coluna `unlimited_images`). O plano continua explícito; só o teto mensal sai. O servidor usa `UNLIMITED_IMAGE_CEILING` (`api/lib/plans.js`) como limite numérico, cada geração continua reservada e contada no banco de quota, e a sessão manda `imageQuota.unlimited: true` para a tela mostrar "Sem limite". Mudar uma concessão existente para sem limite exige revogar a atual e conceder outra, com a mesma âncora de quota.
+**Sem limite de imagens** (migração 017, João, 19/11): a concessão pode levar `unlimitedImages: true` (coluna `unlimited_images`). O plano continua explícito; só o teto mensal sai. O servidor usa `UNLIMITED_IMAGE_CEILING` (`api/_lib/plans.js`) como limite numérico, cada geração continua reservada e contada no banco de quota, e a sessão manda `imageQuota.unlimited: true` para a tela mostrar "Sem limite". Mudar uma concessão existente para sem limite exige revogar a atual e conceder outra, com a mesma âncora de quota.
 
 O vínculo usado na consulta é `moont.account_stripe_customers`, com `verified_at` preenchido e o customer exato da conta autenticada. E-mail não é chave de autorização e não une contas duplicadas. Cookies, epochs, escopos MCP e isolamento de projetos continuam sendo verificados.
 
@@ -14,7 +14,7 @@ O vínculo usado na consulta é `moont.account_stripe_customers`, com `verified_
 | `ACCOUNT_IDENTITY_BACKEND=postgres` | Backend de identidade utilizado no rollout; manter os vínculos verificados existentes. |
 | `DATABASE_URL` ou `POSTGRES_URL` | Conexão privada já configurada no servidor. Credenciais não entram em exemplos, relatórios ou commits. |
 
-Com a flag de entitlements ausente, o acesso continua seguindo a assinatura Stripe. Com a flag ligada, a fonte de concessões é consultada antes do Stripe; erro nessa leitura resulta em indisponibilidade, sem presumir acesso ativo nem cair silenciosamente no caminho pago. Isenção não rebaixa quem já paga: quando a conta tem isenção válida e assinatura ativa, vale o maior dos dois planos (`resolveAccountEntitlement` em `api/lib/account-entitlements.js`). Isenção Max ou sem limite de imagens já é o teto e dispensa a consulta ao Stripe. Nos outros casos o Stripe é consultado; se ele falhar ou não houver assinatura, vale a isenção.
+Com a flag de entitlements ausente, o acesso continua seguindo a assinatura Stripe. Com a flag ligada, a fonte de concessões é consultada antes do Stripe; erro nessa leitura resulta em indisponibilidade, sem presumir acesso ativo nem cair silenciosamente no caminho pago. Isenção não rebaixa quem já paga: quando a conta tem isenção válida e assinatura ativa, vale o maior dos dois planos (`resolveAccountEntitlement` em `api/_lib/account-entitlements.js`). Isenção Max ou sem limite de imagens já é o teto e dispensa a consulta ao Stripe. Nos outros casos o Stripe é consultado; se ele falhar ou não houver assinatura, vale a isenção.
 
 Ordem operacional: **migração 014 → concessão auditada → flag e deploy → verificação**.
 
@@ -28,12 +28,12 @@ O código pode ser publicado previamente com a flag ausente, mas a concessão s�
 
 ## Concessão e idempotência
 
-O módulo [account-entitlements.js](../../api/lib/account-entitlements.js) exporta `grantAccountAccess` e `revokeAccountAccess`. O console admin chama esses helpers por `POST /api/admin`, ações `grant` e `revoke` (`api/admin.js`): só o papel `admin` escreve, com motivo, código enviado por e-mail e trilha em `moont.admin_actions` na mesma transação. A rota recusa conceder isenção à própria conta e mexer na isenção de outra conta da equipe (403). Para quem não tem papel a rota responde 404; não há outro endpoint para conceder ou revogar. Ver `docs/product/console-admin.md`.
+O módulo [account-entitlements.js](../../api/_lib/account-entitlements.js) exporta `grantAccountAccess` e `revokeAccountAccess`. O console admin chama esses helpers por `POST /api/admin`, ações `grant` e `revoke` (`api/admin.js`): só o papel `admin` escreve, com motivo, código enviado por e-mail e trilha em `moont.admin_actions` na mesma transação. A rota recusa conceder isenção à própria conta e mexer na isenção de outra conta da equipe (403). Para quem não tem papel a rota responde 404; não há outro endpoint para conceder ou revogar. Ver `docs/product/console-admin.md`.
 
 Exemplo de formato, com valores fornecidos por um contexto administrativo privado:
 
 ```js
-import { grantAccountAccess } from './api/lib/account-entitlements.js';
+import { grantAccountAccess } from './api/_lib/account-entitlements.js';
 
 const result = await grantAccountAccess({
   accountId: verifiedAccountId,
@@ -70,7 +70,7 @@ O início da concessão controla quando ela vale; a âncora controla o ciclo de 
 O helper grava a mudança e seu evento na mesma transação. Se o evento falhar, a operação inteira deve ser revertida. Esses helpers são o caminho normal de administração; acesso SQL privilegiado não deve alterar concessões sem a transação e o evento equivalentes.
 
 ```js
-import { revokeAccountAccess } from './api/lib/account-entitlements.js';
+import { revokeAccountAccess } from './api/_lib/account-entitlements.js';
 
 await revokeAccountAccess({
   accountId: verifiedAccountId,

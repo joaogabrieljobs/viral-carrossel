@@ -3,7 +3,7 @@ import { stripeMock, resetStripeMock, subAtiva } from '../helpers/stripe-mock.js
 
 const identityState = vi.hoisted(() => ({ accounts: new Map(), newCustomers: new Map() }));
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
-vi.mock('../../api/lib/account-identity-postgres.js', () => ({
+vi.mock('../../api/_lib/account-identity-postgres.js', () => ({
   accountIdentityBackendEnabled: () => process.env.ACCOUNT_IDENTITY_BACKEND === 'postgres',
   getOrCreateAccountForStripeCustomer: async (id) => {
     if (!identityState.accounts.has(id) && identityState.newCustomers.has(id)) {
@@ -51,9 +51,9 @@ vi.mock('../../api/lib/account-identity-postgres.js', () => ({
 }));
 
 import { makeReq, makeRes, cookieValue, setCookies } from '../helpers/http.js';
-import { createAccessToken, readCurrentAccessCookie, COOKIE_NAME } from '../../api/lib/access.js';
-import { hashPassword, getPasswordRecoveryRecord } from '../../api/lib/password-auth.js';
-import { createPasswordResetToken, resetPassword } from '../../api/lib/password-reset.js';
+import { createAccessToken, readCurrentAccessCookie, COOKIE_NAME } from '../../api/_lib/access.js';
+import { hashPassword, getPasswordRecoveryRecord } from '../../api/_lib/password-auth.js';
+import { createPasswordResetToken, resetPassword } from '../../api/_lib/password-reset.js';
 import loginHandler from '../../api/auth/login.js';
 import registerHandler from '../../api/auth/register.js';
 import googleCallbackHandler from '../../api/auth/google/callback.js';

@@ -22,12 +22,12 @@
  *   GET  /api/templates?moderation=1&view=removed   removidos (restauráveis)
  *   POST { action:'moderate', id, decision: 'keep' | 'hide' | 'remove' | 'restore' }
  */
-import { applyCors } from './lib/cors.js';
-import { readCurrentAccessCookie, billingDisabled } from './lib/access.js';
-import { resolveAccountEntitlement } from './lib/account-entitlements.js';
-import { consumeRateLimit, rateLimitResponse } from './lib/rate-limit.js';
-import { resolveLibraryOwnerId } from './lib/library-sync-store.js';
-import defaultStore, { MAX_PUBLISHES_PER_DAY, templateDailyLimitError } from './lib/published-templates-store.js';
+import { applyCors } from './_lib/cors.js';
+import { readCurrentAccessCookie, billingDisabled } from './_lib/access.js';
+import { resolveAccountEntitlement } from './_lib/account-entitlements.js';
+import { consumeRateLimit, rateLimitResponse } from './_lib/rate-limit.js';
+import { resolveLibraryOwnerId } from './_lib/library-sync-store.js';
+import defaultStore, { MAX_PUBLISHES_PER_DAY, templateDailyLimitError } from './_lib/published-templates-store.js';
 import {
   sanitizeTemplateContent, sanitizeTemplateMeta, templateContentBytes, TEMPLATE_FORMATS, TEMPLATE_MAX_BYTES,
 } from '../src/utils/published-template.js';

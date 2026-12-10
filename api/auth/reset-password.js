@@ -1,9 +1,9 @@
 import { waitUntil } from '@vercel/functions';
-import { applyCors, rejectCrossSiteRequest } from '../lib/cors.js';
-import { clearAccessCookie } from '../lib/access.js';
-import { isValidPassword } from '../lib/password-auth.js';
-import { resetPassword, sendPasswordChanged } from '../lib/password-reset.js';
-import { consumeRateLimit, rateLimitResponse } from '../lib/rate-limit.js';
+import { applyCors, rejectCrossSiteRequest } from '../_lib/cors.js';
+import { clearAccessCookie } from '../_lib/access.js';
+import { isValidPassword } from '../_lib/password-auth.js';
+import { resetPassword, sendPasswordChanged } from '../_lib/password-reset.js';
+import { consumeRateLimit, rateLimitResponse } from '../_lib/rate-limit.js';
 
 export const config = { maxDuration: 30 };
 

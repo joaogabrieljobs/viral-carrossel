@@ -7,13 +7,13 @@ const deps = vi.hoisted(() => ({
   validateOAuthRequest: vi.fn(),
 }));
 
-vi.mock('../../api/lib/access.js', () => ({
+vi.mock('../../api/_lib/access.js', () => ({
   readCurrentAccessCookie: deps.readCurrentAccessCookie,
   billingDisabled: deps.billingDisabled,
 }));
-vi.mock('../../api/lib/stripe.js', () => ({ findActiveSubscription: deps.findActiveSubscription }));
-vi.mock('../../api/lib/library-sync-store.js', () => ({ resolveLibraryOwnerId: vi.fn(() => 'owner-1') }));
-vi.mock('../../api/lib/oauth-store.js', () => ({
+vi.mock('../../api/_lib/stripe.js', () => ({ findActiveSubscription: deps.findActiveSubscription }));
+vi.mock('../../api/_lib/library-sync-store.js', () => ({ resolveLibraryOwnerId: vi.fn(() => 'owner-1') }));
+vi.mock('../../api/_lib/oauth-store.js', () => ({
   oauthResource: 'https://moont.ai/mcp',
   validateOAuthRequest: deps.validateOAuthRequest,
   createAuthorizationCode: vi.fn(async () => 'code-1'),

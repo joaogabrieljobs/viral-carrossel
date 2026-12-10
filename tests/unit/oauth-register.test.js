@@ -5,8 +5,8 @@ const deps = vi.hoisted(() => ({
   limit:vi.fn(),
 }));
 
-vi.mock('../../api/lib/oauth-store.js', () => ({ registerOAuthClient:deps.register }));
-vi.mock('../../api/lib/rate-limit.js', () => ({ consumeRateLimit:deps.limit }));
+vi.mock('../../api/_lib/oauth-store.js', () => ({ registerOAuthClient:deps.register }));
+vi.mock('../../api/_lib/rate-limit.js', () => ({ consumeRateLimit:deps.limit }));
 
 import register from '../../api/oauth/register.js';
 

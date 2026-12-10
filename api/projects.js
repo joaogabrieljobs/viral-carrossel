@@ -1,14 +1,14 @@
 /** Projetos por conta, com versões independentes e exclusão persistente. */
-import { applyCors } from './lib/cors.js';
-import { requireActiveSubscription } from './lib/require-access.js';
-import { consumeRateLimit, rateLimitResponse } from './lib/rate-limit.js';
-import { resolveLibraryOwnerId } from './lib/library-sync-store.js';
+import { applyCors } from './_lib/cors.js';
+import { requireActiveSubscription } from './_lib/require-access.js';
+import { consumeRateLimit, rateLimitResponse } from './_lib/rate-limit.js';
+import { resolveLibraryOwnerId } from './_lib/library-sync-store.js';
 import {
   listAccountProjects,
   getAccountProject,
   putAccountProject,
   deleteAccountProject,
-} from './lib/library-sync-postgres.js';
+} from './_lib/library-sync-postgres.js';
 
 export const config = { maxDuration: 60 };
 

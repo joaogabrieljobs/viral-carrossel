@@ -1,5 +1,5 @@
-import { rejectCrossSiteRequest } from '../lib/cors.js';
-import { handleLogout } from '../lib/billing-handlers.js';
+import { rejectCrossSiteRequest } from '../_lib/cors.js';
+import { handleLogout } from '../_lib/billing-handlers.js';
 
 export default async function handler(req, res) {
   if (rejectCrossSiteRequest(req, res, { requireJson: false })) return;

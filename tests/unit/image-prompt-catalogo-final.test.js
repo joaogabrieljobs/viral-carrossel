@@ -35,8 +35,8 @@ import {
   imageRouteCapabilities,
   isAestheticDirection,
 } from '../../shared/image-prompt.js';
-import { agentImagePrompt, agentImageContext } from '../../api/lib/agent-image-generation.js';
-import { createGptImage2Task } from '../../api/lib/sjinn.js';
+import { agentImagePrompt, agentImageContext } from '../../api/_lib/agent-image-generation.js';
+import { createGptImage2Task } from '../../api/_lib/sjinn.js';
 
 const catalogo = JSON.parse(readFileSync(new URL('../fixtures/image-prompt-catalogo-final.json', import.meta.url), 'utf8'));
 const B = catalogo.blocos;

@@ -5,9 +5,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 
 const holder = vi.hoisted(() => ({ sql: null }));
-vi.mock('../../api/lib/postgres-connection.js', () => ({ getPostgresConnection: () => holder.sql }));
+vi.mock('../../api/_lib/postgres-connection.js', () => ({ getPostgresConnection: () => holder.sql }));
 
-import { consumeOcrCredit, refundOcrCredit } from '../../api/lib/ocr-quota.js';
+import { consumeOcrCredit, refundOcrCredit } from '../../api/_lib/ocr-quota.js';
 
 vi.setConfig({ testTimeout: 30_000 });
 let db;

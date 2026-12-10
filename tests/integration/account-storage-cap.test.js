@@ -3,19 +3,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeReq, makeRes } from '../helpers/http.js';
 
 const auth = vi.hoisted(() => ({ customerId: 'cus_cheia' }));
-vi.mock('../../api/lib/require-access.js', () => ({
+vi.mock('../../api/_lib/require-access.js', () => ({
   requireActiveSubscription: async () => ({ customerId: auth.customerId, email: 'dona@teste.exemplo' }),
 }));
 // A revogação do dono lê a sessão direto (MOONT-0912-06), sem exigir plano.
-vi.mock('../../api/lib/access.js', async (original) => ({
+vi.mock('../../api/_lib/access.js', async (original) => ({
   ...await original(), readCurrentAccessCookie: async () => ({ customerId: auth.customerId }),
 }));
-vi.mock('../../api/lib/rate-limit.js', () => ({ consumeRateLimit: async () => null, rateLimitResponse: vi.fn() }));
+vi.mock('../../api/_lib/rate-limit.js', () => ({ consumeRateLimit: async () => null, rateLimitResponse: vi.fn() }));
 
 import librarySync from '../../api/library-sync.js';
 import projectShare from '../../api/project-share.js';
-import { resetLibrarySyncStoreForTests } from '../../api/lib/library-sync-store.js';
-import { resetShareMemory } from '../../api/lib/project-share-store.js';
+import { resetLibrarySyncStoreForTests } from '../../api/_lib/library-sync-store.js';
+import { resetShareMemory } from '../../api/_lib/project-share-store.js';
 
 // PNG 1x1 válido (67 bytes).
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';

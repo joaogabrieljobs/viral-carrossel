@@ -10,9 +10,9 @@ import { stripeMock, resetStripeMock, subAtiva } from '../helpers/stripe-mock.js
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
 
 import { makeReq, makeRes } from '../helpers/http.js';
-import { createAccessToken, COOKIE_NAME } from '../../api/lib/access.js';
+import { createAccessToken, COOKIE_NAME } from '../../api/_lib/access.js';
 import sjinnHandler from '../../api/ai/sjinn-image.js';
-import { resetMemoryQuotas } from '../../api/lib/image-quota.js';
+import { resetMemoryQuotas } from '../../api/_lib/image-quota.js';
 
 const APP = 'https://moont.ai';
 const CUSTOMER = 'cus_imagem_perdida';

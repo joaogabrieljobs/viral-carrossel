@@ -9,10 +9,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { makeReq, makeRes } from '../helpers/http.js';
 import { createAdminHandler } from '../../api/admin.js';
-import { createAdminStore } from '../../api/lib/admin-store.js';
-import { createAccountEntitlementStore } from '../../api/lib/account-entitlements.js';
-import { createPublishedTemplatesStore } from '../../api/lib/published-templates-store.js';
-import { resetRateLimits } from '../../api/lib/rate-limit.js';
+import { createAdminStore } from '../../api/_lib/admin-store.js';
+import { createAccountEntitlementStore } from '../../api/_lib/account-entitlements.js';
+import { createPublishedTemplatesStore } from '../../api/_lib/published-templates-store.js';
+import { resetRateLimits } from '../../api/_lib/rate-limit.js';
 
 const ADMIN = 'cus_admin';
 const SUPORTE = 'cus_suporte';

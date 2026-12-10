@@ -5,16 +5,16 @@ import { stripeMock, resetStripeMock, subAtiva } from '../helpers/stripe-mock.js
 
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
 const textQuota = vi.hoisted(() => ({ consume: vi.fn(), refund: vi.fn() }));
-vi.mock('../../api/lib/text-quota.js', async (importOriginal) => ({
+vi.mock('../../api/_lib/text-quota.js', async (importOriginal) => ({
   ...(await importOriginal()),
   consumeTextCredit: textQuota.consume,
   refundTextCredit: textQuota.refund,
 }));
 
 import { makeReq, makeRes } from '../helpers/http.js';
-import { createAccessToken, COOKIE_NAME } from '../../api/lib/access.js';
+import { createAccessToken, COOKIE_NAME } from '../../api/_lib/access.js';
 import compatibleHandler from '../../api/ai/compatible.js';
-import { resetActiveAccessCacheForTests } from '../../api/lib/require-access.js';
+import { resetActiveAccessCacheForTests } from '../../api/_lib/require-access.js';
 
 const cookie = `${COOKIE_NAME}=${encodeURIComponent(createAccessToken({ customerId: 'cus_ok', email: 'x@teste.exemplo' }))}`;
 const body = (extra = {}) => ({ provider: 'zai', operation: 'chat', payload: { model: 'glm-4.7', messages: [{ role: 'user', content: 'oi' }] }, ...extra });

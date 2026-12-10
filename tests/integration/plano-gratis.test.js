@@ -7,9 +7,9 @@ import { stripeMock, resetStripeMock, subAtiva } from '../helpers/stripe-mock.js
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
 
 import { makeReq, makeRes, cookieValue } from '../helpers/http.js';
-import { createAccessToken, COOKIE_NAME } from '../../api/lib/access.js';
-import { hashPassword } from '../../api/lib/password-auth.js';
-import { resetActiveAccessCacheForTests } from '../../api/lib/require-access.js';
+import { createAccessToken, COOKIE_NAME } from '../../api/_lib/access.js';
+import { hashPassword } from '../../api/_lib/password-auth.js';
+import { resetActiveAccessCacheForTests } from '../../api/_lib/require-access.js';
 import { FREE_PLAN, FREE_PROJECT_LIMIT, PLAN_ORDER, PLAN_TIERS, getPlan } from '../../shared/plans.js';
 import sessionHandler from '../../api/auth/session.js';
 import loginHandler from '../../api/auth/login.js';

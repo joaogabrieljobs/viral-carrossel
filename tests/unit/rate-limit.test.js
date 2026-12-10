@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { consumeRateLimit, resetRateLimits } from '../../api/lib/rate-limit.js';
+import { consumeRateLimit, resetRateLimits } from '../../api/_lib/rate-limit.js';
 
 function req(ip = '1.2.3.4') {
   return { headers: { 'x-forwarded-for': ip } };

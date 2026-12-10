@@ -12,20 +12,20 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const deps = vi.hoisted(() => ({ query: vi.fn(), project: vi.fn() }));
-vi.mock('../../api/lib/postgres-connection.js', () => ({
+vi.mock('../../api/_lib/postgres-connection.js', () => ({
   getPostgresConnection: () => ({ unsafe: deps.query, begin: async (work) => work({ unsafe: deps.query }) }),
 }));
-vi.mock('../../api/lib/access.js', () => ({ billingDisabled: () => true, readCurrentAccessCookie: async () => null }));
-vi.mock('../../api/lib/library-sync-postgres.js', async (importOriginal) => ({
+vi.mock('../../api/_lib/access.js', () => ({ billingDisabled: () => true, readCurrentAccessCookie: async () => null }));
+vi.mock('../../api/_lib/library-sync-postgres.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getAccountProject: deps.project,
   listAccountProjects: vi.fn(),
 }));
 
 import handler, { MCP_TOOLS, AGENT_SAFETY_RULE, mcpToolError } from '../../api/mcp.js';
-import { authenticateAgentRequest, createAgentToken, MAX_MANUAL_TOKENS_PER_ACCOUNT } from '../../api/lib/agent-token-store.js';
-import { applyAgentTextEdit } from '../../api/lib/agent-visual-batch.js';
-import { applyVisualPatchToEntry } from '../../api/lib/visual-patch.js';
+import { authenticateAgentRequest, createAgentToken, MAX_MANUAL_TOKENS_PER_ACCOUNT } from '../../api/_lib/agent-token-store.js';
+import { applyAgentTextEdit } from '../../api/_lib/agent-visual-batch.js';
+import { applyVisualPatchToEntry } from '../../api/_lib/visual-patch.js';
 import { permissionList } from '../../api/oauth/authorize.js';
 import { TOOL_DEFINITIONS, createMoontTools } from '../../plugins/moont/src/tools.mjs';
 import { FilePlanStore, PLAN_RETENTION_MS } from '../../plugins/moont/src/plan-store.mjs';

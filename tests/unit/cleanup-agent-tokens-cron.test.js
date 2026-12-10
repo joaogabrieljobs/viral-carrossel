@@ -7,13 +7,13 @@ const deps = vi.hoisted(() => ({
   cleanupOAuth: vi.fn(),
 }));
 
-vi.mock('../../api/lib/image-references.js', () => ({
+vi.mock('../../api/_lib/image-references.js', () => ({
   cleanupStaleImageReferences: deps.cleanupImages,
 }));
-vi.mock('../../api/lib/agent-token-store.js', () => ({
+vi.mock('../../api/_lib/agent-token-store.js', () => ({
   cleanupExpiredAgentTokens: deps.cleanupTokens,
 }));
-vi.mock('../../api/lib/oauth-store.js', () => ({
+vi.mock('../../api/_lib/oauth-store.js', () => ({
   cleanupExpiredOAuthArtifacts: deps.cleanupOAuth,
 }));
 

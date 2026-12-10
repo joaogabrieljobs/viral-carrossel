@@ -7,8 +7,8 @@ import { PGlite } from '@electric-sql/pglite';
 import { mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
 import { enterEditorFromHome } from './helpers/project-entry.js';
 import { createTemplatesHandler } from '../../api/templates.js';
-import { createPublishedTemplatesStore } from '../../api/lib/published-templates-store.js';
-import { resetRateLimits } from '../../api/lib/rate-limit.js';
+import { createPublishedTemplatesStore } from '../../api/_lib/published-templates-store.js';
+import { resetRateLimits } from '../../api/_lib/rate-limit.js';
 
 test.describe.configure({ mode: 'serial' });
 // MOONT_CAPTURAS=1 grava as telas para conferência visual (fora do portão).

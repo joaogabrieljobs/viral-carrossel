@@ -15,7 +15,7 @@ import {
   escaparHtml,
   layoutEmailMoont,
   saudacaoPorNome,
-} from '../../api/lib/email-layout.js';
+} from '../../api/_lib/email-layout.js';
 import { MSG_SEM_CONEXAO, erroDoServidor, mensagemErroAuth } from '../../src/lib/auth-error-message.js';
 
 const ler = (p) => readFileSync(resolve(__dirname, '..', '..', p), 'utf8');
@@ -109,7 +109,7 @@ describe('cada e-mail: português, Moont, sem nome antigo, sem travessão', () =
 
 describe('rotas chamam o layout', () => {
   it('recuperação, conta existente e senha alterada', () => {
-    const src = ler('api/lib/password-reset.js');
+    const src = ler('api/_lib/password-reset.js');
     expect(src).toContain("from './email-layout.js'");
     expect(src).toContain('...emailRecuperacaoSenha({');
     expect(src).toContain('...emailContaExistente({');
@@ -118,7 +118,7 @@ describe('rotas chamam o layout', () => {
     expect(src).not.toMatch(TRAVESSAO);
   });
   it('links dos e-mails presos ao domínio do Moont, nunca APP_URL', () => {
-    const src = ler('api/lib/password-reset.js');
+    const src = ler('api/_lib/password-reset.js');
     expect(src).toContain("export const EMAIL_LINK_ORIGIN = 'https://moont.ai';");
     expect(src).not.toContain('process.env.APP_URL');
     for (const { html } of todos()) {
@@ -136,13 +136,13 @@ describe('rotas chamam o layout', () => {
       .filter((f) => /\.m?js$/.test(f))
       .filter((f) => /api\.resend\.com|nodemailer|sendgrid|mailgun|postmark/i.test(readFileSync(resolve(raiz, 'api', f), 'utf8')))
       .map((f) => `api/${f}`).sort();
-    expect(achados).toEqual(['api/admin.js', 'api/lib/password-reset.js']);
+    expect(achados).toEqual(['api/admin.js', 'api/_lib/password-reset.js']);
   });
 });
 
 describe('Stripe manda recibo e fatura em português', () => {
   it.each([
-    'api/auth/register.js', 'api/auth/google/callback.js', 'api/lib/billing-handlers.js',
+    'api/auth/register.js', 'api/auth/google/callback.js', 'api/_lib/billing-handlers.js',
   ])('%s cria o cliente com pt-BR', (p) => {
     const src = ler(p);
     const blocos = src.split('customers.create(').slice(1).map((b) => b.slice(0, 400));
@@ -150,7 +150,7 @@ describe('Stripe manda recibo e fatura em português', () => {
     for (const b of blocos) expect(b).toContain("preferred_locales: ['pt-BR']");
   });
   it('password-auth: as duas criações com pt-BR', () => {
-    const blocos = ler('api/lib/password-auth.js').split('customers.create(').slice(1).map((b) => b.slice(0, 400));
+    const blocos = ler('api/_lib/password-auth.js').split('customers.create(').slice(1).map((b) => b.slice(0, 400));
     expect(blocos).toHaveLength(2);
     for (const b of blocos) expect(b).toContain("preferred_locales: ['pt-BR']");
   });

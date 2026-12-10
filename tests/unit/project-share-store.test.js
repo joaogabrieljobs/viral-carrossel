@@ -24,7 +24,7 @@ describe('project-share-store', () => {
   });
 
   it('grava em memória em test sem Blob/Redis', async () => {
-    const { putSharedProject, getSharedProject } = await import('../../api/lib/project-share-store.js');
+    const { putSharedProject, getSharedProject } = await import('../../api/_lib/project-share-store.js');
     const saved = await putSharedProject({
       code: 'ABCD1234',
       name: 'Teste',
@@ -40,7 +40,7 @@ describe('project-share-store', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
     const { putSharedProject, mutateSharedProject, getSharedProject, SHARE_TTL_SEC } =
-      await import('../../api/lib/project-share-store.js');
+      await import('../../api/_lib/project-share-store.js');
     const created = await putSharedProject({
       code: 'ABSOLUTE', members: ['cus_owner'], doc: { slides: [] }, revision: 0,
     });
@@ -58,7 +58,7 @@ describe('project-share-store', () => {
 
   it('revoga o código guardado em memória', async () => {
     const { putSharedProject, getSharedProject, deleteSharedProject } =
-      await import('../../api/lib/project-share-store.js');
+      await import('../../api/_lib/project-share-store.js');
     await putSharedProject({ code: 'REVOKE01', doc: { slides: [] }, revision: 0 });
     expect(await deleteSharedProject('REVOKE01')).toBe(true);
     expect(await getSharedProject('REVOKE01')).toBeNull();
@@ -71,7 +71,7 @@ describe('project-share-store', () => {
     vi.stubEnv('UPSTASH_REDIS_REST_URL', '');
     vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '');
     del.mockResolvedValue(undefined);
-    const { deleteSharedProject } = await import('../../api/lib/project-share-store.js');
+    const { deleteSharedProject } = await import('../../api/_lib/project-share-store.js');
     expect(await deleteSharedProject('BLOBDEL1')).toBe(true);
     expect(del).toHaveBeenCalledWith('project-shares/BLOBDEL1.json');
   });
@@ -112,7 +112,7 @@ describe('project-share-store', () => {
     }));
 
     const { deleteSharedProject, getSharedProject } =
-      await import('../../api/lib/project-share-store.js');
+      await import('../../api/_lib/project-share-store.js');
     await expect(deleteSharedProject('REVFAIL1')).resolves.toBe(true);
     await expect(getSharedProject('REVFAIL1')).resolves.toBeNull();
     expect(JSON.parse(stored)).toMatchObject({ revoked:true });
@@ -152,7 +152,7 @@ describe('project-share-store', () => {
     del.mockRejectedValue(new Error('Blob indisponível'));
     put.mockRejectedValue(new Error('Blob continua indisponível'));
 
-    const { deleteSharedProject } = await import('../../api/lib/project-share-store.js');
+    const { deleteSharedProject } = await import('../../api/_lib/project-share-store.js');
     await expect(deleteSharedProject('REVFAIL2'))
       .rejects.toMatchObject({ code:'share_storage_unconfigured' });
   });
@@ -164,7 +164,7 @@ describe('project-share-store', () => {
     vi.stubEnv('UPSTASH_REDIS_REST_URL', '');
     vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '');
 
-    const { putSharedProject } = await import('../../api/lib/project-share-store.js');
+    const { putSharedProject } = await import('../../api/_lib/project-share-store.js');
     await expect(putSharedProject({
       code: 'FAIL0001',
       name: 'Sem store',
@@ -181,7 +181,7 @@ describe('project-share-store', () => {
     vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '');
     put.mockResolvedValue({ url: 'https://blob.example/x' });
 
-    const { putSharedProject } = await import('../../api/lib/project-share-store.js');
+    const { putSharedProject } = await import('../../api/_lib/project-share-store.js');
     const hugeDoc = {
       slides: Array.from({ length: 20 }, (_, i) => ({
         title: `S${i}`,
@@ -215,7 +215,7 @@ describe('project-share-store', () => {
       blob: { etag: 'v1' },
     }));
 
-    const { putSharedProject, getSharedProject } = await import('../../api/lib/project-share-store.js');
+    const { putSharedProject, getSharedProject } = await import('../../api/_lib/project-share-store.js');
     await putSharedProject({ code: 'BLOBONLY', name: 'Equipa', doc: { slides: [{ title: 'A' }] } });
     expect((await getSharedProject('BLOBONLY')).doc.slides[0].title).toBe('A');
     expect(put.mock.calls[0][2].access).toBe('private');
@@ -256,7 +256,7 @@ describe('project-share-store', () => {
       return { etag };
     });
 
-    const { mutateSharedProject } = await import('../../api/lib/project-share-store.js');
+    const { mutateSharedProject } = await import('../../api/_lib/project-share-store.js');
     const saved = await mutateSharedProject('RACE1234', (current) => ({
       ...current, members: [...current.members, 'membro@exemplo.test'], keepRevision: true,
     }));
@@ -279,7 +279,7 @@ describe('project-share-store', () => {
     });
     put.mockResolvedValue({ etag: '"version-2"' });
 
-    const { mutateSharedProject } = await import('../../api/lib/project-share-store.js');
+    const { mutateSharedProject } = await import('../../api/_lib/project-share-store.js');
     await mutateSharedProject('WEAK1234', (current) => ({
       ...current, members: ['novo@exemplo.test'], keepRevision: true,
     }));
@@ -293,7 +293,7 @@ describe('project-share-store', () => {
     vi.stubEnv('UPSTASH_DISABLED', '1');
     vi.stubEnv('BLOB_READ_WRITE_TOKEN', 'vercel_blob_rw_test');
     const { getSharedProject, mutateSharedProject, SHARE_TTL_SEC } =
-      await import('../../api/lib/project-share-store.js');
+      await import('../../api/_lib/project-share-store.js');
     const expired = {
       code: 'EXPIRED1', revision: 1, updatedAt: Date.now() - SHARE_TTL_SEC * 1000 - 1,
       members: [], doc: { slides: [{ title: 'Privado' }] },
@@ -312,7 +312,7 @@ describe('project-share-store', () => {
 
   it('falha de GET no Blob não combina memória antiga com ETag novo', async () => {
     const { putSharedProject, mutateSharedProject } =
-      await import('../../api/lib/project-share-store.js');
+      await import('../../api/_lib/project-share-store.js');
     await putSharedProject({ code: 'STALE001', revision: 0,
       members: ['antiga@exemplo.test'], doc: { slides: [{ title: 'Antigo' }] } });
     vi.stubEnv('VITEST', 'false');
@@ -330,7 +330,7 @@ describe('project-share-store', () => {
 
   it('404 real no Blob não ressuscita cópia antiga em memória', async () => {
     const { putSharedProject, mutateSharedProject } =
-      await import('../../api/lib/project-share-store.js');
+      await import('../../api/_lib/project-share-store.js');
     await putSharedProject({ code: 'STALE002', revision: 0,
       members: [], doc: { slides: [{ title: 'Antigo' }] } });
     vi.stubEnv('VITEST', 'false');
@@ -359,7 +359,7 @@ describe('project-share-store', () => {
       } }),
       blob: {},
     });
-    const { mutateSharedProject } = await import('../../api/lib/project-share-store.js');
+    const { mutateSharedProject } = await import('../../api/_lib/project-share-store.js');
     await expect(mutateSharedProject('STALE003', (current) => ({
       ...current, members: ['novo@exemplo.test'], keepRevision: true,
     }))).rejects.toMatchObject({ code: 'share_storage_unconfigured' });
@@ -368,7 +368,7 @@ describe('project-share-store', () => {
 
   it('falha de GET Redis após lock não usa Blob nem memória antiga', async () => {
     const { putSharedProject, mutateSharedProject } =
-      await import('../../api/lib/project-share-store.js');
+      await import('../../api/_lib/project-share-store.js');
     await putSharedProject({ code: 'STALE004', revision: 0,
       members: [], doc: { slides: [{ title: 'Antigo' }] } });
     vi.stubEnv('VITEST', 'false');
@@ -415,7 +415,7 @@ describe('project-share-store', () => {
       }));
 
       const { mutateSharedProject, getSharedProject } =
-        await import('../../api/lib/project-share-store.js');
+        await import('../../api/_lib/project-share-store.js');
       await expect(mutateSharedProject('FAILSET1', (current) => ({
         ...current, members: [...current.members, 'nova@exemplo.test'], keepRevision: true,
       }))).rejects.toThrow();
@@ -459,7 +459,7 @@ describe('project-share-store', () => {
     });
 
     const { mutateSharedProject, getSharedProject } =
-      await import('../../api/lib/project-share-store.js');
+      await import('../../api/_lib/project-share-store.js');
     await mutateSharedProject('BLOBREF1', (current) => ({
       ...current, members: [...current.members, 'nova@exemplo.test'], keepRevision: true,
     }));
@@ -497,7 +497,7 @@ describe('project-share-store', () => {
       return { ok: true, json: async () => ({ result }) };
     }));
     const { putSharedProject, mutateSharedProject, getSharedProject } =
-      await import('../../api/lib/project-share-store.js');
+      await import('../../api/_lib/project-share-store.js');
     await putSharedProject({ code: 'RACE5678', revision: 0,
       members: ['dona@exemplo.test'], doc: { slides: [{ title: 'Original' }] } });
     const join = (email) => mutateSharedProject('RACE5678', (current) => ({
@@ -513,7 +513,7 @@ describe('project-share-store', () => {
 
   it('makeCode usa bytes criptográficos, não Math.random', async () => {
     const random = vi.spyOn(Math, 'random');
-    const { makeCode } = await import('../../api/lib/project-share-store.js');
+    const { makeCode } = await import('../../api/_lib/project-share-store.js');
     const code = makeCode();
     expect(random).not.toHaveBeenCalled();
     expect(code).toMatch(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/);

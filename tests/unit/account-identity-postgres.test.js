@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { createAccountIdentityStore } from '../../api/lib/account-identity-postgres.js';
-import { hashPassword, verifyPassword } from '../../api/lib/password-auth.js';
+import { createAccountIdentityStore } from '../../api/_lib/account-identity-postgres.js';
+import { hashPassword, verifyPassword } from '../../api/_lib/password-auth.js';
 
 function fakeDatabase() {
   let state = {

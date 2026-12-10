@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import metadata from '../../api/oauth/metadata.js';
 import protectedResource from '../../api/oauth-protected-resource.js';
-import { normalizeOAuthRedirectUri, normalizeOAuthResource, normalizeScopes, oauthResource } from '../../api/lib/oauth-store.js';
+import { normalizeOAuthRedirectUri, normalizeOAuthResource, normalizeScopes, oauthResource } from '../../api/_lib/oauth-store.js';
 
 function response() {
   const res = { setHeader: vi.fn(), status: vi.fn(), json: vi.fn() };

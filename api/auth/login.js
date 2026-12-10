@@ -1,7 +1,7 @@
-import { publicErrorBody } from '../lib/public-error.js';
+import { publicErrorBody } from '../_lib/public-error.js';
 import { createHash } from 'node:crypto';
-import { applyCors, rejectCrossSiteRequest } from '../lib/cors.js';
-import { createAccessToken, readCurrentAccessCookie, setAccessCookie, setCheckoutIdentityCookie, setLoginHintCookie } from '../lib/access.js';
+import { applyCors, rejectCrossSiteRequest } from '../_lib/cors.js';
+import { createAccessToken, readCurrentAccessCookie, setAccessCookie, setCheckoutIdentityCookie, setLoginHintCookie } from '../_lib/access.js';
 import {
   normalizeEmail,
   isValidEmail,
@@ -9,14 +9,14 @@ import {
   passwordAuthConfigured,
   verifyPassword,
   legacyStripePasswordLoginAllowed,
-} from '../lib/password-auth.js';
-import { getStripe } from '../lib/stripe.js';
+} from '../_lib/password-auth.js';
+import { getStripe } from '../_lib/stripe.js';
 import { FREE_PLAN } from '../../shared/plans.js';
-import { resolveAccountEntitlement } from '../lib/account-entitlements.js';
-import { consumeRateLimit, rateLimitResponse, rateLimitClientIp } from '../lib/rate-limit.js';
+import { resolveAccountEntitlement } from '../_lib/account-entitlements.js';
+import { consumeRateLimit, rateLimitResponse, rateLimitClientIp } from '../_lib/rate-limit.js';
 import {
   accountIdentityBackendEnabled, getAccountByStripeCustomerId, getPasswordRecordByStripeCustomerId,
-} from '../lib/account-identity-postgres.js';
+} from '../_lib/account-identity-postgres.js';
 
 /**
  * Confirma a senha da conta JÁ autenticada, antes de uma ação destrutiva

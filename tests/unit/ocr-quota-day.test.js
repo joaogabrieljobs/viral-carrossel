@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ocrQuotaDay } from '../../api/lib/ocr-quota.js';
+import { ocrQuotaDay } from '../../api/_lib/ocr-quota.js';
 
 // MOO-30 (auditoria 20/11): a cota diária de OCR virava às 21h de Brasília
 // porque o dia era o dia UTC.

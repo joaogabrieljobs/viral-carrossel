@@ -8,12 +8,12 @@ import { PGlite } from '@electric-sql/pglite';
 
 vi.setConfig({ testTimeout: 30_000 });
 const box = vi.hoisted(() => ({ sql: null }));
-vi.mock('../../api/lib/postgres-connection.js', () => ({ getPostgresConnection: () => box.sql }));
-vi.mock('../../api/lib/agent-token-store.js', async (original) => ({
+vi.mock('../../api/_lib/postgres-connection.js', () => ({ getPostgresConnection: () => box.sql }));
+vi.mock('../../api/_lib/agent-token-store.js', async (original) => ({
   ...(await original()),
   getCurrentAgentSecurityContext: async () => ({ agentEpoch: 'e1', accountId: null, sessionRevokedBefore: 0 }),
 }));
-const { rotateRefreshToken, revokeSupersededRefreshTokens } = await import('../../api/lib/oauth-store.js');
+const { rotateRefreshToken, revokeSupersededRefreshTokens } = await import('../../api/_lib/oauth-store.js');
 
 const CLIENT = '11111111-1111-4111-8111-111111111111';
 const OWNER = 'cus_alice';

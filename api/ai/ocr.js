@@ -1,8 +1,8 @@
-import { applyCors } from '../lib/cors.js';
-import { requireActiveSubscription } from '../lib/require-access.js';
-import { consumeRateLimit, rateLimitResponse } from '../lib/rate-limit.js';
-import { parseImageReferences } from '../lib/image-references.js';
-import { consumeOcrCredit, refundOcrCredit } from '../lib/ocr-quota.js';
+import { applyCors } from '../_lib/cors.js';
+import { requireActiveSubscription } from '../_lib/require-access.js';
+import { consumeRateLimit, rateLimitResponse } from '../_lib/rate-limit.js';
+import { parseImageReferences } from '../_lib/image-references.js';
+import { consumeOcrCredit, refundOcrCredit } from '../_lib/ocr-quota.js';
 import { randomUUID } from 'node:crypto';
 
 const OCR_URL = 'https://api.z.ai/api/paas/v4/layout_parsing';

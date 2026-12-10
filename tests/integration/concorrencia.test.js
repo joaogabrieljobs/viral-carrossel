@@ -7,7 +7,7 @@ import { stripeMock, resetStripeMock, subAtiva } from '../helpers/stripe-mock.js
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
 
 import { makeReq, makeRes, cookieValue } from '../helpers/http.js';
-import { verifyAccessToken, COOKIE_NAME, checkoutCookieName } from '../../api/lib/access.js';
+import { verifyAccessToken, COOKIE_NAME, checkoutCookieName } from '../../api/_lib/access.js';
 import checkoutHandler from '../../api/stripe/checkout.js';
 import confirmHandler from '../../api/stripe/confirm.js';
 import sessionHandler from '../../api/auth/session.js';

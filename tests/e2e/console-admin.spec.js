@@ -5,11 +5,11 @@ import { test, expect } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { createAdminHandler } from '../../api/admin.js';
-import { createAdminStore } from '../../api/lib/admin-store.js';
-import { createAccountEntitlementStore } from '../../api/lib/account-entitlements.js';
+import { createAdminStore } from '../../api/_lib/admin-store.js';
+import { createAccountEntitlementStore } from '../../api/_lib/account-entitlements.js';
 import { createTemplatesHandler } from '../../api/templates.js';
-import { createPublishedTemplatesStore } from '../../api/lib/published-templates-store.js';
-import { resetRateLimits } from '../../api/lib/rate-limit.js';
+import { createPublishedTemplatesStore } from '../../api/_lib/published-templates-store.js';
+import { resetRateLimits } from '../../api/_lib/rate-limit.js';
 
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(120_000);

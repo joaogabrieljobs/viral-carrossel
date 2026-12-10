@@ -48,7 +48,7 @@ As migrações estão em `db/migrations/`, de `001_account_library.sql` a `023_t
 | `moont.published_templates`, `moont.published_template_reports` e `moont.published_template_uses` (015, 021, 023) | Galeria de modelos: estrutura visual publicada, denúncias e contagem de usos | Dono conferido no SQL; uma denúncia por `(template_id, reporter_id)`, que fica guardada depois de dispensada |
 | `moont.template_moderators` e `moont.template_moderation_events` (016) | Quem modera a galeria e o histórico de cada decisão | `owner_id`; quem tem papel em `admin_roles` também modera |
 | `moont.admin_roles`, `moont.admin_actions` e `moont.admin_challenges` (018) | Console `/admin`: papéis `admin` e `suporte`, trilha das ações e códigos por e-mail | Trilha recusa `UPDATE`, `DELETE` e `TRUNCATE`; código com hash, 10 minutos, 5 tentativas e uso único |
-| `moont.text_daily_usage` (020) | Pedidos de texto incluso por conta e por dia (dia de Brasília) | `(owner_id, quota_day)`; teto por plano em `api/lib/text-quota.js` |
+| `moont.text_daily_usage` (020) | Pedidos de texto incluso por conta e por dia (dia de Brasília) | `(owner_id, quota_day)`; teto por plano em `api/_lib/text-quota.js` |
 
 **Distinção atual de IDs:** a identidade já possui UUID próprio, mas a biblioteca, os assets e a quota ainda usam preferencialmente o `customerId` Stripe como `owner_id`, preservando as chaves legadas. O UUID ainda não substitui essa chave em todos os dados. O cliente local também usa aliases de owner; uma futura troca para UUID exige migração explícita desses aliases e dos caminhos do Blob. Dois customers com o mesmo e-mail não devem ser mesclados automaticamente.
 
@@ -97,7 +97,7 @@ Ainda há gargalos antes de prometer uma biblioteca com milhares de projetos **e
 
 ## Operação e indicadores
 
-O código possui mensagens de erro e alguns logs/telemetria. Desde 19/11/2026 existe a aba **Saúde** do console `/admin` (`api/lib/admin-store.js`, `health`): reservas de imagem paradas há mais de 15 minutos, imagens consumidas e devolvidas em 24 horas, jobs do agente com falha ou parados, último aviso recebido do Stripe, acessos de agente ativos e a conferência do preço da tela contra o Stripe. Ela não cobre os indicadores abaixo, que continuam sem painel. Instrumentar, por rota e sem dados sensíveis nos logs:
+O código possui mensagens de erro e alguns logs/telemetria. Desde 19/11/2026 existe a aba **Saúde** do console `/admin` (`api/_lib/admin-store.js`, `health`): reservas de imagem paradas há mais de 15 minutos, imagens consumidas e devolvidas em 24 horas, jobs do agente com falha ou parados, último aviso recebido do Stripe, acessos de agente ativos e a conferência do preço da tela contra o Stripe. Ela não cobre os indicadores abaixo, que continuam sem painel. Instrumentar, por rota e sem dados sensíveis nos logs:
 
 - taxa de sucesso e latência p50/p95 de login, lista, detalhe, PUT, DELETE, upload e download de asset;
 - `409`, `503`, tamanho e idade da fila IndexedDB, tempo até salvar na nuvem;

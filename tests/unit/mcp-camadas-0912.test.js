@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyVisualPatchToEntry, projectDesignView, validateVisualPatch, VISUAL_PATCH_SCHEMA,
-} from '../../api/lib/visual-patch.js';
+} from '../../api/_lib/visual-patch.js';
 import { LAYER_Z_MAX } from '../../src/utils/card-layers.js';
 import { MAX_CARD_OVERLAYS } from '../../src/utils/card-overlays.js';
 

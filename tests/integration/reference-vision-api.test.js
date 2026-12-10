@@ -4,14 +4,14 @@ import { stripeMock, resetStripeMock, subAtiva } from '../helpers/stripe-mock.js
 
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
 const textQuota = vi.hoisted(() => ({ consume: vi.fn() }));
-vi.mock('../../api/lib/text-quota.js', async (importOriginal) => ({
+vi.mock('../../api/_lib/text-quota.js', async (importOriginal) => ({
   ...(await importOriginal()), consumeTextCredit: textQuota.consume,
 }));
 
 import { makeReq, makeRes } from '../helpers/http.js';
-import { createAccessToken, COOKIE_NAME } from '../../api/lib/access.js';
-import { resetActiveAccessCacheForTests } from '../../api/lib/require-access.js';
-import { consumeRateLimit, resetRateLimits } from '../../api/lib/rate-limit.js';
+import { createAccessToken, COOKIE_NAME } from '../../api/_lib/access.js';
+import { resetActiveAccessCacheForTests } from '../../api/_lib/require-access.js';
+import { consumeRateLimit, resetRateLimits } from '../../api/_lib/rate-limit.js';
 import { isPlatformModelAllowed, PLATFORM_MAX_PROMPT_CHARS, PLATFORM_MAX_TOKENS } from '../../shared/ai-models.js';
 import handler from '../../api/ai/compatible.js';
 

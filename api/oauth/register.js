@@ -1,6 +1,6 @@
-import { registerOAuthClient } from '../lib/oauth-store.js';
-import { consumeRateLimit } from '../lib/rate-limit.js';
-import { oauthRateLimitResponse } from '../lib/oauth-rate-limit.js';
+import { registerOAuthClient } from '../_lib/oauth-store.js';
+import { consumeRateLimit } from '../_lib/rate-limit.js';
+import { oauthRateLimitResponse } from '../_lib/oauth-rate-limit.js';
 
 function registrationBody(req) {
   let value = req.body;

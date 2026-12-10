@@ -4,7 +4,7 @@
  *    vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
  *    beforeEach(resetStripeMock);
  *
- *  `api/lib/stripe.js` faz `new Stripe(key)` uma vez (singleton) — o construtor
+ *  `api/_lib/stripe.js` faz `new Stripe(key)` uma vez (singleton) — o construtor
  *  devolve sempre este objeto, então configurar os vi.fn() por teste funciona. */
 import { vi } from 'vitest';
 

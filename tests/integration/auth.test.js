@@ -3,10 +3,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { stripeMock, resetStripeMock, subAtiva } from '../helpers/stripe-mock.js';
 
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
-vi.mock('../../api/lib/library-sync-store.js', () => ({
+vi.mock('../../api/_lib/library-sync-store.js', () => ({
   getLibrarySyncMeta: vi.fn().mockResolvedValue(null),
 }));
-vi.mock('../../api/lib/library-sync-postgres.js', () => ({
+vi.mock('../../api/_lib/library-sync-postgres.js', () => ({
   getLibrarySyncMeta: vi.fn().mockResolvedValue(null),
 }));
 
@@ -14,8 +14,8 @@ import { makeReq, makeRes, setCookies, cookieValue } from '../helpers/http.js';
 import {
   createAccessToken, COOKIE_NAME, CHECKOUT_IDENTITY_COOKIE, readCheckoutIdentityCookie,
   readCurrentAccessCookie, setCheckoutIdentityCookie, setCheckoutCookie,
-} from '../../api/lib/access.js';
-import { getAuthRecord, hashPassword } from '../../api/lib/password-auth.js';
+} from '../../api/_lib/access.js';
+import { getAuthRecord, hashPassword } from '../../api/_lib/password-auth.js';
 import sessionHandler from '../../api/auth/session.js';
 import logoutHandler from '../../api/auth/logout.js';
 import googleStartHandler from '../../api/auth/google.js';
@@ -24,9 +24,9 @@ import loginHandler from '../../api/auth/login.js';
 import registerHandler from '../../api/auth/register.js';
 import checkoutHandler from '../../api/stripe/checkout.js';
 import confirmHandler from '../../api/stripe/confirm.js';
-import { getLibrarySyncMeta } from '../../api/lib/library-sync-store.js';
-import { getLibrarySyncMeta as getPostgresLibrarySyncMeta } from '../../api/lib/library-sync-postgres.js';
-import { requireActiveSubscription, resetActiveAccessCacheForTests } from '../../api/lib/require-access.js';
+import { getLibrarySyncMeta } from '../../api/_lib/library-sync-store.js';
+import { getLibrarySyncMeta as getPostgresLibrarySyncMeta } from '../../api/_lib/library-sync-postgres.js';
+import { requireActiveSubscription, resetActiveAccessCacheForTests } from '../../api/_lib/require-access.js';
 
 const APP = 'https://moont.ai';
 const cookieFor = (customerId, email) =>

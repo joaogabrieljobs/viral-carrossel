@@ -2,19 +2,19 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import crypto from 'node:crypto';
 import { stripeMock, resetStripeMock } from '../helpers/stripe-mock.js';
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
-vi.mock('../../api/lib/library-sync-store.js', () => ({
+vi.mock('../../api/_lib/library-sync-store.js', () => ({
   getLibrarySyncMeta: vi.fn().mockResolvedValue(null),
 }));
 const tasks = vi.hoisted(() => []);
 vi.mock('@vercel/functions', () => ({ waitUntil: promise => tasks.push(promise) }));
 import { makeReq, makeRes, setCookies } from '../helpers/http.js';
-import { hashPassword, verifyPassword } from '../../api/lib/password-auth.js';
-import { createPasswordResetToken, readPasswordResetToken, RESET_TTL_MS, passwordResetUrl } from '../../api/lib/password-reset.js';
-import { createAccessToken, readCurrentAccessCookie, COOKIE_NAME, setCheckoutCookie } from '../../api/lib/access.js';
+import { hashPassword, verifyPassword } from '../../api/_lib/password-auth.js';
+import { createPasswordResetToken, readPasswordResetToken, RESET_TTL_MS, passwordResetUrl } from '../../api/_lib/password-reset.js';
+import { createAccessToken, readCurrentAccessCookie, COOKIE_NAME, setCheckoutCookie } from '../../api/_lib/access.js';
 import confirm from '../../api/stripe/confirm.js';
 import forgot from '../../api/auth/forgot-password.js';
 import reset from '../../api/auth/reset-password.js';
-import { getLibrarySyncMeta } from '../../api/lib/library-sync-store.js';
+import { getLibrarySyncMeta } from '../../api/_lib/library-sync-store.js';
 
 let customer;
 let mail;
@@ -249,7 +249,7 @@ describe('redefinição da senha', () => {
       expect(new URL(passwordResetUrl('fake')).origin).toBe('https://moont.ai');
     }
     vi.stubEnv('APP_URL', 'https://viralcarrossel.com.br');
-    const { emailLink } = await import('../../api/lib/password-reset.js');
+    const { emailLink } = await import('../../api/_lib/password-reset.js');
     expect(emailLink('/?app=1')).toBe('https://moont.ai/?app=1');
   });
 });

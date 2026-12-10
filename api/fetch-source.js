@@ -1,7 +1,7 @@
 import { assertPublicHttpUrl, serverFetchUrlPlainText } from '../urlSourceFetch.js';
-import { applyCors } from './lib/cors.js';
-import { requireActiveSubscription } from './lib/require-access.js';
-import { consumeRateLimit, rateLimitResponse } from './lib/rate-limit.js';
+import { applyCors } from './_lib/cors.js';
+import { requireActiveSubscription } from './_lib/require-access.js';
+import { consumeRateLimit, rateLimitResponse } from './_lib/rate-limit.js';
 
 export default async function handler(req, res) {
   applyCors(req, res, { credentials: true });

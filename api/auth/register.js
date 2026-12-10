@@ -1,6 +1,6 @@
 import { waitUntil } from '@vercel/functions';
-import { applyCors, rejectCrossSiteRequest } from '../lib/cors.js';
-import { createAccessToken, setAccessCookie, setCheckoutIdentityCookie, setLoginHintCookie } from '../lib/access.js';
+import { applyCors, rejectCrossSiteRequest } from '../_lib/cors.js';
+import { createAccessToken, setAccessCookie, setCheckoutIdentityCookie, setLoginHintCookie } from '../_lib/access.js';
 import { FREE_PLAN } from '../../shared/plans.js';
 import {
   normalizeEmail,
@@ -9,11 +9,11 @@ import {
   getAuthRecord,
   hashPassword,
   passwordAuthConfigured,
-} from '../lib/password-auth.js';
-import { getStripe } from '../lib/stripe.js';
-import { consumeRateLimit, rateLimitResponse } from '../lib/rate-limit.js';
-import { accountIdentityBackendEnabled, setAccountPassword } from '../lib/account-identity-postgres.js';
-import { passwordResetConfigured, sendExistingAccountNotice } from '../lib/password-reset.js';
+} from '../_lib/password-auth.js';
+import { getStripe } from '../_lib/stripe.js';
+import { consumeRateLimit, rateLimitResponse } from '../_lib/rate-limit.js';
+import { accountIdentityBackendEnabled, setAccountPassword } from '../_lib/account-identity-postgres.js';
+import { passwordResetConfigured, sendExistingAccountNotice } from '../_lib/password-reset.js';
 import { createHash } from 'node:crypto';
 
 function registrationIdempotencyKey(email, phase) {

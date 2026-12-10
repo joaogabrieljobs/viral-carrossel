@@ -5,13 +5,13 @@ import { stripeMock, resetStripeMock, subAtiva } from '../helpers/stripe-mock.js
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
 
 import { makeReq, makeRes } from '../helpers/http.js';
-import { createAccessToken, COOKIE_NAME } from '../../api/lib/access.js';
+import { createAccessToken, COOKIE_NAME } from '../../api/_lib/access.js';
 import compatibleHandler from '../../api/ai/compatible.js';
 import sjinnHandler, { config as sjinnConfig } from '../../api/ai/sjinn-image.js';
-import { waitForSjinnTask } from '../../api/lib/sjinn.js';
-import { resolveTierFromPriceId } from '../../api/lib/plans.js';
+import { waitForSjinnTask } from '../../api/_lib/sjinn.js';
+import { resolveTierFromPriceId } from '../../api/_lib/plans.js';
 import { PLATFORM_MAX_TOKENS } from '../../shared/ai-models.js';
-import { resetMemoryQuotas } from '../../api/lib/image-quota.js';
+import { resetMemoryQuotas } from '../../api/_lib/image-quota.js';
 
 const APP = 'https://moont.ai';
 const cookieFor = (customerId) =>
@@ -143,7 +143,7 @@ describe('C3 — SJinn não ultrapassa o maxDuration da função', () => {
   });
 
   it('deadline default fica abaixo do maxDuration exportado', async () => {
-    const mod = await import('../../api/lib/sjinn.js');
+    const mod = await import('../../api/_lib/sjinn.js');
     expect(mod.SJINN_DEADLINE_MS).toBeLessThan(sjinnConfig.maxDuration * 1000 - 5000);
   });
 

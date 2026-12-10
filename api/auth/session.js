@@ -4,7 +4,7 @@ import {
   handleConfirm,
   handlePortal,
   handleLogout,
-} from '../lib/billing-handlers.js';
+} from '../_lib/billing-handlers.js';
 
 export default async function handler(req, res) {
   return handleSession(req, res);

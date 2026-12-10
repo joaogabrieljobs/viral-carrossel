@@ -36,7 +36,7 @@ const FORBIDDEN_VISIBLE_COPY = {
   'src/utils/video-store.js': ['antes de guardar o vídeo'],
   'api/anthropic/v1/messages.js': ['demorou demasiado', 'Tente de novo'],
   'api/ai/compatible.js': ['demasiado longo', 'demorou demasiado', 'Tente de novo'],
-  'api/lib/sjinn.js': ['demorou demasiado', 'Tente de novo'],
+  'api/_lib/sjinn.js': ['demorou demasiado', 'Tente de novo'],
 };
 
 describe('cópia visível em português brasileiro', () => {

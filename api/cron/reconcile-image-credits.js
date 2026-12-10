@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
-import { reconcileAgentImageCredits } from '../lib/agent-image-generation.js';
-import { reconcileStaleImageReservations } from '../lib/image-quota.js';
+import { reconcileAgentImageCredits } from '../_lib/agent-image-generation.js';
+import { reconcileStaleImageReservations } from '../_lib/image-quota.js';
 
 export const config = { maxDuration: 120 };
 

@@ -10,7 +10,7 @@ import {
   getLibraryAsset,
   resetLibrarySyncStoreForTests,
   resolveLibraryOwnerId,
-} from '../../api/lib/library-sync-store.js';
+} from '../../api/_lib/library-sync-store.js';
 
 describe('library-sync-store', () => {
   beforeEach(() => {

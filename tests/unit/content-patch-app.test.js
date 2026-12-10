@@ -2,7 +2,7 @@
 // quadro e rótulo só para o editor.
 import { describe, expect, it } from 'vitest';
 import { applyContentPatchToEntry, validateContentPatch } from '../../shared/content-patch.js';
-import * as agentSide from '../../api/lib/content-patch.js';
+import * as agentSide from '../../api/_lib/content-patch.js';
 
 const entry = () => ({ name: 'Deck', doc: { caption: '', slides: [{ id: 's1', title: 'Título', subtitle: 'Apoio longo.', bodyAfterImage: '', presentationBlocks: [] }] } });
 const table = [{ type: 'comparison', headers: ['Item', 'Valor'], rows: [['A', '10'], ['B', '20']] }];

@@ -3,7 +3,7 @@ import {
   getCurrentAgentSecurityContext,
   revokeSupersededOAuthTokens,
   revokeIssuedAgentToken,
-} from '../lib/agent-token-store.js';
+} from '../_lib/agent-token-store.js';
 import {
   consumeAuthorizationCode,
   createRefreshToken,
@@ -11,9 +11,9 @@ import {
   revokeRefreshToken,
   revokeSupersededRefreshTokens,
   rotateRefreshToken,
-} from '../lib/oauth-store.js';
-import { consumeRateLimit } from '../lib/rate-limit.js';
-import { oauthRateLimitResponse } from '../lib/oauth-rate-limit.js';
+} from '../_lib/oauth-store.js';
+import { consumeRateLimit } from '../_lib/rate-limit.js';
+import { oauthRateLimitResponse } from '../_lib/oauth-rate-limit.js';
 function body(req) { if (typeof req.body === 'string') return Object.fromEntries(new URLSearchParams(req.body)); return req.body || {}; }
 
 function sameSecurityContext(left, right) {

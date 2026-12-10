@@ -33,7 +33,7 @@ export const BRAND_TYPOGRAPHY_FIELDS = Object.freeze({
 });
 
 const PROPORTIONAL = new Set(['titleSize', 'subSize', 'bodyAfterSize']);
-/** Mesma faixa aceita pela edição visual do agente (`api/lib/visual-patch.js`). */
+/** Mesma faixa aceita pela edição visual do agente (`api/_lib/visual-patch.js`). */
 export const SLIDE_SIZE_MIN = 30;
 export const SLIDE_SIZE_MAX = 250;
 

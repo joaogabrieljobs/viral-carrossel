@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createAccountEntitlementStore, monthlyQuotaBounds, resolveAccountEntitlement,
-} from '../../api/lib/account-entitlements.js';
-import { imageLimitForEntitlement, UNLIMITED_IMAGE_CEILING } from '../../api/lib/plans.js';
+} from '../../api/_lib/account-entitlements.js';
+import { imageLimitForEntitlement, UNLIMITED_IMAGE_CEILING } from '../../api/_lib/plans.js';
 
 const accountId = '11111111-1111-4111-8111-111111111111';
 const grantId = '22222222-2222-4222-8222-222222222222';

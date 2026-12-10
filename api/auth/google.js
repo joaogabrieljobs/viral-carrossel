@@ -1,11 +1,11 @@
-import { getAppUrl } from '../lib/stripe.js';
+import { getAppUrl } from '../_lib/stripe.js';
 import {
   googleAuthConfigured,
   createOAuthState,
   setOAuthStateCookie,
   buildGoogleAuthUrl,
   getGoogleCanonicalOrigin,
-} from '../lib/google-auth.js';
+} from '../_lib/google-auth.js';
 
 /**
  * GET /api/auth/google — inicia OAuth Google (login de quem já assina).

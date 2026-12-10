@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
-import { createPublishedTemplatesStore } from '../../api/lib/published-templates-store.js';
+import { createPublishedTemplatesStore } from '../../api/_lib/published-templates-store.js';
 
 const AUTORA = 'cus_autora';
 const B = 'cus_b';

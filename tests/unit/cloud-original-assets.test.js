@@ -4,12 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const blob = vi.hoisted(() => ({ put: vi.fn(), get: vi.fn() }));
 const auth = vi.hoisted(() => ({ require: vi.fn(), limit: vi.fn() }));
 vi.mock('@vercel/blob', () => blob);
-vi.mock('../../api/lib/require-access.js', () => ({ requireActiveSubscription: auth.require }));
-vi.mock('../../api/lib/rate-limit.js', () => ({ consumeRateLimit: auth.limit, rateLimitResponse: vi.fn() }));
+vi.mock('../../api/_lib/require-access.js', () => ({ requireActiveSubscription: auth.require }));
+vi.mock('../../api/_lib/rate-limit.js', () => ({ consumeRateLimit: auth.limit, rateLimitResponse: vi.fn() }));
 import {
   putLibraryAsset, putLibraryAssetChunk, getLibraryAsset,
   resetLibrarySyncStoreForTests, ASSET_CHUNK_CHARS,
-} from '../../api/lib/library-sync-store.js';
+} from '../../api/_lib/library-sync-store.js';
 import handler from '../../api/library-sync.js';
 
 const owner = 'cus_original';

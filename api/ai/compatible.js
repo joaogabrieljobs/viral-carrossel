@@ -1,4 +1,4 @@
-import { consumeTextCredit, refundTextCredit, textDailyLimit } from '../lib/text-quota.js';
+import { consumeTextCredit, refundTextCredit, textDailyLimit } from '../_lib/text-quota.js';
 const PROVIDERS = {
   zai: {
     chat: 'https://api.z.ai/api/paas/v4/chat/completions',
@@ -9,9 +9,9 @@ const PROVIDERS = {
   },
 };
 
-import { applyCors } from '../lib/cors.js';
-import { requireActiveSubscription } from '../lib/require-access.js';
-import { consumeRateLimit, rateLimitResponse } from '../lib/rate-limit.js';
+import { applyCors } from '../_lib/cors.js';
+import { requireActiveSubscription } from '../_lib/require-access.js';
+import { consumeRateLimit, rateLimitResponse } from '../_lib/rate-limit.js';
 import { assertPublicHttpUrl } from '../../urlSourceFetch.js';
 import {
   isPlatformModelAllowed,
@@ -23,10 +23,10 @@ import {
   REFERENCE_VISION_PURPOSE, REFERENCE_VISION_MODEL, REFERENCE_VISION_MAX_IMAGES,
   REFERENCE_VISION_MAX_IMAGE_CHARS, REFERENCE_VISION_MAX_TEXT_CHARS, REFERENCE_VISION_MAX_TOKENS,
 } from '../../shared/reference-vision.js';
-import { parseImageReferences } from '../lib/image-references.js';
+import { parseImageReferences } from '../_lib/image-references.js';
 import { isProviderBalanceError, providerBalanceErrorBody } from '../../shared/ai-provider-errors.js';
 import { waitUntil } from '@vercel/functions';
-import { sendProviderBalanceAlertEmail } from '../lib/team-alert.js';
+import { sendProviderBalanceAlertEmail } from '../_lib/team-alert.js';
 
 /**
  * Alerta para a equipe quando o provedor recusa a chave da PLATAFORMA por

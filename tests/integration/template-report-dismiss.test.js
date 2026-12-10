@@ -8,8 +8,8 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { makeReq, makeRes } from '../helpers/http.js';
 import { createTemplatesHandler } from '../../api/templates.js';
-import { createPublishedTemplatesStore } from '../../api/lib/published-templates-store.js';
-import { resetRateLimits } from '../../api/lib/rate-limit.js';
+import { createPublishedTemplatesStore } from '../../api/_lib/published-templates-store.js';
+import { resetRateLimits } from '../../api/_lib/rate-limit.js';
 
 const AUTORA = 'cus_autora';
 const MOD = 'cus_moderador';

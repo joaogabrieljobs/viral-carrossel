@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocked = vi.hoisted(() => ({ reconcile:vi.fn(), editor:vi.fn() }));
-vi.mock('../../api/lib/agent-image-generation.js', () => ({
+vi.mock('../../api/_lib/agent-image-generation.js', () => ({
   reconcileAgentImageCredits:mocked.reconcile,
 }));
-vi.mock('../../api/lib/image-quota.js', () => ({
+vi.mock('../../api/_lib/image-quota.js', () => ({
   reconcileStaleImageReservations:mocked.editor,
 }));
 

@@ -5,15 +5,15 @@ const deps = vi.hoisted(() => ({
   query: vi.fn(), begin:vi.fn(), activeSubscription: vi.fn(), billingDisabled: vi.fn(),
   customer: vi.fn(), identityBackend: vi.fn(), account: vi.fn(),
 }));
-vi.mock('../../api/lib/postgres-connection.js', () => ({
+vi.mock('../../api/_lib/postgres-connection.js', () => ({
   getPostgresConnection: () => ({ unsafe: deps.query, begin:deps.begin }),
 }));
-vi.mock('../../api/lib/stripe.js', () => ({
+vi.mock('../../api/_lib/stripe.js', () => ({
   findActiveSubscription: deps.activeSubscription,
   getStripe: () => ({ customers: { retrieve: deps.customer } }),
 }));
-vi.mock('../../api/lib/access.js', () => ({ billingDisabled: deps.billingDisabled }));
-vi.mock('../../api/lib/account-identity-postgres.js', () => ({
+vi.mock('../../api/_lib/access.js', () => ({ billingDisabled: deps.billingDisabled }));
+vi.mock('../../api/_lib/account-identity-postgres.js', () => ({
   accountIdentityBackendEnabled: deps.identityBackend,
   getOrCreateAccountForStripeCustomer: deps.account,
 }));
@@ -27,7 +27,7 @@ import {
   revokeSupersededOAuthTokens,
   revokeAgentToken,
   revokeOAuthConnection,
-} from '../../api/lib/agent-token-store.js';
+} from '../../api/_lib/agent-token-store.js';
 
 const tokenId = '0b532933-1e84-4110-9521-ece64204d0f5';
 const row = {

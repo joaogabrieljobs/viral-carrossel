@@ -6,12 +6,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetStripeMock, stripeMock } from '../helpers/stripe-mock.js';
 
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
-vi.mock('../../api/lib/image-quota.js', () => ({
+vi.mock('../../api/_lib/image-quota.js', () => ({
   getQuotaUsage: vi.fn(async () => ({ used: 3, limit: 50, remaining: 47, allowed: true })),
   getImageQuotaActivity: vi.fn(async () => []),
 }));
 
-import { createAccessToken, COOKIE_NAME } from '../../api/lib/access.js';
+import { createAccessToken, COOKIE_NAME } from '../../api/_lib/access.js';
 import sessionHandler from '../../api/auth/session.js';
 import { makeReq, makeRes } from '../helpers/http.js';
 import { accessStateFromSession } from '../../src/hooks/useAccess.js';

@@ -3,7 +3,7 @@
 import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
-import { createTextQuota, textDailyLimit } from '../../api/lib/text-quota.js';
+import { createTextQuota, textDailyLimit } from '../../api/_lib/text-quota.js';
 
 vi.setConfig({ testTimeout: 30_000 });
 let db; let quota;

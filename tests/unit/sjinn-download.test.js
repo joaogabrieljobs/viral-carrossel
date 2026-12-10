@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../urlSourceFetch.js', () => ({ assertPublicHttpUrl: url => url }));
 
-import { downloadImageAsBase64, sniffImageMime } from '../../api/lib/sjinn.js';
+import { downloadImageAsBase64, sniffImageMime } from '../../api/_lib/sjinn.js';
 
 const PNG = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), Buffer.alloc(16, 1)]);
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(16, 1)]);

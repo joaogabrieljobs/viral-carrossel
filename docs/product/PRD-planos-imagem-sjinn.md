@@ -135,8 +135,8 @@ Browser (BYOK avançado) ──fluxo actual──▶ OpenAI/Z.ai (chave do user)
 **Task 1 (spike)** — ✅ feito (`docs/engineering/SPIKE-sjinn-image.md`, ~82s, 100 créditos)
 
 **Implementado no código (2026-09-14):**
-- `shared/plans.js` + `api/lib/plans.js` (4 tiers)
-- `api/lib/image-quota.js` (memória + Upstash REST)
+- `shared/plans.js` + `api/_lib/plans.js` (4 tiers)
+- `api/_lib/image-quota.js` (memória + Upstash REST)
 - `api/ai/sjinn-image.js` (`maxDuration: 120`)
 - Session/checkout com `tier` + `imageQuota`
 - Client: geração plataforma por defeito; BYOK em KeysModal avançado

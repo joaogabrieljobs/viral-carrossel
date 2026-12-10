@@ -6,47 +6,47 @@ const deps = vi.hoisted(() => ({
   imageJob: vi.fn(), createJob: vi.fn(), authorize: vi.fn(), google: vi.fn(),
 }));
 vi.mock('stripe', () => ({ default: class { constructor() { return stripeMock; } } }));
-vi.mock('../../api/lib/postgres-connection.js', () => ({ getPostgresConnection: () => ({ unsafe: deps.query }) }));
-vi.mock('../../api/lib/account-identity-postgres.js', () => ({
+vi.mock('../../api/_lib/postgres-connection.js', () => ({ getPostgresConnection: () => ({ unsafe: deps.query }) }));
+vi.mock('../../api/_lib/account-identity-postgres.js', () => ({
   accountIdentityBackendEnabled: () => true,
   getOrCreateAccountForStripeCustomer: deps.account, getAccountByStripeCustomerId: deps.account,
   getAccountByGoogleSubject: deps.account, linkVerifiedGoogleIdentity: deps.account,
   revokeAccountSessions: vi.fn(),
 }));
-vi.mock('../../api/lib/password-auth.js', async original => ({
+vi.mock('../../api/_lib/password-auth.js', async original => ({
   ...await original(), getAuthRecordsMatchingPassword: deps.password, upsertPassword: deps.setPassword,
 }));
-vi.mock('../../api/lib/image-quota.js', () => ({
+vi.mock('../../api/_lib/image-quota.js', () => ({
   getQuotaUsage: deps.usage, getImageQuotaActivity: deps.activity,
   consumeImageCredit: deps.consume, settleImageCredit: deps.settle, refundImageCredit: deps.refund,
   rememberImageResult: async () => true, recallImageResult: async () => null,
 }));
-vi.mock('../../api/lib/sjinn.js', () => ({
+vi.mock('../../api/_lib/sjinn.js', () => ({
   isSjinnConfigured: () => true, createGptImage2Task: deps.generate,
   waitForSjinnTask: async () => ({ url: 'https://example.test/image.png' }),
   downloadImageAsBase64: async () => ({ b64_json: 'QUJD', mime: 'image/png' }),
   extractSjinnOutputUrl: data => data.url, SJINN_DEADLINE_MS: 240000,
 }));
-vi.mock('../../api/lib/library-sync-postgres.js', () => ({
+vi.mock('../../api/_lib/library-sync-postgres.js', () => ({
   getAccountProject: deps.project, getLibrarySyncMeta: vi.fn(),
 }));
-vi.mock('../../api/lib/agent-visual-batch.js', async original => ({
+vi.mock('../../api/_lib/agent-visual-batch.js', async original => ({
   ...await original(), getAgentVisualJobInternal: deps.imageJob, createAgentImageJob: deps.createJob,
 }));
-vi.mock('../../api/lib/oauth-store.js', () => ({
+vi.mock('../../api/_lib/oauth-store.js', () => ({
   oauthResource: 'https://moont.ai/mcp',
   validateOAuthRequest: async () => ({ client: { client_name: 'Test' }, scopes: ['projects:read'], redirectUri: 'https://chatgpt.com/oauth/callback' }),
   createAuthorizationCode: deps.authorize,
 }));
-vi.mock('../../api/lib/google-auth.js', () => ({
+vi.mock('../../api/_lib/google-auth.js', () => ({
   googleAuthConfigured: () => true, readOAuthStateCookie: () => 'state-test', clearOAuthStateCookie: vi.fn(),
   exchangeGoogleCode: deps.google, getGoogleCanonicalOrigin: () => 'https://moont.ai',
 }));
-import { createAccessToken, COOKIE_NAME, verifyAccessToken } from '../../api/lib/access.js';
-import { requireActiveSubscription, resetActiveAccessCacheForTests } from '../../api/lib/require-access.js';
-import { authenticateAgentRequest, clearAgentSubscriptionCache } from '../../api/lib/agent-token-store.js';
-import { startAgentImageJob } from '../../api/lib/agent-image-generation.js';
-import { findActiveSubscription } from '../../api/lib/stripe.js';
+import { createAccessToken, COOKIE_NAME, verifyAccessToken } from '../../api/_lib/access.js';
+import { requireActiveSubscription, resetActiveAccessCacheForTests } from '../../api/_lib/require-access.js';
+import { authenticateAgentRequest, clearAgentSubscriptionCache } from '../../api/_lib/agent-token-store.js';
+import { startAgentImageJob } from '../../api/_lib/agent-image-generation.js';
+import { findActiveSubscription } from '../../api/_lib/stripe.js';
 import session from '../../api/auth/session.js';
 import login from '../../api/auth/login.js';
 import setPassword from '../../api/auth/set-password.js';

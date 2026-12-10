@@ -8,9 +8,9 @@ import { makeReq, makeRes } from '../helpers/http.js';
 import { createTemplatesHandler } from '../../api/templates.js';
 import {
   createPublishedTemplatesStore, MAX_PUBLISHED_PER_OWNER, MAX_PUBLISHES_PER_DAY, REPORTS_TO_HIDE, GALLERY_PAGE_SIZE,
-} from '../../api/lib/published-templates-store.js';
+} from '../../api/_lib/published-templates-store.js';
 import { buildTemplateContent } from '../../src/utils/published-template.js';
-import { resetRateLimits } from '../../api/lib/rate-limit.js';
+import { resetRateLimits } from '../../api/_lib/rate-limit.js';
 
 let db;
 let sql;

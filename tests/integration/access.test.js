@@ -1,11 +1,11 @@
 // Task 01 (walking skeleton) — RF-04 parcial: cookie de acesso assinado.
 // Válido/adulterado aqui; expirado/ausente na task 03.
 import { describe, it, expect } from 'vitest';
-import { createAccessToken, verifyAccessToken } from '../../api/lib/access.js';
+import { createAccessToken, verifyAccessToken } from '../../api/_lib/access.js';
 
 const USER = { customerId: 'cus_teste_1', email: 'user1@teste.exemplo' };
 
-describe('cookie de acesso (api/lib/access.js)', () => {
+describe('cookie de acesso (api/_lib/access.js)', () => {
   it('token assinado é verificado com os mesmos campos (round-trip)', () => {
     const token = createAccessToken(USER);
     expect(token).toMatch(/^[\w-]+\.[\w-]+$/);

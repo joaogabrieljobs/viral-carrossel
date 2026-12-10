@@ -12,10 +12,10 @@ const sql = {
   begin: callback => deps.begin(callback),
 };
 
-vi.mock('../../api/lib/postgres-connection.js', () => ({
+vi.mock('../../api/_lib/postgres-connection.js', () => ({
   getPostgresConnection: () => sql,
 }));
-vi.mock('../../api/lib/agent-token-store.js', () => ({
+vi.mock('../../api/_lib/agent-token-store.js', () => ({
   getCurrentAgentSecurityContext: deps.identity,
 }));
 
@@ -24,7 +24,7 @@ import {
   createAuthorizationCode,
   createRefreshToken,
   rotateRefreshToken,
-} from '../../api/lib/oauth-store.js';
+} from '../../api/_lib/oauth-store.js';
 
 const clientId = '11111111-1111-4111-8111-111111111111';
 const resource = 'https://moont.ai/mcp';

@@ -18,16 +18,16 @@
  *
  * A moderação de modelos continua em /api/templates (quem tem papel modera).
  */
-import { applyCors } from './lib/cors.js';
-import { readCurrentAccessCookie } from './lib/access.js';
-import { consumeRateLimit, rateLimitResponse } from './lib/rate-limit.js';
-import { resolveLibraryOwnerId } from './lib/library-sync-store.js';
-import { grantAccountAccess, revokeAccountAccess } from './lib/account-entitlements.js';
-import { getStripe, findActiveSubscription, isSubscriptionActive } from './lib/stripe.js';
-import { resolveTierFromSubscription, periodBoundsFromSubscription, getStripePriceIdForTier } from './lib/plans.js';
+import { applyCors } from './_lib/cors.js';
+import { readCurrentAccessCookie } from './_lib/access.js';
+import { consumeRateLimit, rateLimitResponse } from './_lib/rate-limit.js';
+import { resolveLibraryOwnerId } from './_lib/library-sync-store.js';
+import { grantAccountAccess, revokeAccountAccess } from './_lib/account-entitlements.js';
+import { getStripe, findActiveSubscription, isSubscriptionActive } from './_lib/stripe.js';
+import { resolveTierFromSubscription, periodBoundsFromSubscription, getStripePriceIdForTier } from './_lib/plans.js';
 import { PLAN_TIERS, PLAN_ORDER } from '../shared/plans.js';
-import { createAdminStore, adminFail, cleanText, ADMIN_TIERS, CHALLENGE_TTL_MS } from './lib/admin-store.js';
-import { emailCodigoAdmin } from './lib/email-layout.js';
+import { createAdminStore, adminFail, cleanText, ADMIN_TIERS, CHALLENGE_TTL_MS } from './_lib/admin-store.js';
+import { emailCodigoAdmin } from './_lib/email-layout.js';
 
 export const config = { maxDuration: 30 };
 

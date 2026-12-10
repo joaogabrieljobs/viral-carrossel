@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyChatVisual } from '../../src/utils/slide-chat-visual.js';
 import { applyFreeSocialDesign } from '../../src/utils/social-free-design.js';
 import { cardThumbnailModel } from '../../src/components/card/CardThumbnail.jsx';
-import { applyVisualPatchToEntry } from '../../api/lib/visual-patch.js';
+import { applyVisualPatchToEntry } from '../../api/_lib/visual-patch.js';
 import { wcagContrast } from '../../src/utils/wcag.js';
 
 // Reteste 21d1877 (04/12, M1): "muda o BG para azul marinho" no card de lista
