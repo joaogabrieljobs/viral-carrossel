@@ -182,6 +182,19 @@ describe('quota transacional de imagens', () => {
     expect(db.snapshot().periods[0][1].legacy_used).toBe(7);
   });
 
+  it('MOONT-0912-11: estorno de operação já confirmada (consumed) não devolve crédito', async () => {
+    const db = fakeDatabase();
+    const adapter = quota(db);
+    await adapter.consumeImageCredit({ ...args, operationId: 'entregue' });
+    await adapter.settleImageCredit({ ...args, operationId: 'entregue' });
+    const usado = (await adapter.getQuotaUsage(args)).used;
+    expect(await adapter.refundImageCredit({ ...args, operationId: 'entregue' }))
+      .toEqual({ used: usado, refunded: false, reason: 'already_consumed' });
+    expect((await adapter.getQuotaUsage(args)).used).toBe(usado);
+    const atividade = await adapter.getImageQuotaActivity({ ...args, limit: 5 });
+    expect(atividade[0].status).toBe('consumed');
+  });
+
   it('lista a atividade do ciclo com origem, estado e ordem mais recente', async () => {
     const db = fakeDatabase();
     const adapter = quota(db);

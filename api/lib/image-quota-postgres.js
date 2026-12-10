@@ -354,6 +354,10 @@ export function createImageQuotaPostgres({ sql: injectedSql, readLegacyUsage = d
         // compensada mesmo quando o INSERT afinal não ocorreu.
         if (!op) return { used: count(row.used), refunded: false, reason: 'not_found' };
         if (op.status === 'refunded') return { used: count(row.used), refunded: false };
+        // MOONT-0912-11: imagem já entregue (consumed) não volta a ser crédito.
+        if (op.status !== 'reserved') {
+          return { used: count(row.used), refunded: false, reason: `already_${op.status}` };
+        }
         await run(tx, 'updateOperation', [owner, start, id, 'refunded', serializedMetadata(metadata)]);
         const updated = (await run(tx, 'changeUsed', [owner, start, -1]))[0];
         return { used: count(updated.used), refunded: true };
