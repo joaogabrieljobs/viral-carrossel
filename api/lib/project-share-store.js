@@ -7,6 +7,7 @@
 import { randomBytes } from 'crypto';
 import { put, get, head, del } from '@vercel/blob';
 import { isUpstashDisabled } from './upstash-config.js';
+import { resetAccountStorageUsageForTests } from './account-storage-usage.js';
 
 const SHARE_PREFIX = 'vc:project-share:';
 const BLOB_PREFIX = 'project-shares/';
@@ -94,6 +95,7 @@ function makeCode() {
 
 export function resetShareMemory() {
   memory.clear();
+  resetAccountStorageUsageForTests();
   localMutations.clear();
 }
 

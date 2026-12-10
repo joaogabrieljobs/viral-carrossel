@@ -9,8 +9,10 @@ import {
   mutateSharedProject,
   deleteSharedProject,
   makeCode,
+  SHARE_TTL_SEC,
 } from './lib/project-share-store.js';
 import { getLibraryAsset } from './lib/library-sync-store.js';
+import { reserveShare, releaseShare } from './lib/account-storage-usage.js';
 
 /** Partilhas com fotos embutidas podem demorar a gravar no Blob. */
 export const config = { maxDuration: 60 };
@@ -387,6 +389,9 @@ export default async function handler(req, res) {
         throw Object.assign(new Error('Só o dono pode revogar esta partilha.'), { code: 'share_forbidden' });
       }
       await deleteSharedProject(body.code);
+      await releaseShare(share.ownerId, share.code).catch((error) => {
+        console.warn('[project-share] release_storage', error?.code || error?.message || error);
+      });
       return res.status(200).json({ ok: true, code: share.code, revoked: true });
     }
 
@@ -430,6 +435,9 @@ export default async function handler(req, res) {
             'A versão da equipe mudou. Receba as alterações antes de enviar novamente.',
           ), { code: 'share_revision_conflict' });
         }
+        // MOONT-0912-03: o tamanho novo conta no teto da conta dona.
+        await reserveShare(existing.ownerId, existing.code || requestedCode,
+          JSON.stringify(body.doc).length, Number(existing.expiresAt) || Date.now() + SHARE_TTL_SEC * 1000);
         return {
           ...existing,
           shareProjectId: projectId,
@@ -468,6 +476,9 @@ export default async function handler(req, res) {
       code = makeCode();
     }
     const shareProjectId = `sp_${makeCode()}${makeCode()}`;
+    const shareOwnerId = actor.customerId || null;
+    // MOONT-0912-03: teto de partilhas ativas e de bytes por conta.
+    await reserveShare(shareOwnerId, code, JSON.stringify(body.doc).length, Date.now() + SHARE_TTL_SEC * 1000);
     const saved = await putSharedProject({
       code,
       // A própria revisão guardada leva o vínculo. Assim qualquer cliente que
@@ -497,8 +508,9 @@ export default async function handler(req, res) {
       : e?.code === 'share_project_mismatch' ? 409
       : e?.code === 'share_revision_conflict' ? 409
       : e?.code === 'share_busy' ? 409
-        : e?.code === 'share_too_large' ? 413
-          : e?.code === 'share_storage_unconfigured' ? 503 : 500;
+        : (e?.code === 'share_too_large' || e?.code === 'share_account_limit'
+          || e?.code === 'share_account_too_large') ? 413
+          : (e?.code === 'share_storage_unconfigured' || e?.code === 'account_storage_unavailable') ? 503 : 500;
     console.error('[project-share]', msg, e?.code || '', e?.stack?.slice?.(0, 200) || '');
     return res.status(status).json({ error: msg });
   }

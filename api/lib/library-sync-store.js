@@ -7,6 +7,7 @@
 import { put, get, BlobPreconditionFailedError } from '@vercel/blob';
 import { createHash } from 'node:crypto';
 import { isUpstashDisabled } from './upstash-config.js';
+import { reserveLibraryAssetBytes, resetAccountStorageUsageForTests } from './account-storage-usage.js';
 
 const META_PREFIX = 'vc:library-sync:meta:';
 const BLOB_PREFIX = 'library-sync/';
@@ -691,6 +692,8 @@ export async function putLibraryAssetChunk(customerId, assetId, body) {
     return { assetId: aid, index, total, complete: true };
   }
 
+  // MOONT-0912-03: cada parte conta no teto de imagens da conta.
+  await reserveLibraryAssetBytes(id, `${aid}#${index}`, data.length);
   await writeOriginalObject(partPath, { index, data });
   await writeOriginalObject(originalAssetPath(id, aid, `pending/${index}.json`), {
     index, total, totalChars, hash: partHash,
@@ -754,6 +757,8 @@ export async function putLibraryAsset(customerId, assetId, body) {
   const ext = extForMime(contentType);
   const pathname = assetPath(id, aid, ext);
   const record = { assetId: aid, dataUrl, contentType, updatedAt: Date.now() };
+  // MOONT-0912-03: soma por conta antes de gravar (reenvio da mesma imagem não soma).
+  await reserveLibraryAssetBytes(id, aid, hash ? dataUrl.length : parsed.bytes.length);
   if (hash) {
     await writeOriginalObject(originalAssetPath(id, aid, 'original.json'), record);
     return { assetId: aid, bytes: parsed.bytes.length, contentType };
@@ -845,6 +850,7 @@ export function resetLibrarySyncStoreForTests() {
   memoryManifest.clear();
   memoryAssets.clear();
   memoryOriginals.clear();
+  resetAccountStorageUsageForTests();
 }
 
 export {
