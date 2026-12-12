@@ -21,6 +21,7 @@ import {
   rememberImageResult,
   recallImageResult,
   rememberImageTask,
+  recallImageTask,
 } from '../_lib/image-quota.js';
 import { consumeRateLimit, rateLimitResponse } from '../_lib/rate-limit.js';
 import { parseImageReferences, assertReferenceStorageConfigured, stageImageReferences } from '../_lib/image-references.js';
@@ -29,6 +30,7 @@ import {
   isSjinnConfigured,
   createGptImage2Task,
   waitForSjinnTask,
+  checkSjinnTask,
   downloadImageAsBase64,
   extractSjinnOutputUrl,
   SJINN_DEADLINE_MS,
@@ -201,7 +203,38 @@ export default async function handler(req, res) {
     if (consumed.replayed) {
       // Mesma operação já paga (resposta perdida): devolve a mesma imagem,
       // sem gerar nem cobrar de novo (MOO-10).
-      const previousUrl = await recallImageResult({ customerId, periodStartSec, operationId }).catch(() => null);
+      let previousUrl = await recallImageResult({ customerId, periodStartSec, operationId }).catch(() => null);
+      if (!previousUrl) {
+        // BE-02: a espera anterior estourou o prazo com a task já paga. Recolhe
+        // o resultado dela em vez de gerar (e pagar) outra imagem.
+        const paidTaskId = await recallImageTask({ customerId, periodStartSec, operationId }).catch(() => null);
+        if (paidTaskId) {
+          const check = await checkSjinnTask(paidTaskId).catch((error) => {
+            console.error('[sjinn-image] replay check', error?.message || error);
+            return null;
+          });
+          if (check?.state === 'done') {
+            const doneUrl = extractSjinnOutputUrl(check.data);
+            if (doneUrl) {
+              await rememberImageResult({ customerId, periodStartSec, operationId, url: doneUrl })
+                .catch((error) => console.error('[sjinn-image] remember', error?.message || error));
+              previousUrl = doneUrl;
+            }
+          } else if (check?.state === 'failed') {
+            await refundImageCredit({ customerId, periodStartSec, operationId, metadata: usageContext })
+              .catch((error) => console.error('[sjinn-image] refund', error?.message || error));
+            const usage = await getQuotaUsage({ customerId, periodStartSec, limit }).catch(() => null);
+            return res.status(502).json({
+              error: 'Não foi possível gerar a imagem agora. O crédito foi devolvido; tente novamente em instantes.',
+              code: 'sjinn_error',
+              tier,
+              quota: usage
+                ? { used: usage.used, limit: usage.limit, remaining: usage.remaining, tier, status: 'available', available: true, allowed: usage.allowed }
+                : { used: null, limit, remaining: null, tier, status: 'unavailable', available: false, allowed: false, code: 'quota_store_unavailable' },
+            });
+          }
+        }
+      }
       if (previousUrl) {
         try {
           const { b64_json, mime } = await downloadImageAsBase64(previousUrl);
@@ -241,6 +274,9 @@ export default async function handler(req, res) {
   }
 
   let cleanupReferences;
+  // BE-02: com a task paga, só falha definitiva do provedor devolve o crédito.
+  let taskSaved = false;
+  let resultSaved = false;
   try {
     const staged = await stageImageReferences(references);
     cleanupReferences = staged.cleanup;
@@ -248,16 +284,20 @@ export default async function handler(req, res) {
     const taskId = await createGptImage2Task({ prompt, aspectRatio, resolution, imageList });
     // MOO-29: registra a tarefa paga na operação antes do polling. Falha aqui
     // não interrompe a geração.
-    await Promise.resolve()
+    taskSaved = await Promise.resolve()
       .then(() => rememberImageTask({ customerId, periodStartSec, operationId, taskId }))
-      .catch((error) => console.error('[sjinn-image] remember task', error?.message || error));
+      .then((saved) => saved === true)
+      .catch((error) => { console.error('[sjinn-image] remember task', error?.message || error); return false; });
     // Upload e autenticação usam o mesmo orçamento; sobram download, reembolso e limpeza.
     const data = await waitForSjinnTask(taskId, { deadlineMs: Math.max(1, SJINN_DEADLINE_MS - (Date.now() - startedAt)) });
     const url = extractSjinnOutputUrl(data);
     if (!url) throw new Error('A geração de imagem não devolveu resultado.');
+    // Guarda o endereço antes de baixar: se o download falhar, a repetição
+    // com o mesmo operationId baixa de novo em vez de pagar outra task.
+    resultSaved = await rememberImageResult({ customerId, periodStartSec, operationId, url })
+      .then((saved) => saved === true)
+      .catch((error) => { console.error('[sjinn-image] remember', error?.message || error); return false; });
     const { b64_json, mime } = await downloadImageAsBase64(url);
-    await rememberImageResult({ customerId, periodStartSec, operationId, url })
-      .catch((error) => console.error('[sjinn-image] remember', error?.message || error));
 
     // A reserva já descontou o crédito. Se apenas esta anotação falhar, a
     // imagem e o débito permanecem válidos; não refazer a geração nem devolver.
@@ -292,6 +332,24 @@ export default async function handler(req, res) {
     });
   } catch (e) {
     console.error('[sjinn-image]', e?.message || e);
+    const keepForRetry = resultSaved ? 'download' : (taskSaved && e?.code === 'sjinn_timeout' ? 'timeout' : null);
+    if (keepForRetry) {
+      // A reserva fica: a repetição recolhe a mesma imagem. Se ninguém voltar,
+      // o reconciliador decide em 15 min (com endereço consome, sem endereço devolve).
+      const usage = await getQuotaUsage({ customerId, periodStartSec, limit }).catch(() => null);
+      const pending = keepForRetry === 'timeout';
+      return res.status(pending ? 504 : 502).json({
+        error: pending
+          ? 'A imagem ainda está sendo finalizada. Tente de novo em instantes: se ela terminar, você a recebe sem gastar outro crédito; se não terminar, o crédito volta.'
+          : 'A imagem foi gerada, mas não conseguimos baixá-la agora. Tente novamente: você a recebe sem gastar outro crédito.',
+        code: pending ? 'sjinn_pending' : 'sjinn_download_failed',
+        operationId,
+        tier,
+        quota: usage
+          ? { used: usage.used, limit: usage.limit, remaining: usage.remaining, tier, status: 'available', available: true, allowed: usage.allowed }
+          : { used: null, limit, remaining: null, tier, status: 'unavailable', available: false, allowed: false, code: 'quota_store_unavailable' },
+      });
+    }
     try {
       await refundImageCredit({ customerId, periodStartSec, operationId, metadata: usageContext });
     } catch (refundErr) {

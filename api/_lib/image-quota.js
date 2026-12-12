@@ -16,6 +16,7 @@ import { isUpstashDisabled } from './upstash-config.js';
 const memory = new Map();
 const imageOps = new Map();
 const imageResults = new Map();
+const imageTasks = new Map();
 
 /** Tecto por instância no último recurso (não-prod / testes). Em prod falha fechado. */
 export const DEGRADED_FALLBACK_CAP = 25;
@@ -370,9 +371,27 @@ export async function rememberImageResult({ customerId, periodStartSec, operatio
 
 /** Tarefa SJinn criada para a operação (MOO-29). Só Postgres guarda. */
 export async function rememberImageTask({ customerId, periodStartSec, operationId, taskId }) {
-  if (!usesPostgresQuota()) return false;
+  if (!usesPostgresQuota()) {
+    const opKey = imageOperationKey(customerId, periodStartSec, operationId);
+    if (!opKey || !/^[A-Za-z0-9._:-]{1,200}$/.test(String(taskId || ''))) return false;
+    imageTasks.set(opKey, String(taskId));
+    return true;
+  }
   const { rememberImageTaskPostgres } = await import('./image-quota-postgres.js');
   return rememberImageTaskPostgres({ customerId, periodStartSec, operationId, taskId });
+}
+
+/**
+ * Task SJinn já paga de uma operação ainda reservada (BE-02). Operação
+ * devolvida ou liquidada não tem task a recolher.
+ */
+export async function recallImageTask({ customerId, periodStartSec, operationId }) {
+  if (usesPostgresQuota()) {
+    const { recallImageTaskPostgres } = await import('./image-quota-postgres.js');
+    return recallImageTaskPostgres({ customerId, periodStartSec, operationId });
+  }
+  const opKey = imageOperationKey(customerId, periodStartSec, operationId);
+  return (opKey && imageOps.get(opKey) === 'reserved' && imageTasks.get(opKey)) || null;
 }
 
 /** Endereço da imagem já paga desta operação, se houver (MOO-10). */
@@ -403,6 +422,7 @@ export function resetMemoryQuotas() {
   memory.clear();
   imageOps.clear();
   imageResults.clear();
+  imageTasks.clear();
 }
 
 export function isUpstashConfigured() {

@@ -98,7 +98,7 @@ it('upload parcial espera os demais, limpa todas as cópias e devolve o crédito
 });
 
 it('falha na geração limpa os anexos e reembolsa; falha na limpeza não perde o resultado', async () => {
-  waitForSjinnTask.mockRejectedValueOnce(Object.assign(new Error('Tempo esgotado'), { code: 'sjinn_timeout' }));
+  waitForSjinnTask.mockRejectedValueOnce(Object.assign(new Error('Falha do provedor'), { code: 'sjinn_failed' }));
   const failed = await generate([PNG]);
   expect(failed.statusCode).toBe(502); expect(failed.body.quota.used).toBe(0); expect(del).toHaveBeenCalledTimes(1);
   del.mockRejectedValueOnce(new Error('storage temporarily down'));

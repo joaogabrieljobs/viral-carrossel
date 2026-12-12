@@ -108,7 +108,8 @@ describe('geração com quota Postgres', () => {
   });
 
   it('falha de geração reembolsa precisamente a reserva da tentativa', async () => {
-    sjinn.waitForSjinnTask.mockRejectedValueOnce(Object.assign(new Error('Tempo esgotado'), { code: 'sjinn_timeout' }));
+    // BE-02: timeout com task paga mantém a reserva (ver auditoria-1212-be02); aqui a falha é definitiva.
+    sjinn.waitForSjinnTask.mockRejectedValueOnce(Object.assign(new Error('Falha do provedor'), { code: 'sjinn_failed' }));
     const result = await generate('failed-generation-1');
     expect(result.statusCode).toBe(502);
     expect(quota.refundImageCreditPostgres).toHaveBeenCalledWith({
@@ -124,13 +125,13 @@ describe('geração com quota Postgres', () => {
 
   it('MOONT-0912-12: erro cru do provedor não chega ao usuário; o código do app segue', async () => {
     sjinn.waitForSjinnTask.mockRejectedValueOnce(Object.assign(
-      new Error('upstream 500: {"trace":"sjinn-internal-xyz","host":"10.2.3.4"}'), { code: 'sjinn_timeout' },
+      new Error('upstream 500: {"trace":"sjinn-internal-xyz","host":"10.2.3.4"}'), { code: 'sjinn_failed' },
     ));
     const result = await generate('failed-generation-2');
     expect(result.statusCode).toBe(502);
     expect(result.body.error).not.toMatch(/upstream|10\.2\.3\.4|trace/);
     expect(result.body.error).toMatch(/Não foi possível gerar a imagem agora/);
-    expect(result.body.code).toBe('sjinn_timeout');
+    expect(result.body.code).toBe('sjinn_failed');
   });
 
   it('MOONT-0912-12: prompt curto responde em português do Brasil', async () => {

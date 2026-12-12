@@ -271,6 +271,20 @@ export function createImageQuotaPostgres({ sql: injectedSql, readLegacyUsage = d
     });
   }
 
+  // BE-02: task paga de uma reserva ainda aberta, para a repetição recolher o
+  // resultado em vez de pagar outra. Só vale com a operação em `reserved`.
+  async function recallImageTask({ customerId, periodStartSec, operationId: rawId }) {
+    const owner = ownerId(customerId);
+    const start = period(periodStartSec);
+    const id = operationId(rawId);
+    return guardStorage(async () => {
+      const sql = await connection();
+      const op = (await run(sql, 'operation', [owner, start, id]))[0];
+      const taskId = op?.status === 'reserved' ? op?.metadata?.sjinnTaskId : null;
+      return typeof taskId === 'string' && /^[A-Za-z0-9._:-]{1,200}$/.test(taskId) ? taskId : null;
+    });
+  }
+
   async function recallImageResult({ customerId, periodStartSec, operationId: rawId }) {
     const owner = ownerId(customerId);
     const start = period(periodStartSec);
@@ -414,7 +428,7 @@ export function createImageQuotaPostgres({ sql: injectedSql, readLegacyUsage = d
   }
 
   return { getQuotaUsage, getImageQuotaActivity, consumeImageCredit, settleImageCredit, refundImageCredit,
-    rememberImageResult, recallImageResult, rememberImageTask, reconcileStaleEditorReservations };
+    rememberImageResult, recallImageResult, rememberImageTask, recallImageTask, reconcileStaleEditorReservations };
 }
 
 const production = createImageQuotaPostgres();
@@ -426,4 +440,5 @@ export const refundImageCreditPostgres = production.refundImageCredit;
 export const rememberImageResultPostgres = production.rememberImageResult;
 export const recallImageResultPostgres = production.recallImageResult;
 export const rememberImageTaskPostgres = production.rememberImageTask;
+export const recallImageTaskPostgres = production.recallImageTask;
 export const reconcileStaleEditorReservationsPostgres = production.reconcileStaleEditorReservations;
