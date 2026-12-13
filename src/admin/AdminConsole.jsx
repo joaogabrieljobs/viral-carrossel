@@ -9,10 +9,13 @@ import {
   adminAccount, adminAccounts, adminActions, adminChallenge, adminGrant, adminGrants, adminHealth, adminOverview, adminRevoke,
 } from '../lib/admin-client.js';
 import { ModerationQueue } from '../components/TemplateGalleryModal.jsx';
+import { CreatorsPanel, FeedbackPanel } from './InboxPanels.jsx';
 
 const TABS = [
   ['home', 'Início'], ['accounts', 'Contas'], ['grants', 'Isenções'], ['moderation', 'Moderação'], ['health', 'Saúde'], ['audit', 'Trilha'],
 ];
+// Candidaturas e feedback têm e-mail e texto livre de gente de fora: só admin enxerga.
+const ADMIN_ONLY_TABS = [['creators', 'Creators'], ['feedback', 'Feedback']];
 const TIER_LABEL = { essential: 'Essencial', creator: 'Criador', pro: 'Pro', max: 'Max', free: 'Grátis' };
 const ACTION_LABEL = { view_account: 'Abriu a ficha', grant_exemption: 'Concedeu isenção', revoke_exemption: 'Revogou isenção' };
 
@@ -392,6 +395,7 @@ export default function AdminConsole({ me }) {
     return () => clearTimeout(timer);
   }, [notice]);
   const openAccount = (id) => { setAccountId(id); setTab('accounts'); };
+  const tabs = me.role === 'admin' ? [...TABS, ...ADMIN_ONLY_TABS] : TABS;
   useEffect(() => { document.title = 'Admin · Moont'; }, []);
 
   return (
@@ -408,7 +412,7 @@ export default function AdminConsole({ me }) {
       </header>
       <nav aria-label="Áreas do console" style={{ overflowX: 'auto', margin: wide ? 0 : '0 -16px', padding: wide ? 0 : '0 16px' }}>
         <div role="tablist" aria-label="Áreas do console" style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--border)', minWidth: 'max-content' }}>
-          {TABS.map(([id, label]) => (
+          {tabs.map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); if (id === 'accounts') setAccountId(''); }}
               style={{ minHeight: 44, padding: '0 14px', background: 'none', border: 0, borderBottom: `2px solid ${tab === id ? 'var(--accent)' : 'transparent'}`,
                 color: tab === id ? 'var(--text-primary)' : 'var(--text-muted)', fontWeight: tab === id ? 650 : 500, cursor: 'pointer', font: 'inherit', fontSize: 14 }}>
@@ -418,13 +422,15 @@ export default function AdminConsole({ me }) {
         </div>
       </nav>
       <div role="status" aria-live="polite" style={notice.text ? { ...card, padding: '10px 14px', fontSize: 13, color: notice.kind === 'error' ? 'var(--danger, #d95c5c)' : 'var(--text-primary)' } : { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>{notice.text}</div>
-      <main role="tabpanel" aria-label={TABS.find(([id]) => id === tab)?.[1]}>
+      <main role="tabpanel" aria-label={tabs.find(([id]) => id === tab)?.[1]}>
         {tab === 'home' && <Home />}
         {tab === 'accounts' && (accountId ? <AccountDetail id={accountId} me={me} back={() => setAccountId('')} /> : <Accounts wide={wide} openAccount={openAccount} />)}
         {tab === 'grants' && <Grants wide={wide} openAccount={openAccount} />}
         {tab === 'moderation' && <Section title="Moderação de modelos"><ModerationQueue toast={toast} /></Section>}
         {tab === 'health' && <Health />}
         {tab === 'audit' && <Audit wide={wide} openAccount={openAccount} />}
+        {tab === 'creators' && me.role === 'admin' && <Section title="Candidaturas de creator"><CreatorsPanel /></Section>}
+        {tab === 'feedback' && me.role === 'admin' && <Section title="Feedback dos usuários"><FeedbackPanel /></Section>}
       </main>
     </div>
   );

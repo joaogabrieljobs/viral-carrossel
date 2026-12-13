@@ -5,6 +5,7 @@ import AccountUsage from './AccountUsage.jsx';
 import ImagesLibraryPanel from './panels/ImagesLibraryPanel.jsx';
 import BrandLogo from './BrandLogo.jsx';
 import CloudPhotoProgress from './CloudPhotoProgress.jsx';
+import FeedbackDialog from './FeedbackDialog.jsx';
 import CardThumbnail, { projectThumbnailView } from './card/CardThumbnail.jsx';
 import { STATUS_DEFS, fmtDate } from '../utils/library-helpers.js';
 import { DEFAULT_AI_SETTINGS } from '../config/ai-providers.js';
@@ -83,6 +84,7 @@ function AccountHomeShell({
     () => library.reduce((n, e) => n + (Array.isArray(e.doc?.slides) ? e.doc.slides.length : 0), 0),
     [library],
   );
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [projectView, setProjectView] = useState(initialProjectView === 'library' ? 'library' : 'welcome');
   const [search, setSearch] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
@@ -165,6 +167,7 @@ function AccountHomeShell({
           <span>{accessEmail || 'Seu espaço de criação'}</span>
         </button>
         {!isMobile && accountNav}
+        <button type="button" className="project-entry-secondary vc-pressable" onClick={() => setFeedbackOpen(true)} aria-label="Enviar feedback">Feedback</button>
         {typeof onOpenHelp === 'function' && (
           <button type="button" className="project-entry-secondary vc-pressable" onClick={onOpenHelp} aria-label="Ajuda">Ajuda</button>
         )}
@@ -206,6 +209,7 @@ function AccountHomeShell({
                 planTier={planTier} imageQuota={imageQuota} onOpenUsage={() => setAccountTab?.('usage')}
                 onProfileSaved={onProfileSaved} cloudProfile={cloudProfile}
                 onClose={closeAccount}
+                onOpenFeedback={() => setFeedbackOpen(true)}
               />
             </>
           )}
@@ -534,6 +538,7 @@ function AccountHomeShell({
         </div>
       </main>
       {isMobile && <div className="project-entry-mobile-nav">{accountNav}</div>}
+      <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} page={`conta/${accountTab}${accountTab === 'projects' ? `/${projectView}` : ''}`} />
     </div>
   );
 }

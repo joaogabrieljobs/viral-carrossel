@@ -63,3 +63,11 @@ Reembolso e mudança de plano no Stripe (continuam no painel do Stripe), envio d
 - **Testes:** `tests/integration/admin-console.test.js` (PGlite com todas as migrações) e `tests/e2e/console-admin.spec.js`.
 
 **Para ligar em produção:** aplicar a migração 018, `INSERT INTO moont.admin_roles (owner_id, role, granted_by, reason) VALUES ('cus_EXEMPLO0000001', 'admin', 'joao', 'Dono do produto, decisão D2 de 19/11')` (trocar `cus_EXEMPLO0000001` pelo id de cliente real, que não fica neste arquivo), conferir `RESEND_API_KEY` e `AUTH_EMAIL_FROM` (os mesmos da recuperação de senha) e publicar.
+
+## 7. Creators e Feedback (12/12)
+
+- **Entrada pública e logada:** `/creators` (candidatura "Seja um Moont Creator", acessível deslogado; botão no rodapé da landing e no Perfil da conta) e "Enviar feedback" (cabeçalho da área logada e Perfil). Rotas `api/creators.js` (5 por hora por IP, isca `promo_code`, teto de 20 KB, dono só da sessão verificada) e `api/feedback.js` (exige sessão, 10 por hora por conta). Regras de entrada em `shared/creators.js` e `shared/feedback.js`.
+- **Banco:** `026_creator_applications.sql` e `027_feedback.sql` (aditivas; RLS sem policy, só o servidor). `user_id` é o dono da conta em texto (`cus_…`), sem FK. **Aplicar as duas antes do deploy do código.**
+- **Console:** abas Creators e Feedback, **só para `admin`** (suporte recebe 403: têm e-mail e texto livre de gente de fora). Lista mais nova primeiro, filtro por status (e tipo, no feedback), detalhe, status e nota interna; a tela manda só o que mudou. Transições: candidatura `nova → em_conversa|aceita|recusada`, `aceita|recusada ↔ em_conversa`; feedback `nova → vista|resolvida`, `vista ↔ resolvida`. Cada mudança grava `moont.admin_actions` na mesma transação, sem o texto da nota.
+- **Aviso ao dono:** e-mail em texto puro para `TEAM_ALERT_EMAIL` (padrão `contato@elevessytech.com.br`) pelo mesmo Resend do alerta de saldo; falha no aviso nunca falha o pedido.
+- **Testes:** `tests/unit/creators-validation.test.js`, `creators-feedback-api.test.js`, `creators-feedback-ui.test.js` e `tests/integration/creators-feedback.test.js` (PGlite com todas as migrações).

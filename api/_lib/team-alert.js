@@ -34,3 +34,24 @@ export async function sendProviderBalanceAlertEmail({ provider = 'desconhecido',
     return 'failed';
   }
 }
+
+/**
+ * Aviso curto, em texto puro, de algo novo para o dono (candidatura de creator,
+ * feedback). Mesmo canal do alerta de saldo (e-mail da equipe pelo Resend). Sem
+ * HTML: o que a pessoa escreveu nunca vira marcação. Idempotency-Key por item,
+ * então repetir o mesmo `key` não reenvia. NUNCA lança: quem chama não pode
+ * falhar o pedido por causa do aviso; o resultado é só informativo.
+ * @returns {Promise<'sent'|'duplicate'|'not_configured'|'failed'>}
+ */
+export async function sendOwnerNotice({ key, subject, text } = {}) {
+  if (!process.env.RESEND_API_KEY?.trim() || !process.env.AUTH_EMAIL_FROM?.trim()) return 'not_configured';
+  if (!key || !subject || !text) return 'failed';
+  const to = process.env.TEAM_ALERT_EMAIL?.trim() || DEFAULT_TEAM_ALERT_EMAIL;
+  try {
+    const result = await sendInternalEmail({ to, subject, text, idempotencyKey: `owner-notice/${key}` });
+    return result === 'duplicate' ? 'duplicate' : 'sent';
+  } catch (error) {
+    console.warn('[owner-notice] falhou:', error?.message || error);
+    return 'failed';
+  }
+}
