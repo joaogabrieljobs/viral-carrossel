@@ -57,7 +57,7 @@ export default function FeedbackDialog({ open, onClose, page = '', submit = subm
     <div ref={overlayRef} className="modal-overlay" onClick={onClose} role="presentation" style={{ zIndex: 12000 }}>
       <div ref={dialogRef} className="modal-panel" role="dialog" aria-modal="true" aria-labelledby="feedback-title" tabIndex={-1}
         onKeyDown={onDialogKeyDown} onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: 440, width: 'min(440px, calc(100vw - 24px))', padding: 0, overflow: 'hidden' }}>
+        style={{ maxWidth: 440, width: 'min(440px, calc(100vw - 24px))', padding: 0, maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto' }}>
         <header style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, padding: '20px 20px 0' }}>
           <div>
             <p className="vc-eyebrow" style={{ margin: '0 0 6px' }}>Feedback</p>
