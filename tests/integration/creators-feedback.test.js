@@ -152,7 +152,8 @@ describe('console admin: candidaturas', () => {
   it('lista a mais nova primeiro, filtra por status e conta por status', async () => {
     const a = await inbox.insertCreator(cand({ name: 'Primeira' }), null);
     await sql.unsafe(`UPDATE moont.creator_applications SET created_at = now() - interval '2 days' WHERE id = $1::uuid`, [a.id]);
-    await inbox.insertCreator(cand({ name: 'Segunda' }), 'cus_dona');
+    const b = await inbox.insertCreator(cand({ name: 'Segunda' }), 'cus_dona');
+    await sql.unsafe(`UPDATE moont.creator_applications SET created_at = now() - interval '1 day' WHERE id = $1::uuid`, [b.id]);
     const c = await inbox.insertCreator(cand({ name: 'Terceira' }), null);
     await call(ADMIN, { method: 'POST', body: { action: 'creator_update', id: c.id, status: 'em_conversa' } });
 
@@ -253,8 +254,10 @@ describe('console admin: candidaturas', () => {
 
 describe('console admin: feedback', () => {
   it('lista a mais novo primeiro, filtra por tipo e por status e mostra o contexto anexado', async () => {
-    await inbox.insertFeedback({ ...fb({ type: 'problema' }), appVersion: '/assets/index-1.js' }, 'cus_a');
-    await inbox.insertFeedback(fb({ type: 'elogio', message: 'Adorei o editor!' }), 'cus_b');
+    const p1 = await inbox.insertFeedback({ ...fb({ type: 'problema' }), appVersion: '/assets/index-1.js' }, 'cus_a');
+    await sql.unsafe(`UPDATE moont.feedback SET created_at = now() - interval '2 days' WHERE id = $1::uuid`, [p1.id]);
+    const e1 = await inbox.insertFeedback(fb({ type: 'elogio', message: 'Adorei o editor!' }), 'cus_b');
+    await sql.unsafe(`UPDATE moont.feedback SET created_at = now() - interval '1 day' WHERE id = $1::uuid`, [e1.id]);
     const sug = await inbox.insertFeedback(fb({ type: 'sugestao', message: 'Queria exportar em PDF.' }), 'cus_c');
     await call(ADMIN, { method: 'POST', body: { action: 'feedback_update', id: sug.id, status: 'vista' } });
 
