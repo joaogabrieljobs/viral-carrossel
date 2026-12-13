@@ -12,6 +12,12 @@
  *   GET  /api/admin?view=grants[&all=1]
  *   GET  /api/admin?view=health
  *   GET  /api/admin?view=actions[&target=]
+ *   GET  /api/admin?view=creators[&status=&page=]   (só admin)
+ *   GET  /api/admin?view=creator&id=<uuid>          (só admin)
+ *   GET  /api/admin?view=feedback[&status=&type=&page=]  (só admin)
+ *   GET  /api/admin?view=feedback_item&id=<uuid>    (só admin)
+ *   POST { action:'creator_update',  id, status?, note? }  (só admin)
+ *   POST { action:'feedback_update', id, status?, note? }  (só admin)
  *   POST { action:'challenge', intent:'grant'|'revoke', payload }
  *   POST { action:'grant',  challengeId, code, accountId, tier, unlimitedImages, reason }
  *   POST { action:'revoke', challengeId, code, accountId, grantId, reason }
@@ -28,6 +34,9 @@ import { resolveTierFromSubscription, periodBoundsFromSubscription, getStripePri
 import { PLAN_TIERS, PLAN_ORDER } from '../shared/plans.js';
 import { createAdminStore, adminFail, cleanText, ADMIN_TIERS, CHALLENGE_TTL_MS } from './_lib/admin-store.js';
 import { emailCodigoAdmin } from './_lib/email-layout.js';
+import { createCreatorsFeedbackStore } from './_lib/creators-feedback-store.js';
+import { CREATOR_STATUS, transicaoCreatorValida, validarAtualizacaoAdmin } from '../shared/creators.js';
+import { FEEDBACK_STATUS, transicaoFeedbackValida } from '../shared/feedback.js';
 
 export const config = { maxDuration: 30 };
 
@@ -152,8 +161,40 @@ function send(res, cause) {
   });
 }
 
+/**
+ * Mudança de status e/ou nota de uma candidatura ou feedback. Só os campos
+ * enviados mudam; a transição é conferida no servidor; o UPDATE só vale se a
+ * linha ainda está no status lido (corrida entre dois admins vira 409) e a
+ * trilha grava na MESMA transação, sem o texto da nota.
+ */
+async function updateInboxItem({ kind, body, actor, store, inbox }) {
+  const creator = kind === 'creator';
+  const id = String(body.id || '');
+  const v = validarAtualizacaoAdmin(body, creator ? CREATOR_STATUS : FEEDBACK_STATUS);
+  if (!v.ok) throw adminFail('admin_bad_input', 'Informe um status válido ou uma nota de até 2000 caracteres.');
+  const atual = await (creator ? inbox.getCreator(id) : inbox.getFeedback(id));
+  if (!atual) throw adminFail('admin_not_found', 'Item não encontrado.', 404);
+  const novoStatus = v.dados.status ?? atual.status;
+  const ok = creator ? transicaoCreatorValida(atual.status, novoStatus) : transicaoFeedbackValida(atual.status, novoStatus);
+  if (!ok) throw adminFail('admin_bad_transition', `Não dá para ir de "${atual.status}" para "${novoStatus}".`, 409);
+  const mudouStatus = v.dados.status !== undefined && v.dados.status !== atual.status;
+  const salvo = await inbox.begin(async (tx) => {
+    const row = await (creator ? inbox.updateCreator(id, atual.status, v.dados, tx) : inbox.updateFeedback(id, atual.status, v.dados, tx));
+    if (!row) return null;
+    await store.recordAction(tx, {
+      actorId: actor.id, actorRole: actor.role, action: `${kind}_update`, target: `${kind}:${id}`,
+      reason: mudouStatus ? `${atual.status} → ${novoStatus}` : 'nota atualizada',
+      details: { de: atual.status, para: row.status, notaAlterada: v.dados.note !== undefined },
+    });
+    return row;
+  });
+  if (!salvo) throw adminFail('admin_conflict', 'O item mudou enquanto você editava. Recarregue.', 409);
+  return salvo;
+}
+
 export function createAdminHandler({
   store = createAdminStore(),
+  inbox = createCreatorsFeedbackStore(),
   readAccess = readCurrentAccessCookie,
   grant = grantAccountAccess,
   revoke = revokeAccountAccess,
@@ -202,6 +243,16 @@ export function createAdminHandler({
           case 'grants': return res.status(200).json({ ok: true, grants: await store.listGrants({ includeRevoked: url.searchParams.get('all') === '1' }) });
           case 'health': return res.status(200).json({ ok: true, ...(await store.health({ checkPrices })) });
           case 'actions': return res.status(200).json({ ok: true, actions: await store.listActions({ target: url.searchParams.get('target') }) });
+          // Candidaturas e feedback têm e-mail e texto livre de gente de fora: só admin lê (suporte não).
+          case 'creators': case 'creator': case 'feedback': case 'feedback_item': {
+            if (role !== 'admin') throw adminFail('admin_forbidden', 'Só administradores acessam esta área.', 403);
+            const param = (name) => url.searchParams.get(name) || '';
+            if (view === 'creators') return res.status(200).json({ ok: true, ...(await inbox.listCreators({ status: param('status'), page: param('page') })) });
+            if (view === 'feedback') return res.status(200).json({ ok: true, ...(await inbox.listFeedback({ status: param('status'), type: param('type'), page: param('page') })) });
+            const item = await (view === 'creator' ? inbox.getCreator(param('id')) : inbox.getFeedback(param('id')));
+            if (!item) throw adminFail('admin_not_found', 'Item não encontrado.', 404);
+            return res.status(200).json({ ok: true, item });
+          }
           default: return res.status(400).json({ error: 'Visão inválida.', code: 'admin_bad_view' });
         }
       }
@@ -219,6 +270,11 @@ export function createAdminHandler({
         const { challengeId, code } = await store.createChallenge(actor, body.intent, payload, { now: now() });
         await sendCode({ to: actor.email, code, intent: body.intent });
         return res.status(200).json({ ok: true, challengeId, sentTo: maskEmail(actor.email), expiresInMinutes: CHALLENGE_TTL_MS / 60_000 });
+      }
+
+      if (body.action === 'creator_update' || body.action === 'feedback_update') {
+        const item = await updateInboxItem({ kind: body.action === 'creator_update' ? 'creator' : 'feedback', body, actor, store, inbox });
+        return res.status(200).json({ ok: true, item });
       }
 
       if (body.action === 'grant' || body.action === 'revoke') {

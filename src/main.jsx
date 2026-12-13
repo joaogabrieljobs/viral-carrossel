@@ -121,6 +121,8 @@ const App = lazy(() => (
     ? import('./PasswordRecoveryPage.jsx')
     : path === '/admin'
     ? import('./admin/AdminEntry.jsx')
+    : path === '/creators'
+    ? import('./CreatorsPage.jsx')
     : path === '/privacidade' || path === '/termos'
     ? import('./LegalPage.jsx')
     : shouldShowOnboardingLanding()

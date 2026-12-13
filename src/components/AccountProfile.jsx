@@ -487,6 +487,7 @@ export default function AccountProfile({
   onProfileSaved,
   cloudProfile,
   onClose,
+  onOpenFeedback,
 }) {
   const [profile, setProfile] = useState(() => loadUserProfile());
   const [editing, setEditing] = useState(false);
@@ -920,6 +921,23 @@ export default function AccountProfile({
             ))}
           </div>
         )}
+      </section>
+
+      <section aria-label="Programa de parceria e feedback" style={{
+        padding: 18, borderRadius: 16, border: '1px solid var(--border)', background: 'var(--bg-card)', display: 'grid', gap: 10,
+      }}>
+        <div className="vc-eyebrow">Parceria e feedback</div>
+        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: 'var(--text-muted)' }}>
+          Produz conteúdo, tem uma produtora, marca ou agência? Candidate-se ao programa de parceria. E, se algo no Moont pode melhorar, conte para nós.
+        </p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <a href="/creators" className="vc-btn vc-btn-ghost" style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>
+            Seja um Moont Creator
+          </a>
+          {typeof onOpenFeedback === 'function' && (
+            <button type="button" className="vc-btn vc-btn-ghost" style={{ minHeight: 44 }} onClick={onOpenFeedback}>Enviar feedback</button>
+          )}
+        </div>
       </section>
 
       {/* Ação destrutiva fica por último no Perfil e pede a senha (João, 19/11).
