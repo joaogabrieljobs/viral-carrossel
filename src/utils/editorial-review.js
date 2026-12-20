@@ -22,6 +22,7 @@ import { auditOwnScriptFidelity, buildOwnScriptWritingRule, composeOwnScriptSlid
 import { buildOwnScriptCarouselRule, composeOwnScriptCard, fitOwnScriptCard, ownScriptPostCaption } from './own-script-carousel.js';
 import { requiresSocialTitles, recoverSocialTitle, recoverSocialTitleForEditing, missingSocialTitleIndexes, auditSocialTextDensity, buildSocialTextLimitsPrompt } from './social-generation.js';
 import { auditDraftFactuality, auditUnsupportedCommercialClaims, buildFactualGroundingPrompt, cleanSpeakerNotes, buildReviewFactCheckPrompt, goalTitleAsFactSlides, groundPresentationBlocks, replaceEmDashes, splitBriefingNotes } from './factual-grounding.js';
+import { auditNarrativeRoles, buildDisassembledMaterial, buildRoleContract, dedupeStepNumbers, disassembleMaterial, guardReviewedSlides, hasNarrativeRoles, materialCta, narrativeMaterialBarrier, NarrativePipelineStop, replaceMaterialSkeleton, stripCtaOutsideClosing, stripUnmarkedEmphasis } from './narrative-pipeline.js';
 import { buildSocialFreePrompt, buildSocialFreeReviewRules } from './social-free-prompt.js';
 import { normalizeSocialFreePlan, socialPlanAfterReview } from './social-free-plan.js';
 export { auditUnsupportedCommercialClaims } from './factual-grounding.js';
@@ -1128,7 +1129,7 @@ Cada edição exige slideIndex e reason; inclua somente os campos que mudam: ${e
     ? `\nROTEIRO EXPLÍCITO DO USUÁRIO — preserve a correspondência entre cada bloco e o slideIndex equivalente. Não funda, reordene, mova para outro card nem omita um bloco. A revisão pode melhorar clareza e encaixe dentro do próprio card, sem trocar sua função, fatos ou intenção.`
     : '';
   const socialFreeRule = config.socialFree === true
-    ? buildSocialFreeReviewRules({ signatures: socialSignatures, violations: auditSocialFreeTextContract(draft?.slides) }) : '';
+    ? buildSocialFreeReviewRules({ signatures: socialSignatures, violations: auditSocialFreeTextContract(draft?.slides, { source: config?.factualSource }) }) : '';
   return `REVISÃO EDITORIAL — UMA RODADA, SOMENTE TEXTO.
 O briefing abaixo é referência, não um pedido para gerar o carrossel novamente.
 <briefing>\n${prompt}\n</briefing>
@@ -1296,9 +1297,30 @@ export async function generateReviewedCarousel({ prompt, config, aiOptions, onRe
   // Entregue os limites ao primeiro rascunho, quando ainda há liberdade para
   // estruturar cada slide. A revisão continua sendo a segunda barreira, mas
   // não deve ser a primeira vez que a IA descobre quanto texto realmente cabe.
+  // Pipeline do modo narrativo (MODOS 1312, 15/12): só no Livre social com
+  // modo de roteiro próprio, sem roteiro do usuário nem roteiro aprovado.
+  // Chave: o app liga (config.narrativePipeline) na geração nova do carrossel;
+  // sem ela, o fluxo anterior segue igual.
+  const narrativePipeline = config?.narrativePipeline === true && !!freeOptions && hasNarrativeRoles(config?.narrativeMode)
+    && !config?.explicitCardScript?.count && !config?.carouselPlan && !(isObject(config?.ownScript) && config.ownScript.blocks?.length);
+  let materialView = '';
+  if (narrativePipeline) {
+    // Etapa 1: material desmontado. Sem fato utilizável, não há roteiro.
+    const pieces = disassembleMaterial(config.factualSource);
+    if (!pieces.facts.length) {
+      throw new NarrativePipelineStop('O material não traz fatos que o texto possa usar. Acrescente o conteúdo do carrossel e gere de novo.', { code: 'narrative_material_empty', stage: 1 });
+    }
+    // Etapa 2 (barreira): material que não sustenta o modo para aqui, antes do texto.
+    const barrier = narrativeMaterialBarrier(config.narrativeMode, config.factualSource);
+    if (barrier) throw new NarrativePipelineStop(barrier, { code: 'narrative_mode_unsupported', stage: 2, details: { mode: config.narrativeMode } });
+    materialView = pieces.hadSequence ? buildDisassembledMaterial(pieces) : '';
+  }
+  const basePrompt = materialView ? replaceMaterialSkeleton(prompt, config.factualSource, materialView) : prompt;
+  const groundingPrompt = materialView ? replaceMaterialSkeleton(buildFactualGroundingPrompt(config), config.factualSource, materialView) : buildFactualGroundingPrompt(config);
+  const roleContract = narrativePipeline ? `\n${buildRoleContract(config.narrativeMode, config.count)}` : '';
   const generationPrompt = isPresentation
     ? `${prompt}${buildPresentationLimitsBlock(config, config?.count || 0)}`
-    : `${prompt}\n${buildSocialTextLimitsPrompt(config)}\n${buildFactualGroundingPrompt(config)}${freeOptions ? `\n${buildSocialFreePrompt(freeOptions)}` : ''}${carouselDensityLine ? `\n${carouselDensityLine}` : ''}`;
+    : `${basePrompt}\n${buildSocialTextLimitsPrompt(config)}\n${groundingPrompt}${freeOptions ? `\n${buildSocialFreePrompt(freeOptions)}` : ''}${carouselDensityLine ? `\n${carouselDensityLine}` : ''}${roleContract}`;
   // Diretor criativo no carrossel (03/12): depois da redação e da revisão,
   // antes das imagens, sobre o texto final dos cards que vão receber imagem.
   const directed = output => directCarouselScenes(output, { config, aiOptions, socialFree: !!freeOptions, freeOptions }, onStage, callAI);
@@ -1309,8 +1331,26 @@ export async function generateReviewedCarousel({ prompt, config, aiOptions, onRe
   // Recover complete opening sentences without losing copy, then send missing
   // titles and excessive text through the same editorial review.
   throwIfGenerationCancelled(aiOptions?.signal);
-  const rawDraft = await callDraftWithFormatRetry(callAI, generationPrompt, textOptions, aiOptions?.signal);
+  let rawDraft = await callDraftWithFormatRetry(callAI, generationPrompt, textOptions, aiOptions?.signal);
   throwIfGenerationCancelled(aiOptions?.signal);
+  let narrativeRoles = null;
+  if (narrativePipeline) {
+    // Etapa 2 (conferência): "funcao" é lido aqui, antes de validateCarouselDraft apagá-lo.
+    narrativeRoles = auditNarrativeRoles(rawDraft?.slides, config.narrativeMode, config.count);
+    if (!narrativeRoles.ok) {
+      const retryPrompt = `${generationPrompt}\nCORREÇÃO DO ROTEIRO: a versão anterior devolveu funcao = ${JSON.stringify(narrativeRoles.got)}; o modo exige ${JSON.stringify(narrativeRoles.expected)}. Refaça os cards seguindo exatamente esses papéis, com "funcao" em cada slide.`;
+      rawDraft = await callDraftWithFormatRetry(callAI, retryPrompt, textOptions, aiOptions?.signal);
+      throwIfGenerationCancelled(aiOptions?.signal);
+      narrativeRoles = { ...auditNarrativeRoles(rawDraft?.slides, config.narrativeMode, config.count), retried: true };
+      if (!narrativeRoles.ok) {
+        throw new NarrativePipelineStop('O texto não seguiu o roteiro do modo escolhido. Gere de novo ou escolha “Seguir meu pedido”.', { code: 'narrative_roles_mismatch', stage: 2, details: narrativeRoles });
+      }
+    }
+    // Etapa 3: CTA só no fecho; destaque só com marcação do roteiro.
+    const cta = materialCta(config.factualSource);
+    const slides = stripUnmarkedEmphasis(cta ? stripCtaOutsideClosing(rawDraft.slides, cta) : rawDraft.slides);
+    rawDraft = { ...rawDraft, slides };
+  }
   let draft = validateCarouselDraft(rawDraft, { ...config, allowMissingSocialTitles: true, allowLongSocialSupport: true, allowIncompleteDraft: true });
   let socialPlan = null;
   let chartConversions = [];
@@ -1320,7 +1360,10 @@ export async function generateReviewedCarousel({ prompt, config, aiOptions, onRe
   const requiredImages = carouselRequiredImages(config, draft.slides?.length || 0, !!freeOptions);
   const density = applyCarouselImageDensity(draft, carouselDensity, { socialFree: !!freeOptions, required: requiredImages });
   draft = density.draft;
-  const withDensity = output => (density.summary ? { ...output, imageDensity: density.summary } : output);
+  const withDensity = output => {
+    const withSummary = density.summary ? { ...output, imageDensity: density.summary } : output;
+    return narrativeRoles ? { ...withSummary, narrativeRoles } : withSummary;
+  };
   if (freeOptions) {
     const normalized = normalizeSocialFreePlan(draft, { ...freeOptions, source: [prompt, config.factualSource, config.userInstructions].filter(Boolean).join('\n'), labelSource: [config.factualSource, config.userInstructions].filter(Boolean).join('\n'),
       ...(config?.explicitCardScript?.count && Array.isArray(config.explicitCardScript.blocks) ? { scriptBlocks: config.explicitCardScript.blocks.map(item => String(item?.text || '')) } : {}) });
@@ -1344,7 +1387,15 @@ export async function generateReviewedCarousel({ prompt, config, aiOptions, onRe
   onReview?.();
   if (!isPresentation) {
     if (freeOptions) {
-      const reviewed = await reviewSocialFreeDraft({ prompt, draft, config, socialPlan, textOptions, onStage }, callAI);
+      let reviewed = await reviewSocialFreeDraft({ prompt, draft, config, socialPlan, textOptions, onStage }, callAI);
+      // Aceite 15/12: a revisão não desfaz o roteiro (MO-02) e nenhum modo
+      // repete o número do passo no rótulo e no título (MO-11).
+      if (Array.isArray(reviewed?.result?.slides)) {
+        const guarded = narrativePipeline
+          ? guardReviewedSlides(reviewed.result.slides, draft.slides, { modeId: config.narrativeMode, cta: materialCta(config.factualSource) })
+          : reviewed.result.slides;
+        reviewed = { ...reviewed, result: { ...reviewed.result, slides: dedupeStepNumbers(guarded) } };
+      }
       return directed(withDensity(chartConversions.length ? { ...reviewed, blockConversions: chartConversions } : reviewed));
     }
     return directed(withDensity(await reviewSocialDraft({ prompt, draft, config, textOptions, onStage }, callAI)));
@@ -1655,9 +1706,27 @@ function keepSocialFreeSignatures(before, after, signatures) {
 }
 
 const SOCIAL_FREE_CLOSING_CTA = 'social_free_closing_cta';
-const SOCIAL_FREE_CLOSING_CTA_NOTICE = 'O último card ficou sem chamada para ação, porque o material não traz uma. Se quiser, acrescente uma no editor.';
+// MODOS 1312 (15/12): o aviso dizia "o material não traz uma" mesmo quando o
+// material tinha "CTA: ...". Agora diz o que falta, sem afirmar sobre o material.
+const SOCIAL_FREE_CLOSING_CTA_NOTICE = 'O último card ficou sem chamada para ação. Se quiser, acrescente uma no editor.';
+export function socialFreeClosingCtaNotice(source) {
+  const cta = materialCallToAction(source);
+  return cta
+    ? `O último card ficou sem a chamada para ação do material ("${cta}"). Se quiser, acrescente no editor.`
+    : SOCIAL_FREE_CLOSING_CTA_NOTICE;
+}
 
-export function auditSocialFreeTextContract(slides) {
+/** Chamada declarada no material ("CTA: Escolher plano e começar."). */
+export function materialCallToAction(source) {
+  const match = String(source || '').match(/(?:^|\n|\s)(?:CTA|Chamada(?: para a[cç][aã]o)?)\s*:\s*([^\n]+)/iu);
+  return match ? match[1].trim().replace(/[.!\s]+$/u, '') : '';
+}
+
+// Infinitivo e imperativo: "Escolher plano e começar" e "Escolha um plano e
+// comece" são as duas formas de chamada (MO-04, MODOS 1312).
+const CLOSING_ACTION_VERBS = /\b(?:participe|participar|comente|comentar|compartilhe|compartilhar|salve|salvar|saiba|saber|descubra|descobrir|conheca|conhecer|veja|ver|leia|ler|acompanhe|acompanhar|acesse|acessar|escolha|escolher|comece|comecar|fale|falar|envie|enviar|inscreva|inscrever|siga|seguir|reserve|reservar|garanta|garantir|experimente|experimentar|teste|testar|assine|assinar|baixe|baixar|clique|clicar|cadastre|cadastrar|crie|criar|agende|agendar|compre|comprar|peca|pedir|entre|entrar|venha|vem|vamos|join|save|follow|learn|share|comment|visit|read|discover|start|try|sign|get|book|buy|conoce|comparte|guarda|visita|unete|sigue|empieza|prueba)\b/u;
+
+export function auditSocialFreeTextContract(slides, { source = '' } = {}) {
   const list = Array.isArray(slides) ? slides : [];
   if (!list.length) return [];
   const issues = [];
@@ -1665,8 +1734,18 @@ export function auditSocialFreeTextContract(slides) {
   const words = title ? title.split(/\s+/u).length : 0;
   if (words > 8) issues.push({ kind: 'social_free', code: 'social_free_cover_title', slideIndex: 0, field: 'title', words, maxWords: 8 });
   const closing = plainWords(['title', 'subtitle', 'bodyAfterImage'].map(key => list.at(-1)?.[key] || '').join(' '));
-  const action = /\b(?:participe|comente|compartilhe|salve|saiba|descubra|conheca|veja|leia|acompanhe|acesse|escolha|fale|envie|inscreva|siga|reserve|garanta|experimente|venha|vem|vamos|join|save|follow|learn|share|comment|visit|read|discover|conoce|comparte|guarda|visita|unete|sigue)\b/u;
-  if (list.length > 1 && !action.test(closing) && !/\?\s*$/.test(closing)) {
+  const cta = tokensOf(materialCallToAction(source));
+  // Mesma chamada em outra conjugação ("Escolha um plano e comece") conta:
+  // compara pela raiz de cada palavra de conteúdo da chamada do material.
+  const root = word => word.slice(0, 5);
+  const closingRoots = new Set(tokensOf(closing).map(root));
+  const ctaRoots = cta.filter(word => word.length > 3).map(root);
+  const hasMaterialCta = cta.length > 0 && (containsRun(tokensOf(closing), cta)
+    || (ctaRoots.length > 0 && ctaRoots.every(r => closingRoots.has(r))));
+  // Aceite 18/12 (modo 6): com "CTA:" no material, um verbo solto no apoio
+  // ("Escolha o formato") não é a chamada; o aviso compara com a do material.
+  const genericCta = !cta.length && (CLOSING_ACTION_VERBS.test(closing) || /\?\s*$/.test(closing));
+  if (list.length > 1 && !hasMaterialCta && !genericCta) {
     issues.push({ kind: 'social_free', code: SOCIAL_FREE_CLOSING_CTA, slideIndex: list.length - 1, field: 'subtitle' });
   }
   return issues;
@@ -1699,7 +1778,7 @@ function socialFreeViolations(draft, config, signatures) {
     ...auditSocialDraft(draft, config).filter(issue => !['repeated_title', 'repeated_content', 'factual'].includes(issue.kind)),
     ...socialFreeFacts(draft, config).map(issue => ({ kind: 'factual', ...issue })),
     ...goalTitleAsFactSlides(draft.slides).map(slideIndex => ({ kind: 'factual', category: 'intenção como fato', claim: draft.slides[slideIndex].title, slideIndex, field: 'title', code: 'social_free_goal_as_fact' })),
-    ...auditSocialFreeTextContract(draft.slides),
+    ...auditSocialFreeTextContract(draft.slides, { source: config?.factualSource }),
     ...repetition.indexes.map(slideIndex => ({ kind: 'repetition', slideIndex, field: null, code: 'repetition_remaining' })),
   ];
 }
@@ -1813,7 +1892,7 @@ Mantenha a frase no card em que ela é assunto; quando inclui o fecho, preserve-
   const finished = finishSocialReview(candidate, status, blocking);
   return {
     ...finished, ...socialPlanAfterReview(finished.result, socialPlan), reviewDiagnostics,
-    ...(closingCta ? { closingCtaNotice: SOCIAL_FREE_CLOSING_CTA_NOTICE } : {}),
+    ...(closingCta ? { closingCtaNotice: socialFreeClosingCtaNotice(config?.factualSource) } : {}),
   };
 }
 

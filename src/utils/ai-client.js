@@ -190,6 +190,16 @@ function responseDiagnostics(provider, model, reason, maxTokens, usage = {}) {
   return value;
 }
 
+/** Cortada no limite sem nenhum texto: o modelo só raciocinou. */
+export function onlyReasoning(data, diagnostics = {}) {
+  const reason = data?.choices?.[0]?.finish_reason;
+  if (reason !== 'length' && reason !== 'max_tokens') return false;
+  if (String(data?.choices?.[0]?.message?.content || '').trim()) return false;
+  const reasoning = diagnostics.reasoningTokens ?? 0;
+  const completion = diagnostics.completionTokens ?? 0;
+  return reasoning > 0 && reasoning >= completion * 0.95;
+}
+
 function assertCompleteText(reason, aiDiagnostics) {
   if (reason !== 'length' && reason !== 'max_tokens') return;
   throw Object.assign(new Error('A resposta da IA ficou incompleta. Reduza a quantidade de slides ou o material e tente novamente. Seu projeto foi preservado.'), { code: 'ai_output_truncated', ...(aiDiagnostics ? { aiDiagnostics } : {}) });
@@ -460,6 +470,19 @@ const callCompatibleChat = async (
 
     const diagnostics = responseDiagnostics(provider, model, data.choices?.[0]?.finish_reason, maxTokens, data.usage);
     onResponseMetadata?.(diagnostics);
+    // Aceite 18/12 (modo editorial, 3 de 3 gerações): o glm-4.7 gastou todo o
+    // max_tokens em raciocínio, mesmo com thinking desligado, e não escreveu
+    // nada. Não é texto grande demais. Reteste 19/12: repetir no mesmo modelo
+    // voltou igual 3 de 3 (75 s perdidos); o modelo seguinte respondeu. Segue
+    // direto a cascata em vez de culpar o material.
+    if (onlyReasoning(data, diagnostics)) {
+      lastError = Object.assign(new Error('A IA não devolveu o texto desta vez. Tente novamente; seu projeto foi preservado.'), { code: 'ai_reasoning_only', aiDiagnostics: diagnostics });
+      if (i < modelCandidates.length - 1) {
+        onRetry?.({ attempt: i + 2, total: modelCandidates.length, reason: 'resposta sem texto do serviço' });
+        continue;
+      }
+      throw Object.assign(lastError, { cascadeExhausted: true });
+    }
     assertCompleteText(data.choices?.[0]?.finish_reason, diagnostics);
     const text = data.choices?.[0]?.message?.content || '';
     if (!text.trim()) {

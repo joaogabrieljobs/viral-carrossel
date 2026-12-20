@@ -77,3 +77,50 @@ export function preserveSocialNativeBlockZone(slide, source = slide) {
     evidence: { ...area, y: area.y + copyHeight + gap, h: Math.max(1, area.h - copyHeight - gap) },
   } } };
 }
+
+const movedOffsets = offsets => Object.values(offsets || {}).some(o => o && Object.values(o).some(n => Number(n) !== 0));
+const crosses = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/**
+ * Moldura, fita, bloco ou fio da família desenhado na área da foto. Foto com
+ * enfeite próprio mantém o recuo da família: de ponta a ponta, a moldura sairia
+ * do card e o bloco ficaria solto no meio da imagem.
+ */
+export function photoHasDecoration(chrome, photo) {
+  return (chrome || []).some(d => !['text', 'grid'].includes(d.t)
+    && (d.x || 0) < photo.x + photo.w && (d.x || 0) + (d.w || d.d || 1) > photo.x
+    && (d.y || 0) < photo.y + photo.h - 1 && (d.y || 0) + (d.h || d.d || 0.1) > photo.y);
+}
+
+/**
+ * MO-14 (19/12): projeto nascido em Stories guarda a composição da geração, e
+ * a foto acima do texto ficava na faixa recuada do Feed. Ao abrir, ela cresce
+ * até o topo, de ponta a ponta, e termina onde terminava. Texto, tamanhos e
+ * cores não mudam. Card com ajuste manual (no card ou na vista Stories) fica
+ * como a pessoa deixou. Rodar de novo não muda nada.
+ */
+export function raiseStoriesPhoto(slide, formatViews) {
+  const art = slide?.socialArt;
+  const zones = slide?.canvas?.zones;
+  const photo = zones?.photo;
+  if (art?.formato !== 'stories' || !slide.socialFreeDesign || slide.socialFreeDesign.photo === 'none' || art.textOnPhoto || !photo || !zones.title) return slide;
+  const view = formatViews?.stories?.slides?.[slide.id] || {};
+  const manual = [slide, view].some(s => s.canvas?.userEdited || s.canvas?.enabled === true || movedOffsets(s.elementOffsets)
+    || s.photoRegion && s.photoRegion !== 'full' || s.overlays?.length);
+  if (manual || view.canvas || view.visualPresetId || view.socialFreeDesign === null
+    || slide.visualPresetId && slide.visualPresetId !== slide.socialPresetId) return slide;
+  const bottom = photo.y + photo.h;
+  const texts = [zones.title, zones.subtitle, zones.evidence].filter(Boolean);
+  if (photo.h < 5 || texts.some(z => z.y < bottom - 0.5)) return slide;
+  const header = art.header?.stories;
+  const top = header && header.y < bottom ? Math.round((header.y + header.h) * 100) / 100 : 0;
+  if (photo.y < top || photo.x === 0 && photo.w === 100 && photo.y === top) return slide;
+  const raised = { ...photo, x: 0, y: top, w: 100, h: Math.round((bottom - top) * 100) / 100 };
+  if (photoHasDecoration(art.chrome, raised)) return slide;
+  // Texto decorativo que passaria a ficar sobre a foto: mantém o card como está.
+  if ((art.chrome || []).some(d => {
+    const r = { x: d.x || 0, y: d.y || 0, w: d.w || 30, h: 2 };
+    return d.t === 'text' && crosses(raised, r) && !crosses(photo, r);
+  })) return slide;
+  return { ...slide, canvas: { ...slide.canvas, zones: { ...zones, photo: raised } } };
+}

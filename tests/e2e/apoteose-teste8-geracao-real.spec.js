@@ -336,7 +336,9 @@ test('Teste 8: geração inteira conserva música com foto, público amplo e set
   await page.getByRole('button', { name: 'Opções de download', exact: true }).click();
   const downloading = page.waitForEvent('download', { timeout: 60_000 }).then(download => ({ download }), error => ({ error: error.message }));
   await page.getByRole('menuitem', { name: 'Apresentação em PDF', exact: true }).click();
-  const blocked = page.getByText(/^Slide \d+: /).first();
+  // Só o aviso que barra: a lista "O que conferir" também diz "Slide N:" e
+  // fica aberta desde o MO-07.
+  const blocked = page.getByRole('alert').getByText(/^Slide \d+: /).first();
   const result = await Promise.race([downloading, blocked.waitFor({ timeout: 60_000 }).then(async () => ({ blocked: await blocked.textContent() }), () => new Promise(() => {}))]);
   expect(result.blocked, 'exportação não pode ser barrada por composição').toBeUndefined();
   expect(result.error, 'download real do PDF').toBeUndefined();

@@ -109,6 +109,7 @@ import { applySocialVisualComposition, isFlattenedSocialSlide, restoreSocialComp
 import { buildSocialSequencePrompt } from './src/utils/social-sequence.js';
 import { ContentLabelLanguageContext, contentLabelLanguage } from './src/utils/content-label-language.js';
 import { buildNarrativeModeSequence } from './src/utils/narrative-sequence.js';
+import { NarrativePipelineStop, narrativeMaterialBarrier } from './src/utils/narrative-pipeline.js';
 import { socialFamilyFor } from './src/utils/social-families.js';
 import { propagateBrandTypography } from './src/utils/brand-typography.js';
 import { imageAspectRatioForSlide } from './shared/image-aspect.js';
@@ -6577,6 +6578,10 @@ ${jsonShapeLine}`;
     // Uma chamada de texto, antes da leitura da referência e de qualquer imagem;
     // grava o roteiro no projeto e para. Nenhum card do projeto muda.
     if (carouselPlanOnlyStep) {
+      // MO-03 (15/12): a barreira do modo vale também no roteiro revisado.
+      // Material que não sustenta o modo para aqui, antes de qualquer chamada.
+      const planBarrier = narrativeMaterialBarrier(effectiveMode, generationFactualSource);
+      if (planBarrier) throw new NarrativePipelineStop(planBarrier, { code: 'narrative_mode_unsupported', stage: 2, details: { mode: effectiveMode } });
       setGenProgress({ phase: 'text', current: 1, total: 1, label: 'Etapa 1 de 1 · Organizando o roteiro dos cards' });
       const { plan: carouselPlan } = await generateCarouselPlan({
         prompt: buildCarouselPlanPrompt(promptBody, { count: Number(count),
@@ -6705,6 +6710,9 @@ ${jsonShapeLine}`;
         explicitCardScript,
         commercialClaimSource: [topic, materialBlock, material?.context, styleKit.contextMd, carouselPlanEditedSource].filter(Boolean).join('\n'),
         factualSource: generationFactualSource,
+        // MODOS 1312 (15/12): material desmontado, roteiro do modo conferido e
+        // barreira antes do texto. Só na geração nova do Livre social.
+        narrativePipeline: isSocialFreeGeneration && !remix,
         userInstructions: reviewContext ? String(reviewContext.userInstructions || '') : material?.context || '',
         presentationPath: presentationPathId,
         presentationTextLimits,

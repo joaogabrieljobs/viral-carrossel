@@ -1,0 +1,1144 @@
+[
+ {
+  "title": "Uma ideia, dois formatos",
+  "subtitle": "A mesma pauta vira carrossel hoje e apresentação amanhã.",
+  "titleSize": 134.5,
+  "subSize": 145.5,
+  "titleColor": "#F5F5F0",
+  "photoRegion": "full",
+  "socialPresetId": "social_free",
+  "socialVisualPresetId": "social_free",
+  "socialPlan": {
+   "index": 0,
+   "role": "cover",
+   "scene": {
+    "subject": "laptop on desk showing visual layout transition",
+    "wardrobe": "",
+    "action": "screen displays carousel transforming into presentation",
+    "expression": "",
+    "setting": "minimal desk, neutral background, close focus on screen",
+    "light": "soft directional light from left, gentle shadows",
+    "graphics": "none",
+    "shot": "medium close-up, slight overhead angle"
+   },
+   "avoid": [],
+   "design": {
+    "family": "editorial",
+    "ground": "bg",
+    "photo": "full",
+    "block": "none",
+    "emphasis": [],
+    "icons": []
+   },
+   "eyebrow": "",
+   "kind": "social_free",
+   "formato": "stories",
+   "visualDirection": {
+    "palette": [
+     {
+      "role": "base",
+      "hex": "#0F0F12"
+     },
+     {
+      "role": "subject_light",
+      "hex": "#1A1A20"
+     },
+     {
+      "role": "shadow",
+      "hex": "#08080A"
+     },
+     {
+      "role": "graphic",
+      "hex": "#2A2A35"
+     },
+     {
+      "role": "accent",
+      "hex": "#6C5CE7"
+     }
+    ],
+    "finish": "smooth matte surface, no grain",
+    "atmosphere": "focused, modern, clean workspace",
+    "graphics": "none",
+    "avoid": "grain, saturated light, decorative ornaments"
+   },
+   "socialPresetId": "social_free"
+  },
+  "socialFreeDesign": {
+   "family": "editorial",
+   "ground": "bg",
+   "photo": "full",
+   "block": "none",
+   "emphasis": [],
+   "icons": [],
+   "layout": "editorial:cover"
+  },
+  "socialDeckDesign": {
+   "palette": {
+    "bg": "#0F0F12",
+    "surface": "#212124",
+    "ink": "#F5F5F0",
+    "muted": "#8A8A95",
+    "accent": "#6C5CE7",
+    "accent2": "#A29BFE",
+    "inverse": "#F5F5F0",
+    "inverseInk": "#0F0F12"
+   },
+   "fonts": {
+    "display": "Space Grotesk",
+    "text": "Inter Tight"
+   },
+   "mood": "Direto, escuro, com contraste de accent roxo sobre base neutra."
+  },
+  "socialArt": {
+   "family": "editorial",
+   "fn": "cover",
+   "variant": 0,
+   "index": 0,
+   "count": 6,
+   "formato": "stories",
+   "archetype": "editorial:cover",
+   "ground": "bg",
+   "chrome": [
+    {
+     "t": "rule",
+     "x": 7,
+     "y": 53.1,
+     "w": 86,
+     "h": 0.054400000000000004,
+     "color": "#F5F5F0"
+    },
+    {
+     "t": "rule",
+     "x": 7,
+     "y": 72.19,
+     "w": 10,
+     "h": 0.17,
+     "color": "#F5F5F0",
+     "follow": "subtitle"
+    }
+   ],
+   "density": "ok",
+   "footer": {
+    "carrossel": 8.5,
+    "quadrado": 9,
+    "stories": 18
+   },
+   "topReserve": {
+    "carrossel": 8.5,
+    "quadrado": 9,
+    "stories": 14.000000000000002
+   },
+   "brandLead": {
+    "carrossel": null,
+    "quadrado": null,
+    "stories": null
+   },
+   "logo": null,
+   "header": {
+    "carrossel": null,
+    "quadrado": null,
+    "stories": null
+   },
+   "typo": {
+    "titleFont": "\"Space Grotesk\", sans-serif",
+    "bodyFont": "\"Inter Tight\", sans-serif",
+    "titleLeading": 110,
+    "titleCase": "normal"
+   },
+   "titlePx": 122,
+   "textOnPhoto": false,
+   "photoInks": {
+    "title": "#F5F5F0",
+    "body": "#F5F5F0",
+    "accent": "#F5F5F0"
+   },
+   "rhythmKey": "bg|0:0:100:51|7:54:86|7:72|left"
+  },
+  "socialFunction": "cover",
+  "socialCompositionVersion": 4,
+  "canvas": {
+   "enabled": false,
+   "applied": true,
+   "variant": "classic",
+   "source": "social-preset",
+   "preserveZones": true,
+   "zones": {
+    "title": {
+     "x": 7.5,
+     "y": 54.12,
+     "w": 85,
+     "h": 17.61
+    },
+    "subtitle": {
+     "x": 7.5,
+     "y": 72.98,
+     "w": 72,
+     "h": 9.02
+    },
+    "photo": {
+     "x": 0,
+     "y": 0,
+     "w": 100,
+     "h": 51.400000000000006
+    }
+   }
+  },
+  "elementOffsets": {
+   "photo": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  "overlays": [],
+  "id": "s0"
+ },
+ {
+  "title": "",
+  "subtitle": "A Moont organiza a narrativa e propõe a direção visual da primeira versão.",
+  "titleSize": 112.4,
+  "subSize": 145.5,
+  "titleColor": "#F5F5F0",
+  "photoRegion": "full",
+  "socialPresetId": "social_free",
+  "socialVisualPresetId": "social_free",
+  "socialPlan": {
+   "index": 1,
+   "role": "content",
+   "scene": {
+    "subject": "hands typing on laptop keyboard",
+    "wardrobe": "simple long sleeve shirt, neutral tone",
+    "action": "pasting text into a clean interface field",
+    "expression": "",
+    "setting": "bright desk near window, shallow depth of field",
+    "light": "natural daylight from right, soft falloff",
+    "graphics": "none",
+    "shot": "over-the-shoulder, medium shot"
+   },
+   "avoid": [],
+   "design": {
+    "family": "editorial",
+    "ground": "bg",
+    "photo": "full",
+    "block": "none",
+    "emphasis": [],
+    "icons": []
+   },
+   "eyebrow": "",
+   "kind": "social_free",
+   "formato": "stories",
+   "visualDirection": {
+    "palette": [
+     {
+      "role": "base",
+      "hex": "#0F0F12"
+     },
+     {
+      "role": "subject_light",
+      "hex": "#1A1A20"
+     },
+     {
+      "role": "shadow",
+      "hex": "#08080A"
+     },
+     {
+      "role": "graphic",
+      "hex": "#2A2A35"
+     },
+     {
+      "role": "accent",
+      "hex": "#6C5CE7"
+     }
+    ],
+    "finish": "smooth matte surface, no grain",
+    "atmosphere": "focused, modern, clean workspace",
+    "graphics": "none",
+    "avoid": "grain, saturated light, decorative ornaments"
+   },
+   "socialPresetId": "social_free"
+  },
+  "socialFreeDesign": {
+   "family": "editorial",
+   "ground": "bg",
+   "photo": "full",
+   "block": "none",
+   "emphasis": [],
+   "icons": [],
+   "layout": "editorial:content"
+  },
+  "socialDeckDesign": {
+   "palette": {
+    "bg": "#0F0F12",
+    "surface": "#212124",
+    "ink": "#F5F5F0",
+    "muted": "#8A8A95",
+    "accent": "#6C5CE7",
+    "accent2": "#A29BFE",
+    "inverse": "#F5F5F0",
+    "inverseInk": "#0F0F12"
+   },
+   "fonts": {
+    "display": "Space Grotesk",
+    "text": "Inter Tight"
+   },
+   "mood": "Direto, escuro, com contraste de accent roxo sobre base neutra."
+  },
+  "socialArt": {
+   "family": "editorial",
+   "fn": "photo",
+   "variant": 0,
+   "index": 1,
+   "count": 6,
+   "formato": "stories",
+   "archetype": "editorial:content",
+   "ground": "bg",
+   "chrome": [
+    {
+     "t": "text",
+     "x": 7,
+     "y": 46.232,
+     "w": 86,
+     "text": "{caption}",
+     "role": "body",
+     "size": 28,
+     "color": "#8A8A95",
+     "italic": true,
+     "opacity": 1,
+     "z": "over"
+    }
+   ],
+   "density": "ok",
+   "footer": {
+    "carrossel": 8.5,
+    "quadrado": 9,
+    "stories": 18
+   },
+   "topReserve": {
+    "carrossel": 8.5,
+    "quadrado": 9,
+    "stories": 14.000000000000002
+   },
+   "brandLead": {
+    "carrossel": null,
+    "quadrado": null,
+    "stories": null
+   },
+   "logo": null,
+   "header": {
+    "carrossel": null,
+    "quadrado": null,
+    "stories": null
+   },
+   "titleCap": 102,
+   "typo": {
+    "titleFont": "\"Space Grotesk\", sans-serif",
+    "bodyFont": "\"Inter Tight\", sans-serif",
+    "titleLeading": 110,
+    "titleCase": "normal"
+   },
+   "titlePx": 102,
+   "textOnPhoto": false,
+   "photoInks": {
+    "title": "#F5F5F0",
+    "body": "#F5F5F0",
+    "accent": "#F5F5F0"
+   },
+   "rhythmKey": "bg|7:20:86:26|7:48:86|7:86|left"
+  },
+  "socialFunction": "photo",
+  "socialCompositionVersion": 4,
+  "canvas": {
+   "enabled": false,
+   "applied": true,
+   "variant": "classic",
+   "source": "social-preset",
+   "preserveZones": true,
+   "zones": {
+    "title": {
+     "x": 7.5,
+     "y": 59.32,
+     "w": 85,
+     "h": 3.17
+    },
+    "subtitle": {
+     "x": 7.5,
+     "y": 63.74,
+     "w": 85,
+     "h": 18.26
+    },
+    "photo": {
+     "x": 7,
+     "y": 20.12,
+     "w": 86,
+     "h": 37.16
+    }
+   }
+  },
+  "elementOffsets": {
+   "photo": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  "overlays": [],
+  "id": "s1"
+ },
+ {
+  "title": "Estruturas próprias para cada formato",
+  "subtitle": "No feed, cada card precisa dar vontade de ver o próximo. Na apresentação, cada slide sustenta a conversa.",
+  "titleSize": 112.4,
+  "subSize": 145.5,
+  "titleColor": "#F5F5F0",
+  "photoRegion": "full",
+  "socialPresetId": "social_free",
+  "socialVisualPresetId": "social_free",
+  "socialPlan": {
+   "index": 2,
+   "role": "content",
+   "scene": {
+    "subject": "split screen with two distinct layout structures",
+    "wardrobe": "",
+    "action": "side by side comparison of carousel and presentation formats",
+    "expression": "",
+    "setting": "studio backdrop, centered composition",
+    "light": "even softbox lighting, minimal shadows",
+    "graphics": "none",
+    "shot": "straight on, full frame"
+   },
+   "avoid": [],
+   "design": {
+    "family": "editorial",
+    "ground": "surface",
+    "photo": "half",
+    "block": "none",
+    "emphasis": [],
+    "icons": []
+   },
+   "eyebrow": "FORMATO",
+   "kind": "social_free",
+   "formato": "stories",
+   "visualDirection": {
+    "palette": [
+     {
+      "role": "base",
+      "hex": "#0F0F12"
+     },
+     {
+      "role": "subject_light",
+      "hex": "#1A1A20"
+     },
+     {
+      "role": "shadow",
+      "hex": "#08080A"
+     },
+     {
+      "role": "graphic",
+      "hex": "#2A2A35"
+     },
+     {
+      "role": "accent",
+      "hex": "#6C5CE7"
+     }
+    ],
+    "finish": "smooth matte surface, no grain",
+    "atmosphere": "focused, modern, clean workspace",
+    "graphics": "none",
+    "avoid": "grain, saturated light, decorative ornaments"
+   },
+   "socialPresetId": "social_free"
+  },
+  "socialFreeDesign": {
+   "family": "editorial",
+   "ground": "surface",
+   "photo": "half",
+   "block": "none",
+   "emphasis": [],
+   "icons": [],
+   "layout": "editorial:content"
+  },
+  "socialDeckDesign": {
+   "palette": {
+    "bg": "#0F0F12",
+    "surface": "#212124",
+    "ink": "#F5F5F0",
+    "muted": "#8A8A95",
+    "accent": "#6C5CE7",
+    "accent2": "#A29BFE",
+    "inverse": "#F5F5F0",
+    "inverseInk": "#0F0F12"
+   },
+   "fonts": {
+    "display": "Space Grotesk",
+    "text": "Inter Tight"
+   },
+   "mood": "Direto, escuro, com contraste de accent roxo sobre base neutra."
+  },
+  "socialArt": {
+   "family": "editorial",
+   "fn": "photo",
+   "variant": 0,
+   "index": 2,
+   "count": 6,
+   "formato": "stories",
+   "archetype": "editorial:content",
+   "ground": "surface",
+   "chrome": [
+    {
+     "t": "text",
+     "text": "{eyebrow}",
+     "requires": "eyebrow",
+     "x": 7.5,
+     "y": 46.79,
+     "w": 85,
+     "size": 28,
+     "role": "body",
+     "weight": 600,
+     "color": "#F5F5F0",
+     "opacity": 1,
+     "tracking": 5,
+     "z": "over"
+    }
+   ],
+   "density": "ok",
+   "footer": {
+    "carrossel": 8.5,
+    "quadrado": 9,
+    "stories": 18
+   },
+   "topReserve": {
+    "carrossel": 8.5,
+    "quadrado": 9,
+    "stories": 14.000000000000002
+   },
+   "brandLead": {
+    "carrossel": null,
+    "quadrado": null,
+    "stories": null
+   },
+   "logo": null,
+   "header": {
+    "carrossel": null,
+    "quadrado": null,
+    "stories": null
+   },
+   "typo": {
+    "titleFont": "\"Space Grotesk\", sans-serif",
+    "bodyFont": "\"Inter Tight\", sans-serif",
+    "titleLeading": 110,
+    "titleCase": "normal"
+   },
+   "titlePx": 102,
+   "textOnPhoto": false,
+   "photoInks": {
+    "title": "#F5F5F0",
+    "body": "#F5F5F0",
+    "accent": "#F5F5F0"
+   },
+   "rhythmKey": "surface|7:20:86:26|7:48:86|7:86|left",
+   "titleCap": 102
+  },
+  "socialFunction": "photo",
+  "socialCompositionVersion": 4,
+  "canvas": {
+   "enabled": false,
+   "applied": true,
+   "variant": "classic",
+   "source": "social-preset",
+   "preserveZones": true,
+   "zones": {
+    "title": {
+     "x": 7.5,
+     "y": 49.52,
+     "w": 85,
+     "h": 20.7
+    },
+    "subtitle": {
+     "x": 7.5,
+     "y": 71.47,
+     "w": 85,
+     "h": 10.53
+    },
+    "photo": {
+     "x": 7,
+     "y": 20.12,
+     "w": 86,
+     "h": 25.840000000000003
+    }
+   }
+  },
+  "elementOffsets": {
+   "photo": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  "overlays": [],
+  "id": "s2"
+ },
+ {
+  "title": "Revise a sequência inteira",
+  "subtitle": "Ajuste texto, imagem, ordem, layout e marca até a peça ficar pronta.",
+  "titleSize": 112.4,
+  "subSize": 145.5,
+  "titleColor": "#F5F5F0",
+  "photoRegion": "full",
+  "socialPresetId": "social_free",
+  "socialVisualPresetId": "social_free",
+  "socialPlan": {
+   "index": 3,
+   "role": "content",
+   "scene": {
+    "subject": "hand adjusting a text layer on screen",
+    "wardrobe": "minimal watch, neutral sleeve",
+    "action": "dragging a layout element to reposition",
+    "expression": "",
+    "setting": "desk environment, blurred background",
+    "light": "warm screen glow on hands, ambient fill",
+    "graphics": "none",
+    "shot": "extreme close-up on screen interaction"
+   },
+   "avoid": [],
+   "design": {
+    "family": "editorial",
+    "ground": "bg",
+    "photo": "half",
+    "block": "none",
+    "emphasis": [],
+    "icons": []
+   },
+   "eyebrow": "REVISÃO",
+   "kind": "social_free",
+   "formato": "stories",
+   "visualDirection": {
+    "palette": [
+     {
+      "role": "base",
+      "hex": "#0F0F12"
+     },
+     {
+      "role": "subject_light",
+      "hex": "#1A1A20"
+     },
+     {
+      "role": "shadow",
+      "hex": "#08080A"
+     },
+     {
+      "role": "graphic",
+      "hex": "#2A2A35"
+     },
+     {
+      "role": "accent",
+      "hex": "#6C5CE7"
+     }
+    ],
+    "finish": "smooth matte surface, no grain",
+    "atmosphere": "focused, modern, clean workspace",
+    "graphics": "none",
+    "avoid": "grain, saturated light, decorative ornaments"
+   },
+   "socialPresetId": "social_free"
+  },
+  "socialFreeDesign": {
+   "family": "editorial",
+   "ground": "bg",
+   "photo": "half",
+   "block": "none",
+   "emphasis": [],
+   "icons": [],
+   "layout": "editorial:content"
+  },
+  "socialDeckDesign": {
+   "palette": {
+    "bg": "#0F0F12",
+    "surface": "#212124",
+    "ink": "#F5F5F0",
+    "muted": "#8A8A95",
+    "accent": "#6C5CE7",
+    "accent2": "#A29BFE",
+    "inverse": "#F5F5F0",
+    "inverseInk": "#0F0F12"
+   },
+   "fonts": {
+    "display": "Space Grotesk",
+    "text": "Inter Tight"
+   },
+   "mood": "Direto, escuro, com contraste de accent roxo sobre base neutra."
+  },
+  "socialArt": {
+   "family": "editorial",
+   "fn": "photo",
+   "variant": 0,
+   "index": 3,
+   "count": 6,
+   "formato": "stories",
+   "archetype": "editorial:content",
+   "ground": "bg",
+   "chrome": [
+    {
+     "t": "text",
+     "text": "{eyebrow}",
+     "requires": "eyebrow",
+     "x": 7.5,
+     "y": 46.79,
+     "w": 85,
+     "size": 28,
+     "role": "body",
+     "weight": 600,
+     "color": "#F5F5F0",
+     "opacity": 1,
+     "tracking": 5,
+     "z": "over"
+    }
+   ],
+   "density": "ok",
+   "footer": {
+    "carrossel": 8.5,
+    "quadrado": 9,
+    "stories": 18
+   },
+   "topReserve": {
+    "carrossel": 8.5,
+    "quadrado": 9,
+    "stories": 14.000000000000002
+   },
+   "brandLead": {
+    "carrossel": null,
+    "quadrado": null,
+    "stories": null
+   },
+   "logo": null,
+   "header": {
+    "carrossel": null,
+    "quadrado": null,
+    "stories": null
+   },
+   "typo": {
+    "titleFont": "\"Space Grotesk\", sans-serif",
+    "bodyFont": "\"Inter Tight\", sans-serif",
+    "titleLeading": 110,
+    "titleCase": "normal"
+   },
+   "titlePx": 102,
+   "textOnPhoto": false,
+   "photoInks": {
+    "title": "#F5F5F0",
+    "body": "#F5F5F0",
+    "accent": "#F5F5F0"
+   },
+   "rhythmKey": "bg|7:20:86:26|7:48:86|7:86|left",
+   "titleCap": 102
+  },
+  "socialFunction": "photo",
+  "socialCompositionVersion": 4,
+  "canvas": {
+   "enabled": false,
+   "applied": true,
+   "variant": "classic",
+   "source": "social-preset",
+   "preserveZones": true,
+   "zones": {
+    "title": {
+     "x": 7.5,
+     "y": 49.52,
+     "w": 85,
+     "h": 20.7
+    },
+    "subtitle": {
+     "x": 7.5,
+     "y": 71.47,
+     "w": 85,
+     "h": 10.53
+    },
+    "photo": {
+     "x": 7,
+     "y": 20.12,
+     "w": 86,
+     "h": 25.840000000000003
+    }
+   }
+  },
+  "elementOffsets": {
+   "photo": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  "overlays": [],
+  "id": "s3"
+ },
+ {
+  "title": "Sua marca salva em cada projeto",
+  "subtitle": "Cada nova peça começa com o que você já definiu. Texto, imagem e layout editáveis.",
+  "titleSize": 112.4,
+  "subSize": 145.5,
+  "titleColor": "#F5F5F0",
+  "photoRegion": "full",
+  "socialPresetId": "social_free",
+  "socialVisualPresetId": "social_free",
+  "socialPlan": {
+   "index": 4,
+   "role": "content",
+   "scene": {
+    "subject": "brand settings panel on screen with color swatches",
+    "wardrobe": "",
+    "action": "saved brand colors and logo displayed in settings",
+    "expression": "",
+    "setting": "clean workspace, organized interface",
+    "light": "neutral ambient light, screen as secondary source",
+    "graphics": "none",
+    "shot": "medium shot, slight angle"
+   },
+   "avoid": [],
+   "design": {
+    "family": "editorial",
+    "ground": "surface",
+    "photo": "half",
+    "block": "none",
+    "emphasis": [],
+    "icons": []
+   },
+   "eyebrow": "",
+   "kind": "social_free",
+   "formato": "stories",
+   "visualDirection": {
+    "palette": [
+     {
+      "role": "base",
+      "hex": "#0F0F12"
+     },
+     {
+      "role": "subject_light",
+      "hex": "#1A1A20"
+     },
+     {
+      "role": "shadow",
+      "hex": "#08080A"
+     },
+     {
+      "role": "graphic",
+      "hex": "#2A2A35"
+     },
+     {
+      "role": "accent",
+      "hex": "#6C5CE7"
+     }
+    ],
+    "finish": "smooth matte surface, no grain",
+    "atmosphere": "focused, modern, clean workspace",
+    "graphics": "none",
+    "avoid": "grain, saturated light, decorative ornaments"
+   },
+   "socialPresetId": "social_free"
+  },
+  "socialFreeDesign": {
+   "family": "editorial",
+   "ground": "surface",
+   "photo": "half",
+   "block": "none",
+   "emphasis": [],
+   "icons": [],
+   "layout": "editorial:content"
+  },
+  "socialDeckDesign": {
+   "palette": {
+    "bg": "#0F0F12",
+    "surface": "#212124",
+    "ink": "#F5F5F0",
+    "muted": "#8A8A95",
+    "accent": "#6C5CE7",
+    "accent2": "#A29BFE",
+    "inverse": "#F5F5F0",
+    "inverseInk": "#0F0F12"
+   },
+   "fonts": {
+    "display": "Space Grotesk",
+    "text": "Inter Tight"
+   },
+   "mood": "Direto, escuro, com contraste de accent roxo sobre base neutra."
+  },
+  "socialArt": {
+   "family": "editorial",
+   "fn": "photo",
+   "variant": 0,
+   "index": 4,
+   "count": 6,
+   "formato": "stories",
+   "archetype": "editorial:content",
+   "ground": "surface",
+   "chrome": [],
+   "density": "ok",
+   "footer": {
+    "carrossel": 8.5,
+    "quadrado": 9,
+    "stories": 18
+   },
+   "topReserve": {
+    "carrossel": 8.5,
+    "quadrado": 9,
+    "stories": 14.000000000000002
+   },
+   "brandLead": {
+    "carrossel": null,
+    "quadrado": null,
+    "stories": null
+   },
+   "logo": null,
+   "header": {
+    "carrossel": null,
+    "quadrado": null,
+    "stories": null
+   },
+   "titleCap": 102,
+   "typo": {
+    "titleFont": "\"Space Grotesk\", sans-serif",
+    "bodyFont": "\"Inter Tight\", sans-serif",
+    "titleLeading": 110,
+    "titleCase": "normal"
+   },
+   "titlePx": 102,
+   "textOnPhoto": false,
+   "photoInks": {
+    "title": "#F5F5F0",
+    "body": "#F5F5F0",
+    "accent": "#F5F5F0"
+   },
+   "rhythmKey": "surface|7:20:86:26|7:48:86|7:86|left"
+  },
+  "socialFunction": "photo",
+  "socialCompositionVersion": 4,
+  "canvas": {
+   "enabled": false,
+   "applied": true,
+   "variant": "classic",
+   "source": "social-preset",
+   "preserveZones": true,
+   "zones": {
+    "title": {
+     "x": 7.5,
+     "y": 48,
+     "w": 85,
+     "h": 14.86
+    },
+    "subtitle": {
+     "x": 7.5,
+     "y": 64.11,
+     "w": 85,
+     "h": 17.89
+    },
+    "photo": {
+     "x": 7,
+     "y": 20.12,
+     "w": 86,
+     "h": 25.840000000000003
+    }
+   }
+  },
+  "elementOffsets": {
+   "photo": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  "overlays": [],
+  "id": "s4"
+ },
+ {
+  "title": "Escolher plano e começar",
+  "subtitle": "Uma plataforma para criar, organizar e aprimorar seus conteúdos.",
+  "titleSize": 158.7,
+  "subSize": 145.5,
+  "titleColor": "#F5F5F0",
+  "photoRegion": "full",
+  "socialPresetId": "social_free",
+  "socialVisualPresetId": "social_free",
+  "socialPlan": {
+   "index": 5,
+   "role": "closing",
+   "scene": {
+    "subject": "person opening laptop at desk",
+    "wardrobe": "casual neutral clothing",
+    "action": "opening laptop with decisive gesture",
+    "expression": "focused, forward-looking",
+    "setting": "bright minimal desk, uncluttered",
+    "light": "warm morning light, optimistic tone",
+    "graphics": "none",
+    "shot": "medium shot, slightly low angle"
+   },
+   "avoid": [],
+   "design": {
+    "family": "editorial",
+    "ground": "bg",
+    "photo": "full",
+    "block": "none",
+    "emphasis": [],
+    "icons": []
+   },
+   "eyebrow": "COMEÇAR",
+   "kind": "social_free",
+   "formato": "stories",
+   "visualDirection": {
+    "palette": [
+     {
+      "role": "base",
+      "hex": "#0F0F12"
+     },
+     {
+      "role": "subject_light",
+      "hex": "#1A1A20"
+     },
+     {
+      "role": "shadow",
+      "hex": "#08080A"
+     },
+     {
+      "role": "graphic",
+      "hex": "#2A2A35"
+     },
+     {
+      "role": "accent",
+      "hex": "#6C5CE7"
+     }
+    ],
+    "finish": "smooth matte surface, no grain",
+    "atmosphere": "focused, modern, clean workspace",
+    "graphics": "none",
+    "avoid": "grain, saturated light, decorative ornaments"
+   },
+   "socialPresetId": "social_free"
+  },
+  "socialFreeDesign": {
+   "family": "editorial",
+   "ground": "bg",
+   "photo": "full",
+   "block": "none",
+   "emphasis": [],
+   "icons": [],
+   "layout": "editorial:closing"
+  },
+  "socialDeckDesign": {
+   "palette": {
+    "bg": "#0F0F12",
+    "surface": "#212124",
+    "ink": "#F5F5F0",
+    "muted": "#8A8A95",
+    "accent": "#6C5CE7",
+    "accent2": "#A29BFE",
+    "inverse": "#F5F5F0",
+    "inverseInk": "#0F0F12"
+   },
+   "fonts": {
+    "display": "Space Grotesk",
+    "text": "Inter Tight"
+   },
+   "mood": "Direto, escuro, com contraste de accent roxo sobre base neutra."
+  },
+  "socialArt": {
+   "family": "editorial",
+   "fn": "closing",
+   "variant": 0,
+   "index": 5,
+   "count": 6,
+   "formato": "stories",
+   "archetype": "editorial:closing",
+   "ground": "bg",
+   "chrome": [
+    {
+     "t": "rule",
+     "x": 7,
+     "y": 73.22,
+     "w": 86,
+     "h": 0.054400000000000004,
+     "color": "#F5F5F0"
+    },
+    {
+     "t": "text",
+     "text": "{eyebrow}",
+     "requires": "eyebrow",
+     "x": 7.5,
+     "y": 41.35,
+     "w": 85,
+     "size": 28,
+     "role": "body",
+     "weight": 600,
+     "color": "#F5F5F0",
+     "opacity": 1,
+     "tracking": 5,
+     "z": "over"
+    }
+   ],
+   "density": "ok",
+   "footer": {
+    "carrossel": 8.5,
+    "quadrado": 9,
+    "stories": 18
+   },
+   "topReserve": {
+    "carrossel": 8.5,
+    "quadrado": 9,
+    "stories": 14.000000000000002
+   },
+   "brandLead": {
+    "carrossel": null,
+    "quadrado": null,
+    "stories": null
+   },
+   "logo": null,
+   "header": {
+    "carrossel": null,
+    "quadrado": null,
+    "stories": null
+   },
+   "typo": {
+    "titleFont": "\"Space Grotesk\", sans-serif",
+    "bodyFont": "\"Inter Tight\", sans-serif",
+    "titleLeading": 110,
+    "titleCase": "normal"
+   },
+   "titlePx": 144,
+   "textOnPhoto": false,
+   "photoInks": {
+    "title": "#F5F5F0",
+    "body": "#F5F5F0",
+    "accent": "#F5F5F0"
+   },
+   "rhythmKey": "bg|7:20:40:20|7:44:86|7:72|left"
+  },
+  "socialFunction": "closing",
+  "socialCompositionVersion": 4,
+  "canvas": {
+   "enabled": false,
+   "applied": true,
+   "variant": "classic",
+   "source": "social-preset",
+   "preserveZones": true,
+   "zones": {
+    "title": {
+     "x": 7.5,
+     "y": 44.08,
+     "w": 85,
+     "h": 28.88
+    },
+    "subtitle": {
+     "x": 7.5,
+     "y": 74.21,
+     "w": 72,
+     "h": 7.79
+    },
+    "photo": {
+     "x": 7,
+     "y": 20.12,
+     "w": 40,
+     "h": 20.400000000000002
+    }
+   }
+  },
+  "elementOffsets": {
+   "photo": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  "overlays": [],
+  "id": "s5"
+ }
+]

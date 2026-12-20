@@ -7,7 +7,7 @@ import { ContentLabelLanguageContext } from '../../utils/content-label-language.
  * blocos, molduras, letterbox). Mesmo componente no editor e na exportação.
  * Só desenha quando o card foi composto pela biblioteca v4 (`socialArt`).
  */
-export default function SocialArtChrome({ slide, brand, frame, titleFont, bodyFont, index = 0, total = 1, titleInsetPx = 0 }) {
+export default function SocialArtChrome({ slide, brand, frame, titleFont, bodyFont, index = 0, total = 1, titleInsetPx = 0, textShiftPct = 0, textBandPct = null }) {
   const lang = React.useContext(ContentLabelLanguageContext);
   const art = slide?.socialArt;
   if (!art || slide.socialCompositionVersion < 4) return null;
@@ -16,6 +16,7 @@ export default function SocialArtChrome({ slide, brand, frame, titleFont, bodyFo
     // Foto no card, lida ou ainda a caminho; pedido de foto sozinho não conta.
     hasPhoto: !!(slide.bgImage || slide.bgImageId || slide.bgImageAssetId || slide.videoId),
     tokens: socialChromeTokens(brand, { index, total, slide }),
+    textShiftPct, textBandPct,
     fonts: { title: titleFont, body: bodyFont, label: art.labelFont || bodyFont, titleWeight: slide.titleWeight, titleInsetPx },
   });
   if (!elements.length) return null;

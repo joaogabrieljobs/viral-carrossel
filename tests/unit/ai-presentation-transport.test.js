@@ -46,4 +46,24 @@ describe('saída programática de apresentações', () => {
     await expect(callAI('roteiro', { json: true, contentMode: 'presentation' })).rejects.toMatchObject({ code: 'ai_output_truncated' });
     expect(fetchMock).toHaveBeenCalledOnce();
   });
+
+  // Aceite 18/12 (modo editorial, 3 de 3): glm-4.7 gastou todo o limite em
+  // raciocínio (8192 reasoning_tokens, content vazio, finish_reason length).
+  it('resposta só com raciocínio passa ao modelo seguinte', async () => {
+    setAIRuntimeSettings({ textProvider: 'zai', keys: { zai: 'synthetic-key' } });
+    const soRaciocinio = () => new Response(JSON.stringify({ choices: [{ finish_reason: 'length', message: { content: '', reasoning_content: 'x' } }], usage: { completion_tokens: 8192, completion_tokens_details: { reasoning_tokens: 8192 } } }), { status: 200 });
+    const ok = () => new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: '{"ok":true}' } }] }), { status: 200 });
+    const fetchMock = vi.fn().mockResolvedValueOnce(soRaciocinio()).mockResolvedValueOnce(ok());
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(callAI('roteiro', { json: true })).resolves.toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).payload.model).not.toBe(JSON.parse(fetchMock.mock.calls[0][1].body).payload.model);
+  });
+  it('não repete texto cortado de verdade', async () => {
+    setAIRuntimeSettings({ textProvider: 'zai', keys: { zai: 'synthetic-key' } });
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ choices: [{ finish_reason: 'length', message: { content: '{"slides":[' } }], usage: { completion_tokens: 8192, completion_tokens_details: { reasoning_tokens: 900 } } }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(callAI('roteiro', { json: true })).rejects.toMatchObject({ code: 'ai_output_truncated' });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
 });

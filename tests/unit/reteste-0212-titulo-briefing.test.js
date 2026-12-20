@@ -37,3 +37,11 @@ describe('N1: título de roteiro com "briefing" fica', () => {
     expect(moved.draft.slides[0].title).toBe('Do briefing à primeira versão.');
   });
 });
+
+describe('Aceite 15/12: título de passo do produto com "briefing" fica', () => {
+  it('verbo de ação ou item de lista antes de "o briefing" não é nota', () => {
+    for (const titulo of ['Cole o briefing e o Moont monta a primeira versão', 'Cole o briefing, receba a estrutura', 'Cole a pauta, o briefing ou a referência']) {
+      expect(splitBriefingNotes(titulo).text).toBe(titulo);
+    }
+  });
+});
