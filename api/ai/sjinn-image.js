@@ -239,9 +239,21 @@ export default async function handler(req, res) {
         try {
           const { b64_json, mime } = await downloadImageAsBase64(previousUrl);
           // BE-02: entregue agora; sem confirmar, o reconciliador devolveria o crédito.
-          if (consumed.reason === 'already_reserved') {
-            await settleImageCredit({ customerId, periodStartSec, operationId, metadata: usageContext })
-              .catch((error) => console.error('[sjinn-image] replay settle', error?.message || error));
+          const settled = consumed.reason === 'already_reserved'
+            ? await settleImageCredit({ customerId, periodStartSec, operationId, metadata: usageContext })
+              .catch((error) => { console.error('[sjinn-image] replay settle', error?.message || error); return null; })
+            : null;
+          // O reconciliador devolveu o crédito durante o download: a operação acabou.
+          if (settled?.status === 'refunded') {
+            const remaining = Math.max(0, consumed.limit - settled.used);
+            return res.status(409).json({
+              error: 'O crédito desta imagem já foi devolvido. Gere de novo para criar outra.',
+              code: 'image_operation_replayed',
+              pending: false,
+              operationId,
+              quota: { used: settled.used, limit: consumed.limit, remaining,
+                tier, status: 'available', available: true, allowed: remaining > 0 },
+            });
           }
           return res.status(200).json({
             b64_json, mime, operationId, tier, replayed: true,

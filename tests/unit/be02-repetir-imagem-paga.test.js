@@ -2,6 +2,7 @@
  *  operationId, na mesma chamada e no clique seguinte. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateDALLEWithRetry, setAIRuntimeSettings } from '../../src/utils/ai-client.js';
+import { imageGenerationAccess, slideImageGenerationState } from '../../src/utils/image-generation-readiness.js';
 import { resetPendingImageOperations } from '../../src/utils/pending-image-operations.js';
 
 const ok = { ok: true, status: 200, json: async () => ({ b64_json: 'imagem' }) };
@@ -82,5 +83,26 @@ describe('no clique seguinte', () => {
     await gerar(extra);
     const [a, b] = ids();
     expect(b).not.toBe(a);
+  });
+});
+
+describe('último crédito do ciclo', () => {
+  const semSaldo = imageGenerationAccess({ access: { active: true, tier: 'creator', imageQuota: { limit: 50, remaining: 0 } } });
+  const estado = (id, acesso = semSaldo) => slideImageGenerationState({ id, imageQuery: 'oficina' }, acesso);
+
+  it('o card com imagem paga a receber continua clicável; os outros seguem bloqueados', async () => {
+    expect(estado('c1').reason).toBe('quota_exhausted');
+    respostas = [baixou()];
+    await expect(gerar()).rejects.toBeTruthy();
+    expect(estado('c1')).toMatchObject({ canGenerate: true, query: 'oficina' });
+    expect(estado('c2').reason).toBe('quota_exhausted');
+    await gerar();
+    expect(estado('c1').reason).toBe('quota_exhausted');
+  });
+
+  it('imagem a receber não libera conta sem plano', async () => {
+    respostas = [baixou()];
+    await expect(gerar()).rejects.toBeTruthy();
+    expect(estado('c1', imageGenerationAccess({ access: { active: false } })).canGenerate).toBe(false);
   });
 });

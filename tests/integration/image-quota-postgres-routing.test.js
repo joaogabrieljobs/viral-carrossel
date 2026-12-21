@@ -126,6 +126,16 @@ describe('geração com quota Postgres', () => {
     expect(sjinn.createGptImage2Task).toHaveBeenCalledTimes(1);
   });
 
+  it('BE-02: crédito devolvido durante a reentrega não entrega a imagem de graça', async () => {
+    quota.consumeImageCreditPostgres.mockResolvedValueOnce({ allowed: false, used: 1, limit: 50, remaining: 49, replayed: true, reason: 'already_reserved' });
+    quota.recallImageResultPostgres.mockResolvedValueOnce('https://cdn.example/final.png');
+    quota.settleImageCreditPostgres.mockResolvedValueOnce({ used: 0, status: 'refunded' });
+    const result = await generate('corrida-1');
+    expect(result.statusCode).toBe(409);
+    expect(result.body).toMatchObject({ code: 'image_operation_replayed', pending: false, quota: { used: 0, remaining: 50 } });
+    expect(result.body.b64_json).toBeUndefined();
+  });
+
   it.each([['already_reserved', true], ['already_refunded', false]])('BE-02: repetição sem imagem (%s) diz se ainda há o que esperar', async (reason, pending) => {
     quota.consumeImageCreditPostgres.mockResolvedValueOnce({ allowed: false, used: 1, limit: 50, remaining: 49, replayed: true, reason });
     const result = await generate('repetida-1');

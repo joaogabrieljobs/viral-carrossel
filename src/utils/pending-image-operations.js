@@ -47,4 +47,9 @@ export function rememberPendingImageOperation(key, operationId) {
 
 export function forgetPendingImageOperation(key) { pending.delete(key); }
 
+/** Há imagem já paga a receber neste card, mesmo sem saldo para uma nova. */
+export function hasPendingImageForCard(cardId) {
+  return !!cardId && [...pending.keys()].some(key => JSON.parse(key)[1] === cardId);
+}
+
 export function resetPendingImageOperations() { pending.clear(); }
