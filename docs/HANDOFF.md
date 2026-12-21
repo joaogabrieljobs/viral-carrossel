@@ -6,7 +6,7 @@ Uma entrada por sessão, a mais nova no topo.
 
 - **Base:** `checkpoint/2026-12-21` = `e6d3ca7`, a main em produção (deploy de 13/12, CI verde). A branch vive em `_worktrees/agente-semana-2026-12-21`. O checkout principal ficou como estava: branch `codex/landing-page-2026-12-07` com 6 itens não rastreados (documentos de arte da landing e imagens). A `main` local está 52 commits atrás de `origin/main`.
 - **Mudou:** só documentação e worktrees; o app não muda. 24 worktrees removidas sem `--force` (23 na main e limpas, 1 registro de pasta que já não existia). As branches continuam. Inventário em `docs/worktrees-2026-12-21.md`.
-- **Portão:** `check` e `lint` saem 0. No baseline, 11.029 testes passaram e 4 falharam por tempo esgotado, com a máquina sobrecarregada (carga acima de 90 em 8 núcleos). Três passaram ao repetir. O quarto, `tests/unit/pdf-pagina-foto.test.js` (Apoteose), voltou a passar do limite de 60 s.
+- **Portão:** `check` e `lint` saem 0 antes e depois. A suíte tem 11.036 testes (+6 falhas esperadas), e todos passaram, mas não numa rodada única: a máquina estava sobrecarregada (carga entre 90 e 330 em 8 núcleos) e alguns estouraram o tempo. Baseline: 4 por tempo esgotado; 3 passaram ao repetir. Final: `pdf-pagina-foto` e `billing-holds` por tempo esgotado; os dois passaram isolados (8 s e 2 s).
 - **Atenção:** o `node_modules` do checkout principal está desatualizado (dompurify 3.4.17 e cross-spawn 7.0.6; o lock pede 3.5.1 e 7.1.2). Várias worktrees o usam por atalho. Esta sessão usou uma cópia correta.
 - **Pendente (decisão do responsável):**
   - Merge desta branch.
