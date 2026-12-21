@@ -70,6 +70,8 @@ import {
 } from './src/utils/image-store.js';
 import { imageIdsProtectedFromCleanup, setLiveImageIds } from './src/utils/image-gc-protection.js';
 import { isEmptyCreationProject } from './src/utils/creation-empty-project.js';
+import { expandLibraryFromLocalCopy } from './src/utils/local-library-compact.js';
+import { applyOtherTab, diffOtherTab, rebaseOtherTab } from './src/utils/library-tabs.js';
 import { projectCacheFingerprint, projectContentSnapshot } from './src/utils/project-content-snapshot.js';
 import { advanceReceiptAfterHydration } from './src/utils/cloud-receipts.js';
 import {
@@ -1083,6 +1085,13 @@ ClassicLegadoInsetPhotoColumn.displayName = 'ClassicLegadoInsetPhotoColumn';
 // SCHEMA_VERSION + migrateDoc foram extraídos para src/utils/schema-migration.js
 
 
+const readLocalRaw = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+const parseLocalLibrary = (raw) => {
+  try {
+    const list = JSON.parse(raw);
+    return Array.isArray(list) ? expandLibraryFromLocalCopy(list) : null;
+  } catch { return null; }
+};
 
 export default function App() {
   // ── BIBLIOTECA + PERFIS DE MARCA (multi-doc) ────────────────────────────────
@@ -1123,6 +1132,20 @@ export default function App() {
   brandRosterPersistRef.current = brandRoster;
   const libraryFoldersPersistRef = useRef(libraryFolders);
   libraryFoldersPersistRef.current = libraryFolders;
+  // FE-60: última versão da lista que esta aba leu ou gravou no navegador.
+  const tabLibraryBaseRef = useRef(null);
+  if (!tabLibraryBaseRef.current) {
+    tabLibraryBaseRef.current = { owner: readDataOwner(), raw: readLocalRaw(SK.library), list: library };
+  }
+  const tabListBasesRef = useRef(null);
+  if (!tabListBasesRef.current) {
+    tabListBasesRef.current = {
+      [SK.libraryFolders]: { owner: readDataOwner(), raw: readLocalRaw(SK.libraryFolders), list: libraryFolders },
+      [SK.brands]: { owner: readDataOwner(), raw: readLocalRaw(SK.brands), list: brandRoster },
+    };
+  }
+  const saveLibraryRef = useRef(null);
+  const saveTabListRef = useRef(null);
   /** Aponta para `flushPersistNow`, definido mais abaixo (precisa do `doc`). */
   const flushPersistRef = useRef(null);
   const accessSessionRef = useRef(null);
@@ -1211,9 +1234,9 @@ export default function App() {
         writeUnsentMarkerRef.current?.();
         return;
       }
-      lsSet(SK.library, semImagensDeRuntime(libraryPersistRef.current));
-      lsSet(SK.libraryFolders, libraryFoldersPersistRef.current);
-      lsSet(SK.brands, semLogosDeRuntimeDasMarcas(brandRosterPersistRef.current));
+      saveLibraryRef.current();
+      saveTabListRef.current(SK.libraryFolders);
+      saveTabListRef.current(SK.brands);
     };
     const onHidden = () => {
       if (document.visibilityState === 'hidden') flushLibrary();
@@ -1251,7 +1274,7 @@ export default function App() {
       if (!accountLibraryReadyRef.current || areAccountDataWritesLocked()) return;
       // A synchronous save may have already advanced this snapshot. Never
       // replay the library captured before generation or project creation.
-      if (!lsSet(SK.library, semImagensDeRuntime(libraryPersistRef.current))) return;
+      if (!saveLibraryRef.current()) return;
       writeUnsentMarkerRef.current?.();
       if (firstSaveRef.current) { firstSaveRef.current = false; return; }
       setLastSavedAt(Date.now());
@@ -1259,9 +1282,9 @@ export default function App() {
     libraryPersistTimerRef.current = t;
     return () => clearTimeout(t);
   }, [library, accountLibraryReady]);
-  useEffect(() => { if (accountLibraryReady) lsSet(SK.libraryFolders, libraryFolders); }, [libraryFolders, accountLibraryReady]);
+  useEffect(() => { if (accountLibraryReady) saveTabListRef.current(SK.libraryFolders, libraryFolders); }, [libraryFolders, accountLibraryReady]);
   useEffect(() => { if (accountLibraryReady) lsSet(SK.activeDocId, activeDocId); }, [activeDocId, accountLibraryReady]);
-  useEffect(() => { if (accountLibraryReady) lsSet(SK.brands, semLogosDeRuntimeDasMarcas(brandRoster)); }, [brandRoster, accountLibraryReady]);
+  useEffect(() => { if (accountLibraryReady) saveTabListRef.current(SK.brands, brandRoster); }, [brandRoster, accountLibraryReady]);
   useEffect(() => { if (accountLibraryReady) lsSet(SK.activeBrandId, activeBrandId); }, [activeBrandId, accountLibraryReady]);
 
   // Guard de primeira visita: localStorage vazio → activeDocId nasce null porque a
@@ -2001,6 +2024,127 @@ export default function App() {
     try { return cloudAutoPushSnapshot().dirty === true; } catch { return false; }
   };
 
+  /** FE-60: marcas e pastas seguem a mesma regra dos projetos, sem cópia de conflito. */
+  const receiveOtherTabList = (key) => {
+    const base = tabListBasesRef.current[key];
+    if (!accessSessionRef.current?.free || base.owner !== readDataOwner()) return false;
+    const raw = readLocalRaw(key);
+    if (!raw || raw === base.raw) return false;
+    const [ref, setList, shapeList] = key === SK.brands
+      ? [brandRosterPersistRef, setBrandRoster, (list) => list.map(hydrateBrandTextColors)]
+      : [libraryFoldersPersistRef, setLibraryFolders, normalizeLibraryFolders];
+    const parse = (text) => {
+      try { const list = JSON.parse(text); return Array.isArray(list) ? shapeList(list) : null; } catch { return null; }
+    };
+    const disk = parse(raw);
+    if (!disk || (key === SK.brands && !disk.length)) return false;
+    const versions = {
+      mine: ref.current, mineBase: base.list, disk, diskBase: parse(base.raw) || [],
+      fingerprint: (item) => JSON.stringify(semLogosDeRuntimeDasMarcas([item || null])),
+    };
+    const patch = diffOtherTab(versions);
+    tabListBasesRef.current[key] = { ...base, raw, list: rebaseOtherTab(versions) };
+    if (!patch) return false;
+    ref.current = applyOtherTab(ref.current, patch);
+    setList((current) => applyOtherTab(current, patch));
+    return true;
+  };
+  saveTabListRef.current = (key, list) => {
+    const ref = key === SK.brands ? brandRosterPersistRef : libraryFoldersPersistRef;
+    const value = receiveOtherTabList(key) || list === undefined ? ref.current : list;
+    if (!lsSet(key, key === SK.brands ? semLogosDeRuntimeDasMarcas(value) : value)) return false;
+    tabListBasesRef.current[key] = { owner: readDataOwner(), raw: readLocalRaw(key), list: value };
+    return true;
+  };
+
+  /**
+   * FE-60: conta grátis com duas abas. Traz o que outra aba gravou desde a
+   * última leitura desta, sem perder a edição aberta aqui. Com assinatura quem
+   * resolve é a fila da conta. Devolve `true` quando algo mudou nesta aba.
+   */
+  const receiveOtherTabProjects = () => {
+    const base = tabLibraryBaseRef.current;
+    if (!accessSessionRef.current?.free || base.owner !== readDataOwner()) return false;
+    const raw = readLocalRaw(SK.library);
+    if (!raw || raw === base.raw) return false;
+    const disk = parseLocalLibrary(raw);
+    if (!disk) return false;
+    const editor = editorSyncStateRef.current;
+    const mine = (libraryPersistRef.current || []).map((entry) => {
+      if (entry.id !== editor.activeDocId || entry.doc === editor.doc) return entry;
+      const live = { ...entry, doc: editor.doc };
+      return projectCacheFingerprint(live) === projectCacheFingerprint(entry) ? entry : { ...live, updatedAt: Date.now() };
+    });
+    // Antes dos projetos: um deles pode estar numa pasta criada na outra aba.
+    receiveOtherTabList(SK.libraryFolders);
+    const deleted = new Set(readDeletedProjectIds());
+    const versions = {
+      mine, mineBase: base.list, disk, diskBase: parseLocalLibrary(base.raw) || [],
+      fingerprint: projectCacheFingerprint,
+      isDeleted: (id) => deleted.has(id),
+      copy: (entry) => ({ ...entry, id: uid(), name: `${String(entry.name || 'Projeto').slice(0, 120)} (cópia de conflito)` }),
+      shape: (entry) => normalizeLibraryEntry({ ...entry, doc: ensureDocShape(entry.doc || {}) }, libraryFoldersPersistRef.current),
+    };
+    const patch = diffOtherTab(versions);
+    // Vale mesmo se a gravação seguinte falhar: a mesma mudança não entra duas vezes.
+    tabLibraryBaseRef.current = { ...base, raw, list: rebaseOtherTab(versions) };
+    if (!patch) return false;
+    const next = applyOtherTab(mine, patch);
+    libraryPersistRef.current = next;
+    const live = mine.find((entry) => entry.id === editor.activeDocId);
+    setLibrary((current) => applyOtherTab(
+      patch.movedTo.has(live?.id) ? current : current.map((entry) => (entry.id === live?.id ? live : entry)), patch,
+    ));
+    const incoming = patch.replace.get(editor.activeDocId);
+    if (incoming) {
+      history.reset(incoming.doc);
+      editorSyncStateRef.current = { ...editor, doc: incoming.doc };
+    } else if (patch.drop.has(editor.activeDocId)) {
+      const nextId = patch.movedTo.get(editor.activeDocId) || next[0]?.id || null;
+      const nextDoc = next.find((entry) => entry.id === nextId)?.doc || ensureDocShape(DEFAULT_DOC);
+      history.reset(nextDoc);
+      setActiveDocId(nextId);
+      editorSyncStateRef.current = { ...editor, activeDocId: nextId, doc: nextDoc };
+      if (!patch.movedTo.has(editor.activeDocId)) setShellView('home');
+    }
+    if (patch.add.some((entry) => String(entry.name || '').endsWith('(cópia de conflito)'))) {
+      toast('Este projeto também mudou em outra aba. Guardamos as duas versões: a outra está nos seus projetos como cópia de conflito.', 'info', 8000);
+    }
+    return true;
+  };
+  /** Única gravação da lista de projetos neste navegador. */
+  saveLibraryRef.current = () => {
+    receiveOtherTabProjects();
+    const list = libraryPersistRef.current;
+    if (!lsSet(SK.library, semImagensDeRuntime(list))) return false;
+    tabLibraryBaseRef.current = { owner: readDataOwner(), raw: readLocalRaw(SK.library), list };
+    return true;
+  };
+  const receiveOtherTabRef = useRef(null);
+  receiveOtherTabRef.current = (listKey) => {
+    if (!accountLibraryReadyRef.current || areAccountDataWritesLocked()) return;
+    // O efeito que acompanha a lista grava a junção.
+    if (listKey) { receiveOtherTabList(listKey); return; }
+    if (receiveOtherTabProjects()) saveLibraryRef.current();
+  };
+  useEffect(() => {
+    const receive = () => receiveOtherTabRef.current();
+    const onStorage = (event) => {
+      if (event.key === SK.library) receive();
+      else if (event.key === SK.libraryFolders || event.key === SK.brands) receiveOtherTabRef.current(event.key);
+    };
+    // Aba congelada (celular) não recebe `storage`: confere ao voltar.
+    const onVisible = () => { if (document.visibilityState === 'visible') receive(); };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('pageshow', receive);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('pageshow', receive);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
   /** Grava agora, sem esperar os debounces do autosave. Devolve a biblioteca gravada. */
   const flushPersistNow = useCallback(({ requireSaved = false, returnSnapshot = false } = {}) => {
     if (!accountLibraryReadyRef.current || areAccountDataWritesLocked()) {
@@ -2015,15 +2159,18 @@ export default function App() {
     const liveDoc = editorSyncStateRef.current?.activeDocId === activeDocId
       ? editorSyncStateRef.current.doc
       : doc;
-    const lib = (libraryPersistRef.current || []).map((e) => (
+    let lib = (libraryPersistRef.current || []).map((e) => (
       e.id === activeDocId && e.doc !== liveDoc ? { ...e, doc: liveDoc, updatedAt: agora } : e
     ));
     libraryPersistRef.current = lib;
+    const librarySaved = saveLibraryRef.current();
+    lib = libraryPersistRef.current;
     const saved = [
-      lsSet(SK.library, semImagensDeRuntime(lib)),
-      lsSet(SK.libraryFolders, libraryFoldersPersistRef.current),
-      lsSet(SK.activeDocId, activeDocId),
-      lsSet(SK.brands, semLogosDeRuntimeDasMarcas(brandRoster)),
+      librarySaved,
+      saveTabListRef.current(SK.libraryFolders),
+      // Projeto aberto que outra aba excluiu: grava o que ficou no lugar.
+      lsSet(SK.activeDocId, accessSessionRef.current?.free && !lib.some((entry) => entry.id === activeDocId) ? (editorSyncStateRef.current?.activeDocId ?? null) : activeDocId),
+      saveTabListRef.current(SK.brands),
       lsSet(SK.activeBrandId, activeBrandId),
     ].every(Boolean);
     if (!saved && requireSaved) {

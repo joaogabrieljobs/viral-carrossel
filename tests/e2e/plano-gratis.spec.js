@@ -133,6 +133,14 @@ async function semearBiblioteca(page, projetos, { ativo = projetos[0]?.id, desde
   }, { projetos, ativo, dono: DONO, desde });
 }
 
+/** Aba que não recebe o aviso de mudança do navegador, como a congelada no celular. */
+async function permitirCongelar(page) {
+  await page.addInitScript(() => {
+    window.addEventListener('storage', (event) => { if (window.__abaCongelada) event.stopImmediatePropagation(); }, true);
+  });
+  return () => page.evaluate(() => { window.__abaCongelada = true; });
+}
+
 async function abrirGratis(page, { chamadas = [], extra = {} } = {}) {
   // Fontes e html2canvas vêm de CDN; nada de IA pode sair para a rede.
   await page.route('https://api.openai.com/**', (route) => { chamadas.push('openai-direto'); return route.abort(); });
@@ -432,6 +440,81 @@ test.describe('Plano grátis', () => {
     await expect(page.locator('[data-vc-inline-editable="true"]:visible').filter({ hasText: 'Três' }).first()).toBeVisible();
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('vc_library') || '[]').length)).toBe(3);
     expect(chamadas).toEqual([]);
+  });
+
+  test('duas abas: fechar a aba antiga não apaga o projeto criado na outra (FE-60)', async ({ context }) => {
+    const aba = async () => {
+      const page = await context.newPage();
+      page.congelar = await permitirCongelar(page);
+      await semearBiblioteca(page, [projeto('p1', 'Projeto antigo', ['Antigo'])]);
+      await abrirGratis(page);
+      return page;
+    };
+    const antiga = await aba();
+    // Pior caso: aba congelada, que não recebe o aviso do navegador.
+    await antiga.congelar();
+    const nova = await aba();
+    await criarProjetoManual(nova, 'Projeto da aba B');
+    const nomes = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('vc_library')).map((item) => item.name).sort());
+    await expect.poll(() => nomes(nova)).toEqual(['Projeto antigo', 'Projeto da aba B']);
+    await nova.close({ runBeforeUnload: true });
+    await antiga.goto('about:blank');
+    const depois = await aba();
+    expect(await nomes(depois)).toEqual(['Projeto antigo', 'Projeto da aba B']);
+    await depois.getByRole('button', { name: 'Abrir um projeto', exact: true }).click();
+    await expect(depois.getByRole('button', { name: 'Abrir Projeto da aba B', exact: true }).first()).toBeVisible();
+  });
+
+  test('duas abas: edição, conflito e exclusão feitas em uma valem na outra (FE-60)', async ({ context }) => {
+    test.setTimeout(90_000);
+    const aba = async () => {
+      const page = await context.newPage();
+      page.congelar = await permitirCongelar(page);
+      await semearBiblioteca(page, [projeto('p1', 'Projeto um', ['Título original']), projeto('p2', 'Projeto dois', ['Dois'])]);
+      await abrirGratis(page);
+      await page.getByRole('button', { name: 'Abrir um projeto', exact: true }).click();
+      await page.getByRole('button', { name: 'Abrir Projeto um', exact: true }).first().click();
+      return page;
+    };
+    const titulo = (page, texto) => page.locator('[data-vc-inline-editable="true"]:visible').filter({ hasText: texto }).first();
+    const editar = async (page, texto) => {
+      const campo = page.locator('#vc-quick-title');
+      if (!await campo.isVisible()) await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
+      if (!await campo.isVisible()) await page.locator('[data-vc-editor-section="texto-caixa"] summary').first().click();
+      await campo.fill(texto);
+    };
+    const gravado = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('vc_library')).map((item) => `${item.name}: ${item.doc.slides[0].title}`).sort());
+
+    const antiga = await aba();
+    await expect(titulo(antiga, 'Título original')).toBeVisible();
+    const nova = await aba();
+    await editar(nova, 'Título da aba B');
+    // Chega sozinho à aba que está com o mesmo projeto aberto.
+    await expect(titulo(antiga, 'Título da aba B')).toBeVisible();
+    await antiga.waitForTimeout(1_000);
+    expect(await gravado(antiga)).toEqual(['Projeto dois: Dois', 'Projeto um: Título da aba B']);
+
+    // Excluído em uma aba não volta quando a outra grava.
+    await nova.getByRole('button', { name: 'Abrir biblioteca', exact: true }).click();
+    await nova.getByRole('button', { name: 'Apagar Projeto dois', exact: true }).first().click();
+    await nova.getByRole('button', { name: 'Confirmar exclusão de Projeto dois', exact: true }).click();
+    await expect.poll(() => gravado(nova)).toEqual(['Projeto um: Título da aba B']);
+    await editar(antiga, 'Título da aba A');
+    await expect.poll(() => gravado(antiga)).toEqual(['Projeto um: Título da aba A']);
+
+    // As duas editam sem se ver (aba congelada): ficam as duas versões.
+    await nova.keyboard.press('Escape');
+    await expect(titulo(nova, 'Título da aba A')).toBeVisible();
+    await nova.waitForTimeout(1_000); // o autosave da mudança recebida termina antes
+    await nova.congelar();
+    await editar(antiga, 'Última da A');
+    await expect.poll(() => gravado(antiga)).toEqual(['Projeto um: Última da A']);
+    await expect(titulo(nova, 'Título da aba A')).toBeVisible();
+    await editar(nova, 'Última da B');
+    await expect.poll(() => gravado(nova)).toEqual(['Projeto um (cópia de conflito): Última da A', 'Projeto um: Última da B']);
+    await antiga.goto('about:blank');
+    await nova.reload();
+    expect(await gravado(nova)).toEqual(['Projeto um (cópia de conflito): Última da A', 'Projeto um: Última da B']);
   });
 
   test('ex-assinante que usou o grátis e reassinou: o projeto feito no grátis não é trocado pela biblioteca da nuvem', async ({ page }) => {

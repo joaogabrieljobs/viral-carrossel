@@ -68,6 +68,7 @@ Testes existentes que mudam de expectativa: `tests/e2e/paywall.spec.js` ("anôni
 - **Cadastro por senha não confirma o e-mail.** Cada conta grátis cria um cliente no Stripe. Há limite de 10 cadastros por minuto por origem; se virar alvo de abuso, o próximo passo é confirmar e-mail (o envio por Resend já existe na recuperação de senha).
 - **Emitir sessão para conta sem plano** amplia quem carrega `vc_access`. Levantei todos os leitores do cookie: os que dão acesso a dado ou custo conferem a assinatura à parte. O envio A inclui teste por rota para travar isso.
 - **Projetos só no aparelho** geram suporte ("sumiu meu projeto"). Mitigação: aviso fixo e backup em um toque.
+- **Duas abas abertas na mesma conta** (FE-60): cada aba junta o que a outra gravou antes de gravar. Projeto criado, editado ou excluído em uma vale na outra. Se as duas mudarem o mesmo projeto, a versão de fora entra como "cópia de conflito", mesmo que passe do limite de 3 projetos.
 - **Essencial perde espaço** se o grátis for generoso demais. D3 e D5 são os freios.
 
 ## 6. Pronto quando
