@@ -2125,6 +2125,9 @@ export default function App() {
     if (!accountLibraryReadyRef.current || areAccountDataWritesLocked()) return;
     // O efeito que acompanha a lista grava a junção.
     if (listKey) { receiveOtherTabList(listKey); return; }
+    // Ao voltar, marcas e pastas podem ter mudado sem nenhum projeto mudar.
+    receiveOtherTabList(SK.libraryFolders);
+    receiveOtherTabList(SK.brands);
     if (receiveOtherTabProjects()) saveLibraryRef.current();
   };
   useEffect(() => {

@@ -517,6 +517,47 @@ test.describe('Plano grátis', () => {
     expect(await gravado(nova)).toEqual(['Projeto um (cópia de conflito): Última da A', 'Projeto um: Última da B']);
   });
 
+  test('duas abas: excluir na aba desatualizada guarda a edição da outra; marcas e pastas chegam ao voltar (FE-60)', async ({ context }) => {
+    test.setTimeout(60_000);
+    const aba = async () => {
+      const page = await context.newPage();
+      page.congelar = await permitirCongelar(page);
+      await semearBiblioteca(page, [projeto('p1', 'Projeto um', ['Um']), projeto('p2', 'Projeto dois', ['Dois'])]);
+      await abrirGratis(page);
+      return page;
+    };
+    const ler = (page, chave) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || '[]'), chave);
+    const antiga = await aba();
+    await antiga.waitForTimeout(1_000); // gravação inicial terminada
+    await antiga.congelar();
+    // O que a outra aba grava enquanto esta não recebe avisos.
+    const outra = await context.newPage();
+    await outra.route('**/vazia.html', (route) => route.fulfill({ contentType: 'text/html', body: '<p>outra aba</p>' }));
+    await outra.goto('/vazia.html');
+    await outra.evaluate(() => {
+      const brands = JSON.parse(localStorage.getItem('vc_brands'));
+      localStorage.setItem('vc_brands', JSON.stringify([...brands, { ...brands[0], id: 'marca-b', name: 'Marca da aba B' }]));
+      localStorage.setItem('vc_library_folders', JSON.stringify([{ id: 'pasta-b', name: 'Pasta da aba B', createdAt: 1 }]));
+    });
+    // Voltar à aba traz marcas e pastas, mesmo sem projeto alterado.
+    await antiga.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await antiga.getByRole('button', { name: 'Abrir um projeto', exact: true }).click();
+    await antiga.getByRole('button', { name: 'Importar ou organizar biblioteca', exact: true }).click();
+    await expect(antiga.getByText('Pasta da aba B').first()).toBeAttached();
+
+    await outra.evaluate(() => {
+      const library = JSON.parse(localStorage.getItem('vc_library'));
+      library.find((item) => item.id === 'p2').doc.slides[0].title = 'Editado na aba B';
+      localStorage.setItem('vc_library', JSON.stringify(library));
+    });
+    await antiga.locator('.modal-overlay').getByRole('button', { name: 'Apagar Projeto dois', exact: true }).click();
+    await antiga.getByRole('button', { name: /^Confirmar exclusão/ }).first().click();
+    await expect.poll(async () => (await ler(antiga, 'vc_library')).map((item) => `${item.name}: ${item.doc.slides[0].title}`).sort())
+      .toEqual(['Projeto dois (cópia de conflito): Editado na aba B', 'Projeto um: Um']);
+    expect((await ler(antiga, 'vc_brands')).map((item) => item.id)).toContain('marca-b');
+    expect((await ler(antiga, 'vc_library_folders')).map((item) => item.id)).toEqual(['pasta-b']);
+  });
+
   test('ex-assinante que usou o grátis e reassinou: o projeto feito no grátis não é trocado pela biblioteca da nuvem', async ({ page }) => {
     test.setTimeout(120_000);
     const desde = Date.now() - 60_000;

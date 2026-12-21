@@ -33,8 +33,12 @@ export function diffOtherTab({
   for (const [id, stored] of diskById) {
     const own = mineById.get(id);
     if (!own) {
-      // Conhecido e ausente aqui: foi excluído nesta aba.
-      if (!known(id) && !isDeleted?.(id)) patch.add.push(shape(stored));
+      if (!known(id)) {
+        if (!isDeleted?.(id)) patch.add.push(shape(stored));
+      } else if (copy && diskBaseById.has(id) && fingerprint(stored) !== fingerprint(diskBaseById.get(id))) {
+        // Excluído aqui sem ver a edição feita lá: ela continua, com outro id.
+        patch.add.push(copy(shape(stored)));
+      }
       continue;
     }
     if (diskBaseById.has(id) && fingerprint(stored) === fingerprint(diskBaseById.get(id))) continue;

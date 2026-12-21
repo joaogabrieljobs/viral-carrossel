@@ -38,6 +38,14 @@ describe('projetos entre abas', () => {
     expect(juntar({ base: [p('a'), p('b')], mine: [p('b')], disk: [p('a'), p('b')] }).textos).toEqual(['b']);
   });
 
+  it('excluído aqui e editado na outra aba: a edição fica com outro id, uma vez só', () => {
+    const versoes = { mine: [], mineBase: [p('a')], disk: [p('a', 'editado lá')], diskBase: [p('a')], fingerprint, copy, isDeleted: id => id === 'a' };
+    const patch = diffOtherTab(versoes);
+    expect(applyOtherTab([], patch).map(item => item.texto)).toEqual(['editado lá (cópia)']);
+    expect(patch.add[0].id).not.toBe('a');
+    expect(diffOtherTab({ ...versoes, mine: patch.add, mineBase: rebaseOtherTab(versoes), diskBase: versoes.disk })).toBeNull();
+  });
+
   it('excluído na outra aba sai; sumido sem exclusão confirmada fica', () => {
     const caso = { base: [p('a'), p('b')], mine: [p('a'), p('b')], disk: [p('b')] };
     expect(juntar({ ...caso, excluidos: ['a'] }).textos).toEqual(['b']);
