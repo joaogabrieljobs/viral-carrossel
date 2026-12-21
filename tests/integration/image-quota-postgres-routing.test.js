@@ -9,6 +9,9 @@ const quota = vi.hoisted(() => ({
   refundImageCreditPostgres: vi.fn(),
   // MOO-29: a tarefa SJinn criada é registrada na operação.
   rememberImageTaskPostgres: vi.fn(async () => true),
+  rememberImageResultPostgres: vi.fn(),
+  recallImageResultPostgres: vi.fn(),
+  recallImageTaskPostgres: vi.fn(),
 }));
 const sjinn = vi.hoisted(() => ({
   createGptImage2Task: vi.fn(), waitForSjinnTask: vi.fn(),
@@ -105,6 +108,29 @@ describe('geração com quota Postgres', () => {
     expect(repeat.body.code).toBe('image_operation_replayed');
     expect(sjinn.createGptImage2Task).toHaveBeenCalledTimes(1);
     expect(quota.refundImageCreditPostgres).not.toHaveBeenCalled();
+  });
+
+  it('BE-02: download que falha marca a imagem como não entregue; a repetição entrega e confirma o crédito', async () => {
+    quota.rememberImageResultPostgres.mockResolvedValue(true);
+    sjinn.downloadImageAsBase64.mockRejectedValueOnce(new Error('503'));
+    const first = await generate('download-1');
+    expect(first.body.code).toBe('sjinn_download_failed');
+    expect(quota.rememberImageResultPostgres).toHaveBeenLastCalledWith(expect.objectContaining({ operationId: 'download-1', undelivered: true }));
+    expect(quota.settleImageCreditPostgres).not.toHaveBeenCalled();
+
+    quota.consumeImageCreditPostgres.mockResolvedValueOnce({ allowed: false, used: 1, limit: 50, remaining: 49, replayed: true, reason: 'already_reserved' });
+    quota.recallImageResultPostgres.mockResolvedValueOnce('https://cdn.example/final.png');
+    const retry = await generate('download-1');
+    expect(retry.statusCode).toBe(200);
+    expect(quota.settleImageCreditPostgres).toHaveBeenCalledWith(expect.objectContaining({ operationId: 'download-1' }));
+    expect(sjinn.createGptImage2Task).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([['already_reserved', true], ['already_refunded', false]])('BE-02: repetição sem imagem (%s) diz se ainda há o que esperar', async (reason, pending) => {
+    quota.consumeImageCreditPostgres.mockResolvedValueOnce({ allowed: false, used: 1, limit: 50, remaining: 49, replayed: true, reason });
+    const result = await generate('repetida-1');
+    expect(result.statusCode).toBe(409);
+    expect(result.body.pending).toBe(pending);
   });
 
   it('falha de geração reembolsa precisamente a reserva da tentativa', async () => {

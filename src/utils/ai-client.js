@@ -17,6 +17,9 @@ import {
 import { imageFramingDirection } from '../../shared/image-aspect.js';
 import { IMAGE_PROMPT_TEXT, imageRouteCapabilities, planImageRequest } from '../../shared/image-prompt.js';
 import { prepareImageReferencesForUpload } from './image-reference-upload.js';
+import {
+  forgetPendingImageOperation, isImageAwaitingDelivery, pendingImageKey, pendingImageOperation, rememberPendingImageOperation,
+} from './pending-image-operations.js';
 import { PITCH_SYSTEM_PT } from './pitch-content.js';
 import { assertPaidFeature } from './free-plan.js';
 import { buildPresentationSystemPrompt } from './presentation.js';
@@ -814,7 +817,7 @@ async function generateDALLEEdits(refBlob, prompt, apiKey, signal, options = {})
 
 const generatePlatformSjinnImage = async (q, imgParams = null, options = {}) => {
   const { imgExtraPrompt, signal } = options || {};
-  const operationId = typeof options.operationId === 'string'
+  const requestedOperationId = typeof options.operationId === 'string'
     && /^[A-Za-z0-9._:-]{1,160}$/.test(options.operationId)
     ? options.operationId
     : (globalThis.crypto?.randomUUID?.()
@@ -843,6 +846,9 @@ const generatePlatformSjinnImage = async (q, imgParams = null, options = {}) => 
       throw Object.assign(new Error('Imagem não gerada. Nenhum crédito foi usado.'), { code: 'image_prompt_declined', platformImage: true });
     }
   }
+  // BE-02: este mesmo pedido já foi pago e não chegou; repete com o id dele.
+  const pendingKey = pendingImageKey({ usageContext: options.usageContext, prompt: plan.prompt, aspectRatio, refs });
+  const operationId = pendingImageOperation(pendingKey) || requestedOperationId;
   let res;
   try {
     res = await fetch('/api/ai/sjinn-image', {
@@ -868,15 +874,20 @@ const generatePlatformSjinnImage = async (q, imgParams = null, options = {}) => 
     if (gate && !data.code) throw Object.assign(gate, { platformImage: true });
     const err = new Error(data.error || `HTTP ${res.status}`);
     err.code = data.code;
+    err.pending = data.pending === true;
     err.quota = data.quota;
     err.status = res.status;
     err.platformImage = true; // o servidor já reembolsou/decidiu — não retentar (auditoria C3)
+    if (isImageAwaitingDelivery(err)) rememberPendingImageOperation(pendingKey, operationId);
+    // 5xx sem código e limite de uso não dizem nada sobre a operação: mantém.
+    else if (['image_operation_replayed', 'sjinn_error', 'sjinn_failed'].includes(data.code)) forgetPendingImageOperation(pendingKey);
     // Quota esgotada / plano sem imagem: actualiza o estado da UI também em erro (auditoria H6).
     if (typeof window !== 'undefined' && data.quota) {
       window.dispatchEvent(new CustomEvent('vc:image-quota', { detail: { ...data.quota, tier: data.tier || data.quota.tier } }));
     }
     throw err;
   }
+  forgetPendingImageOperation(pendingKey);
   if (!data.b64_json) throw new Error('Plataforma não devolveu a imagem.');
   if (typeof window !== 'undefined' && data.quota) {
     window.dispatchEvent(new CustomEvent('vc:image-quota', { detail: data.quota }));
@@ -987,7 +998,7 @@ const generateDALLE = (q, apiKey, imgParams = null, options = {}) => runAIJob(as
 
 /** Wrapper que tenta `generateDALLE` até N+1 vezes com backoff curto. Útil para rate-limits transitórios.
  *  Erros 4xx persistentes (auth, conteúdo, modelo indisponível) NÃO retentam — só rede / 5xx / 429. */
-const generateDALLEWithRetry = (q, apiKey, imgParams = null, options = {}, { retries = 1, backoffMs = 1200 } = {}) => runAIJob(async (signal) => {
+const generateDALLEWithRetry = (q, apiKey, imgParams = null, options = {}, { retries = 1, backoffMs = 1200, recoveryDelaysMs = [5000, 15000] } = {}) => runAIJob(async (signal) => {
   assertPaidFeature('image');
   // A operação identifica o pedido do usuário, não cada tentativa de rede.
   // Reutilizá-la permite que o servidor reconheça uma resposta perdida sem
@@ -998,6 +1009,7 @@ const generateDALLEWithRetry = (q, apiKey, imgParams = null, options = {}, { ret
     : (globalThis.crypto?.randomUUID?.()
       || `img_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 14)}`);
   const retryOptions = { ...options, operationId };
+  const recoveryDelays = [...recoveryDelaysMs];
   let lastErr;
   for (let attempt = 0; attempt <= retries; attempt++) {
     throwIfGenerationCancelled(signal);
@@ -1006,6 +1018,15 @@ const generateDALLEWithRetry = (q, apiKey, imgParams = null, options = {}, { ret
     } catch (e) {
       if (isGenerationCancelled(e)) throw e;
       lastErr = e;
+      // BE-02: imagem paga que não chegou. Recolhe a mesma, sem outro crédito;
+      // o aviso de corte do pedido já foi respondido na primeira tentativa.
+      if (isImageAwaitingDelivery(e)) {
+        if (!recoveryDelays.length) throw e;
+        await abortableDelay(recoveryDelays.shift(), signal);
+        retryOptions.onPromptPlan = undefined;
+        attempt -= 1;
+        continue;
+      }
       const msg = String(e?.message || '');
       // Erros do endpoint do plano (quota, sessão, sjinn_*) já foram decididos no servidor — retentar
       // duplicava o débito de crédito (auditoria C3/H6). Só rede transitória volta a tentar.

@@ -216,7 +216,7 @@ export default async function handler(req, res) {
           if (check?.state === 'done') {
             const doneUrl = extractSjinnOutputUrl(check.data);
             if (doneUrl) {
-              await rememberImageResult({ customerId, periodStartSec, operationId, url: doneUrl })
+              await rememberImageResult({ customerId, periodStartSec, operationId, url: doneUrl, undelivered: true })
                 .catch((error) => console.error('[sjinn-image] remember', error?.message || error));
               previousUrl = doneUrl;
             }
@@ -238,6 +238,11 @@ export default async function handler(req, res) {
       if (previousUrl) {
         try {
           const { b64_json, mime } = await downloadImageAsBase64(previousUrl);
+          // BE-02: entregue agora; sem confirmar, o reconciliador devolveria o crédito.
+          if (consumed.reason === 'already_reserved') {
+            await settleImageCredit({ customerId, periodStartSec, operationId, metadata: usageContext })
+              .catch((error) => console.error('[sjinn-image] replay settle', error?.message || error));
+          }
           return res.status(200).json({
             b64_json, mime, operationId, tier, replayed: true,
             quota: { used: consumed.used, limit: consumed.limit, remaining: consumed.remaining,
@@ -252,6 +257,8 @@ export default async function handler(req, res) {
           ? 'Esta imagem já está sendo gerada. Aguarde o resultado da primeira tentativa.'
           : 'Esta tentativa de geração já foi concluída. Inicie uma nova geração para outra imagem.',
         code: 'image_operation_replayed',
+        // BE-02: só uma reserva aberta ainda pode entregar a imagem.
+        pending: consumed.reason === 'already_reserved',
         operationId,
         quota: { used: consumed.used, limit: consumed.limit, remaining: consumed.remaining,
           tier, status: 'available', available: true, allowed: consumed.remaining > 0 },
@@ -277,6 +284,7 @@ export default async function handler(req, res) {
   // BE-02: com a task paga, só falha definitiva do provedor devolve o crédito.
   let taskSaved = false;
   let resultSaved = false;
+  let resultUrl = null;
   try {
     const staged = await stageImageReferences(references);
     cleanupReferences = staged.cleanup;
@@ -297,6 +305,7 @@ export default async function handler(req, res) {
     resultSaved = await rememberImageResult({ customerId, periodStartSec, operationId, url })
       .then((saved) => saved === true)
       .catch((error) => { console.error('[sjinn-image] remember', error?.message || error); return false; });
+    resultUrl = url;
     const { b64_json, mime } = await downloadImageAsBase64(url);
 
     // A reserva já descontou o crédito. Se apenas esta anotação falhar, a
@@ -335,7 +344,11 @@ export default async function handler(req, res) {
     const keepForRetry = resultSaved ? 'download' : (taskSaved && e?.code === 'sjinn_timeout' ? 'timeout' : null);
     if (keepForRetry) {
       // A reserva fica: a repetição recolhe a mesma imagem. Se ninguém voltar,
-      // o reconciliador decide em 15 min (com endereço consome, sem endereço devolve).
+      // o reconciliador decide em 15 min (imagem não entregue volta como crédito).
+      if (keepForRetry === 'download') {
+        await rememberImageResult({ customerId, periodStartSec, operationId, url: resultUrl, undelivered: true })
+          .catch((error) => console.error('[sjinn-image] undelivered', error?.message || error));
+      }
       const usage = await getQuotaUsage({ customerId, periodStartSec, limit }).catch(() => null);
       const pending = keepForRetry === 'timeout';
       return res.status(pending ? 504 : 502).json({

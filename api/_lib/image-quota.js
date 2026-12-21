@@ -358,10 +358,10 @@ export async function settleImageCredit({ customerId, periodStartSec, operationI
 }
 
 /** Guarda o endereço da imagem gerada por operação (MOO-10). */
-export async function rememberImageResult({ customerId, periodStartSec, operationId, url }) {
+export async function rememberImageResult({ customerId, periodStartSec, operationId, url, undelivered = false }) {
   if (usesPostgresQuota()) {
     const { rememberImageResultPostgres } = await import('./image-quota-postgres.js');
-    return rememberImageResultPostgres({ customerId, periodStartSec, operationId, url });
+    return rememberImageResultPostgres({ customerId, periodStartSec, operationId, url, undelivered });
   }
   const opKey = imageOperationKey(customerId, periodStartSec, operationId);
   if (!opKey || !/^https:\/\/\S{1,2000}$/.test(String(url || ''))) return false;

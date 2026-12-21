@@ -245,14 +245,15 @@ export function createImageQuotaPostgres({ sql: injectedSql, readLegacyUsage = d
 
   // Endereço do resultado guardado por operação (MOO-10): a repetição com o
   // mesmo operationId recebe a mesma imagem em vez de 409 sem imagem.
-  async function rememberImageResult({ customerId, periodStartSec, operationId: rawId, url }) {
+  // `undelivered` (BE-02): pronta, mas o download falhou e a pessoa não a recebeu.
+  async function rememberImageResult({ customerId, periodStartSec, operationId: rawId, url, undelivered = false }) {
     const owner = ownerId(customerId);
     const start = period(periodStartSec);
     const id = operationId(rawId);
     if (!/^https:\/\/\S{1,2000}$/.test(String(url || ''))) return false;
     return guardStorage(async () => {
       const sql = await connection();
-      await run(sql, 'mergeOperationMetadata', [owner, start, id, JSON.stringify({ resultUrl: url })]);
+      await run(sql, 'mergeOperationMetadata', [owner, start, id, JSON.stringify({ resultUrl: url, ...(undelivered ? { undelivered: true } : {}) })]);
       return true;
     });
   }
@@ -384,7 +385,8 @@ export function createImageQuotaPostgres({ sql: injectedSql, readLegacyUsage = d
    * reserva e o settle/refund). A função da imagem tem teto de 300 s; 15 min
    * garante que nenhuma requisição viva ainda é dona da reserva.
    * Com `resultUrl` guardado (MOO-10) a imagem foi gerada e pode ser
-   * reentregue na repetição: confirma. Sem ele, devolve o crédito.
+   * reentregue na repetição: confirma. Sem ele, ou marcada como não entregue
+   * (BE-02), devolve o crédito.
    * Cada linha é revista sob o lock do período, igual a settle/refund, então
    * rodar em paralelo ou repetir não devolve o mesmo crédito duas vezes.
    */
@@ -409,7 +411,8 @@ export function createImageQuotaPostgres({ sql: injectedSql, readLegacyUsage = d
             const op = (await run(tx, 'operation', [owner, start, id]))[0];
             if (op?.status !== 'reserved') return 'skipped';
             const url = op.metadata?.resultUrl;
-            if (typeof url === 'string' && url.startsWith('https://')) {
+            // BE-02: imagem que não chegou à pessoa e que ninguém buscou volta como crédito.
+            if (typeof url === 'string' && url.startsWith('https://') && op.metadata?.undelivered !== true) {
               await run(tx, 'updateOperation', [owner, start, id, 'consumed', '{}']);
               return 'consumed';
             }
