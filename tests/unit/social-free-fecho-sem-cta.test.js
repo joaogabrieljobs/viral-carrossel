@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { generateReviewedCarousel } from '../../src/utils/editorial-review.js';
+import { auditSocialFreeTextContract, generateReviewedCarousel } from '../../src/utils/editorial-review.js';
 
 // Caso Apoteose (27/11): o material não traz chamada para ação; o fecho Livre
 // termina na assinatura. Isso é estilo, não erro de fato nem de tamanho, e não
@@ -53,5 +53,34 @@ describe('Livre social: fecho sem chamada para ação', () => {
     const output = await generateReviewedCarousel({ prompt: source, config, socialFree: { formato: 'carrossel' } }, ai);
     expect(output.reviewStatus).toBe('needs_attention');
     expect(output.violations).toContainEqual(expect.objectContaining({ kind: 'factual' }));
+  });
+});
+
+// Revisão de tela 21/12/2026, item 4: "Encomende seu pão pelo WhatsApp" recebia
+// o aviso de fecho sem chamada, e o texto culpava o material.
+describe('Livre social: reconhecer a chamada do último card', () => {
+  const closing = (title, subtitle = '') => auditSocialFreeTextContract([{ title: 'Capa' }, { title, subtitle }])
+    .some(issue => issue.code === 'social_free_closing_cta');
+
+  it.each([
+    'Encomende seu pão pelo WhatsApp', 'Peça pelo WhatsApp', 'Peça já o seu', 'Compre na loja', 'Ligue para a padaria',
+    'Agende uma visita', 'Chame no direct', 'Fale com a gente', 'Confira o cardápio', 'Baixe o guia',
+    'Clique no link da bio', 'Visite a padaria', 'Entre em contato',
+  ])('%s é chamada', title => expect(closing(title)).toBe(false));
+
+  it('reconhece a chamada no apoio, depois do título sem pontuação', () => {
+    expect(closing('Pão quente todo dia', 'Peça o seu até as 18h')).toBe(false);
+  });
+
+  it.each([
+    'Como se o Carnaval não fosse suficiente.', 'Cada peça é única', 'Peça única, feita à mão', 'Uma peça de cada vez',
+    'A última peça da coleção', 'Pão de fermentação natural',
+  ])('%s continua com aviso', title => expect(closing(title)).toBe(true));
+
+  it('o aviso não afirma que o material não traz chamada', async () => {
+    const ai = vi.fn().mockResolvedValueOnce(makeDraft()).mockResolvedValue({ edits: [] });
+    const output = await generateReviewedCarousel({ prompt: source, config, socialFree: { formato: 'carrossel' } }, ai);
+    expect(output.closingCtaNotice).toMatch(/não reconhecemos uma chamada para ação no último card/i);
+    expect(output.closingCtaNotice).not.toMatch(/material/);
   });
 });

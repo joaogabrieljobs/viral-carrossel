@@ -1655,7 +1655,7 @@ function keepSocialFreeSignatures(before, after, signatures) {
 }
 
 const SOCIAL_FREE_CLOSING_CTA = 'social_free_closing_cta';
-const SOCIAL_FREE_CLOSING_CTA_NOTICE = 'O último card ficou sem chamada para ação, porque o material não traz uma. Se quiser, acrescente uma no editor.';
+const SOCIAL_FREE_CLOSING_CTA_NOTICE = 'Não reconhecemos uma chamada para ação no último card. Se quiser, acrescente uma no editor.';
 
 export function auditSocialFreeTextContract(slides) {
   const list = Array.isArray(slides) ? slides : [];
@@ -1664,9 +1664,12 @@ export function auditSocialFreeTextContract(slides) {
   const title = String(list[0]?.title || '').replace(/[*_]/g, '').trim();
   const words = title ? title.split(/\s+/u).length : 0;
   if (words > 8) issues.push({ kind: 'social_free', code: 'social_free_cover_title', slideIndex: 0, field: 'title', words, maxWords: 8 });
-  const closing = plainWords(['title', 'subtitle', 'bodyAfterImage'].map(key => list.at(-1)?.[key] || '').join(' '));
-  const action = /\b(?:participe|comente|compartilhe|salve|saiba|descubra|conheca|veja|leia|acompanhe|acesse|escolha|fale|envie|inscreva|siga|reserve|garanta|experimente|venha|vem|vamos|join|save|follow|learn|share|comment|visit|read|discover|conoce|comparte|guarda|visita|unete|sigue)\b/u;
-  if (list.length > 1 && !action.test(closing) && !/\?\s*$/.test(closing)) {
+  const closing = plainWords(['title', 'subtitle', 'bodyAfterImage'].map(key => list.at(-1)?.[key] || '').join('\n'));
+  const action = /\b(?:participe|comente|compartilhe|salve|saiba|descubra|conheca|veja|leia|acompanhe|acesse|escolha|fale|envie|inscreva|siga|reserve|garanta|experimente|venha|vem|vamos|join|save|follow|learn|share|comment|visit|read|discover|conoce|comparte|guarda|visita|unete|sigue|encomende|compre|ligue|agende|chame|confira|baixe|clique|visite|assine|solicite|entre em contato)\b/u;
+  // "Peça" também é substantivo ("cada peça é única"): só conta no começo da
+  // frase e seguida do que se pede ou por onde se pede.
+  const order = /(?:^|[.!?:;,\n]|\be)\s*peca\s+(?:o|a|os|as|um|uma|seu|sua|seus|suas|ja|agora|hoje|aqui|pelo|pela|no|na|por|orcamento)\b/u;
+  if (list.length > 1 && !action.test(closing) && !order.test(closing) && !/\?\s*$/.test(closing)) {
     issues.push({ kind: 'social_free', code: SOCIAL_FREE_CLOSING_CTA, slideIndex: list.length - 1, field: 'subtitle' });
   }
   return issues;
