@@ -16,6 +16,7 @@ import { hydrateBrandTextColors, effectiveTitleFontFamily } from '../../utils/br
 import { SectionLabel as S } from '../ui/SectionLabel.jsx';
 import { resolveSlideBrandBg } from '../../utils/brand-helpers.js';
 import { needsLightPhotoText } from '../../utils/style-kit-design.js';
+import { socialFreeWithoutPhoto } from '../../utils/social-free-design.js';
 import { FORMATS } from '../../utils/formats.js';
 import { logoRenderPx, presentationReadingSurface } from '../../utils/format-view.js';
 import { AUTOFIT_MIN_SCALE, DARK_CREAM, getComposition } from '../../utils/slide-design-system.js';
@@ -2486,6 +2487,10 @@ const SlideCardInner = React.forwardRef(({
     const t = setTimeout(() => setHydrateStale(true), 10_000);
     return () => clearTimeout(t);
   }, [photoAwaitingHydrate, slide.bgImageId]);
+  // Livre social com texto sobre foto e sem foto à vista: tintas medidas no
+  // fundo que aparece. A partir daqui `slide` é a vista de leitura do card.
+  const photoMissing = (!slide.bgImage || imgErr) && !slide.videoId;
+  slide = React.useMemo(() => (photoMissing ? socialFreeWithoutPhoto(slide, bg) : slide), [slide, photoMissing, bg]);
   const showPhotoSpinner = (imgLoading || photoAwaitingHydrate) && !hydrateStale;
   const hasRuntimePhoto = !!(
     slide.bgImage
@@ -2552,7 +2557,8 @@ const SlideCardInner = React.forwardRef(({
     && slide.presentationChrome.ground && slide.presentationChrome.ground !== 'bg'
     ? groundInks(slide.presentationChrome.family, slide.presentationChrome.ground, slidePaletteOverrides(slide, slide.presentationChrome.family, brand)) : null;
   const slideCardBg = familyGround?.bg || resolveSlideBrandBg(brand, slideIdx, slide) || '#fafafc';
-  const photoInk = needsLightPhotoText(slide);
+  // Foto do Livre que não carregou: não há véu, então a tinta clara não vale.
+  const photoInk = needsLightPhotoText(slide) && !(slide.socialFreeDesign && imgErr);
   const inkSurface = (slide.socialFreeDesign && slide.socialFreeTextSurfaces?.title) || (photoInk ? '#111111' : slideCardBg);
   const readableInks = cultureReadableInks(inkSurface, carouselTitleInk, carouselBodyInk, brandAccent);
   let cultureAccentCol = photoInk ? accentInkOnSurface(brandAccent, '#111111') : readableInks.accentInk;

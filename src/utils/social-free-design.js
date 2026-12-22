@@ -617,6 +617,44 @@ function manualPhotoPatch(slide, proposed) {
       socialScrimMin: inks.scrimMin, socialScrimTop: 0 } : {}) };
 }
 
+const HEX_INK = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+/**
+ * Vista de leitura do card composto para texto sobre foto quando a foto não
+ * está (texto primeiro, imagem que falhou ou foi removida). As tintas gravadas
+ * são claras e medidas contra o véu escuro, que só existe com a foto: sem ela,
+ * o texto sumia no fundo do card (revisão de tela 21/12, 1,14:1 no creme).
+ * Mede contra `ground`, o fundo que aparece, e troca só o que não lê. Não é
+ * gravada: quando a foto chega, valem de novo as tintas da composição.
+ */
+export function socialFreeWithoutPhoto(slide, ground) {
+  if (!isFreeSocialSlide(slide) || slide.socialArt?.textOnPhoto !== true || !HEX_INK.test(String(ground || ''))) return slide;
+  const p = slide.socialDeckDesign?.palette || {};
+  const reads = color => HEX_INK.test(String(color || '')) && wcagContrast(color, ground) >= 4.5;
+  const ink = readableInk(ground, [p.ink, p.inverseInk]);
+  const muted = readableInk(ground, [p.muted, ink]);
+  const accent = readableInk(ground, [p.accent, ink]);
+  const art = slide.socialArt;
+  const photoInks = [art.photoInks?.title, art.photoInks?.body, slide.titleColor, slide.textColor]
+    .filter(Boolean).map(color => String(color).toLowerCase());
+  const chrome = (art.chrome || []).map(d => {
+    if (reads(d.color)) return d;
+    if (d.t === 'text') return { ...d, color: ink };
+    // Fio e moldura desenhados com a tinta da foto; cor própria do adorno fica.
+    return d.color !== slide.customBg && photoInks.includes(String(d.color).toLowerCase()) ? { ...d, color: muted } : d;
+  });
+  const overrides = slide.presentationPaletteOverrides;
+  return {
+    ...slide,
+    titleColor: reads(slide.titleColor) ? slide.titleColor : ink,
+    subtitleColor: reads(slide.subtitleColor) ? slide.subtitleColor : ink,
+    textColor: reads(slide.textColor) ? slide.textColor : muted,
+    socialFreeTextSurfaces: { title: ground, subtitle: ground },
+    socialArt: { ...art, textOnPhoto: false, chrome },
+    ...(overrides ? { presentationPaletteOverrides: { ...overrides, accent: reads(overrides.accent) ? overrides.accent : accent } } : {}),
+  };
+}
+
 /** Reaproveita as guardas de cor/arte sem impor papéis de apresentação ao social. */
 export function socialFreeDeckViolations(slides = [], { formato } = {}) {
   const list = Array.isArray(slides) ? slides : [];
