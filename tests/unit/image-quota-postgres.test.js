@@ -306,6 +306,18 @@ describe('reconciliação de reservas do editor abandonadas', () => {
       .toBe('https://cdn.example/img.png');
   });
 
+  it('BE-02: devolve o crédito quando a imagem ficou pronta mas não chegou à pessoa', async () => {
+    const db = fakeDatabase();
+    const adapter = quota(db);
+    const url = 'https://cdn.example/nao-baixou.png';
+    await adapter.consumeImageCredit({ ...args, operationId: 'editor-nao-entregue' });
+    await adapter.rememberImageResult({ ...args, operationId: 'editor-nao-entregue', url, undelivered: true });
+    expect(await adapter.recallImageResult({ ...args, operationId: 'editor-nao-entregue' })).toBe(url);
+    db.advance(16 * 60_000);
+    expect(await adapter.reconcileStaleEditorReservations({ limit: 100 })).toMatchObject({ refunded: 1, consumed: 0 });
+    expect((await adapter.getQuotaUsage(args)).used).toBe(0);
+  });
+
   it('não toca em reserva recente, em operação já liquidada nem em operação do agente (mcp_)', async () => {
     const db = fakeDatabase();
     const adapter = quota(db);

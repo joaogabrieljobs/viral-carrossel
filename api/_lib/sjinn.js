@@ -114,6 +114,23 @@ export async function waitForSjinnTask(
   throw timeout();
 }
 
+/**
+ * Uma consulta só ao estado da task (sem espera). Usada na repetição de uma
+ * operação cuja espera estourou o prazo: a task já foi paga, então recolhe
+ * o resultado em vez de criar outra (auditoria 12/12, BE-02).
+ * Devolve { state: 'done'|'pending'|'failed', data?, error? }.
+ */
+export async function checkSjinnTask(taskId) {
+  if (!apiKey()) throw new Error('SJINN_API_KEY não configurada no servidor.');
+  const { json } = await sjinnFetch('/query_tool_task_status', { task_id: taskId });
+  const status = json?.data?.status;
+  if (status === 1) return { state: 'done', data: json.data };
+  if (status === -1) {
+    return { state: 'failed', error: json?.data?.error || json?.errorMsg || 'SJinn task failed' };
+  }
+  return { state: 'pending' };
+}
+
 /** Extrai URL de imagem da resposta SJinn (campos variam entre tools). */
 export function extractSjinnOutputUrl(data) {
   if (!data || typeof data !== 'object') return null;

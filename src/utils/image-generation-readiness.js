@@ -1,4 +1,5 @@
 import { normalizeAccountUsage } from './account-usage.js';
+import { hasPendingImageForCard } from './pending-image-operations.js';
 import { slideSkipsImageGeneration } from './free-design.js';
 
 const text = (value) => typeof value === 'string' ? value.trim() : '';
@@ -63,7 +64,9 @@ export function slideImageInstruction(slide = {}, styleKit = {}) {
 
 export function slideImageGenerationState(slide = {}, accessState = ready, styleKit = {}) {
   const instruction = slideImageInstruction(slide, styleKit);
-  if (!accessState.canGenerate) return { ...accessState, ...instruction };
+  // BE-02: sem saldo, o card que tem imagem já paga a receber continua clicável.
+  const receivesPaidImage = accessState.reason === 'quota_exhausted' && hasPendingImageForCard(slide.id);
+  if (!accessState.canGenerate && !receivesPaidImage) return { ...accessState, ...instruction };
   if (slide.refImageFailed && !text(slide.refImage)) {
     return {
       ...blocked('reference_unavailable', 'Reenvie a referência deste card: o arquivo não está disponível neste navegador.'),
