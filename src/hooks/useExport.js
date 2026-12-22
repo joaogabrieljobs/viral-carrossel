@@ -20,6 +20,8 @@ import { blobFromSlideRef } from '../utils/ai-client.js';
 import { waitForExportFonts } from '../utils/export-fonts.js';
 import { waitForPhotoFraming } from '../utils/photo-framing.js';
 import { auditPresentationLayout, auditRenderedPresentationLayout } from '../utils/presentation-quality.js';
+import { CAROUSEL_EXPORT_GATE, auditCarouselSnapshots, collectCarouselCardSnapshot } from '../utils/carousel-export-quality.js';
+import { isSocialFreeSlide } from '../utils/social-free-prompt.js';
 import { addInvisibleTextLayer, collectPdfTextRuns } from '../utils/pdf-text-layer.js';
 
 // O editor carrega seus exportadores junto com a própria versão. Buscar um
@@ -359,6 +361,30 @@ export function assertPresentationExportQuality(scope) {
   if (error) throw exportQualityError(`Slide ${error.slideIndex + 1}: ${error.message} Abra o slide ${error.slideIndex + 1} para corrigir antes de baixar.`);
 }
 
+/**
+ * MO-16 (MODOS 1312, 15/12): conferência do card de carrossel exportado. Barra
+ * a exportação do Livre social nos itens MO-08 a MO-14 (texto abaixo do piso,
+ * contraste, escala do título, texto sobre foto, número repetido, card sem
+ * imagem, vazio). Apresentação segue como está desde 28/11 (só registra).
+ * Presets de catálogo ficam fora: a trava foi pedida para o Livre social.
+ */
+export function assertCarouselExportQuality(scope, { getStyle } = {}) {
+  const all = scope.allSlides || scope.slides || [];
+  const managed = (scope.slides || []).map((slide, index) => ({ slide, index: scope.indexes?.[index] ?? index }))
+    .filter(({ slide }) => isSocialFreeSlide(slide));
+  if (!managed.length) return;
+  const snapshots = managed.map(({ slide, index }) => {
+    const root = (scope.roots || []).find((node) => node?.getAttribute?.('data-vc-card-surface') === slide.id
+      || node?.closest?.('[data-vc-card-surface]')?.getAttribute?.('data-vc-card-surface') === slide.id);
+    const surface = root?.matches?.('[data-vc-card-surface]') ? root
+      : root?.closest?.('[data-vc-card-surface]') || root?.querySelector?.('[data-vc-card-surface]');
+    if (!surface || surface.getAttribute?.('data-vc-presentation') === 'true') return null;
+    return collectCarouselCardSnapshot(surface, { index, count: all.length || scope.slides.length, ...(getStyle ? { getStyle } : {}) });
+  });
+  const error = auditCarouselSnapshots(snapshots).issues.find((issue) => issue.severity === 'error');
+  if (error) throw exportQualityError(`Card ${error.slideIndex + 1}: ${error.message} Abra o card ${error.slideIndex + 1} para corrigir antes de baixar.`);
+}
+
 export function useExport({
   slides,
   fmt,
@@ -400,6 +426,8 @@ export function useExport({
       () => { if (isPresentation) assertPresentationExportQuality(scope); },
     );
     if (avisos.length) console.warn('[exportar] conferência (não bloqueia):', avisos);
+    // MO-16: no carrossel Livre social a conferência barra (chave CAROUSEL_EXPORT_GATE).
+    if (!isPresentation && CAROUSEL_EXPORT_GATE) assertCarouselExportQuality({ ...scope, allSlides: slides });
   };
 
   const beginExport = () => {

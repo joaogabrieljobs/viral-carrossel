@@ -157,7 +157,9 @@ function ReviewNotice({ status, issues = [], isPresentation = false, onReviewed 
       ? 'Este texto ainda não passou pela revisão automática. Confira as informações e o tamanho dos textos.'
       : 'A revisão encontrou pontos que precisam de conferência. Verifique as informações, os títulos e o tamanho dos textos.'}</p>}
     {locations && <p>{locations}</p>}
-    {items.length > 0 && <details>
+    {/* MO-07 (15/12): com rascunho preservado, a lista abre junto do aviso;
+        fechada, a pessoa via o aviso e não sabia o que conferir. */}
+    {items.length > 0 && <details open={!onlyRepetition}>
       <summary>O que conferir</summary>
       <ul>{items.map((issue, index) => <li key={index}>
         <strong>{issue.field === 'caption' || issue.slideIndex === -1 ? 'Legenda'

@@ -4,6 +4,7 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import JSZip from 'jszip';
+import { withNarrativeRoles } from './helpers/narrative-roles.js';
 import { mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
 
 test.use({ viewport: { width: 1600, height: 1100 } });
@@ -56,7 +57,7 @@ async function createCarousel(page, { name, format = 'carrossel', count = 6, sty
     '/api/ai/compatible': route => {
       const body = route.request().postDataJSON();
       const prompt = body.payload.messages.find(message => message.role === 'user').content;
-      return route.fulfill({ json: completion(/^(REVISÃO|REPARO)/.test(prompt) ? { edits: [] } : draft()) });
+      return route.fulfill({ json: completion(/^(REVISÃO|REPARO)/.test(prompt) ? { edits: [] } : withNarrativeRoles(prompt, draft())) });
     },
     '/api/ai/sjinn-image': route => {
       requests.push(route.request().postDataJSON());

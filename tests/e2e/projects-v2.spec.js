@@ -1,5 +1,6 @@
 import { openProjectLibrary, createTextProject } from './helpers/project-entry.js';
 import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
 
 test.skip(process.env.VITE_PROJECTS_V2 !== 'true', 'Executar com VITE_PROJECTS_V2=true');
@@ -647,4 +648,48 @@ test('duas abas: "Decidir depois" guarda a edição ao recarregar e "Salvar como
   await home(second);
   await expect(second.getByRole('button', { name:'Abrir Projeto A (cópia de conflito)', exact:true }).first()).toBeVisible({ timeout: 20_000 });
   await expect(second.getByRole('button', { name:'Abrir Projeto A', exact:true }).first()).toBeVisible();
+});
+
+// MO-14 (19/12): projeto antigo em Stories é recalculado ao abrir. Só abrir não
+// pode regravar a conta; a composição nova sobe junto da primeira edição.
+test('Stories antigo abre recalculado sem gravar; a edição grava a composição nova uma vez', async ({ page }) => {
+  const slides = JSON.parse(readFileSync(new URL('../fixtures/stories-foto-antiga-1912.json', import.meta.url), 'utf8'))
+    .map((slide, i) => ({ ...slide, id: slide.id || `antigo-${i}`, num: i + 1 }));
+  const cloud = accountSeed();
+  const old = entry('p-a', 'Projeto A');
+  old.doc = { ...old.doc, fmt: 'stories', visualPreset: 'social_free', creativePreset: 'livre', slides };
+  cloud.rows.set('p-a', { entry: old, version: 7 });
+  const photos = () => cloud.rows.get('p-a').entry.doc.slides.map(slide => slide.canvas.zones.photo);
+  const before = structuredClone(photos());
+  expect(before.some(zone => zone.x !== 0 || zone.w !== 100)).toBe(true);
+  await mockV2(page, cloud);
+  await page.goto('/?app=1');
+  await openProjectLibrary(page);
+  await page.getByRole('button', { name: 'Abrir Projeto A' }).first().click();
+  const title = page.locator('main h1[data-vc-inline-editable="true"]').first();
+  await expect(title).toBeVisible();
+  // O envio automático espera 4 s depois de uma mudança.
+  await page.waitForTimeout(7_000);
+  expect(cloud.puts).toEqual([]);
+  expect(photos()).toEqual(before);
+
+  await title.dblclick();
+  // No Livre, o duplo clique leva ao campo do painel.
+  const field = page.locator('textarea:focus');
+  await expect(field).toHaveValue('Uma ideia, dois formatos');
+  await field.fill('Título editado');
+  await expect.poll(() => cloud.puts.length, { timeout: 15_000 }).toBe(1);
+  expect(cloud.puts[0]).toMatchObject({ id: 'p-a', baseVersion: 7 });
+  expect(cloud.rows.get('p-a').entry.doc.slides[0].title).toBe('Título editado');
+  photos().forEach((zone, i) => {
+    expect(zone).toMatchObject({ x: 0, y: 0, w: 100 });
+    expect(zone.h).toBeCloseTo(before[i].y + before[i].h, 1);
+  });
+
+  await page.reload();
+  await home(page);
+  await page.getByRole('button', { name: 'Abrir Projeto A' }).first().click();
+  await expect(page.getByText('Título editado').first()).toBeVisible();
+  await page.waitForTimeout(7_000);
+  expect(cloud.puts).toHaveLength(1);
 });

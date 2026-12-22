@@ -17,6 +17,7 @@ import { resolvePresentationVisualPresetDefinition } from '../styles/presentatio
 import { repairMissingPresentationEvidence } from './presentation-composition.js';
 import { expandDocFromLocalCopy } from './local-library-compact.js';
 import { normalizePlanReviewRecord } from './plan-review-state.js';
+import { raiseStoriesPhoto } from './social-free-state.js';
 
 /**
  * Logos ≤140px na escala 1080 ficavam ilegíveis / “fora” do preview (padrão
@@ -392,7 +393,8 @@ function ensureDocShape(d) {
       // Projetos anteriores à edição individual não tinham este campo. Migra
       // os offsets antes de ativar os alvos separados para a composição não
       // saltar (no Cultura antigo, `subtitle` deslocava a zona inferior).
-      const withEvidence = plannedPresentation ? repairMissingPresentationEvidence(normalized) : normalized;
+      const withEvidence = plannedPresentation ? repairMissingPresentationEvidence(normalized)
+        : raiseStoriesPhoto(normalized, migrated.formatViews);
       if (!Object.prototype.hasOwnProperty.call(sl, 'elementsUnlocked')) {
         return { ...withEvidence, ...unlockGroupedElementsPatch(withEvidence) };
       }

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
+import { withNarrativeRoles } from './helpers/narrative-roles.js';
 import { mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
 import { isCreativeDirectorPrompt } from './helpers/creative-director.js';
 import { mockOutfitFont } from './helpers/outfit-font.js';
@@ -112,7 +113,7 @@ async function createSocialProject(page, { name, format, draftForPrompt = () => 
       // A primeira resposta contém texto + plano. Revisão é somente textual;
       // nenhum resultado do diretor nem geometria final entra nesta simulação.
       const review = /^(REVISÃO|REPARO)/.test(prompt);
-      return route.fulfill({ json: completion(review ? { edits: [] } : structuredClone(draftForPrompt(prompt))) });
+      return route.fulfill({ json: completion(review ? { edits: [] } : withNarrativeRoles(prompt, structuredClone(draftForPrompt(prompt)))) });
     },
     '/api/ai/sjinn-image': route => {
       const body = route.request().postDataJSON(); requests.push(body);
@@ -281,7 +282,9 @@ for (const format of FORMATS) test(`Livre social: geração completa de oito car
       expect.soft(slide.socialFreeDesign.photo, `${where}: espaço de foto do card ${i + 1}`).toBe(original.design.photo);
       expect.soft(slide.socialPlan.formato).toBe(format.id);
       expect.soft(slide.socialPlan, `${where}: briefing e plano original do card ${i + 1}`)
-        .toMatchObject({ scene: original.scene, avoid: original.avoid, design: original.design, eyebrow: original.eyebrow });
+        .toMatchObject({ scene: original.scene, avoid: original.avoid, eyebrow: original.eyebrow,
+          // MO-06: o roteiro do modo não marca destaque; o da IA sai.
+          design: { ...original.design, emphasis: [] } });
       expect.soft(slide.socialArt.formato).toBe(format.id);
       expect.soft(slide.canvas.source).toBe('social-preset');
       for (const field of ['title', 'subtitle', 'bodyAfterImage']) {

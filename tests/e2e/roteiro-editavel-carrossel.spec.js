@@ -6,6 +6,7 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { withNarrativeRoles } from './helpers/narrative-roles.js';
 import { mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
 import { openProjectLibrary } from './helpers/project-entry.js';
 import { creativeDirectorReply, isCreativeDirectorPrompt } from './helpers/creative-director.js';
@@ -83,7 +84,7 @@ async function setup(page) {
       const kind = system.includes('roteirista de carrossel') ? 'plan' : isCreativeDirectorPrompt(prompt) ? 'director' : /^(REVISÃO|REPARO)/.test(prompt) ? 'review'
         : prompt.includes('CARDS DO ROTEIRO APROVADO: ') ? 'write' : 'write-direct';
       calls.push({ kind, prompt, maxTokens: body.payload.max_tokens });
-      const value = kind === 'plan' ? roteiro() : kind === 'director' ? creativeDirectorReply(prompt) : kind === 'review' ? { edits: [] } : kind === 'write' ? writeFromPlan(prompt) : draft(CARDS);
+      const value = kind === 'plan' ? roteiro() : kind === 'director' ? creativeDirectorReply(prompt) : kind === 'review' ? { edits: [] } : kind === 'write' ? writeFromPlan(prompt) : withNarrativeRoles(prompt, draft(CARDS));
       return route.fulfill({ json: completion(value) });
     },
     '/api/ai/sjinn-image': route => {
@@ -290,7 +291,9 @@ test('carrossel: trocar o tema avisa; manter o roteiro não chama a IA', async (
   // Trocar a narrativa também avisa; confirmar faz outro roteiro (uma chamada nova).
   await wizard.getByRole('button', { name: 'Voltar às escolhas', exact: true }).click();
   await wizard.getByRole('button', { name: 'Alterar narrativa', exact: true }).click();
-  await wizard.getByRole('radio', { name: /^Contar uma história/ }).click();
+  // O material não tem dois momentos ligados: "Contar uma história" pararia na
+  // barreira do modo (MO-03). Aqui o que se prova é o aviso ao trocar.
+  await wizard.getByRole('radio', { name: /^Ensinar passo a passo/ }).click();
   await forwardToReview(wizard);
   await wizard.getByRole('button', { name: 'Revisar o roteiro', exact: true }).click();
   await dialog.getByRole('button', { name: 'Fazer outro roteiro', exact: true }).click();

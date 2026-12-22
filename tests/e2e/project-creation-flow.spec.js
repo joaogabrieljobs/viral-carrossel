@@ -1,5 +1,6 @@
 import { presentationBatch } from './helpers/presentation-batches.js';
 import { test, expect } from '@playwright/test';
+import { withNarrativeRoles } from './helpers/narrative-roles.js';
 import { mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
 import { PRESENTATION_PLAN_PROMPT_VERSION } from '../../src/utils/presentation-plan.js';
 import { enterEditorFromHome } from './helpers/project-entry.js';
@@ -1185,7 +1186,7 @@ test('Teste real 03/12: referência do kit ausente não derruba a criação; seg
   test.setTimeout(90_000);
   await setup(page, { ai: route => {
     const prompt = route.request().postDataJSON().payload.messages.find(m => m.role === 'user').content;
-    return route.fulfill({ json: completion(/^(REVISÃO|REPARO)/.test(prompt) ? { edits: [] } : generated(5, 'Sem a referência')) });
+    return route.fulfill({ json: completion(/^(REVISÃO|REPARO)/.test(prompt) ? { edits: [] } : withNarrativeRoles(prompt, generated(5, 'Sem a referência'))) });
   } });
   const wizard = await configure(page, { name: 'Referência ausente', defaultIdentity: true, livre: true });
   await wizard.getByRole('button', { name: 'Alterar identidade', exact: true }).click();

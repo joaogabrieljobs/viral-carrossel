@@ -4,6 +4,7 @@
 // IA e de imagem é simulada (nenhum crédito real).
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
+import { withNarrativeRoles } from './helpers/narrative-roles.js';
 import { mockApi, SESSAO_ATIVA } from './helpers/api-mock.js';
 import { creativeDirectorReply, isCreativeDirectorPrompt } from './helpers/creative-director.js';
 
@@ -62,7 +63,7 @@ async function createCarousel(page, { name, style = 'livre', images = true, draf
       }
       const review = /^(REVISÃO|REPARO)/.test(prompt);
       calls.push({ kind: review ? 'review' : 'writing', prompt });
-      return route.fulfill({ json: completion(review ? { edits: [] } : draft()) });
+      return route.fulfill({ json: completion(review ? { edits: [] } : withNarrativeRoles(prompt, draft())) });
     },
     '/api/ai/sjinn-image': route => {
       requests.push(route.request().postDataJSON());

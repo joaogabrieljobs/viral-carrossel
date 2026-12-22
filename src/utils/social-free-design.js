@@ -10,6 +10,7 @@ import {
   directFreeSlideDesign, freeNeutralChrome, artScrim, FREE_ART_MAX_SLIDES,
 } from './free-design.js';
 import { assignSocialFunctions } from './social-sequence.js';
+import { photoHasDecoration } from './social-free-state.js';
 import { normalizePresentationBlocks } from './presentation-quality.js';
 import { chartModel } from './chart-data.js';
 import { readableInk, minScrimAlpha, scrimSurface } from './social-chrome.js';
@@ -60,8 +61,27 @@ export function socialFreeSlideLocked(slide) {
     || Object.values(slide?.elementOffsets || {}).some(offset => offset && Object.values(offset).some(n => Number(n) !== 0));
 }
 
+/**
+ * MO-11 (15/12): o bloco de passos já desenha o número de cada item (selo
+ * "01"); o modelo escrevia "01 Junte o material" no título e o card mostrava o
+ * número duas vezes. Só o número inicial sai, e só quando sobra texto.
+ */
+const STEP_NUMBER = /^\s*(?:(?:passo|etapa|step)\s*)?0*(\d{1,2})\s*(?:[.)\-–—:·|/]\s*|\s+)/i;
+export function stripStepTitleNumbers(blocks) {
+  return (Array.isArray(blocks) ? blocks : []).map(block => block?.type !== 'steps' || !Array.isArray(block.items) ? block : {
+    ...block,
+    items: block.items.map((item, index) => {
+      const title = typeof item?.title === 'string' ? item.title : null;
+      // Só o número da própria posição: "3 dicas" no item 1 é conteúdo.
+      const match = title?.match(STEP_NUMBER);
+      const rest = match && Number(match[1]) === index + 1 ? title.slice(match[0].length).trim() : '';
+      return title && rest && rest !== title.trim() ? { ...item, title: rest } : item;
+    }),
+  });
+}
+
 function nativeBlocks(slide) {
-  return normalizePresentationBlocks(slide.presentationBlocks || slide.socialBlocks);
+  return stripStepTitleNumbers(normalizePresentationBlocks(slide.presentationBlocks || slide.socialBlocks));
 }
 
 function effectiveDeck(slides, { deckDesign, plan, brand }) {
@@ -158,8 +178,15 @@ function rawLayout(design, slide, fn, formato, variant) {
 }
 
 function words(text) { return String(text || '').replace(/\*\*/g, '').trim().split(/\s+/).filter(Boolean); }
+// Aceite 16/12: no título grande a tabela de larguras fica até 10% abaixo do
+// desenho real (Fraunces a 76 px: 828 estimados, 911 desenhados). A área do
+// título saía com uma linha a menos e o card encolhia a letra sozinho,
+// quebrando a escala do grupo (MO-09). O título mede com essa folga.
+const DISPLAY_WIDTH_SLACK = 0.9;
+export function socialTitleLines(value, width, px, font) { return textLines(value, width, px, font, "display"); }
 function textLines(value, width, px, font, role) {
   if (!String(value || '').trim()) return 0;
+  if (role === 'display') width *= DISPLAY_WIDTH_SLACK;
   const lines = freeTextLines(value, Math.max(1, width), px, font, role);
   // freeTextLines mede palavras inteiras. Uma primeira palavra maior que a
   // coluna também precisa de linhas, mesmo sem uma palavra anterior.
@@ -175,7 +202,17 @@ function fitLayout(L, slide, design, deck, F) {
   };
   let T = clip(L.title), S = clip(L.subtitle);
   let P = L.photo ? { ...L.photo } : null;
-  let titlePx = clamp(L.titlePx || 104, 56, ['cover', 'closing'].includes(slide.socialFunction) ? 144 : 120);
+  // MO-09 (15/12): cards do mesmo papel dividem a mesma escala de título; o
+  // teto vem do menor título do grupo, calculado em applyFreeSocialDesign.
+  const roleCap = Math.max(56, Number(F.titleCap) || Infinity);
+  // MO-14 (aceite 16/12): o Stories é 42% mais alto que o Feed. Com os
+  // limites de leitura do Feed, o card só de texto ficava com faixa vazia em
+  // cima e embaixo. No Stories só de texto os limites sobem 30%; com foto, a
+  // foto ocupa a altura extra e a escala do Feed continua.
+  const tall = F.key === 'stories' && !P ? 1.3 : 1;
+  const TITLE_CAP = Math.round(120 * tall), EDGE_TITLE_CAP = Math.round(144 * tall);
+  const BODY_CAP = Math.round(44 * tall), SUPPORT_CAP = Math.round(36 * tall);
+  let titlePx = clamp(L.titlePx || 104, 56, Math.min(roleCap, ['cover', 'closing'].includes(slide.socialFunction) ? EDGE_TITLE_CAP : TITLE_CAP));
   let bodyPx = clamp(L.bodyPx || 38, BODY_MIN, 44);
   let supportPx = clamp(L.supportPx || 32, BODY_MIN, 36);
   const titleLeading = 1.1;
@@ -228,16 +265,19 @@ function fitLayout(L, slide, design, deck, F) {
     const photoAbove = P && !L.onPhoto && overlaps({ ...T, y: P.y, h: P.h }, P) && P.y + P.h <= top + 0.5;
     if (photoAbove) top = Math.max(top, P.y + P.h + photoTextGap);
     const need = () => tNeed() + sNeed() + 24;
-    if (need() > (F.bottom - top) / 100 * F.h) {
+    // Texto sobre a foto: a altura estimada do apoio fica alguns px abaixo da
+    // desenhada (131 reservados, 145 no navegador). A sobra evita o corte.
+    const spareText = P && L.onPhoto ? 28 : 0;
+    if (need() + spareText > (F.bottom - top) / 100 * F.h) {
       if (photoAbove) {
         // Marca e rodapé podem consumir mais altura no Quadrado. O módulo
         // fotográfico pode ficar menor, até 180 px reais, antes de comprometer
         // a leitura; nunca desaparecer nem reduzir o texto abaixo do piso.
         const freed = Math.min(P.h - Math.min(22, pct(180)), pct(need()) - (F.bottom - top));
         if (freed > 0) { P.h = round(P.h - freed); top -= freed; }
-      } else if (!P || L.onPhoto) top = Math.max(F.contentTop, Math.min(top, F.bottom - pct(need())));
+      } else if (!P || L.onPhoto) top = Math.max(F.contentTop, Math.min(top, F.bottom - pct(need() + spareText)));
     }
-    for (let n = 0; n < 45 && need() > (F.bottom - top) / 100 * F.h; n += 1) {
+    for (let n = 0; n < 45 && need() + spareText > (F.bottom - top) / 100 * F.h; n += 1) {
       if (titlePx > Math.max(56, bodyPx * 1.6)) titlePx = Math.max(56, titlePx - 2);
       else if (bodyPx > BODY_MIN) { bodyPx -= 1; supportPx = Math.max(BODY_MIN, supportPx - 1); }
       else break;
@@ -253,19 +293,30 @@ function fitLayout(L, slide, design, deck, F) {
     // 60%, ou 33% no Executivo). Ali a sobra vai metade para a foto, que fica
     // mais alta, e o texto continua logo abaixo dela.
     if ((!P || photoAbove) && !L.onPhoto && !String(slide.videoId || '').trim()) {
-      const cap = ['cover', 'closing'].includes(slide.socialFunction) ? 144 : 120;
+      const cap = Math.min(roleCap, ['cover', 'closing'].includes(slide.socialFunction) ? EDGE_TITLE_CAP : TITLE_CAP);
       const roomPx = () => (F.bottom - top) / 100 * F.h;
-      for (let n = 0; n < 60 && need() <= roomPx(); n += 1) {
+      for (let n = 0; n < 80 && need() <= roomPx(); n += 1) {
         const previous = [titlePx, bodyPx, supportPx];
         titlePx = Math.min(cap, titlePx + 2);
-        bodyPx = Math.min(44, bodyPx + 1);
-        supportPx = Math.min(36, supportPx + 1);
+        bodyPx = Math.min(BODY_CAP, bodyPx + 1);
+        supportPx = Math.min(SUPPORT_CAP, supportPx + 1);
         if (previous.every((value, i) => value === [titlePx, bodyPx, supportPx][i])) break;
         if (need() > roomPx()) { [titlePx, bodyPx, supportPx] = previous; break; }
       }
       const group = pct(need());
       const useful = F.bottom - top;
-      if (group < useful * 0.65) {
+      if (photoAbove && F.key === 'stories' && F.photoFrame !== 'fixed') {
+        // MO-14 (aceite com imagens 19/12): no Stories a foto ficava na faixa
+        // do Feed (26% da altura) e sobrava um terço vazio. A foto acima do
+        // texto vai até o topo, de ponta a ponta (a zona segura só protege
+        // texto), e fica com toda a sobra; o texto desce até o rodapé seguro.
+        const spare = Math.max(0, Math.floor((useful - group - 0.2) * 100) / 100);
+        P = F.photoFrame === 'inset' ? { ...P, h: Math.floor((P.h + spare) * 100) / 100 }
+          : box(0, 0, 100, Math.floor((P.y + P.h + spare) * 100) / 100);
+        top += spare;
+        // Stories só de texto: a medida do título tem folga e pode reservar uma
+        // linha que não é usada; ancorado no topo, o bloco acabava a 64% do card.
+      } else if (group < useful * (tall > 1 ? 1 : 0.65)) {
         const shift = round((useful - group) / 2);
         if (photoAbove) P.h = round(P.h + shift);
         top = round(top + shift);
@@ -276,13 +327,18 @@ function fitLayout(L, slide, design, deck, F) {
     const tHeight = Math.min(pct(tNeed()), Math.max(4, room - Math.max(2, pct(sNeed())) - pct(24)));
     T = box(T.x, top, T.w, tHeight);
     S = box(S.x, T.y + T.h + pct(24), S.w, Math.max(1, F.bottom - T.y - T.h - pct(24)));
-    return { title: T, subtitle: S, photo: P, titlePx, bodyPx, supportPx, over, titleLeading };
+    return { title: T, subtitle: S, photo: P, titlePx, bodyPx, supportPx, over, titleLeading, subtitleNeed: pct(sNeed()) };
   }
   for (let n = 0; n < 45 && (tNeed() > T.h / 100 * F.h || sNeed() > S.h / 100 * F.h); n += 1) {
     if (tNeed() > T.h / 100 * F.h && titlePx > 56) titlePx = Math.max(56, titlePx - 2);
     if (sNeed() > S.h / 100 * F.h && bodyPx > BODY_MIN) { bodyPx -= 1; supportPx = Math.max(BODY_MIN, supportPx - 1); }
   }
-  return { title: T, subtitle: S, photo: P, titlePx, bodyPx, supportPx, over: tNeed() > T.h / 100 * F.h || sNeed() > S.h / 100 * F.h, titleLeading };
+  // MO-14: título e apoio lado a lado, foto acima dos dois. No Stories a foto
+  // sobe até o topo, de ponta a ponta, em vez de começar abaixo da zona segura.
+  if (F.key === 'stories' && !F.photoFrame && P && !L.onPhoto && P.y > 0 && P.y + P.h <= Math.min(T.y, S.y) + 0.5) {
+    P = box(0, 0, 100, round(P.y + P.h));
+  }
+  return { title: T, subtitle: S, photo: P, titlePx, bodyPx, supportPx, over: tNeed() > T.h / 100 * F.h || sNeed() > S.h / 100 * F.h, titleLeading, subtitleNeed: pct(sNeed()) };
 }
 
 function blockHeight(block, width, deck) {
@@ -392,9 +448,46 @@ function resolvedChrome(raw, fit, F, inks, slide, deck, layoutTitle = null) {
   return chrome;
 }
 
-function composeSlide(slide, design, { deck, fn, formato, variant = 0, context = {}, index = 0, count = 1 }) {
+/**
+ * MO-10/MO-13/MO-14 (15/12): nas famílias de apresentação a foto vem de uma
+ * zona fixa do layout de 16:9 adaptado e podia cair sob o apoio (texto cinza
+ * sobre a foto, sem faixa) ou ficar solta com metade do card vazia, inclusive
+ * no Stories. A foto em painel (texto fora da foto) nunca cruza o texto real:
+ * desce para logo abaixo dele, na largura da coluna, até o fim da área útil;
+ * sem altura mínima de 180 px ali, encolhe acima do texto. Foto abaixo do
+ * texto que deixaria o pé vazio cresce até o fim da área útil. O texto, os
+ * tamanhos e a foto com texto por cima (faixa/scrim) não mudam.
+ */
+export function settleSocialFreePhoto(fit, F, { right = 100 - F.e } = {}) {
+  const P = fit?.photo;
+  if (!P || fit.evidence || !Number.isFinite(fit.subtitleNeed)) return fit;
+  const T = fit.title, S = fit.subtitle;
+  const pct = px => px / F.h * 100;
+  const gap = pct(32), minH = pct(180);
+  const subEnd = S.y + fit.subtitleNeed;
+  const text = { x: Math.min(T.x, S.x), y: Math.min(T.y, S.y), w: Math.max(T.x + T.w, S.x + S.w) - Math.min(T.x, S.x) };
+  text.h = Math.max(T.y + T.h, subEnd) - text.y;
+  const end = text.y + text.h;
+  const trimmed = { ...S, h: round(Math.max(1, Math.min(S.h, fit.subtitleNeed + pct(12)))) };
+  if (overlaps(P, text)) {
+    if (F.bottom - (end + gap) >= minH) {
+      return { ...fit, subtitle: trimmed, photo: box(F.e, end + gap, right - F.e, F.bottom - end - gap) };
+    }
+    if (P.y < text.y && text.y - gap - P.y >= minH) return { ...fit, subtitle: trimmed, photo: box(P.x, P.y, P.w, text.y - gap - P.y) };
+    return fit;
+  }
+  // Foto inteira abaixo do texto, terminando antes do fim da área útil.
+  if (P.y >= end - 0.1 && F.bottom - (P.y + P.h) > 4) {
+    return { ...fit, subtitle: trimmed, photo: box(P.x, P.y, P.w, F.bottom - P.y) };
+  }
+  // A zona do apoio não se estende por baixo da foto: o card não lê "texto
+  // sobre foto" onde só há o painel.
+  return overlaps(P, S) ? { ...fit, subtitle: trimmed } : fit;
+}
+
+function composeSlide(slide, design, { deck, fn, formato, variant = 0, context = {}, index = 0, count = 1, titleCap = null, photoFrame = null }) {
   const original = { ...slide, socialFunction: fn };
-  const F = usefulFrame(formato, context, original);
+  const F = { ...usefulFrame(formato, context, original), ...(Number.isFinite(titleCap) ? { titleCap } : {}), ...(photoFrame ? { photoFrame } : {}) };
   let L = rawLayout(design, original, fn, F.key, variant);
   const onPhoto = design.photo !== 'none' && !!(L.onPhoto || L.scrim || L.inkOnPhoto);
   if (onPhoto && design.ground !== 'photo') design = { ...design, ground: 'photo' };
@@ -407,6 +500,7 @@ function composeSlide(slide, design, { deck, fn, formato, variant = 0, context =
           subtitle: box(F.e, F.contentTop + 22, 100 - 2 * F.e, 20) }, original, design, deck, F) : null;
     if (alternative && !alternative.over) fit = alternative;
   }
+  if (!onPhoto && design.block === 'none') fit = settleSocialFreePhoto(fit, F, { right: design.ground === 'art' ? ART_TEXT_END : 100 - F.e });
   // Foto que começaria atrás do cabeçalho da marca começa logo abaixo dele;
   // sem isso o renderer punha uma placa sob o texto, colada na foto.
   const header = context.header?.[F.key];
@@ -420,11 +514,18 @@ function composeSlide(slide, design, { deck, fn, formato, variant = 0, context =
   const rawChrome = SOCIAL_COMPOSERS[design.family]
     ? socialDevices(design.family, fn, { ...L, ...fit, hasSub: !!copy(slide).trim(), subUsed: fit.subtitle.h, titleUsed: fit.title.h }, F.key, { photo: !!fit.photo }) : L.chrome;
   const chrome = resolvedChrome(rawChrome, fit, F, inks, original, deck, SOCIAL_COMPOSERS[design.family] ? null : L.title);
+  // MO-14: foto com moldura, fita ou bloco da família não vai de ponta a ponta.
+  // O enfeite das famílias sociais acompanha a foto, que cresce no recuo dela;
+  // o das famílias de apresentação é fixo, e a foto segue a regra comum.
+  if (F.key === 'stories' && !photoFrame && !onPhoto && fit.photo?.w === 100 && fit.photo.y === 0 && (L.photo?.w < 100 || L.photo?.y > 0) && photoHasDecoration(chrome, fit.photo)) {
+    return composeSlide(slide, design, { deck, fn, formato, variant, context, index, count, titleCap, photoFrame: SOCIAL_COMPOSERS[design.family] ? 'inset' : 'fixed' });
+  }
   const socialArt = { family: design.family, fn, variant, index, count, formato: F.key, archetype: L.archetype,
     ground: design.ground, chrome, density: fit.over ? 'over' : 'ok', footer: context.footer || {}, topReserve: context.topReserve || {}, brandLead: context.brandLead || {}, logo: context.logo || null,
     ...(context.header ? { header: context.header } : {}),
+    ...(Number.isFinite(titleCap) ? { titleCap } : {}),
     typo: { titleFont: display.css, bodyFont: text.css, titleLeading: Math.round(fit.titleLeading * 100), titleCase: 'normal' },
-    textOnPhoto: onPhoto, photoInks: { title: inks.ink, body: inks.ink, accent: inks.accent } };
+    titlePx: fit.titlePx, textOnPhoto: onPhoto, photoInks: { title: inks.ink, body: inks.ink, accent: inks.accent } };
   socialArt.rhythmKey = [design.ground, L.photo ? [L.photo.x, L.photo.y, L.photo.w, L.photo.h].map(Math.round).join(':') : 'none',
     [L.title.x, L.title.y, L.title.w].map(Math.round).join(':'), [L.subtitle.x, L.subtitle.w].map(Math.round).join(':'), L.align].join('|');
   const zones = { title: fit.title, subtitle: fit.subtitle, photo: fit.photo || box(96, 94, 1, 1), ...(fit.evidence ? { evidence: fit.evidence } : {}) };
@@ -469,6 +570,7 @@ export function applyFreeSocialDesign(slides, { preset, brand = {}, formato = 'c
   const deck = effectiveDeck(slides, { deckDesign, plan, brand });
   const assigned = assignSocialFunctions(slides, { narrative });
   const result = [];
+  const inputs = [];
   let artCount = 0;
   const hasRequestedArt = slides.some((s, i) => (cardPlan(plan, s, i).design || s.socialFreeDesign)?.ground === 'art' && !hasMedia(s));
   for (const [index, source] of slides.entries()) {
@@ -491,17 +593,51 @@ export function applyFreeSocialDesign(slides, { preset, brand = {}, formato = 'c
     const context = chromeContext(slide, brand);
     const options = { deck, fn, formato, variant: 0, context, index, count: slides.length };
     let patch = composeSlide(slide, design, options);
+    let chosen = { design, options };
     const repeated = result.length >= 2 && geometry(result.at(-1)) === geometry(result.at(-2));
     if (repeated && geometry({ ...slide, ...patch }) === geometry(result.at(-1))) {
       const choices = [{ design: { ...design, layout: undefined }, variant: 1 },
         ...['surface', 'inverse', 'accent', 'bg'].filter(ground => ground !== design.ground).map(ground => ({ design: { ...design, ground, layout: undefined }, variant: 1 }))];
-      const alternative = choices.map(c => composeSlide(slide, c.design, { ...options, variant: c.variant })).find(p => geometry({ ...slide, ...p }) !== geometry(result.at(-1)));
-      if (alternative) patch = { ...alternative, socialFreeDesignOverride: { reason: 'rhythm_geometry', from: design, to: alternative.socialFreeDesign } };
+      const composed = choices.map(c => composeSlide(slide, c.design, { ...options, variant: c.variant }));
+      const pick = composed.findIndex(p => geometry({ ...slide, ...p }) !== geometry(result.at(-1)));
+      if (pick >= 0) {
+        const alternative = composed[pick];
+        patch = { ...alternative, socialFreeDesignOverride: { reason: 'rhythm_geometry', from: design, to: alternative.socialFreeDesign } };
+        chosen = { design: choices[pick].design, options: { ...options, variant: choices[pick].variant } };
+      }
     }
     if (patch.socialFreeDesign.ground === 'art') artCount += 1;
     const next = { ...slide, ...patch };
     if (!patch.socialFreeDesignOverride) delete next.socialFreeDesignOverride;
     result.push(next);
+    inputs[index] = { slide, ...chosen };
+  }
+  return harmonizeRoleTitles(result, inputs);
+}
+
+/**
+ * MO-09 (15/12): cada card crescia o título até ocupar a própria área, e os
+ * passos de um mesmo carrossel saíam com escalas diferentes. Cards de miolo
+ * do mesmo papel (mesma função na sequência) usam o menor título do grupo.
+ * Capa e fecho têm escala própria; cards travados não são recompostos.
+ */
+function harmonizeRoleTitles(result, inputs) {
+  const groups = new Map();
+  result.forEach((slide, index) => {
+    const fn = slide.socialArt?.fn;
+    if (!inputs[index] || !Number.isFinite(slide.socialArt?.titlePx) || ['cover', 'closing'].includes(fn)) return;
+    groups.set(fn, [...(groups.get(fn) || []), index]);
+  });
+  for (const members of groups.values()) {
+    if (members.length < 2) continue;
+    const cap = Math.min(...members.map(i => result[i].socialArt.titlePx));
+    for (const i of members) {
+      if (result[i].socialArt.titlePx <= cap + 0.01) { result[i] = { ...result[i], socialArt: { ...result[i].socialArt, titleCap: cap } }; continue; }
+      const { slide, design, options } = inputs[i];
+      const patch = composeSlide(slide, design, { ...options, titleCap: cap });
+      const override = result[i].socialFreeDesignOverride;
+      result[i] = { ...slide, ...patch, ...(override ? { socialFreeDesignOverride: override } : {}) };
+    }
   }
   return result;
 }
@@ -511,7 +647,8 @@ export function socialFreeFormatPatch(slide, formato = 'carrossel') {
   if (!isFreeSocialSlide(slide) || socialFreeSlideLocked(slide) || !FORMATS[formato] || slide.socialArt?.formato === formato) return {};
   const art = slide.socialArt || {};
   return composeSlide(slide, slide.socialFreeDesign, { deck: normalizeDeckDesign(slide.socialDeckDesign), fn: art.fn || slide.socialFunction || 'development',
-    formato, variant: art.variant || 0, context: { footer: art.footer, logo: art.logo, topReserve: art.topReserve, brandLead: art.brandLead, header: art.header }, index: art.index || 0, count: art.count || 1 });
+    formato, variant: art.variant || 0, context: { footer: art.footer, logo: art.logo, topReserve: art.topReserve, brandLead: art.brandLead, header: art.header }, index: art.index || 0, count: art.count || 1,
+    titleCap: Number.isFinite(art.titleCap) ? art.titleCap : null });
 }
 
 /**
@@ -551,7 +688,8 @@ export function socialFreePhotoPatch(slide, { requested = false } = {}) {
   if (socialFreeSlideLocked(slide)) return manualPhotoPatch(slide, design);
   return composeSlide(slide, design, { deck: normalizeDeckDesign(slide.socialDeckDesign), fn: art.fn || slide.socialFunction || 'development',
     formato: art.formato || slide.socialPlan?.formato || 'carrossel', variant: art.variant || 0,
-    context: { footer: art.footer, logo: art.logo, topReserve: art.topReserve, brandLead: art.brandLead, header: art.header }, index: art.index || 0, count: art.count || 1 });
+    context: { footer: art.footer, logo: art.logo, topReserve: art.topReserve, brandLead: art.brandLead, header: art.header }, index: art.index || 0, count: art.count || 1,
+    titleCap: Number.isFinite(art.titleCap) ? art.titleCap : null });
 }
 
 function manualOccupiedZones(slide, F) {

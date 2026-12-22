@@ -45,7 +45,7 @@ import { useElementDrag } from './useElementDrag.js';
 import { textNudgePosition } from '../../utils/text-nudge-position.js';
 import { nudgeZoneWidth } from '../../utils/zone-drag.js';
 import { slideHasPendingPhotoIntent, inferCanvasDefaults, sandwichPhotoZoneImgStyle, fallbackEvidenceZone } from '../../utils/canvas-zones.js';
-import { cardPhotoZoneHasMedia } from '../../utils/card-photo-zone.js';
+import { cardPhotoZoneHasMedia, centerTextZonesWithoutPhoto, compositionReservesPhoto } from '../../utils/card-photo-zone.js';
 import { DEFAULT_SLIDE_TEXT_INSET, SANDWICH_PHOTO_ZONE_MIN_H_PCT, clampRect, DEFAULT_CANVAS_ZONES_CLASSIC, CANVAS_AUTO_EDGE_PCT } from '../../utils/canvas-layout.js';
 import { sideScrimGradient } from '../../utils/image-composition.js';
 import { easedScrimGradient, scrimFadeLength } from '../../utils/scrim-ease.js';
@@ -1054,6 +1054,66 @@ const ClassicCanvasInner = React.forwardRef(({
     const reservaPx = freeChromeGeometry?.bottomReservePx || footerChromeReservePx(brand, f);
     if (reservaPx > 0) ({ title: tr, subtitle: sr } = textZonesAboveFooter({ title: tr, subtitle: sr }, 100 - (reservaPx / f.h) * 100));
   }
+  // Sem foto (nem a caminho), a zona dela não guarda espaço: título e apoio
+  // vão juntos para o meio do card (aceite 16/12). O primeiro desenho usa a
+  // estimativa pelas caixas; depois o texto desenhado é medido e o bloco
+  // inteiro é centralizado. No editor, com pedido de foto pendente ou com as
+  // molduras abertas, a zona continua à vista para receber a imagem.
+  const semFotoParaCentro = (() => {
+    const semFoto = compositionReservesPhoto(slide)
+      && (!cardPhotoZoneHasMedia(slide, { loadFailed: !!(slide.bgImage && imgReady && imgErr), arriving: !!(imgLoading || generateImageBusy), video: true })
+        && !(slide.bgImageId && !slide.bgImageFailed));
+    const aguardandoFotoNoEditor = !forExport && (showCanvasChrome
+      || (slideHasPendingPhotoIntent(slide) && !slide.bgImage && !slide.bgImageId));
+    const textoMovido = hasElementOffset(slide, 'title') || hasElementOffset(slide, 'subtitle') || hasElementOffset(slide, 'text');
+    return !!(semFoto && !aguardandoFotoNoEditor && !textoMovido);
+  })();
+  const limiteRodapeTexto = Math.min(94, 100 - (footerGuardApplies(slide, hasElementOffset)
+    ? ((freeChromeGeometry?.bottomReservePx || footerChromeReservePx(brand, f)) / f.h) * 100 : 0));
+  const [ajusteCentroTexto, setAjusteCentroTexto] = React.useState(0);
+  const trAntesCentro = tr; const srAntesCentro = sr;
+  if (semFotoParaCentro) {
+    ({ title: tr, subtitle: sr } = centerTextZonesWithoutPhoto({ title: tr, subtitle: sr }, { maxBottom: limiteRodapeTexto }));
+    if (ajusteCentroTexto) {
+      tr = { ...tr, y: tr.y + ajusteCentroTexto };
+      if (sr) sr = { ...sr, y: sr.y + ajusteCentroTexto };
+    }
+  }
+  const rootCentroRef = React.useRef(null);
+  const setRootRef = React.useCallback((node) => {
+    rootCentroRef.current = node;
+    if (typeof ref === 'function') ref(node); else if (ref) ref.current = node;
+  }, [ref]);
+  React.useLayoutEffect(() => {
+    if (!semFotoParaCentro) { if (ajusteCentroTexto) setAjusteCentroTexto(0); return undefined; }
+    const medir = () => {
+      const root = rootCentroRef.current;
+      if (!root) return;
+      const R = root.getBoundingClientRect();
+      if (!R.height) return;
+      let top = Infinity; let bottom = -Infinity;
+      root.querySelectorAll('[data-vc-zone="title"], [data-vc-zone="subtitle"]').forEach((zone) => {
+        if (!zone.textContent?.trim()) return;
+        const range = document.createRange();
+        range.selectNodeContents(zone);
+        for (const r of range.getClientRects()) {
+          if (!r.height) continue;
+          top = Math.min(top, r.top); bottom = Math.max(bottom, r.bottom);
+        }
+      });
+      if (!Number.isFinite(top)) return;
+      const topPct = ((top - R.top) / R.height) * 100;
+      const bottomPct = ((bottom - R.top) / R.height) * 100;
+      let delta = ((100 - bottomPct) - topPct) / 2;
+      delta = Math.min(delta, limiteRodapeTexto - bottomPct);
+      delta = Math.max(delta, 6 - topPct);
+      if (Math.abs(delta) > 0.3) setAjusteCentroTexto((atual) => atual + delta);
+    };
+    medir();
+    let vivo = true;
+    document.fonts?.ready?.then(() => { if (vivo) medir(); });
+    return () => { vivo = false; };
+  });
   // Texto com tamanho escolhido pela pessoa: a caixa acompanha o texto
   // (cresce e diminui com a fonte) até a borda do card (João, 08/12).
   const titleZoneBox = slide.presentationTextHug?.title ? textHugBox(tr, f, jcTitulo) : pctBox(tr, f);
@@ -1216,13 +1276,15 @@ const ClassicCanvasInner = React.forwardRef(({
 
   return (
     <div
-      ref={ref}
+      ref={setRootRef}
       style={{ width:f.w, height:f.h, background:bg, position:'relative', overflow:'hidden', fontFamily: bodyFF }}
     >
       <VcBgPatternLayer pattern={slide.bgPattern} style={{ zIndex: 1 }} />
       <PresentationArtChrome slide={slide} frame={f} accent={brand.accent} ink={titleInk} index={num - 1} total={total}
         paletteOverrides={slidePaletteOverrides(slide, slide.presentationChrome?.family || slide.presentationDesignFamily, brand)} />
-      <SocialArtChrome slide={slide} brand={brand} frame={f} titleFont={titleFF} bodyFont={bodyFF} index={num - 1} total={total} titleInsetPx={padTitleXp} />
+      <SocialArtChrome slide={slide} brand={brand} frame={f} titleFont={titleFF} bodyFont={bodyFF} index={num - 1} total={total} titleInsetPx={padTitleXp}
+        textShiftPct={semFotoParaCentro ? tr.y - trAntesCentro.y : 0}
+        textBandPct={[Math.min(trAntesCentro.y, srAntesCentro ? srAntesCentro.y : trAntesCentro.y), Math.max(trAntesCentro.y + trAntesCentro.h, srAntesCentro ? srAntesCentro.y + srAntesCentro.h : 0)]} />
       {!slide.presentationSuppressPhoto && <div
         {...photoMovProps}
         data-vc-photo-zone="1"

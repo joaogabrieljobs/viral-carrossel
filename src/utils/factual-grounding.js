@@ -557,7 +557,10 @@ Corrija também erros de digitação e palavras inexistentes. Uma frase verdadei
 // nota de bastidor. "do briefing" seguido de "à", "ao" ou "até" é etapa de um
 // processo, não comentário sobre o material; o resto da regra fica como era
 // ("o briefing não traz", "pelo briefing", "no briefing, o cliente pede").
-const BRIEFING_NOTE = /\b(?:n[ãa]o\s+(?:foi|foram|est[áa]|est[ãa]o|ser[áa]|consta(?:m)?)\s+(?:informad|fornecid|especificad|indicad|mencionad|dispon[ií]vel|dispon[ií]veis)\w*|n[ãa]o\s+(?:informad|fornecid|especificad|mencionad)[oa]s?\b|sem\s+(?:informa[çc][ãa]o|dado)s?\s+(?:sobre|de)\b|(?:o|no|pelo)\s+briefing\b|do\s+briefing\b(?!\s+(?:[àa]s?|aos?|at[ée])(?![\p{L}\d]))|(?:o|no|do)\s+material\s+(?:fornecido|enviado)\b|informa[çc][ãa]o\s+ausente|dados?\s+ausentes?|a\s+confirmar\b)|\[(?:inserir|preencher|a\s+definir)[^\]]*\]/iu;
+// Aceite 15/12 (modos 2, 8 e 9): "Cole o briefing e o Moont monta a primeira
+// versão" é passo do produto, não nota sobre o material: "o briefing" depois de
+// verbo de ação, em lista ("a pauta, o briefing ou a referência") não conta.
+const BRIEFING_NOTE = /\b(?:n[ãa]o\s+(?:foi|foram|est[áa]|est[ãa]o|ser[áa]|consta(?:m)?)\s+(?:informad|fornecid|especificad|indicad|mencionad|dispon[ií]vel|dispon[ií]veis)\w*|n[ãa]o\s+(?:informad|fornecid|especificad|mencionad)[oa]s?\b|sem\s+(?:informa[çc][ãa]o|dado)s?\s+(?:sobre|de)\b|(?:no|pelo)\s+briefing\b|(?<!(?:\b(?:cole|colar|envie|enviar|mande|mandar|re[úu]na|reunir|suba|subir|anexe|anexar|junte|juntar|traga|trazer|escreva|escrever|use|usar)|,)\s)o\s+briefing\b(?!\s+ou\b)|do\s+briefing\b(?!\s+(?:[àa]s?|aos?|at[ée])(?![\p{L}\d]))|(?:o|no|do)\s+material\s+(?:fornecido|enviado)\b|informa[çc][ãa]o\s+ausente|dados?\s+ausentes?|a\s+confirmar\b)|\[(?:inserir|preencher|a\s+definir)[^\]]*\]/iu;
 // Reteste 21/11 (A02, A04): a mesma nota em outras redações. "Não há dados
 // de…", "…não foram documentados", "Faltam definir o endereço…". Fatos do
 // tipo "não há entrega fora do bairro" continuam no card.

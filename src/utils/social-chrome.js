@@ -170,7 +170,7 @@ export function fillSocialTokens(value, tokens = {}) {
  *   `hasPhoto`: `false` quando o card não tem foto (nem a caminho): o rótulo
  *   de figura dá lugar ao rótulo do card de texto.
  */
-export function socialChromeElements(art, { frame, brand, tokens = {}, fonts = {}, lang, hasPhoto = true }) {
+export function socialChromeElements(art, { frame, brand, tokens = {}, fonts = {}, lang, hasPhoto = true, textShiftPct = 0, textBandPct = null }) {
   if (!art || !Array.isArray(art.chrome) || !frame) return [];
   const inks = socialGround(brand, art.ground);
   const scale = frame.w / 1080;
@@ -180,7 +180,19 @@ export function socialChromeElements(art, { frame, brand, tokens = {}, fonts = {
   const insetPx = Math.max(0, Number(fonts.titleInsetPx) || 0);
   const at = (d, v) => (d.anchor === 'text' && insetPx ? `calc(${pct(v)} + ${insetPx}px)` : pct(v));
   const out = [];
-  art.chrome.forEach((d, i) => {
+  // Card sem foto: o texto foi para o meio (aceite 16/12). Chapéu, fio e
+  // marca que acompanham o título vão junto; os da borda do card ficam.
+  const shift = Number(textShiftPct) || 0;
+  const band = Array.isArray(textBandPct) ? textBandPct : null;
+  const followsText = (d) => {
+    if (!shift || !Number.isFinite(d.y)) return false;
+    if (d.anchor === 'text') return true;
+    if (!band || !['rule', 'text', 'star', 'diamond', 'circle', 'block'].includes(d.t)) return false;
+    if ((d.t === 'rule' || d.t === 'block') && (d.h || 0) > 6) return false;
+    return d.y >= band[0] - 9 && d.y <= band[1] + 3;
+  };
+  art.chrome.forEach((d0, i) => {
+    const d = followsText(d0) ? { ...d0, y: d0.y + shift } : d0;
     const key = `${d.t}-${i}`;
     // Dispositivo que só existe com conteúdo da pessoa (oferta, chapéu).
     if (d.requires && !String(tokens[d.requires] || '').trim()) return;
