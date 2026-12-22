@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, Copy, CopyPlus, Expand, Lock, LockOpen, Plus, Trash2,
+  ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUp, ArrowUpToLine, BetweenVerticalStart, BetweenVerticalEnd, Copy, CopyPlus, Expand, ImagePlus, Lock, LockOpen, Plus, Trash2,
 } from 'lucide-react';
 
 const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
@@ -28,6 +28,11 @@ const ICONS = {
   delete: Trash2,
   duplicateCard: Copy,
   addCard: Plus,
+  addPhoto: ImagePlus,
+  addCardBefore: BetweenVerticalStart,
+  addCardAfter: BetweenVerticalEnd,
+  moveCardBack: ArrowLeft,
+  moveCardForward: ArrowRight,
   deleteCard: Trash2,
 };
 

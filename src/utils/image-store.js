@@ -23,6 +23,7 @@
  */
 
 import { SK, isAccountDataWriteOwnerCurrent } from './storage.js';
+import { cardPhotoImageIds, stripCardPhotoRuntime } from './card-photos.js';
 
 const DB_NAME = 'viral-carrossel-img';
 const STORE_NAME = 'images';
@@ -527,6 +528,8 @@ export function idsDeImagemEmUso(library, brands = []) {
         // Arte de fundo do deck (modo livre): a mesma imagem em até 3 páginas.
         s?.presentationArtImageId,
         ...(s?.imageReferences || []).map(ref => ref?.imageId || ref?.assetId),
+        // Fotos extras do card (09/12).
+        ...cardPhotoImageIds(s),
       ]),
       ...kitIds(e?.doc?.styleKit),
       ...brandIds(e?.doc?.brand),
@@ -575,9 +578,13 @@ export function semImagensDeRuntime(library) {
       const refRuntime = String(s.refImage || '').startsWith('blob:');
       const art = typeof s.presentationArtImage === 'string' ? s.presentationArtImage : '';
       const artRuntime = art.startsWith('blob:') || (!!s.presentationArtImageId && art.startsWith('data:'));
-      if (!ehRuntime && !jaGuardada && !logoRuntime && !refRuntime && !artRuntime) return s;
+      const semFotosExtras = stripCardPhotoRuntime(s);
+      if (!ehRuntime && !jaGuardada && !logoRuntime && !refRuntime && !artRuntime) {
+        if (semFotosExtras !== s) mudou = true;
+        return semFotosExtras;
+      }
       mudou = true;
-      const next = { ...s };
+      const next = { ...semFotosExtras };
       if (ehRuntime || jaGuardada) delete next.bgImage;
       if (logoRuntime) delete next.logoImage;
       // A migração só remove base64 depois de confirmar a gravação. Um ID

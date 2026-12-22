@@ -1,3 +1,4 @@
+import { embedCardPhotosForBackup, importCardPhotosFromBackup } from '../utils/card-photos.js';
 import {
   exportBrandLogo,
   exportSlideLogo,
@@ -404,7 +405,9 @@ export function useLibrary({
           }
           const fundo = await fundoDoSlideParaBackup(sl);
           if (fundo.missing) missingBg += 1;
-          return fundo.slide;
+          const extras = await embedCardPhotosForBackup(fundo.slide, imagemComoDataUrl);
+          missingBg += extras.missing;
+          return extras.slide;
         }));
         return {
           ...entry,
@@ -602,6 +605,7 @@ export function useLibrary({
                 const migrated = await migrateProjectReferences({ refImages:sl.imageReferences });
                 sl = { ...sl, imageReferences:migrated.refImages };
               }
+              sl = await importCardPhotosFromBackup(sl, guardarImagemDoSlide);
               if (typeof sl?.bgImage !== 'string' || !sl.bgImage.startsWith('data:')) return sl;
               try {
                 return {

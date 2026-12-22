@@ -209,7 +209,7 @@ async function durableMedia(value, context = { externalize: true, imageStoreUnav
   if (!value || typeof value !== 'object') return value;
   const next = {};
   for (const [key, child] of Object.entries(value)) next[key] = await durableMedia(child, context);
-  const pairs = [['bgImage', 'bgImageId'], ['logoImage', 'logoImageId'], ['refImage', 'refImageId'], ['logo', 'logoImageId'], ['dataUrl', 'imageId'], ['presentationArtImage', 'presentationArtImageId']];
+  const pairs = [['bgImage', 'bgImageId'], ['logoImage', 'logoImageId'], ['refImage', 'refImageId'], ['logo', 'logoImageId'], ['dataUrl', 'imageId'], ['presentationArtImage', 'presentationArtImageId'], ['imageSrc', 'imageId']];
   for (const [sourceKey, idKey] of pairs) {
     const source = next[sourceKey];
     if (typeof source !== 'string' || (!source.startsWith('blob:') && !source.startsWith('data:image/'))) continue;
