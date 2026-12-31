@@ -36,3 +36,26 @@ describe('alinhamento do Caso de marca', () => {
     expect(titulo).not.toContain('margin-left:-0.06em');
   });
 });
+
+// Pedido da Ingrid em 30/12/2026: o tracinho na cor da marca, como no Sports Editorial.
+describe('tracinho do Caso de marca', () => {
+  const preset = VISUAL_PRESETS.find((p) => p.id === 'caso_de_marca');
+  const brand = applyVisualPreset({ name: 'Marca Exemplo' }, 'caso_de_marca', VISUAL_PRESETS);
+  it.each(['carrossel', 'quadrado', 'stories'])('%s: entra no miolo de fundo liso, entre o título e o texto, e nunca sobre a foto', (formato) => {
+    const slides = applySocialVisualComposition([0, 1, 2, 3, 4].map((i) => ({
+      ...mkSlide(i + 1, brand), ...getSlideOverridesForPreset('caso_de_marca'), id: `c${i}`,
+      title: 'Copiar o vizinho não chama ninguém', subtitle: 'Quando todas as lojas da rua usam a mesma ideia, nenhuma delas fica na memória.',
+      bodyAfterImage: 'Escolha uma peça que só você tem e coloque na frente.', bgImage: i % 2 ? null : FOTO,
+    })), { preset, brand, formato });
+    const fio = (s) => s.socialArt.chrome.find((c) => c.w === 16 && c.color === 'accent');
+    for (const s of slides.slice(1, 4)) {
+      const { photo, subtitle } = s.canvas.zones;
+      expect(s.socialArt.archetype).not.toBe('vStatement');
+      if (photo && photo.w > 90 && photo.h > 90) { expect(fio(s)).toBeUndefined(); continue; }
+      expect(fio(s), s.socialArt.archetype).toBeTruthy();
+      expect(fio(s).y + fio(s).h).toBeLessThan(subtitle.y);
+    }
+    expect(fio(slides[0])).toBeUndefined();
+    expect(fio(slides[4])).toBeUndefined();
+  });
+});

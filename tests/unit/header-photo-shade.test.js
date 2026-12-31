@@ -1,7 +1,7 @@
 // Defeito visto na conferência de 30/12/2026: no Sports Editorial, com a foto em
 // faixa no topo e fundo claro, o nome da marca e o ano (brancos) sumiam.
 import { describe, expect, it } from 'vitest';
-import { headerNeedsPhotoShade, photoBehindHeaderChrome } from '../../src/utils/card-chrome.js';
+import { headerNeedsPhotoShade, headerSidePhotoShade, photoBehindHeaderChrome } from '../../src/utils/card-chrome.js';
 import { applySocialVisualComposition } from '../../src/utils/social-visual-composition.js';
 import { VISUAL_PRESETS, applyVisualPreset, getSlideOverridesForPreset } from '../../src/styles/visual-presets.jsx';
 import { mkSlide } from '../../src/utils/doc-schema.js';
@@ -34,5 +34,29 @@ describe('cabeçalho da marca sobre foto', () => {
     expect(headerNeedsPhotoShade(slide, { hasHeader: false, photoBehind: true })).toBe(false);
     expect(headerNeedsPhotoShade(slide, { hasHeader: true, photoBehind: false })).toBe(false);
     expect(headerNeedsPhotoShade({ socialArt: { family: 'manchete' } }, { hasHeader: true, photoBehind: true })).toBe(false);
+  });
+});
+
+describe('foto em coluna lateral', () => {
+  const lateral = id => deck(id, 'quadrado').filter(s => s.bgImage).map(s => ({
+    ...s, canvas: { ...s.canvas, zones: { ...s.canvas.zones, photo: { x: 0, y: 0, w: 50, h: 100 } } },
+  }));
+
+  it('a sombra cobre só a foto e usa a cor do papel do card', () => {
+    const cards = lateral('caso_de_marca');
+    expect(cards.length).toBeGreaterThan(0);
+    for (const slide of cards) {
+      const { photo } = slide.canvas.zones;
+      expect(headerSidePhotoShade(slide, { hasHeader: true, surface: '#0A0A10' })).toEqual({ x: photo.x, y: photo.y, w: photo.w, rgb: [10, 10, 16] });
+    }
+  });
+
+  it('sem cabeçalho, com a foto quebrada, em projeto antigo ou com foto cheia não desenha', () => {
+    const [slide] = lateral('caso_de_marca');
+    expect(headerSidePhotoShade(slide, { hasHeader: false, surface: '#000000' })).toBeNull();
+    expect(headerSidePhotoShade(slide, { hasHeader: true, imgErr: true, surface: '#000000' })).toBeNull();
+    expect(headerSidePhotoShade({ ...slide, socialArt: { family: 'manchete' } }, { hasHeader: true, surface: '#000000' })).toBeNull();
+    const cheia = deck('caso_de_marca', 'carrossel').find(s => s.bgImage && s.canvas.zones.photo.h >= 90);
+    expect(headerSidePhotoShade(cheia, { hasHeader: true, surface: '#000000' })).toBeNull();
   });
 });

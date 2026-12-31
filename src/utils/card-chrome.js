@@ -191,6 +191,20 @@ export function headerNeedsPhotoShade(slide, { hasHeader = false, photoBehind = 
   return !!art.photoInks && !(slide.overlayMode === 'scrim' && Number.isFinite(slide.socialScrimTop));
 }
 
+/**
+ * Foto em coluna lateral (quadrado): o cabeçalho cruza a foto e o papel do card
+ * com uma tinta só, a do papel, e sumia no lado da foto. A sombra ali usa a cor
+ * do papel, para a mesma tinta ler dos dois lados. Devolve null quando não vale.
+ */
+export function headerSidePhotoShade(slide, { hasHeader = false, imgErr = false, surface = '' } = {}) {
+  const art = slide?.socialArt;
+  if (!hasHeader || !slide?.bgImage || imgErr || !art || !(art.photoInks || art.family === 'caso_de_marca')) return null;
+  const zona = (slide.canvas?.applied || slide.canvas?.enabled) ? slide.canvas?.zones?.photo : null;
+  if (!zona || zona.y > 3 || zona.y + zona.h < 17 || photoBehindHeaderChrome(slide)) return null;
+  const cor = lerCor(surface);
+  return cor ? { x: zona.x, y: zona.y, w: zona.w, rgb: [cor.r, cor.g, cor.b].map(n => Math.round(n)) } : null;
+}
+
 /** Caixa percentual efetiva do chrome Livre, incluindo deslocamentos manuais.
  * A detecção antiga continua medindo sua faixa fixa para os estilos legados. */
 export function photoBehindChromeRect(slide, rect, { imgErr = false, element = '' } = {}) {

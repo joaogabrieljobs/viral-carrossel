@@ -32,7 +32,7 @@ import { groundInks, slidePaletteOverrides } from '../../utils/presentation-fami
 import { resolvePresetChrome, PLACEHOLDER_HANDLE } from '../../utils/preset-tokens.js';
 import { localizeFixedLabel } from '../../utils/fixed-labels.js';
 import { ContentLabelLanguageContext } from '../../utils/content-label-language.js';
-import { cultureHeaderInks, footerChromeReservePx, footerGuardApplies, footerPillBottomPx, footerPillColors, photoBehindHeaderChrome, headerNeedsPhotoShade, photoBehindChromeRect, textZonesAboveFooter, STORIES_FOOTER_LIFT, socialFreeChromeGeometry } from '../../utils/card-chrome.js';
+import { cultureHeaderInks, footerChromeReservePx, footerGuardApplies, footerPillBottomPx, footerPillColors, photoBehindHeaderChrome, headerNeedsPhotoShade, headerSidePhotoShade, photoBehindChromeRect, textZonesAboveFooter, STORIES_FOOTER_LIFT, socialFreeChromeGeometry } from '../../utils/card-chrome.js';
 import { titleLetterSpacingEm } from '../../utils/title-tracking.js';
 import { photoPlaceholderRect } from '../../utils/photo-placeholder.js';
 import { cultureAccentRenderablePieces } from '../../utils/text-spans.js';
@@ -2686,6 +2686,7 @@ const SlideCardInner = React.forwardRef(({
           }, { imgErr, element: 'headerBar' }) : photoBehindHeaderChrome(slide, { imgErr });
           // Nome e ano legíveis também sobre foto clara, só com cabeçalho.
           const sombraDoTopo = !freeChrome && headerNeedsPhotoShade(slide, { hasHeader: hasHeaderBar, photoBehind: fotoAtrasDoTopo });
+          const sombraLateral = freeChrome || sombraDoTopo ? null : headerSidePhotoShade(slide, { hasHeader: hasHeaderBar, imgErr, surface: slideCardBg });
           const headerColor = freeChrome ? freeChromeInk : sombraDoTopo ? '#fff' : fotoAtrasDoTopo ? 'rgba(255,255,255,0.85)' : (displayBodyInk || '#555');
           const badgeBg = freeChrome ? slideCardBg : fotoAtrasDoTopo ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0.12)';
           const badgeColor = freeChrome ? freeChromeInk : fotoAtrasDoTopo ? '#fff' : (displayBodyInk || '#222');
@@ -2694,6 +2695,10 @@ const SlideCardInner = React.forwardRef(({
               {sombraDoTopo && <div aria-hidden="true" style={{
                 position:'absolute', top:0, left:0, right:0, height:'17%', zIndex:5, pointerEvents:'none',
                 background: easedScrimGradient('to bottom', [[0, 0.62], [32, 0.55], [100, 0]]),
+              }} />}
+              {sombraLateral && <div aria-hidden="true" data-vc-header-side-shade="true" style={{
+                position:'absolute', top:`${sombraLateral.y}%`, left:`${sombraLateral.x}%`, width:`${sombraLateral.w}%`, height:'17%', zIndex:5, pointerEvents:'none',
+                background: easedScrimGradient('to bottom', [[0, 0.72], [40, 0.62], [100, 0]], sombraLateral.rgb),
               }} />}
               {hasHeaderBar && (
                 <div data-vc-chrome="headerBar" {...mov('headerBar', {

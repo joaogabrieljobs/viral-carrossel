@@ -377,10 +377,10 @@ Object.assign(A, {
   },
   // Caso de marca, miolo: foto em cima e o texto junto, sem buraco no meio.
   vCasePhoto: (F) => {
-    const base = A.vPhotoTop(F);
-    if (F.kind === 'square') return base;
+    // Quadrado: foto em cima como no feed; ao lado, o título partia em cinco linhas.
+    if (F.kind === 'square') return A.wideStack(F);
     const end = 100 - F.b; const sh = F.kind === 'tall' ? 14 : 12; const photo = F.kind === 'tall' ? 50 : 54;
-    return { photo: z(0, 0, 100, photo), title: z(F.e, photo + 3, 100 - 2 * F.e, end - sh - 1.5 - photo - 3), subtitle: z(F.e, end - sh, 100 - 2 * F.e, sh),
+    return { photo: z(0, 0, 100, photo), title: z(F.e, photo + 3, 100 - 2 * F.e, end - sh - 4 - photo - 3), subtitle: z(F.e, end - sh, 100 - 2 * F.e, sh),
       anchors: { title: 'end', subtitle: 'start' } };
   },
   // Pôster tipográfico: a frase ocupa o miolo do card, centrada na vertical.
@@ -578,6 +578,13 @@ function viralDevices(kind, fn, L, F, { photo }) {
     case 'sports':
       out.push(under(16, F.kind === 'tall' ? 0.5 : 0.75, 'accent'));
       numeral('accent');
+      break;
+    case 'caso':
+      // Miolo com fundo liso: tracinho na cor da marca entre o título e o texto.
+      // Sobre a foto e no chão de destaque ele não entra (sumiria ou brigaria).
+      if (!L.onPhoto && ['opener', 'development', 'photo', 'list'].includes(fn)) {
+        out.push(block(B.x - 0.3, B.y + B.h + 1.2, 16, F.kind === 'tall' ? 0.5 : 0.75, 'accent', atText));
+      }
       break;
     case 'case':
       out.push(under(34, F.kind === 'tall' ? 0.75 : 1.1, 'accent'));
