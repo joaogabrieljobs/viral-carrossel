@@ -61,6 +61,14 @@ async function prepararCardComSubtituloLongo(page) {
   await page.waitForTimeout(900);
 }
 
+// O modelo pronto já nasce com o desenho do preset base (piso visual). Quem quer
+// medir o card sem composição remove o desenho antes, como a pessoa faria.
+async function removerComposicao(page) {
+  await page.getByRole('tab', { name: 'Layout' }).click({ force: true });
+  await page.getByRole('button', { name: /remover composição/i }).first().click({ force: true });
+  await page.waitForTimeout(1200);
+}
+
 test.describe('Texto não desaparece ao crescer', () => {
   test('template entra com a composição desligada', async ({ page }) => {
     test.setTimeout(90_000);
@@ -77,6 +85,15 @@ test.describe('Texto não desaparece ao crescer', () => {
     test.setTimeout(120_000);
     await prepararCardComSubtituloLongo(page);
 
+    // Com o desenho do modelo o texto tem moldura: no máximo, ainda cabe inteiro.
+    await page.getByRole('tab', { name: 'Texto' }).click({ force: true });
+    await page.getByRole('slider', { name: 'Tamanho subtítulo' }).first().fill('180');
+    await page.waitForTimeout(1200);
+    const desenhado = await medirSubtitulo(page);
+    expect(desenhado, 'subtítulo não encontrado no card desenhado').not.toBeNull();
+    expect(desenhado.transbordaAbaixo, `no card desenhado transborda ${desenhado.transbordaAbaixo}px`).toBeLessThanOrEqual(0);
+
+    await removerComposicao(page);
     await page.getByRole('tab', { name: 'Texto' }).click({ force: true });
     await page.getByRole('slider', { name: 'Tamanho subtítulo' }).first().fill('180');
     await page.waitForTimeout(1200);
@@ -92,7 +109,7 @@ test.describe('Texto não desaparece ao crescer', () => {
   test('com composição ligada as zonas voltam a valer', async ({ page }) => {
     test.setTimeout(120_000);
     await prepararCardComSubtituloLongo(page);
-    await page.getByRole('tab', { name: 'Layout' }).click({ force: true });
+    await removerComposicao(page);
     await page.getByRole('button', { name: /ativar composição/i }).first().click({ force: true });
     await page.waitForTimeout(1200);
 
@@ -108,6 +125,25 @@ test.describe('Convite para inserir foto não rouba o card', () => {
     test.setTimeout(120_000);
     await prepararCardComSubtituloLongo(page);
 
+    // No card desenhado a foto fica atrás do texto: o que importa é quem recebe o toque.
+    const toques = await page.evaluate(() => {
+      const tree = document.querySelector('[data-vc-export-tree]');
+      const card = [...document.querySelectorAll('div')]
+        .filter((e) => e.style.width === '1080px' && e.style.height === '1350px')
+        .filter((e) => !tree || !tree.contains(e))
+        .find((e) => e.getBoundingClientRect().left > 0);
+      return ['h1', '[data-vc-zone="subtitle"] p'].map((seletor) => {
+        const el = card?.querySelector(seletor);
+        if (!el) return `${seletor}: não encontrado`;
+        el.scrollIntoView({ block: 'center' });
+        const r = el.getBoundingClientRect();
+        const alvo = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return el === alvo || el.contains(alvo) ? 'texto' : `${seletor}: ${alvo?.className || alvo?.tagName}`;
+      });
+    });
+    expect(toques, 'o toque no texto precisa chegar no texto').toEqual(['texto', 'texto']);
+
+    await removerComposicao(page);
     const m = await page.evaluate(() => {
       const tree = document.querySelector('[data-vc-export-tree]');
       const card = [...document.querySelectorAll('div')]

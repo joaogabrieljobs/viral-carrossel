@@ -572,7 +572,11 @@ function removeCanvasLayoutSlides(slides) {
     // O quadro só existe dentro de uma zona: o slide com quadro sai do modo de
     // edição, mas mantém as zonas para o quadro não sumir (relatório 09/12, 19).
     if (slideHasBoard(s) && s.canvas.zones) return withEvidenceZone({ ...s, canvas: { ...s.canvas, enabled: false, applied: true } });
-    return { ...s, canvas: null };
+    // O desenho do preset grava o texto em cima. Sem ele, o convite «Toque para
+    // inserir foto» ocupa o topo e cobriria o título: o texto desce.
+    const cobriria = s.canvas.source === 'social-preset' && !s.canvas.userEdited
+      && !s.bgImage && !s.videoId && slideHasPendingPhotoIntent(s) && /^t[lcr]$/.test(s.layout || '');
+    return { ...s, canvas: null, ...(cobriria ? { layout: `b${s.layout[1]}` } : {}) };
   });
 }
 

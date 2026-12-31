@@ -45,6 +45,22 @@ test('glass cria uma superfície visível no card e não só um toggle', async (
   await page.getByRole('tab', { name: /^Layout$/i }).click({ force: true });
   await page.getByRole('switch', { name: 'Fundo translúcido ao redor do texto', exact: true }).click({ force: true });
   await page.getByRole('slider', { name: 'Opacidade do glass' }).fill('69');
+  // Modelo pronto já desenhado: o vidro é uma camada atrás de cada texto.
+  const desenhado = await page.evaluate(() => {
+    const card = [...document.querySelectorAll('div')]
+      .find((node) => node.style.width === '1080px' && node.style.height === '1350px');
+    return ['title', 'subtitle'].map((zona) => {
+      const caixa = card?.querySelector(`[data-vc-zone="${zona}"]`);
+      const vidro = [...(caixa?.querySelectorAll('*') || [])].find((node) => node.style.backdropFilter.includes('blur(18px)'));
+      const texto = caixa?.querySelector('h1, p');
+      if (!vidro || !texto) return `${zona}: sem vidro`;
+      const v = vidro.getBoundingClientRect(); const t = texto.getBoundingClientRect();
+      return v.top <= t.top + 1 && v.bottom >= t.bottom - 1 && v.width > 0 ? 'coberto' : `${zona}: vidro fora do texto`;
+    });
+  });
+  expect(desenhado).toEqual(['coberto', 'coberto']);
+  await page.getByRole('button', { name: /remover composição/i }).first().click({ force: true });
+  await page.waitForTimeout(800);
   const surface = await page.evaluate(() => {
     const card = [...document.querySelectorAll('div')]
       .find((node) => node.style.width === '1080px' && node.style.height === '1350px');
