@@ -1107,6 +1107,9 @@ const ClassicCanvasInner = React.forwardRef(({
   const pendingPhotoZone = slideHasPendingPhotoIntent(slide) && !slide.bgImage && !slide.bgImageId && !slide.videoId;
   const photoFailed = slide.bgImageFailed === true || (!!slide.bgImage && imgReady && imgErr);
   const supportingText = showSupportingText ? String(slide.bodyAfterImage || '').trim() : '';
+  // Caso de marca: linhas parecidas no texto e no apoio, como no título. Sem
+  // isso a última palavra sobrava sozinha e o apoio passava da frase de cima.
+  const apoioEquilibrado = slide.socialArt?.family === 'caso_de_marca' ? 'balance' : undefined;
   const nativeEvidence = showSupportingText && normalizePresentationBlocks(slide.presentationBlocks).length > 0;
   // Texto acima do quadro de evidência (zIndex 5). Se a pessoa (ou a troca de
   // proporção) põe o subtítulo dentro da tabela, ele continua visível e
@@ -1335,6 +1338,9 @@ const ClassicCanvasInner = React.forwardRef(({
           fontWeight: resolvedTitleWeight,
           letterSpacing: `${titleLetterSpacingEm(resolvedTitleFF, resolvedTitleTracking)}em`,
           margin: 0,
+          // Letra grande tem mais respiro à esquerda que a pequena: sem este recuo
+          // o título do Caso de marca começava depois do texto de baixo.
+          ...(apoioEquilibrado && alignInner === 'flex-start' ? { marginLeft: '-0.06em' } : {}),
           // Biblioteca (apresentação e estilos sociais v4): palavra nunca se
           // parte no meio ("Camponê / s", MF-07). Sem a quebra forçada, a
           // palavra longa transborda na horizontal e o OverflowScaler reduz o
@@ -1466,6 +1472,7 @@ const ClassicCanvasInner = React.forwardRef(({
               wordBreak: 'normal',
               maxWidth: '100%',
               width: '100%',
+              textWrap: apoioEquilibrado,
               boxSizing: 'border-box',
               letterSpacing: `${(-1 + resolvedSubtitleTracking) / 100}em`,
               textShadow: shadow,
@@ -1492,6 +1499,7 @@ const ClassicCanvasInner = React.forwardRef(({
               wordBreak: 'normal',
               maxWidth: '100%',
               width: '100%',
+              textWrap: apoioEquilibrado,
               boxSizing: 'border-box',
               letterSpacing: bodyAfterLetterSpacing(
                 slide,
