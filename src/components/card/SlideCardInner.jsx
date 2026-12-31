@@ -1057,6 +1057,7 @@ const ClassicCanvasInner = React.forwardRef(({
   // Selo e barra do rodapé são absolutos e não empurram nada. Se as zonas
   // gravadas (projeto antigo, ou assinatura acrescentada depois) entram na
   // faixa deles, o texto sobe aqui. Zona ou elemento que a pessoa moveu fica.
+  const titleYSalvo = tr.y;
   if (footerGuardApplies(slide, hasElementOffset)) {
     const reservaPx = freeChromeGeometry?.bottomReservePx || footerChromeReservePx(brand, f);
     if (reservaPx > 0) ({ title: tr, subtitle: sr } = textZonesAboveFooter({ title: tr, subtitle: sr }, 100 - (reservaPx / f.h) * 100));
@@ -1232,7 +1233,7 @@ const ClassicCanvasInner = React.forwardRef(({
       <VcBgPatternLayer pattern={slide.bgPattern} style={{ zIndex: 1 }} />
       <PresentationArtChrome slide={slide} frame={f} accent={brand.accent} ink={titleInk} index={num - 1} total={total}
         paletteOverrides={slidePaletteOverrides(slide, slide.presentationChrome?.family || slide.presentationDesignFamily, brand)} />
-      <SocialArtChrome slide={slide} brand={brand} frame={f} titleFont={titleFF} bodyFont={bodyFF} index={num - 1} total={total} titleInsetPx={padTitleXp} />
+      <SocialArtChrome slide={slide} brand={brand} frame={f} titleFont={titleFF} bodyFont={bodyFF} index={num - 1} total={total} titleInsetPx={padTitleXp} titleShiftPct={tr.y - titleYSalvo} />
       {!slide.presentationSuppressPhoto && <div
         {...photoMovProps}
         data-vc-photo-zone="1"
