@@ -26,6 +26,8 @@ import { uid } from '../utils/doc-schema.js';
 import { readInitialShellView } from '../utils/storage.js';
 import { SK } from '../utils/storage.js';
 import { lsSet } from '../utils/storage.js';
+import { designAddedSlides } from '../utils/social-visual-composition.js';
+import { BASE_CAROUSEL_VISUAL_PRESET_ID, VISUAL_PRESETS, getSlideOverridesForPreset } from '../styles/visual-presets.jsx';
 import { presentationDocPatch } from '../utils/presentation.js';
 import {
   applyCarouselVisualPresetToDoc,
@@ -315,6 +317,16 @@ export function useLibrary({
               { fmt: baseSeed.fmt },
             )
           : baseSeed;
+    // Carrossel novo já nasce desenhado: com o estilo da origem ou, se ela não
+    // tinha, com o desenho de base nas cores e fontes da marca.
+    if (productKind === 'carrossel') {
+      const catalog = [...visualPresets, ...VISUAL_PRESETS];
+      const presetId = seed.visualPreset || BASE_CAROUSEL_VISUAL_PRESET_ID;
+      seed.slides = designAddedSlides(seed.slides, 0, {
+        preset: catalog.find((preset) => preset?.id === presetId), brand: seed.brand,
+        overrides: getSlideOverridesForPreset(presetId, catalog), repeatLast: false,
+      });
+    }
     const baseName = (liveSrc.name || 'Projeto').replace(/\s*\(cópia\)\s*$/i, '').trim() || 'Projeto';
     const entry = mkLibEntry(seed, `${baseName} · novo`, { folderId: liveSrc.folderId || '' });
     setLibrary((prev) => [entry, ...snapshotEntries(prev, snapshot)]);

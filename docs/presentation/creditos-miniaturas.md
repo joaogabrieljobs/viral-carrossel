@@ -41,6 +41,7 @@ autores e páginas listados por família lá).
 | Cinematic Hybrid | `cinematic-4.jpg` | Aerial night photo of Holiday Inn, parking deck, I-405 | D Coetzee | CC0 | https://www.flickr.com/photos/29507259@N02/6812139718 |
 | Authority Black | `typographic-2.jpg` | black-and-white-coffee-cup-apple | pixellaphoto | CC0 | https://www.flickr.com/photos/137643065@N06/23697457474 |
 | Minimal Clean | `modular-1.jpg` | Office Work | Negative Space | CC0 | https://stocksnap.io/photo/office-work-VHXFNKMU96 |
+| Caso de Marca | `caso-0.jpg` | Leão metade gravura, metade ícone | imagem gerada com IA (ChatGPT) para o Moont, 28/12/2026 | não se aplica | não está na galeria; guardar junto das fotos para regerar |
 
 ## Regerar
 

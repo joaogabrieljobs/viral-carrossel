@@ -91,7 +91,13 @@ describe('composição social com design e conteúdo preservados', () => {
     const custom = applySocialVisualComposition(source, { preset: { isCustom: true } });
     expect(custom[0].socialCompositionVersion).toBe(4);
     custom.forEach((s, i) => expect(s).toMatchObject({ title: source[i].title, subtitle: source[i].subtitle, imageQuery: source[i].imageQuery }));
-    expect(applySocialVisualComposition(source, { preset: VISUAL_PRESETS[0], photoRegion: 'top' })).toBe(source);
+    // 29/12: a posição escolhida move a foto, mas o card sai com o desenho do estilo.
+    const faixa = applySocialVisualComposition(source, { preset: VISUAL_PRESETS[0], photoRegion: 'inset_h_top' });
+    faixa.forEach((s, i) => {
+      expect(s.socialVisualPresetId).toBe(VISUAL_PRESETS[0].id);
+      expect(s).toMatchObject({ title: source[i].title, subtitle: source[i].subtitle, imageQuery: source[i].imageQuery });
+      if (s.imageQuery) expect(s.canvas.zones.photo.y + s.canvas.zones.photo.h).toBeLessThanOrEqual(s.canvas.zones.title.y);
+    });
   });
   it('sem foto usa composição tipográfica; foto escura sem corpo também recebe contraste', () => {
     const result = applySocialVisualComposition([{ ...source[0], imageQuery: '' }], { preset: VISUAL_PRESETS.find(p => p.id === 'sports_editorial') });

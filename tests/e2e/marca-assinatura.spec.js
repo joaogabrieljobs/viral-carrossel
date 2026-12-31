@@ -47,10 +47,17 @@ test.describe('Assinatura da marca no card', () => {
       expect(n, `${rotulo} deveria aparecer nos ${totalCards} cards`).toBe(totalCards);
     }
 
-    // Com composição ativa continua a aparecer (era aqui que desaparecia).
+    // O modelo pronto já nasce com composição (piso visual): o laço acima mede
+    // esse estado. Sem ela, e ativada de novo, a assinatura continua.
     await page.getByRole('button', { name: /modo atual/i }).click({ force: true });
     await page.getByRole('menuitem', { name:/Studio/i }).click();
     await page.getByRole('tab', { name: /layout/i }).click({ force: true });
+    await page.getByRole('button', { name: /remover composição/i }).first().click({ force: true });
+    await page.waitForTimeout(1200);
+    for (const [rotulo, texto] of [['editoria', 'SUA EDITORIA'], ['selo', '#SELOTESTE'], ['rodapé', 'Growth']]) {
+      const n = await contaNoCanvas(page, texto);
+      expect(n, `${rotulo} sem composição`).toBe(totalCards);
+    }
     await page.getByRole('button', { name: /ativar composição/i }).first().click({ force: true });
     await page.waitForTimeout(1200);
 

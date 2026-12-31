@@ -790,6 +790,38 @@ const LEGACY_SOCIAL_PRESETS = [
       align: 'center',
     },
   },
+
+  // 13. Caso de Marca: foto como assunto, título na base em caixa normal com
+  //     um trecho laranja e cabeçalho de 3 colunas (pedido do João, 28/12/2026).
+  {
+    id: 'caso_de_marca',
+    label: 'Caso de Marca',
+    desc: 'Fundo de foto inteira, título branco grande na base e um trecho em laranja',
+    // Sem creativePreset: trocar o desenho não muda pacote nem narrativa.
+    brand: {
+      bg: '#0b0a10',
+      titleColor: '#ffffff',
+      subtitleColor: '#ffffff',
+      textColor: '#e8e6ec',
+      accent: '#ff5a1f',
+      titleFont: FF.interTight,
+      bodyFont: FF.interTight,
+      textTitleWeight: 700,
+      textTitleCase: 'normal',
+      textTitleTracking: 0,
+      textTitleLeading: 104,
+      textSubLeading: 140,
+      cultureHeaderLeft: '{marca}',
+      cultureHeaderCenter: '{handle}',
+      cultureHeaderYear: '{ano}',
+      showPageBadge: false,
+      showStarOrnament: false,
+      footerPillText: '',
+      subtitleVisible: true,
+      subtitleWeight: 500,
+    },
+    slideDefaults: { layout: 'bl', align: 'left' },
+  },
 ];
 
 /**
@@ -839,6 +871,21 @@ export const VISUAL_PRESETS = [
   ...LEGACY_SOCIAL_PRESETS,
   ...SOCIAL_FAMILY_PRESETS.map((p) => ({ ...p, presetGroup: 'familias-editoriais' })),
 ];
+
+/** Desenho de base do carrossel: nenhum card nasce sem composição (João, 28/12/2026). */
+export const BASE_CAROUSEL_VISUAL_PRESET_ID = 'caso_de_marca';
+
+/**
+ * Card que sai no preset base sem ninguém ter escolhido estilo: cores e fontes
+ * são da identidade, e o cabeçalho do preset entra só quando ela não tem
+ * nenhum. Sem ele o card saía anônimo (João, 28/12/2026).
+ */
+export function withBaseCarouselHeader(brand) {
+  const fields = ['cultureHeaderLeft', 'cultureHeaderCenter', 'cultureHeaderYear'];
+  if (!brand || fields.some(key => String(brand[key] || '').trim())) return brand;
+  const base = VISUAL_PRESETS.find(p => p.id === BASE_CAROUSEL_VISUAL_PRESET_ID).brand;
+  return { ...brand, ...Object.fromEntries(fields.map(key => [key, base[key]])) };
+}
 
 /** Opção de geração: a identidade vem do projeto e o diretor compõe cada card. */
 export const FREE_SOCIAL_VISUAL_PRESET = Object.freeze({

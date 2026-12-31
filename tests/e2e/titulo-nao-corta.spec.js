@@ -79,6 +79,12 @@ test.describe('Título nunca sai da zona que o recorta', () => {
     // composição o título usa layout de fluxo e nunca reproduziu o problema.
     await page.getByRole('tab', { name: 'Layout' }).click({ force: true });
     await page.waitForTimeout(400);
+    // O projeto já nasce desenhado: mede assim, depois refaz a composição do zero.
+    const desenhado = await transbordoDosTitulos(page);
+    expect(desenhado.itens.length, 'nenhum título medido no card desenhado').toBeGreaterThan(0);
+    for (const t of desenhado.itens) expect(t.acima + t.abaixo, `"${t.texto}" cortado no card desenhado`).toBeLessThanOrEqual(2);
+    await page.getByRole('button', { name: /remover composição/i }).first().click({ force: true });
+    await page.waitForTimeout(800);
     await page.getByRole('button').filter({ hasText: /Ativar composição/ }).first()
       .click({ force: true });
     await page.waitForTimeout(1200);

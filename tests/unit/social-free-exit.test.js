@@ -47,7 +47,8 @@ describe('Saída explícita do Livre social', () => {
     const free = applySocialVisualComposition(source, { preset: { id: 'social_free', isFree: true, productKind: 'carrossel' }, photoRegion: 'inset' });
     expect(free[0].socialComposition).toMatch(/^free:/);
     expect(free[0].canvas?.applied).toBe(true);
-    expect(applySocialVisualComposition(source, { preset, photoRegion: 'inset' })).toBe(source);
+    // 29/12: no catálogo a posição da foto não tira mais o desenho do estilo.
+    expect(applySocialVisualComposition(source, { preset, photoRegion: 'inset_h_top' })[0].socialVisualPresetId).toBe(preset.id);
   });
 
   it('estilo fixo remove os marcadores de geração sem alterar conteúdo, foto ou ordem', () => {

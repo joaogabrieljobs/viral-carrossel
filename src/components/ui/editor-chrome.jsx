@@ -18,6 +18,21 @@ const FORMAT_RATIO_LABEL = { carrossel: '4:5', quadrado: '1:1', stories: '9:16',
 function CompactFormatSelector({ fmt, setFmt }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
+  // O cabeçalho do editor tem overflow hidden (colapsa quando a gaveta abre):
+  // painel absoluto dentro dele nascia cortado. Com position fixed ele sai do
+  // corte sem sair do lugar no DOM (Tab e leitor de tela seguem do botão para
+  // as opções). Fica logo abaixo do botão, alinhado à direita dele.
+  const [panelPos, setPanelPos] = useState(null);
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const place = () => {
+      const r = rootRef.current?.getBoundingClientRect();
+      if (r) setPanelPos({ top: Math.round(r.bottom + 6), right: Math.max(8, Math.round(window.innerWidth - r.right)) });
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [open]);
   useEffect(() => {
     if (!open) return undefined;
     const close = (event) => { if (!rootRef.current?.contains(event.target)) setOpen(false); };
@@ -50,12 +65,13 @@ function CompactFormatSelector({ fmt, setFmt }) {
           <ChevronDown size={14} aria-hidden style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
         </span>
       </button>
-      {open && (
+      {open && panelPos && (
         <div
           role="group"
           aria-label="Formato do card (exportação)"
+          data-vc-format-panel
           style={{
-            position: 'absolute', top: 'calc(100% + 6px)', right: 0, zIndex: 60, minWidth: 200,
+            position: 'fixed', top: panelPos.top, right: panelPos.right, zIndex: 60, minWidth: 200,
             display: 'grid', gap: 2, padding: 6, borderRadius: 14,
             background: 'var(--bg-sidebar)', border: '1px solid var(--border)',
             boxShadow: '0 12px 32px rgba(0,0,0,0.4)',

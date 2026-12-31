@@ -208,7 +208,15 @@ test('estilo fixo com foto no topo: card sem imagem perde a faixa da foto', asyn
   // foto de tela cheia e ficam; depois o fecho e uma cena do miolo.
   const withImage = doc.slides.map(slide => !!String(slide.imageQuery || '').trim());
   expect(withImage).toEqual([true, true, false, true, false, true]);
-  doc.slides.forEach((slide, index) => expect(slide.photoRegion).toBe(withImage[index] ? 'inset_h_top' : 'full'));
+  // A posição da foto agora é da composição (`photoBand` e zonas), não do
+  // layout clássico: com imagem, a foto fica inteira acima do título.
+  doc.slides.forEach((slide, index) => {
+    const { photo, title } = slide.canvas.zones;
+    if (!withImage[index]) { expect(photo?.h > 2 && photo?.w > 2).toBe(false); return; }
+    expect(slide.socialArt.photoBand).toBe('top');
+    expect(photo.h).toBeGreaterThanOrEqual(20);
+    expect(photo.y + photo.h).toBeLessThanOrEqual(title.y);
+  });
   const empty = withImage.findIndex(value => !value);
   const card = cards(page).nth(empty);
   await card.scrollIntoViewIfNeeded();

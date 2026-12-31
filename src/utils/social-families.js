@@ -367,6 +367,22 @@ Object.assign(A, {
     return { title: z(F.e, F.t + 6, 100 - 2 * F.e, th), subtitle: z(F.e, F.t + 6 + th + 2, 100 - 2 * F.e - 6, 100 - F.b - F.t - 8 - th),
       anchors: { title: 'end', subtitle: 'start' } };
   },
+  // Caso de marca: foto livre em cima, título e apoio colados na base.
+  vCaseBleed: (F) => {
+    const end = 100 - F.b; const sh = F.kind === 'square' ? 12 : 10;
+    const sy = end - sh; const th = F.kind === 'tall' ? 32 : F.kind === 'square' ? 40 : 38;
+    return { photo: z(0, 0, 100, 100), scrim: { mode: 'scrim', amount: 88 }, onPhoto: true,
+      title: z(F.e, sy - 1.5 - th, 100 - 2 * F.e, th), subtitle: z(F.e, sy, 100 - 2 * F.e - 4, sh),
+      anchors: { title: 'end', subtitle: 'start' } };
+  },
+  // Caso de marca, miolo: foto em cima e o texto junto, sem buraco no meio.
+  vCasePhoto: (F) => {
+    // Quadrado: foto em cima como no feed; ao lado, o título partia em cinco linhas.
+    if (F.kind === 'square') return A.wideStack(F);
+    const end = 100 - F.b; const sh = F.kind === 'tall' ? 14 : 12; const photo = F.kind === 'tall' ? 50 : 54;
+    return { photo: z(0, 0, 100, photo), title: z(F.e, photo + 3, 100 - 2 * F.e, end - sh - 4 - photo - 3), subtitle: z(F.e, end - sh, 100 - 2 * F.e, sh),
+      anchors: { title: 'end', subtitle: 'start' } };
+  },
   // Pôster tipográfico: a frase ocupa o miolo do card, centrada na vertical.
   vStatement: (F) => ({ title: z(F.e, F.t + 2, 100 - 2 * F.e, 100 - F.t - F.b - 16), subtitle: z(F.e, 100 - F.b - 12, 100 - 2 * F.e, 12),
     anchors: { title: 'center', subtitle: 'end' } }),
@@ -394,6 +410,12 @@ Object.assign(A, {
       anchors: { title: 'end', subtitle: 'start' } };
   },
 });
+
+/** Faixa de foto na posição pedida. Fora de `A`: não é um layout que a IA do Livre possa escolher. */
+function photoBandZones(F) {
+  const ph = 40; const y = F.t + ph + 3;
+  return { photo: z(F.e, F.t, 100 - 2 * F.e, ph), title: z(F.e, y, 100 - 2 * F.e, 20), subtitle: z(F.e, y + 21, 100 - 2 * F.e, 100 - F.b - y - 21) };
+}
 
 export const SOCIAL_ARCHETYPES = Object.freeze(Object.keys(A));
 
@@ -557,6 +579,13 @@ function viralDevices(kind, fn, L, F, { photo }) {
       out.push(under(16, F.kind === 'tall' ? 0.5 : 0.75, 'accent'));
       numeral('accent');
       break;
+    case 'caso':
+      // Miolo com fundo liso: tracinho na cor da marca entre o título e o texto.
+      // Sobre a foto e no chão de destaque ele não entra (sumiria ou brigaria).
+      if (!L.onPhoto && ['opener', 'development', 'photo', 'list'].includes(fn)) {
+        out.push(block(B.x - 0.3, B.y + B.h + 1.2, 16, F.kind === 'tall' ? 0.5 : 0.75, 'accent', atText));
+      }
+      break;
     case 'case':
       out.push(under(34, F.kind === 'tall' ? 0.75 : 1.1, 'accent'));
       // Estrela neon acima do título; sem espaço até o cabeçalho, ela vai
@@ -640,7 +669,7 @@ export function socialTitlePx(familyKey, fn) {
  * @param {string} fn função do card
  * @param {{ formato?: string, photo?: boolean, structured?: boolean, variant?: number, index?: number }} opts
  */
-export function socialCardLayout(familyKey, fn, { formato = 'carrossel', photo = false, structured = false, variant = 0, index = 0, topReserve = 0, wide = false } = {}) {
+export function socialCardLayout(familyKey, fn, { formato = 'carrossel', photo = false, structured = false, variant = 0, index = 0, topReserve = 0, wide = false, band = false } = {}) {
   const family = SOCIAL_COMPOSERS[familyKey] || SOCIAL_FAMILIES.minimal;
   const F = formatFrame(formato);
   // Logo no topo: o conteúdo começa abaixo da faixa dela.
@@ -663,6 +692,8 @@ export function socialCardLayout(familyKey, fn, { formato = 'carrossel', photo =
   }
   // Título longo que não cabe em coluna estreita ao lado da foto.
   if (wide && photo && raw.photo && !raw.onPhoto && raw.title.w < 60) { name = 'wideStack'; raw = { ...A.wideStack(F), align: raw.align }; }
+  // Posição da foto escolhida na criação: faixa própria, texto fora da foto.
+  if (band && photo) { name = 'photoBand'; raw = { ...photoBandZones(F), align: raw.align }; }
   const usePhoto = photo && !!raw.photo;
   raw = reserveSupport(raw, usePhoto);
   const L = {
