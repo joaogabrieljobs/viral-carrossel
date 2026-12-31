@@ -105,9 +105,9 @@ import {
   openBillingPortal,
   logoutAccess,
 } from './src/lib/billing.js';
-import { VISUAL_PRESETS, SOCIAL_VISUAL_PRESET_CATALOG, applyVisualPreset, getSlideOverridesForPreset, PRESET_BRAND_SIGNATURE_KEYS } from './src/styles/visual-presets.jsx';
+import { VISUAL_PRESETS, SOCIAL_VISUAL_PRESET_CATALOG, BASE_CAROUSEL_VISUAL_PRESET_ID, withBaseCarouselHeader, applyVisualPreset, getSlideOverridesForPreset, PRESET_BRAND_SIGNATURE_KEYS } from './src/styles/visual-presets.jsx';
 import { recommendedGenerationVisualPreset } from './src/utils/generation-visual-choice.js';
-import { applySocialVisualComposition, isFlattenedSocialSlide, restoreSocialCompositionTypography, restyleSocialSlides, usesSocialLibrary } from './src/utils/social-visual-composition.js';
+import { applySocialVisualComposition, designAddedSlides, designedPresetId, isFlattenedSocialSlide, restoreSocialCompositionTypography, restyleSocialSlides, usesSocialLibrary } from './src/utils/social-visual-composition.js';
 import { buildSocialSequencePrompt } from './src/utils/social-sequence.js';
 import { ContentLabelLanguageContext, contentLabelLanguage } from './src/utils/content-label-language.js';
 import { buildNarrativeModeSequence } from './src/utils/narrative-sequence.js';
@@ -278,6 +278,7 @@ import {
   presentationStageAt,
 } from './src/utils/presentation-state.js';
 import { deckDesignFromBrand, freeBrandPatch, slideSkipsImageGeneration } from './src/utils/free-design.js';
+import { composeImportedSlides, enforceSocialFreeFloor } from './src/utils/social-floor.js';
 import { isFreeSocialPreset, isFreeSocialSlide, socialFreeDeckViolations, socialFreePhotoPatch } from './src/utils/social-free-design.js';
 import { socialFreeImageSlide } from './src/utils/social-free-prompt.js';
 import { preserveSocialFreeRemix } from './src/utils/social-free-remix.js';
@@ -1540,6 +1541,7 @@ export default function App() {
     const fromPreset = preset?.socialFamily || freeSocial ? null : (preset?.creativePreset || suggestCreativePresetForVisual(resolvedPresetId));
     let replacedOwnVisuals = 0;
     let totalCards = 0;
+    let freeReplaced = false;
     history.set((d) => {
       if (scope === 'card') return applyVisualPresetToCard(d, index, preset, visualPresets);
       totalCards = Array.isArray(d.slides) ? d.slides.length : 0;
@@ -1582,13 +1584,23 @@ export default function App() {
             }),
           };
       const styled = preserveVisualPresetContent(fromPreset ? { ...next, creativePreset: fromPreset } : next, d);
-      return freeSocial ? styled : clearSocialFreeDocumentState(styled);
+      if (!freeSocial) return clearSocialFreeDocumentState(styled);
+      // Mesmo piso da geração: Livre que não lê fica no preset base.
+      const floor = enforceSocialFreeFloor(styled.slides, {
+        preset: visualPresets.find(p => p.id === BASE_CAROUSEL_VISUAL_PRESET_ID), brand: styled.brand,
+        formato: d.fmt && d.fmt !== 'apresentacao' ? d.fmt : 'carrossel',
+        overrides: getSlideOverridesForPreset(BASE_CAROUSEL_VISUAL_PRESET_ID, visualPresets), narrative: d.quickNarrativeMode || 'editorial',
+      });
+      freeReplaced = floor.replaced;
+      return floor.replaced
+        ? clearSocialFreeDocumentState({ ...styled, visualPreset: BASE_CAROUSEL_VISUAL_PRESET_ID, slides: floor.slides }) : styled;
     });
     // O aviso leva o próprio Desfazer: no celular não há atalho de teclado e a
     // troca vale para o projeto inteiro por padrão.
     const allMessage = `Padrão aplicado a todos os ${totalCards > 1 ? `${totalCards} ` : ''}cards.${replacedOwnVisuals
       ? ` ${replacedOwnVisuals === 1 ? '1 tinha ajuste próprio, que foi substituído.' : `${replacedOwnVisuals} tinham ajustes próprios, que foram substituídos.`}` : ''}`;
-    toast(scope === 'card' ? `Padrão aplicado ao card ${index + 1}.` : allMessage, 'success', 10000, {
+    toast(scope === 'card' ? `Padrão aplicado ao card ${index + 1}.`
+      : freeReplaced ? 'O desenho livre não passou na conferência de leitura. Os cards ficaram no padrão Caso de Marca.' : allMessage, 'success', 10000, {
       action: { label: 'Desfazer', onClick: () => history.undo() },
     });
     trackEvent('visual_preset_applied', { preset: resolvedPresetId, creativePreset: fromPreset || null });
@@ -5164,7 +5176,7 @@ export default function App() {
 
   const handleImportTextApply = useCallback((parsed) => {
     const isPresentation = activeProductKind === 'apresentacao';
-    const { slides: next, created, updated, confirmationRequired } = applyImportedTextToSlides(
+    const { slides: imported, created, updated, confirmationRequired } = applyImportedTextToSlides(
       slidesLiveRef.current,
       parsed,
       mkSlide,
@@ -5175,6 +5187,14 @@ export default function App() {
       toast('Confirme no importador que cada bloco deve virar um card.', 'warning', 6000);
       return false;
     }
+    // Texto importado entra com o desenho do projeto (ou o base), nunca cru.
+    // No Livre a composição é a do base: ele precisa de um plano da IA.
+    const importPreset = visualPresets.find(p => p.id === visualPreset && !isFreeSocialPreset(p) && p.productKind !== 'apresentacao')
+      || visualPresets.find(p => p.id === BASE_CAROUSEL_VISUAL_PRESET_ID);
+    const next = isPresentation ? imported : composeImportedSlides(imported, {
+      preset: importPreset, brand, formato: doc.fmt && doc.fmt !== 'apresentacao' ? doc.fmt : 'carrossel',
+      overrides: getSlideOverridesForPreset(importPreset.id, visualPresets), count: parsed.cards.length,
+    });
     setSlides(next);
     // LEGENDA global do documento → caption do post; legendas por página ficam em slide.caption
     if (parsed?.caption) setCaption(parsed.caption);
@@ -5190,7 +5210,7 @@ export default function App() {
       created: String(created),
     });
     return true;
-  }, [activeProductKind, brand, setCaption, setSlides, toast]);
+  }, [activeProductKind, brand, doc.fmt, setCaption, setSlides, toast, visualPreset, visualPresets]);
 
   const handleTeamShareLinked = useCallback((meta) => {
     const shareCode = meta?.code || '';
@@ -5423,6 +5443,14 @@ export default function App() {
     };
   }, [accessActive, access.customerId, access.email, accountLibraryReady]);
 
+  // Fotos que viram cards novos seguem o desenho do projeto, não entram cruas.
+  const designBatchCards = useCallback((before, next, isPresentation) => {
+    const presetId = isPresentation ? null : designedPresetId(before, visualPreset);
+    return presetId ? designAddedSlides(next, before.length, {
+      preset: visualPresets.find(p => p.id === presetId), brand, overrides: getSlideOverridesForPreset(presetId, visualPresets),
+    }) : next;
+  }, [visualPreset, visualPresets, brand]);
+
   const handleBatchPhotos = useCallback((e) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
@@ -5522,7 +5550,7 @@ export default function App() {
           const partial = urls.filter((p) => p && (p.bgImage || p.bgImageId));
           if (partial.length) {
             const isPresentation = activeProductKind === 'apresentacao';
-            setSlidesPhotoSwap((prev) => applyBatchPhotosToSlides(prev, urls, mkSlide, brand, { isPresentation }));
+            setSlidesPhotoSwap((prev) => applyBatchPhotosToSlides(prev, urls, mkSlide, brand, { isPresentation, design: designBatchCards }));
             setActiveIdx(0);
             toast(`${partial.length} foto${partial.length === 1 ? '' : 's'} aplicada${partial.length === 1 ? '' : 's'} antes do cancelamento.`, 'info', 4500);
           }
@@ -5540,7 +5568,7 @@ export default function App() {
             urls,
             mkSlide,
             brand,
-            { isPresentation },
+            { isPresentation, design: designBatchCards },
           ));
         }
 
@@ -5570,7 +5598,7 @@ export default function App() {
         }
       }
     })();
-  }, [activeProductKind, brand, setSlidesPhotoSwap, toast]);
+  }, [activeProductKind, brand, designBatchCards, setSlidesPhotoSwap, toast]);
 
   const enableCanvasLayout = useCallback(() => {
     // Reutiliza zonas guardadas — antes repunha os defaults e perdia a foto ajustada (bug 2026-09-15).
@@ -6129,7 +6157,12 @@ export default function App() {
     }
     const pr = normalizeCardVisualStyle(doc.cardVisualStyle);
     const n = { ...mkSlide(slides.length + 1, brand), layout: 'bl', align: 'left', photoRegion: pr };
-    setSlides([...slides, n]); setActiveIdx(slides.length);
+    // Num carrossel já desenhado, o card novo segue o mesmo estilo em vez de
+    // entrar cru.
+    const cardPresetId = designedPresetId(slides, visualPreset);
+    setSlides(designAddedSlides([...slides, n], slides.length, {
+      preset: visualPresets.find(p => p.id === cardPresetId), brand, overrides: getSlideOverridesForPreset(cardPresetId, visualPresets),
+    })); setActiveIdx(slides.length);
   }, [
     activeProductKind,
     slides,
@@ -7131,6 +7164,8 @@ ${jsonShapeLine}`;
       : generationSocialPlan?.deckDesign || result.deckDesign) : null;
     if (isSocialFreeGeneration && remix) generationBrand = { ...brand };
     else if (socialDeckDesign) generationBrand = { ...generationBrand, ...freeBrandPatch(socialDeckDesign) };
+    // Carrossel sem estilo escolhido sai no preset base, com o cabeçalho dele.
+    if (!remix && !isPresentationGeneration && !isSocialFreeGeneration && !effectiveVisualPresetDef) generationBrand = withBaseCarouselHeader(generationBrand);
     if (generationBrand.logoImageId) {
       try {
         const hydratedLogo = await resolveLogoDataUrl(generationBrand, {});
@@ -7368,7 +7403,10 @@ ${jsonShapeLine}`;
       // Marca efetiva e formato entram na conta: a composição já nasce acima
       // do selo/barra do rodapé e respeita o alinhamento declarado pelo preset.
       newSlides = applySocialVisualComposition(newSlides, {
-        preset: effectiveVisualPresetDef,
+        // Sem estilo escolhido (identidade própria com instruções de design), o
+        // card saía cru: texto solto sobre a foto. A base dá o desenho; cores e
+        // fontes continuam as da identidade.
+        preset: effectiveVisualPresetDef || visualPresets.find(p => p.id === BASE_CAROUSEL_VISUAL_PRESET_ID),
         photoRegion: cvStyle,
         brand: generationBrand,
         formato: fmt && fmt !== 'apresentacao' ? fmt : 'carrossel',
@@ -7400,6 +7438,17 @@ ${jsonShapeLine}`;
     );
     newSlides = concurrentMedia.slides;
     const concurrentMediaSlideIds = concurrentMedia.protectedSlideIds;
+    // Piso visual: Livre que reprova na própria conferência sai no preset base.
+    const freeFloor = isSocialFreeGeneration ? enforceSocialFreeFloor(newSlides, {
+      preset: visualPresets.find(p => p.id === BASE_CAROUSEL_VISUAL_PRESET_ID), brand: generationBrand, formato: generationFormat,
+      overrides: getSlideOverridesForPreset(BASE_CAROUSEL_VISUAL_PRESET_ID, visualPresets), narrative: effectiveMode,
+    }) : null;
+    const freeReplaced = !!freeFloor?.replaced;
+    const savedPresetId = freeReplaced ? BASE_CAROUSEL_VISUAL_PRESET_ID : generationPresetId || null;
+    if (freeReplaced) {
+      newSlides = freeFloor.slides;
+      toast('O desenho livre não passou na conferência de leitura. O carrossel saiu no padrão Caso de Marca, com o mesmo texto.', 'info', 8000);
+    }
     const socialVisualIssues = isSocialFreeGeneration ? socialFreeDeckViolations(newSlides, { formato: generationFormat }) : [];
     checkActive();
     if (!remix) {
@@ -7438,9 +7487,9 @@ ${jsonShapeLine}`;
             fmt: fmt && fmt !== 'apresentacao' ? fmt : 'carrossel',
             productKind: 'carrossel',
           }),
-      visualPreset: generationPresetId || null,
+      visualPreset: savedPresetId,
       ...(freeDeckDesign ? { presentationDeckDesign: freeDeckDesign } : {}),
-      ...(isSocialFreeGeneration ? {
+      ...(isSocialFreeGeneration && !freeReplaced ? {
         socialPlan: finalSocialPlan,
         socialDeckDesign,
         socialQuality: {
@@ -8111,8 +8160,17 @@ ${jsonShapeLine}`;
       caption:'',
       quickCardCount:1,
       quickPromptDraft:'',
-      visualPreset:isPresentation ? DEFAULT_PRESENTATION_VISUAL_PRESET_ID : null,
+      visualPreset:isPresentation ? DEFAULT_PRESENTATION_VISUAL_PRESET_ID : BASE_CAROUSEL_VISUAL_PRESET_ID,
     };
+    // Carrossel em branco nasce com desenho: sem estilo, a foto enviada ficava
+    // com o texto solto por cima.
+    if (!isPresentation) {
+      seed.brand = applyVisualPreset(identity, BASE_CAROUSEL_VISUAL_PRESET_ID, visualPresets);
+      seed.slides = restyleSocialSlides(seed.slides, {
+        preset: visualPresets.find(p => p.id === BASE_CAROUSEL_VISUAL_PRESET_ID), brand: seed.brand, formato: seed.fmt,
+        overrides: getSlideOverridesForPreset(BASE_CAROUSEL_VISUAL_PRESET_ID, visualPresets),
+      }).map(slide => ({ ...slide, socialDraft: true }));
+    }
     const projectName = String(name || '').trim()
       || (isPresentation ? 'Nova apresentação' : 'Novo carrossel');
     flushSync(() => {
@@ -8126,7 +8184,7 @@ ${jsonShapeLine}`;
     window.setTimeout(() => flushPersistRef.current?.(), 0);
     trackEvent('blank_project_created', { product:isPresentation ? 'apresentacao' : 'carrossel' });
     return true;
-  }, [creationSession, newDoc, setAppMode, setShellView]);
+  }, [creationSession, newDoc, visualPresets, setAppMode, setShellView]);
 
   // Um submit cria um único destino. Falha/cancelamento conservam esse rascunho
   // para repetir a tentativa; nunca reutilizamos o projeto anterior.
@@ -8203,6 +8261,13 @@ ${jsonShapeLine}`;
       // As escolhas do create_project (MCP) viram a criação de agora: não reabrem o assistente.
       pendingCreation: null,
     };
+    // O rascunho também nasce desenhado: se a criação falha ou é cancelada antes
+    // do texto, o projeto que sobra não tem card cru.
+    const draftPreset = visualPresets.find(p => p.id === seed.visualPreset && p.productKind !== 'apresentacao')
+      || visualPresets.find(p => p.id === BASE_CAROUSEL_VISUAL_PRESET_ID);
+    const designDraft = list => (isPresentation || projectHasCarouselContent(list) ? list
+      : restyleSocialSlides(list, { preset: draftPreset, brand: identity, formato: seed.fmt, overrides: getSlideOverridesForPreset(draftPreset.id, visualPresets) })
+        .map(slide => ({ ...slide, socialDraft: true })));
     let targetId;
     let readySlideId;
     // Flush the destination and its identity before the deferred generation.
@@ -8222,7 +8287,7 @@ ${jsonShapeLine}`;
       }
       setActiveBrandId(brandId);
       if (!target) {
-        const entry = newDoc(seed, String(draft.name || '').trim() || (isPresentation ? 'Nova apresentação' : 'Novo carrossel'), { shellView: 'home' });
+        const entry = newDoc(isPresentation ? seed : { ...seed, slides: designDraft([mkSlide(1, identity)]) }, String(draft.name || '').trim() || (isPresentation ? 'Nova apresentação' : 'Novo carrossel'), { shellView: 'home' });
         targetId = entry.id;
         readySlideId = entry.doc.slides[0].id;
       } else {
@@ -8230,7 +8295,7 @@ ${jsonShapeLine}`;
         readySlideId = slides[0]?.id;
         renameDoc(target.id, String(draft.name || '').trim() || activeEntry.name);
         (awaitingReview ? history.setSilent : history.set)(current => ({
-          ...current, ...seed,
+          ...current, ...seed, slides: designDraft(current.slides),
           ...(awaitingReview ? {
             // Roteiro mantido continua esperando; roteiro descartado sai antes do novo.
             presentationPlanReview: normalizePlanReviewRecord(keptReview),
@@ -9291,6 +9356,12 @@ Retorne APENAS JSON: ${refineAllWantsBody
         };
         return applyCompositionToSlide(base, composition, zonesByKey);
       });
+      // O template dá texto, cores e fontes; o desenho dos cards é o do preset base.
+      newSlides = composeImportedSlides(newSlides, {
+        preset: visualPresets.find(p => p.id === BASE_CAROUSEL_VISUAL_PRESET_ID), brand: hb,
+        formato: d.fmt && d.fmt !== 'apresentacao' ? d.fmt : 'carrossel',
+        overrides: getSlideOverridesForPreset(BASE_CAROUSEL_VISUAL_PRESET_ID, visualPresets),
+      });
       return docAfterReadyTemplate(d, { slides: newSlides, brand: hb, creativePreset: tpl.creativePreset });
     });
     setActiveIdx(0);
@@ -9406,7 +9477,7 @@ Retorne APENAS JSON: ${refineAllWantsBody
           ? '1 imagem do template não carregou. Toque no card para tentar de novo.'
           : `${failCount} imagens do template não carregaram. Toque no card para tentar de novo.`, 'warning', 5000);
     })();
-  }, [activeProductKind, fmt, history, toast, setSlides, hasOpenAI, openaiKey, imgParams, styleKit, activeEntry?.name]);
+  }, [activeProductKind, fmt, history, toast, setSlides, hasOpenAI, openaiKey, imgParams, styleKit, activeEntry?.name, visualPresets]);
 
   // Reordena slides (drag-and-drop)
   const reorderSlides = useCallback((from, to) => {

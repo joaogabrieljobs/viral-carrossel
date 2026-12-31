@@ -46,7 +46,7 @@ describe('miniaturas dos estilos', () => {
 
   it('cada estilo viral tem a própria foto de exemplo, sem repetir as das famílias', () => {
     const viral = VISUAL_PRESETS.filter((p) => !p.hidden && !p.isCustom && !p.socialFamily && p.productKind !== 'apresentacao').map((p) => p.id);
-    expect(viral.length).toBe(12);
+    expect(viral.length).toBe(13);
     expect(Object.keys(VIRAL_PRESET_COVER_PHOTO).sort()).toEqual([...viral].sort());
     const photos = [...Object.values(VIRAL_PRESET_COVER_PHOTO), ...Object.values(SOCIAL_FAMILY_COVER_PHOTO)];
     expect(new Set(photos).size).toBe(photos.length);

@@ -318,9 +318,18 @@ describe('trocar o padrão num projeto já gerado', () => {
     }
   });
 
-  it('projeto que nunca teve composição só recebe o reset do padrão', () => {
+  it('projeto montado à mão ganha o desenho do estilo, sem perder texto nem foto', () => {
+    const manuais = [{ id: 'a', title: 'T', subtitle: 'Apoio', overlay: 20, textShadow: false, bgImageId: 'x' }];
+    for (const novo of SOCIAIS.filter((p) => !p.isFree)) {
+      const [card] = restyleSocialSlides(manuais, { preset: novo, brand: applyVisualPreset({}, novo.id), formato: 'carrossel', overrides: getSlideOverridesForPreset(novo.id) });
+      expect(card, novo.id).toMatchObject({ id: 'a', title: 'T', subtitle: 'Apoio', bgImageId: 'x', socialVisualPresetId: novo.id });
+      expect(card.canvas.zones.title, novo.id).toBeTruthy();
+    }
+  });
+
+  it('com padrão personalizado, projeto que nunca teve composição só recebe o reset', () => {
     const manuais = [{ id: 'a', title: 'T', overlay: 20, textShadow: false, bgImageId: 'x' }];
-    const novo = SOCIAIS.find((p) => p.id === 'mood_sepia');
+    const novo = { id: 'meu', isCustom: true, brand: {} };
     const result = restyleSocialSlides(manuais, { preset: novo, brand: {}, formato: 'carrossel', overrides: { layout: 'bc' } });
     expect(result).toEqual([{ id: 'a', title: 'T', overlay: 20, textShadow: false, bgImageId: 'x', layout: 'bc' }]);
   });

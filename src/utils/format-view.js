@@ -323,7 +323,24 @@ export function applyPhotoSwapSlides(doc, nextSlides) {
     if (identity === 'none' || identity === slideImageIdentity(old)) continue;
     formatViews = dropPhotoFramingFromViews(formatViews, slide.id);
   }
-  return { ...doc, slides: nextSlides, ...(formatViews !== doc.formatViews ? { formatViews } : {}) };
+  const slides = nextSlides.map(slide => (before.has(slide?.id) ? settleSocialDraft(before.get(slide.id), slide, {}) : slide));
+  return { ...doc, slides, ...(formatViews !== doc.formatViews ? { formatViews } : {}) };
+}
+
+const DRAFT_TEXT_KEYS = ['title', 'subtitle', 'bodyAfterImage'];
+const slideHasPhoto = slide => !!(slide?.bgImage || slide?.bgImageId || slide?.bgImageAssetId);
+
+/**
+ * Card criado vazio (`socialDraft`): o desenho foi calculado sem foto e sem
+ * texto. Enquanto a pessoa preenche, ele é refeito; no primeiro ajuste manual
+ * de layout, tamanho ou cor o card passa a ser dela e não muda mais sozinho.
+ */
+function settleSocialDraft(before, after, patch) {
+  if (!after?.socialDraft || !after.socialArt) return after;
+  const photoChanged = slideImageIdentity(before) !== slideImageIdentity(after);
+  if (!photoChanged && VIEW_KEYS.some(key => patch[key] !== undefined)) return { ...after, socialDraft: undefined };
+  if (slideHasPhoto(before) === slideHasPhoto(after) && !DRAFT_TEXT_KEYS.some(key => before[key] !== after[key])) return after;
+  return { ...after, ...socialFormatPatch(after, 'carrossel') };
 }
 
 /**
@@ -385,7 +402,10 @@ export function applyFormatEdit(doc, index, patch) {
       })),
     };
   }
-  return isPhotoSwap(slide, patch) ? settlePhotoSwap(next, index, patch) : next;
+  const settled = isPhotoSwap(slide, patch) ? settlePhotoSwap(next, index, patch) : next;
+  const drafted = settleSocialDraft(slide, settled.slides[index], patch);
+  return drafted === settled.slides[index] ? settled
+    : { ...settled, slides: settled.slides.map((item, i) => (i === index ? drafted : item)) };
 }
 
 /**

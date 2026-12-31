@@ -10,7 +10,7 @@ import { ownPhotoOverlay } from './slide-logo.js';
  * @param {Array<object|null>} imagePayloads — cada item é o patch de imagem (`bgImage`/`bgImageId`) ou null
  * @param {(n: number, brand: object|null) => object} mkSlide
  * @param {object|null} brand
- * @param {{ isPresentation?: boolean }} [opts]
+ * @param {{ isPresentation?: boolean, design?: Function }} [opts] — `design(antes, depois, isPresentation)` desenha os cards novos
  */
 export function applyBatchPhotosToSlides(slides, imagePayloads, mkSlide, brand, opts = {}) {
   const list = Array.isArray(slides) ? slides : [];
@@ -68,7 +68,7 @@ export function applyBatchPhotosToSlides(slides, imagePayloads, mkSlide, brand, 
     }
   }
 
-  return next;
+  return opts.design ? opts.design(list, next, isPresentation) : next;
 }
 
 const IMPORT_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp']);

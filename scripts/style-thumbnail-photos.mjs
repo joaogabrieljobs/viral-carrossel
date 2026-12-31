@@ -37,4 +37,5 @@ export const VIRAL_PRESET_COVER_PHOTO = Object.freeze({
   cinematic_hybrid: 'cinematic-4',  // luzes da cidade à noite: noir
   authority_black: 'typographic-2', // mesa de trabalho em preto e branco: autoridade
   minimal_clean: 'modular-1',       // caderno e caneta em fundo claro: poucos elementos
+  caso_de_marca: 'caso-0',          // leão metade gravura, metade ícone: assunto único e forte
 });

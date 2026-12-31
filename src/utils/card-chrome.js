@@ -178,6 +178,19 @@ export function photoBehindHeaderChrome(slide, { imgErr = false } = {}) {
   return !zona || (zona.y <= 3 && zona.y + zona.h >= 6 && zona.x <= 5 && zona.x + zona.w >= 95);
 }
 
+/**
+ * Cabeçalho da marca sobre foto sem degradê próprio. Foto em faixa no topo não
+ * recebe o escurecimento da foto cheia, e nome e ano brancos sumiam em foto
+ * clara. Só vale para card composto com as tintas medidas (`photoInks`):
+ * projeto salvo antes disso desenha como sempre.
+ */
+export function headerNeedsPhotoShade(slide, { hasHeader = false, photoBehind = false } = {}) {
+  const art = slide?.socialArt;
+  if (!art || !hasHeader || !photoBehind) return false;
+  if (art.family === 'caso_de_marca') return true;
+  return !!art.photoInks && !(slide.overlayMode === 'scrim' && Number.isFinite(slide.socialScrimTop));
+}
+
 /** Caixa percentual efetiva do chrome Livre, incluindo deslocamentos manuais.
  * A detecção antiga continua medindo sua faixa fixa para os estilos legados. */
 export function photoBehindChromeRect(slide, rect, { imgErr = false, element = '' } = {}) {

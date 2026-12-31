@@ -39,9 +39,9 @@ function marcaPreenchida(id) {
 }
 
 describe('12 estilos — catálogo e identidade', () => {
-  it('os 12 IDs não mudam, estão visíveis e cada um tem composição própria', () => {
+  it('os 13 IDs não mudam, estão visíveis e cada um tem composição própria', () => {
     const ids = ['sports_editorial', 'case_study_neon', 'mood_sepia', 'bold_promo_rosa', 'reflexivo_cream', 'tabloid_keywords',
-      'editorial_magazine', 'luxury_hybrid', 'viral_hype_dark', 'cinematic_hybrid', 'authority_black', 'minimal_clean'];
+      'editorial_magazine', 'luxury_hybrid', 'viral_hype_dark', 'cinematic_hybrid', 'authority_black', 'minimal_clean', 'caso_de_marca'];
     expect(VIRAL_STYLE_KEYS).toEqual(ids);
     for (const id of ids) {
       const p = preset(id);
@@ -56,7 +56,7 @@ describe('12 estilos — catálogo e identidade', () => {
       const s = VIRAL_STYLES[id];
       return JSON.stringify([s.devices, s.align, s.pick.photo, s.pick.opener, s.grounds, s.pillRole]);
     }));
-    expect(assinaturas.size).toBe(12);
+    expect(assinaturas.size).toBe(13);
   });
 
   it('uma página usa só as duas fontes do estilo', () => {

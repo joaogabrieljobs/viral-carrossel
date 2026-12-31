@@ -149,6 +149,18 @@ export const VIRAL_STYLES = Object.freeze({
     photo: { filter: 'saturate(0.95) contrast(1.02)', directionEn: 'Clean bright photography, few elements, tidy light background, sharp subject with generous empty space.', direction: 'Foto limpa e clara, poucos elementos, fundo claro e organizado, assunto nítido com muito espaço livre.' },
     devices: 'minimalClean',
   }),
+  // Pedido do João (28/12/2026), na linha das referências que ele mandou: a foto
+  // é o assunto, o título fica na base em caixa normal com um trecho na cor de
+  // destaque. Serve também de base para o card que ficaria sem estilo.
+  caso_de_marca: v({
+    id: 'caso_de_marca', presetId: 'caso_de_marca', label: 'Caso de Marca', align: 'left',
+    intent: 'Caso de marca: foto inteira como assunto, base escura, título grande em caixa normal com um trecho laranja, cabeçalho pequeno de 3 colunas e afirmação em chão laranja.',
+    scale: { cover: 112, statement: 152, opener: 104, development: 100, photo: 100, list: 92, closing: 108, body: 46, support: 42 },
+    pillRole: 'swipe', grounds: { statement: 'accent' },
+    pick: { cover: ['vCaseBleed', 'vCoverType'], opener: 'vDevBlock', development: ['vDevBlock', 'vDevBlock'], photo: ['vCasePhoto', 'vCaseBleed'], statement: 'vStatement', list: 'vList', comparison: 'compare', closing: ['vCaseBleed', 'vCoverType'] },
+    photo: { filter: 'contrast(1.04) saturate(1.06)', directionEn: 'One single striking subject that explains the idea on its own, large in the upper two thirds of the frame, plain or single-colour background, studio-quality light, rich colour. Keep the lower third simple and dark enough for the headline. No text, no logos.', direction: 'Um só assunto forte, que explique a ideia sozinho, grande nos dois terços de cima, fundo liso ou de uma cor, luz de estúdio e cor viva. Terço de baixo simples para o título. Sem texto e sem logo.' },
+    devices: 'caso',
+  }),
 });
 
 export const VIRAL_STYLE_KEYS = Object.freeze(Object.keys(VIRAL_STYLES));

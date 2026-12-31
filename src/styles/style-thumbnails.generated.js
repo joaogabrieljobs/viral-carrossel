@@ -4,6 +4,7 @@ export const STYLE_THUMBNAILS = Object.freeze({
   "authority_black": "/style-thumbs/authority_black.jpg?v=0ba9f1db23",
   "bold_promo_rosa": "/style-thumbs/bold_promo_rosa.jpg?v=c788e9f960",
   "case_study_neon": "/style-thumbs/case_study_neon.jpg?v=3219ed5ff6",
+  "caso_de_marca": "/style-thumbs/caso_de_marca.jpg?v=6db3be6e41",
   "cinematic_hybrid": "/style-thumbs/cinematic_hybrid.jpg?v=64fb8b5a41",
   "editorial_magazine": "/style-thumbs/editorial_magazine.jpg?v=be15450bd2",
   "luxury_hybrid": "/style-thumbs/luxury_hybrid.jpg?v=ff75a3e643",

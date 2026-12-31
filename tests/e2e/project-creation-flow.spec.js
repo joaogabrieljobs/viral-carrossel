@@ -527,6 +527,8 @@ test('falha mantém escolhas e repetir usa o mesmo destino sem duplicação', as
   const drafts = await library(page);
   const destination = drafts.find(p => p.name === 'Projeto para retomar');
   expect(destination).toBeTruthy();
+  // O rascunho que sobra da falha já nasce com o desenho de um preset, nunca cru.
+  expect(destination.doc.slides.every(s => s.socialArt && s.socialVisualPresetId)).toBe(true);
   await wizard.getByRole('button', { name: 'Alterar identidade', exact: true }).click();
   await wizard.getByRole('radio', { name: /^Personalizar agora/ }).click();
   await wizard.getByRole('combobox', { name: /^Marca deste projeto/ }).selectOption('__new__');

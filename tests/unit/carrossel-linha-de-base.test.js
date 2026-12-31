@@ -59,10 +59,10 @@ function linhaDeBase(estilo, formato) {
 
 const ESPERADO = JSON.parse(readFileSync(new URL('../fixtures/carrossel-linha-de-base-esperado.json', import.meta.url), 'utf8')).casos;
 
-describe('linha de base da composição do carrossel (8 cards, 21 estilos, 3 formatos)', () => {
+describe('linha de base da composição do carrossel (8 cards, 22 estilos, 3 formatos)', () => {
   it('o deck fixo tem os oito papéis na ordem', () => {
     expect(deck.cards.map((c) => c.papel)).toEqual(['capa', 'abertura', 'desenvolvimento', 'desenvolvimento', 'foto', 'afirmação', 'lista', 'fecho']);
-    expect(ESTILOS).toHaveLength(21);
+    expect(ESTILOS).toHaveLength(22);
     for (const estilo of ESTILOS) expect(presetDoEstilo(estilo), estilo).toBeTruthy();
   });
 

@@ -26,12 +26,13 @@ import { VcBgPatternLayer, CultureInlineRich, CultureRichParagraphs, OverflowSca
 import { useTitleStackingGuard } from './useTitleStackingGuard.js';
 import { titleBottomReservePx } from '../../utils/title-stacking.js';
 import { vcHexToRgb, vcNormalizeHex, vcRelLuminance01, cultureReadableInks, inkIfReadable, accentInkOnSurface } from '../../utils/brand-visuals.js';
+import { keepPriceTogether } from '../../utils/price-text.js';
 import { displayListMarkers } from '../../utils/list-markers.js';
 import { groundInks, slidePaletteOverrides } from '../../utils/presentation-families.js';
 import { resolvePresetChrome, PLACEHOLDER_HANDLE } from '../../utils/preset-tokens.js';
 import { localizeFixedLabel } from '../../utils/fixed-labels.js';
 import { ContentLabelLanguageContext } from '../../utils/content-label-language.js';
-import { cultureHeaderInks, footerChromeReservePx, footerGuardApplies, footerPillBottomPx, footerPillColors, photoBehindHeaderChrome, photoBehindChromeRect, textZonesAboveFooter, STORIES_FOOTER_LIFT, socialFreeChromeGeometry } from '../../utils/card-chrome.js';
+import { cultureHeaderInks, footerChromeReservePx, footerGuardApplies, footerPillBottomPx, footerPillColors, photoBehindHeaderChrome, headerNeedsPhotoShade, photoBehindChromeRect, textZonesAboveFooter, STORIES_FOOTER_LIFT, socialFreeChromeGeometry } from '../../utils/card-chrome.js';
 import { titleLetterSpacingEm } from '../../utils/title-tracking.js';
 import { photoPlaceholderRect } from '../../utils/photo-placeholder.js';
 import { cultureAccentRenderablePieces } from '../../utils/text-spans.js';
@@ -90,8 +91,8 @@ function presentationReadingScaleFloor(slide, frame, sizes, fallback) {
 function textoComDestaque(text, spans, accentColor, accentWeight) {
   const t = displayListMarkers(text);
   if (!t) return t;
-  const pieces = cultureAccentRenderablePieces(t, spans);
-  if (!pieces.some((p) => p.type === 'accent' || p.type === 'italic')) return t;
+  const pieces = cultureAccentRenderablePieces(t, spans).map(p => ({ ...p, v: keepPriceTogether(p.v) }));
+  if (!pieces.some((p) => p.type === 'accent' || p.type === 'italic')) return keepPriceTogether(t);
   return pieces.map((p, i) => {
     if (p.type === 'accent') {
       return <span key={i} data-vc-destaque style={{ color: accentColor || 'inherit', fontWeight: accentWeight }}>{p.v}</span>;
@@ -155,9 +156,14 @@ function socialScrimGradient(slide) {
   const { strong, base } = socialScrimAlphas(slide);
   const top = Math.round(strong * 0.9 * 100) / 100;
   // Sumiço em curva acima do texto: sem linha de corte na foto.
-  const fadeEnd = Math.min(100, t + scrimFadeLength(t));
+  // Caso de Marca: a foto é o assunto, então a proteção some logo acima do texto
+  // e o topo só escurece quando há cabeçalho (ver brandHeaderChrome). 
+  const fotoAssunto = slide.socialArt?.archetype === 'vCaseBleed';
+  const fadeEnd = Math.min(100, t + (fotoAssunto ? 24 : scrimFadeLength(t)));
   // Pé do card não precisa ser mais escuro que o corpo do texto: meio-termo, sem bloco preto.
   const foot = Math.round(((base + strong) / 2) * 100) / 100;
+  // Caso de Marca: atrás do texto a base fecha quase no preto, como nas referências do João (28/12/2026).
+  if (fotoAssunto) return easedScrimGradient('to top', [[0, 0.97], [t * 0.6, Math.max(strong, 0.93)], [t, Math.max(top, 0.72)], [fadeEnd, 0]]);
   return `${easedScrimGradient('to top', [[0, foot], [t * 0.55, strong], [t, top], [fadeEnd, 0]])}, ${easedScrimGradient('to bottom', [[0, ov * 0.6], [17, 0]])}`;
 }
 
@@ -2670,11 +2676,17 @@ const SlideCardInner = React.forwardRef(({
             x: headerPosition.left / f.w * 100, y: headerPosition.top / f.h * 100,
             w: (f.w - headerPosition.left - headerPosition.right) / f.w * 100, h: freeChromeGeometry.headerHeightPx / f.h * 100,
           }, { imgErr, element: 'headerBar' }) : photoBehindHeaderChrome(slide, { imgErr });
-          const headerColor = freeChrome ? freeChromeInk : fotoAtrasDoTopo ? 'rgba(255,255,255,0.85)' : (displayBodyInk || '#555');
+          // Nome e ano legíveis também sobre foto clara, só com cabeçalho.
+          const sombraDoTopo = !freeChrome && headerNeedsPhotoShade(slide, { hasHeader: hasHeaderBar, photoBehind: fotoAtrasDoTopo });
+          const headerColor = freeChrome ? freeChromeInk : sombraDoTopo ? '#fff' : fotoAtrasDoTopo ? 'rgba(255,255,255,0.85)' : (displayBodyInk || '#555');
           const badgeBg = freeChrome ? slideCardBg : fotoAtrasDoTopo ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0.12)';
           const badgeColor = freeChrome ? freeChromeInk : fotoAtrasDoTopo ? '#fff' : (displayBodyInk || '#222');
           return (
             <>
+              {sombraDoTopo && <div aria-hidden="true" style={{
+                position:'absolute', top:0, left:0, right:0, height:'17%', zIndex:5, pointerEvents:'none',
+                background: easedScrimGradient('to bottom', [[0, 0.62], [32, 0.55], [100, 0]]),
+              }} />}
               {hasHeaderBar && (
                 <div data-vc-chrome="headerBar" {...mov('headerBar', {
                   position:'absolute', ...headerPosition,

@@ -882,6 +882,48 @@
     "ff0e60cc83f9649f",
     "2d2be2279ebc9b3a"
    ]
+  },
+  "caso_de_marca|carrossel": {
+   "hash": "3669524406b4f647",
+   "sequencia": "cover:vCaseBleed opener:vDevBlock development:vDevBlock statement:vStatement photo:vCasePhoto statement:vStatement list:vList closing:vCaseBleed",
+   "cards": [
+    "c80a92cc09ee0c0c",
+    "cce81ce81437915b",
+    "c4f4f946eb3e4cdc",
+    "54a0a18602f44a9a",
+    "eeb5cfe3cff445fa",
+    "cab3577d264c3884",
+    "967a3c03c0fc9657",
+    "1f54471bd149972c"
+   ]
+  },
+  "caso_de_marca|quadrado": {
+   "hash": "cb06ef941fc7804a",
+   "sequencia": "cover:vCaseBleed opener:vDevBlock development:vDevBlock statement:vStatement photo:vCasePhoto statement:vStatement list:vList closing:vCaseBleed",
+   "cards": [
+    "27d2936c3fab64a7",
+    "51781134317760fc",
+    "5428569ef52daa4f",
+    "bc264e5291f50dd6",
+    "3968de411cef78c5",
+    "79a9d19e6c31c71b",
+    "fecc6c3b42d1844f",
+    "b797f3945f3ecdc9"
+   ]
+  },
+  "caso_de_marca|stories": {
+   "hash": "e9bfc095a8b6192c",
+   "sequencia": "cover:vCaseBleed opener:vDevBlock development:vDevBlock statement:vStatement photo:vCasePhoto statement:vStatement list:vList closing:vCaseBleed",
+   "cards": [
+    "72b47fde4516fb7a",
+    "633c65c9495e06e9",
+    "3f79365f58f2a3d7",
+    "59385499b304695b",
+    "2456abec21df0048",
+    "59385499b304695b",
+    "2660c8f44ebe1fc2",
+    "a724751c61d42336"
+   ]
   }
  }
 }

@@ -9,10 +9,10 @@ import { quickVisiblePresets } from '../../src/components/panels/QuickAdjustment
 import { recommendedGenerationVisualPreset } from '../../src/utils/generation-visual-choice.js';
 
 describe('Livre social: escolha explícita, preservando o catálogo atual', () => {
-  it('acrescenta o preset virtual a um catálogo próprio, sem alterar os 21 estilos', () => {
+  it('acrescenta o preset virtual a um catálogo próprio, sem alterar os 22 estilos', () => {
     const free = catalog.FREE_SOCIAL_VISUAL_PRESET;
     expect(free).toMatchObject({ id: 'social_free', productKind: 'carrossel', isFree: true, hidden: true, generationOnly: true });
-    expect(catalog.VISUAL_PRESETS).toHaveLength(21);
+    expect(catalog.VISUAL_PRESETS).toHaveLength(22);
     expect(catalog.VISUAL_PRESETS.some(p => p.id === 'social_free')).toBe(false);
     expect(catalog.SOCIAL_VISUAL_PRESET_CATALOG).toEqual([...catalog.VISUAL_PRESETS, free]);
   });
@@ -27,7 +27,7 @@ describe('Livre social: escolha explícita, preservando o catálogo atual', () =
 
   it('as recomendações por narrativa permanecem iguais às do catálogo anterior', () => {
     const presets = catalog.SOCIAL_VISUAL_PRESET_CATALOG || [];
-    expect(presets.length).toBe(22);
+    expect(presets.length).toBe(23);
     for (const narrative of ['none', 'editorial', 'how_to', 'storytelling', 'viral', 'pain', 'deep', 'jornalistico', 'sensacionalista', 'tendencia_cultura', 'quick_erro_comum', 'quick_tendencia', 'quick_decodificacao', 'quick_comportamento']) {
       const options = { productKind: 'carrossel', narrative };
       expect(recommendedGenerationVisualPreset({ ...options, presets })?.id)

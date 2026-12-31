@@ -118,6 +118,32 @@ function supportChars(slide) {
 }
 
 /**
+ * Posição da foto escolhida na criação (29/12/2026). Fica em `socialArt` para
+ * valer também na troca de formato. Antes o card saía cru nesse caminho.
+ */
+const PHOTO_BANDS = { inset_h_top: 'top', inset_h_middle: 'middle', inset_h_narrow_mid: 'middle', inset_h_bottom: 'bottom' };
+const BAND_GAP = 3;
+
+/** Empilha foto, título e apoio na ordem pedida; a foto fica com toda a altura que o texto não usa. */
+function stackPhotoBand(fit, band, { top, base, x, hasSub }) {
+  const w = 100 - 2 * x;
+  const titleH = Math.min(fit.title.h, fit.titleUsed + 1);
+  const subH = hasSub ? Math.max(6, fit.subUsed + 1) : 0;
+  const text = titleH + (hasSub ? subH + BAND_GAP / 2 : 0);
+  const photoH = Math.max(20, base - top - text - BAND_GAP * (band === 'middle' && hasSub ? 1.5 : 1));
+  const order = band === 'top' ? ['photo', 'title', 'subtitle'] : band === 'middle' ? ['title', 'photo', 'subtitle'] : ['title', 'subtitle', 'photo'];
+  const heights = { photo: photoH, title: titleH, subtitle: subH };
+  const out = {}; let y = top;
+  order.forEach((key, i) => {
+    out[key] = box(x, round2(y), w, round2(Math.max(1, heights[key])));
+    if (key === 'subtitle' && !hasSub) return;
+    const next = order[i + 1];
+    y += heights[key] + (key !== 'photo' && next !== 'photo' ? BAND_GAP / 2 : BAND_GAP);
+  });
+  return out;
+}
+
+/**
  * Composições editáveis para presets sociais; nunca reescreve conteúdo.
  *
  * `brand` é a marca efetiva do projeto (já com o preset mesclado) e `formato`
@@ -133,9 +159,10 @@ function supportChars(slide) {
 export function applySocialVisualComposition(slides, { preset, photoRegion = 'full', brand = null, formato = 'carrossel', narrative = 'editorial', deckDesign, plan } = {}) {
   if (!preset || preset.productKind === 'apresentacao') return slides;
   if (isFreeSocialPreset(preset)) return applyFreeSocialDesign(slides, { preset, brand, formato, narrative, deckDesign, plan });
-  if (photoRegion !== 'full') return slides;
+  const photoBand = PHOTO_BANDS[photoRegion];
+  if (photoRegion !== 'full' && !(photoBand && usesSocialLibrary(preset))) return slides;
   const source = Array.isArray(slides) && slides.some(hasSocialFreeState) ? slides.map(stripSocialFreeSlideFields) : slides;
-  if (usesSocialLibrary(preset)) return composeSocialLibrary(source, { preset, brand, formato, narrative });
+  if (usesSocialLibrary(preset)) return composeSocialLibrary(source, { preset, brand, formato, narrative, photoBand });
   return applySocialVisualCompositionV3(source, { preset, photoRegion, brand, formato });
 }
 
@@ -222,7 +249,8 @@ export const SOCIAL_COMPOSITION_FIELDS = ['socialComposition', 'socialCompositio
  * sombra" da composição: texto direto sobre a foto. Aqui, projeto que nasceu
  * composto é recomposto com o padrão novo; se o padrão não tem composição
  * própria (personalizado), o card volta ao clássico já com véu e sombra.
- * Projeto que nunca foi composto recebe só o reset, como antes.
+ * Projeto que nunca foi composto também ganha o desenho do estilo escolhido;
+ * com padrão personalizado recebe só o reset, como antes.
  */
 export function restyleSocialSlides(slides, { preset, brand = null, formato = 'carrossel', overrides = {}, narrative = 'editorial', deckDesign, plan } = {}) {
   if (!Array.isArray(slides)) return slides;
@@ -231,7 +259,9 @@ export function restyleSocialSlides(slides, { preset, brand = null, formato = 'c
   if (isFreeSocialPreset(preset)) return applyFreeSocialDesign(slides, { preset, brand, formato, narrative, deckDesign, plan });
   const eraComposto = slides.some((slide) => slide?.socialComposition);
   const base = slides.map((slide) => ({ ...stripSocialFreeSlideFields(slide), ...overrides }));
-  if (!eraComposto && !(preset?.socialFamily && usesSocialLibrary(preset))) return base;
+  // Os estilos virais entram na mesma regra das famílias (28/12/2026): só o
+  // reset deixava o texto solto sobre a foto num projeto montado à mão.
+  if (!eraComposto && (preset?.isCustom || !usesSocialLibrary(preset))) return base;
   const recomposto = applySocialVisualComposition(base, { preset, brand, formato, narrative });
   if (recomposto !== base) return recomposto.map((slide, index) => preserveSocialNativeBlockZone(slide, slides[index]));
   return base.map((slide, index) => {
@@ -243,6 +273,25 @@ export function restyleSocialSlides(slides, { preset, brand = null, formato = 'c
 }
 
 
+/**
+ * Cards criados pela pessoa (botão, várias fotos, projeto novo), de `from` em
+ * diante, com o desenho do projeto. Sem isto entravam crus: texto solto sobre
+ * a foto. O card repetido no fim evita que o último nasça como fechamento.
+ * `socialDraft` deixa o desenho acompanhar o que ela preencher.
+ */
+export function designAddedSlides(slides, from, { preset, brand, overrides = {}, repeatLast = true } = {}) {
+  if (!Array.isArray(slides) || from >= slides.length || !(isFreeSocialPreset(preset) || usesSocialLibrary(preset))) return slides;
+  // No Livre, o card novo segue a paleta e as fontes que o carrossel já tem.
+  const designed = restyleSocialSlides(repeatLast ? [...slides, slides.at(-1)] : slides, { preset, brand, formato: 'carrossel', overrides,
+    deckDesign: slides.find((slide) => slide?.socialDeckDesign)?.socialDeckDesign });
+  return slides.map((slide, i) => (i < from ? slide : { ...designed[i], socialDraft: true }));
+}
+
+/** Estilo que os cards já têm, mesmo quando o projeto não guarda um escolhido. */
+export function designedPresetId(slides, visualPreset = null) {
+  if (!Array.isArray(slides) || !slides.some((slide) => slide?.socialArt)) return null;
+  return visualPreset || slides.find((slide) => slide?.socialVisualPresetId)?.socialVisualPresetId || null;
+}
 
 /* ================================================================== */
 /* Biblioteca v4 — famílias + sequência + recomposição por formato     */
@@ -415,6 +464,11 @@ function fitDensity(L, slide, F, typo) {
   supportPx = Math.max(28, Math.min(supportPx, bodyPx - 6));
   const wordLimited = titlePx < Math.max(56, bodyPx * 1.6);
   for (let i = 0; i < 12 && needBody() > H(S) && bodyPx > 30; i += 1) { bodyPx = Math.max(30, bodyPx - 2); supportPx = Math.max(28, supportPx - 2); }
+  // Apoio recuado que não cabe no piso: a coluna abre até a margem do título.
+  // Sem isso o render encolhia a letra ao lado de um espaço vazio.
+  if (stacked && needBody() > H(S) && S.x > T.x + 0.5 && !(P && !L.onPhoto && P.y < S.y + S.h && P.y + P.h > S.y)) {
+    S.w += S.x - T.x; S.x = T.x;
+  }
   // Bloco agrupado: com título ancorado em cima, o apoio sobe para logo
   // abaixo das linhas reais do título (sem o vão fixo entre caixas).
   if (stacked && (L.anchors?.title || 'start') === 'start') {
@@ -577,7 +631,8 @@ export function socialFormatPatch(slide, formato = 'carrossel') {
   if (!art || !SOCIAL_COMPOSERS[art.family]) return {};
   const F = { ...formatFrame(formato) };
   const photo = hasPhoto(slide);
-  let L = socialCardLayout(art.family, art.fn, { formato, photo, structured: art.structured, variant: art.variant, topReserve: logoTopReserve(art.logo, F) });
+  const band = photo && art.photoBand ? art.photoBand : null;
+  let L = socialCardLayout(art.family, art.fn, { formato, photo, structured: art.structured, variant: art.variant, topReserve: logoTopReserve(art.logo, F), band: !!band });
   if (slide.socialNativeBlocksFromFree && art.structured && !photo && !L.evidence) {
     L = socialCardLayout(art.family, 'comparison', { formato, photo: false, structured: true, variant: art.variant, topReserve: logoTopReserve(art.logo, F) });
   }
@@ -659,9 +714,17 @@ export function socialFormatPatch(slide, formato = 'carrossel') {
   }
   // Depois de todos os ajustes, a caixa do título continua fora da logo.
   ({ title: fit.title, subtitle: fit.subtitle } = clearTopLogo({ title: fit.title, subtitle: fit.subtitle }, logoBox));
+  if (band) {
+    Object.assign(fit, stackPhotoBand(fit, band, {
+      top: Math.max(F.t, logoTopReserve(art.logo, F)), x: F.e, hasSub,
+      base: 100 - Math.max(F.b, art.footer?.[F.key] || 0, logoBox && !logoBox.top ? 100 - logoBox.y0 + logoBox.gapY : 0),
+    }));
+  }
   const finalL = { ...L, photo: fit.photo || L.photo, title: fit.title, subtitle: fit.subtitle, hasSub, subUsed: fit.subUsed, titleUsed: fit.titleUsed };
   const guarded = guardChrome({ ...finalL, chrome: socialDevices(art.family, art.fn, finalL, formato, { photo: !!L.photo, topReserve: logoTopReserve(art.logo, F) }) }, F,
     { footerPct: art.footer?.[F.key] || 0, logoCorner: art.logoCorner });
+  // Texto no limite: o rótulo decorativo do pé encostava na última linha do apoio.
+  if (fit.over) guarded.chrome = guarded.chrome.filter((d) => !(d.t === 'text' && d.y >= fit.subtitle.y));
   const zones = {
     photo: fit.photo || L.photo || box(96, 94, 1, 1),
     title: fit.title,
@@ -828,8 +891,24 @@ function socialRhythm(slides, { assigned, assignedVariants, familyKey, formato, 
   const keyOf = (slide, fn, variant) => {
     const art = artFor(slide, fn, variant);
     const patch = socialFormatPatch({ ...slide, socialArt: art }, formato);
-    return { key: socialRhythmKey({ ...slide, ...patch, socialCompositionVersion: SOCIAL_LIBRARY_VERSION }, formato), over: patch.socialArt.density === 'over' };
+    return { key: socialRhythmKey({ ...slide, ...patch, socialCompositionVersion: SOCIAL_LIBRARY_VERSION }, formato), over: patch.socialArt.density === 'over', photo: patch.canvas?.zones?.photo };
   };
+  // Texto dentro do teto do app que não cabe na página sorteada (João,
+  // 29/12/2026: nada sai abaixo do padrão): o card vai para outra página do
+  // mesmo estilo em que cabe, com a foto. Se nenhuma serve, fica a de sempre.
+  slides.forEach((slide, i) => {
+    // Capa e fecho entram aqui: só ajuste da pessoa trava.
+    if (rhythmLocked(slide, 1, 3, presetId) || !keyOf(slide, functions[i], variants[i]).over) return;
+    const photo = hasPhoto(slide);
+    const edge = i === 0 || i === count - 1;
+    const fns = edge || !['photo', ...TEXT_FUNCTIONS].includes(functions[i]) ? [functions[i]] : [functions[i], ...(photo ? ['photo'] : []), ...TEXT_FUNCTIONS];
+    for (const fn of new Set(fns)) for (let v = 0; v < (Array.isArray(family.pick[fn]) ? family.pick[fn].length : 1); v += 1) {
+      const option = keyOf(slide, fn, v);
+      if (option.over || (photo && !(option.photo?.w > 2 && option.photo?.h > 2))) continue;
+      functions[i] = fn; variants[i] = v;
+      return;
+    }
+  });
   const keys = slides.map((slide, i) => (slide.visualPresetId && slide.visualPresetId !== presetId
     ? null : keyOf(slide, functions[i], variants[i]).key));
   const choices = (slide, i) => {
@@ -895,7 +974,7 @@ function photoInksFor(slide, brand) {
   };
 }
 
-function composeSocialLibrary(slides, { preset, brand, formato, narrative }) {
+function composeSocialLibrary(slides, { preset, brand, formato, narrative, photoBand }) {
   if (!Array.isArray(slides) || !slides.length) return slides;
   const base = brand || preset.brand || {};
   const familyKey = socialFamilyFor(preset, base);
@@ -926,6 +1005,7 @@ function composeSocialLibrary(slides, { preset, brand, formato, narrative }) {
     logoCorner: logoCornerFor(base, slide), logo: logoCornerFor(base, slide) ? { pos: logoCornerFor(base, slide), size: slide.logoSize ?? base.logoSize ?? SOCIAL_LOGO_SIZE_DEFAULT, ...(base.showHandle ? { drop: true } : {}) } : null, labelFont: ownType ? (family.type.label || null) : null, ownType, viral,
     signatureOnPhoto: viral && luminance(base.titleColor) != null && luminance(base.titleColor) < 0.6,
     photoInks: photoInksFor(slide, base),
+    ...(photoBand ? { photoBand } : {}),
   });
   const { functions, variants } = socialRhythm(slides, { assigned, assignedVariants, familyKey, formato, artFor, presetId: preset.id });
   return slides.map((slide, index) => {

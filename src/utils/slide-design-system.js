@@ -216,6 +216,7 @@ export const VISUAL_TO_CREATIVE_PRESET = {
   cinematic_hybrid: 'tendencia_cultura',
   authority_black: 'quick_erro_comum',
   minimal_clean: 'livre',
+  caso_de_marca: 'livre',
   // Famílias v4: só para a etiqueta "combina com seu conteúdo" no seletor.
   // Aplicar uma família não troca o pacote (ver applyVisualPresetToCard e a
   // troca de padrão no editor).

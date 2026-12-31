@@ -30,12 +30,12 @@ const sequencia = (carga = 'balanceado') => {
 const presetDe = (fam) => SOCIAL_FAMILY_PRESETS.find((p) => p.socialFamily === fam);
 
 describe('biblioteca v4 — catálogo', () => {
-  it('nove famílias visíveis num grupo próprio, depois dos 12 estilos', () => {
+  it('nove famílias visíveis num grupo próprio, depois dos 13 estilos', () => {
     expect(SOCIAL_FAMILY_KEYS).toHaveLength(9);
     const visiveis = VISUAL_PRESETS.filter((p) => !p.hidden);
-    expect(visiveis.slice(0, 12).map((p) => p.id)).toEqual(Object.keys(LEGACY_SOCIAL_STYLE_FAMILY));
-    expect(visiveis.slice(12).map((p) => p.socialFamily)).toEqual(SOCIAL_FAMILY_KEYS);
-    for (const p of visiveis.slice(12)) expect(p.presetGroup).toBe('familias-editoriais');
+    expect(visiveis.slice(0, 13).map((p) => p.id)).toEqual([...Object.keys(LEGACY_SOCIAL_STYLE_FAMILY), 'caso_de_marca']);
+    expect(visiveis.slice(13).map((p) => p.socialFamily)).toEqual(SOCIAL_FAMILY_KEYS);
+    for (const p of visiveis.slice(13)) expect(p.presetGroup).toBe('familias-editoriais');
     // Cada um dos 12 compõe com a própria linguagem (não vira a família relacionada).
     for (const id of Object.keys(LEGACY_SOCIAL_STYLE_FAMILY)) expect(socialFamilyFor(id)).toBe(id);
   });

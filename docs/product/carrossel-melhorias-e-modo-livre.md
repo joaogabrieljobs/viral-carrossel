@@ -177,3 +177,13 @@ O ambiente usou Chromium 137.0.7151.0 disponível no executor, pois o download d
 ## Adendo — leitura visual da referência no Livre (27/11/2026)
 
 O Livre social passou a ler a referência anexada antes do roteiro, como a apresentação Livre da Apoteose 8: uma leitura por geração, usada no roteiro, nas fotos (síntese, cena e composição do formato) e na arte de fundo (`direction.background`), reaproveitada ao reabrir e regenerar. Estilos fixos, Criar rápido e remix não mudam. Detalhes em [Apoteose 8: referência visual](../engineering/apoteose8-referencia-visual.md#adendo--livre-social-do-carrossel-27112026).
+
+## Piso visual da criação (29/12/2026)
+
+Nenhuma rota de criação de carrossel entrega card sem desenho. Regra em `src/utils/social-floor.js`.
+
+- **Livre:** depois de compor, o carrossel passa em `socialFreeDeckViolations`. Se reprova em contraste (4,5:1), letra (28 px em 1080), área segura, texto que não cabe, limite de arte ou três cards seguidos iguais, sai inteiro no preset base (`BASE_CAROUSEL_VISUAL_PRESET_ID`), com o mesmo texto, e a tela avisa. Título longo na capa e fecho vazio são defeitos de texto e não trocam o desenho. Card ajustado à mão impede a troca.
+- **Posição da foto escolhida na criação:** o card recebe o desenho do estilo e a foto vai para a faixa pedida.
+- **Texto importado e template pronto:** entram com o preset do projeto ou com o base. O template continua dono do texto, das cores e das fontes.
+- **Presets com texto no teto do app:** o card cujo texto não cabe vai, ao compor, para outra página do mesmo estilo em que cabe, sem perder a foto. Apoio recuado que ainda não cabe ganha a largura do título, e o rótulo decorativo do pé sai. O estilo escolhido e o texto não mudam. Se nenhuma página comporta tudo, o card fica marcado com `density: 'over'`.
+- **Fora do piso:** remix de projeto antigo (preserva o layout que já existe) e padrão personalizado com layout próprio salvo pela pessoa.
