@@ -58,4 +58,17 @@ describe('tracinho do Caso de marca', () => {
     expect(fio(slides[0])).toBeUndefined();
     expect(fio(slides[4])).toBeUndefined();
   });
+
+  it.each(['inset_h_top', 'inset_h_bottom'])('%s: com a posição da foto escolhida, o tracinho não encosta no texto', (photoRegion) => {
+    const slides = applySocialVisualComposition([0, 1, 2, 3, 4].map((i) => ({
+      ...mkSlide(i + 1, brand), ...getSlideOverridesForPreset('caso_de_marca'), id: `c${i}`,
+      title: 'A equipe quer reservar antes', subtitle: 'Reservar com antecedência libera horários parados.', bgImage: FOTO,
+    })), { preset, brand, formato: 'carrossel', photoRegion });
+    const comFio = slides.filter((s) => s.socialArt.chrome.some((c) => c.w === 16));
+    expect(comFio.length).toBeGreaterThan(0);
+    for (const s of comFio) {
+      const fio = s.socialArt.chrome.find((c) => c.w === 16);
+      expect(s.canvas.zones.subtitle.y - (fio.y + fio.h)).toBeGreaterThanOrEqual(2);
+    }
+  });
 });

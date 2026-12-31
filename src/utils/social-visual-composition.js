@@ -125,11 +125,11 @@ const PHOTO_BANDS = { inset_h_top: 'top', inset_h_middle: 'middle', inset_h_narr
 const BAND_GAP = 3;
 
 /** Empilha foto, título e apoio na ordem pedida; a foto fica com toda a altura que o texto não usa. */
-function stackPhotoBand(fit, band, { top, base, x, hasSub }) {
+function stackPhotoBand(fit, band, { top, base, x, hasSub, textGap = BAND_GAP / 2 }) {
   const w = 100 - 2 * x;
   const titleH = Math.min(fit.title.h, fit.titleUsed + 1);
   const subH = hasSub ? Math.max(6, fit.subUsed + 1) : 0;
-  const text = titleH + (hasSub ? subH + BAND_GAP / 2 : 0);
+  const text = titleH + (hasSub ? subH + textGap : 0);
   const photoH = Math.max(20, base - top - text - BAND_GAP * (band === 'middle' && hasSub ? 1.5 : 1));
   const order = band === 'top' ? ['photo', 'title', 'subtitle'] : band === 'middle' ? ['title', 'photo', 'subtitle'] : ['title', 'subtitle', 'photo'];
   const heights = { photo: photoH, title: titleH, subtitle: subH };
@@ -138,7 +138,7 @@ function stackPhotoBand(fit, band, { top, base, x, hasSub }) {
     out[key] = box(x, round2(y), w, round2(Math.max(1, heights[key])));
     if (key === 'subtitle' && !hasSub) return;
     const next = order[i + 1];
-    y += heights[key] + (key !== 'photo' && next !== 'photo' ? BAND_GAP / 2 : BAND_GAP);
+    y += heights[key] + (key !== 'photo' && next !== 'photo' ? textGap : BAND_GAP);
   });
   return out;
 }
@@ -717,6 +717,8 @@ export function socialFormatPatch(slide, formato = 'carrossel') {
   if (band) {
     Object.assign(fit, stackPhotoBand(fit, band, {
       top: Math.max(F.t, logoTopReserve(art.logo, F)), x: F.e, hasSub,
+      // O tracinho do Caso de Marca fica entre o título e o apoio.
+      ...(art.family === 'caso_de_marca' ? { textGap: 4 } : {}),
       base: 100 - Math.max(F.b, art.footer?.[F.key] || 0, logoBox && !logoBox.top ? 100 - logoBox.y0 + logoBox.gapY : 0),
     }));
   }
